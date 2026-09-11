@@ -250,7 +250,7 @@ session, or the docs should say the arming is render-bound.
 
 ## Day 1, afternoon — attachments, and a dev server that will not start
 
-### F10 — BUG (P1) · `borgo dev` cannot boot an app with a dynamic route from a clean checkout
+### F10 — WITHDRAWN (see the correction at the end of this file) · ~~borgo dev cannot boot an app with a dynamic route from a clean checkout~~
 
 **Doing:** wiping `public/assets` and starting the dev server — which is what
 a colleague's first `git clone && bun install && bun run dev` does.
@@ -428,3 +428,60 @@ anonymous client with no cookie subscribed to `channel:2` and received:
 
 Same finding, production build, real container, no session. It stands as the
 first thing 0.23 must close.
+
+---
+
+## CORRECTION — F10 is withdrawn, and what it actually was
+
+**F10 claimed:** `borgo dev` cannot boot an app with two dynamic routes from a
+clean checkout. **That claim is wrong and is withdrawn.**
+
+It does not reproduce. A single dev session, `public/assets` wiped, two
+bracketed pages including one inside a bracketed directory: **HTTP 200**, all
+chunks renamed correctly. The same test on a stock `base` scaffold with a
+second bracketed page added: 200. Bun reports the bracketed name *and* writes
+it; `Bun.file()` reads brackets without complaint; `renameUnsafeChunks` does
+its job. Every link in the chain I accused is innocent.
+
+What was actually happening: **five `borgo dev` orchestrators were alive at
+once**, accumulated over the afternoon, all watching the same directory and
+all rebuilding into the same `public/assets`. One process renamed a chunk
+while another was reading it, and the loser reported `ENOENT` on a name that
+had existed a millisecond earlier. Every "clean checkout" run I did was a
+clean checkout with four zombies attached.
+
+They accumulated because **killing a dev session by its ports does not kill
+it.** `taskkill` on whatever holds 3020 and 4020 takes down the front server
+and the Go API; the orchestrator above them — the process that watches files
+and restarts both — survives, keeps watching, and rebuilds on the next
+change. I did that a dozen times.
+
+The lesson is the one this project already knows and I walked into anyway:
+**a measurement taken on a machine you have not verified is a measurement of
+the machine.** I wrote 1,200 words diagnosing a framework bug that was my own
+process hygiene, and the only reason it did not reach a release is that the
+fix began with a reproduction instead of a patch.
+
+### F16 — BUG (real, and the one F10 was standing in front of) · nothing stops a second dev session from corrupting the first
+
+The findings that survive the correction, both about the same hole:
+
+- **Nothing guards the project directory.** Two or more `borgo dev` processes
+  in one project share `public/assets` and race each other's chunk renames.
+  The symptom is a raw `ENOENT` stack from `buildAssets` naming a file that
+  exists under a different name — a message that sends you hunting in the
+  bundler, which is where I spent the afternoon. The same-port case is caught
+  cleanly and by name (0.22's guard); the same-directory case has nothing.
+- **Sessions outlive the thing that started them** in the `(bun run dev &)`
+  shape: the orchestrator's launcher is a wrapper, borgo watches it by pid,
+  and when the wrapper goes the orchestrator does not always follow —
+  dev-experience.md documents this gap for a force-killed terminal, and the
+  practical consequence is that zombies accumulate silently until they are
+  fighting each other over a build directory.
+
+**Shape of a fix (and this is now the top item for 0.22.1):** a lockfile in
+`.borgo/` carrying the pid and the two ports, written at startup and removed
+at exit; a second session finds it, checks whether that pid is alive, and
+either refuses by name — *"another borgo dev is running in this directory
+(pid 8764, ports 3020/3501)"* — or cleans up a stale entry. It costs thirty
+lines and it would have saved me four hours and one wrong bug report.
