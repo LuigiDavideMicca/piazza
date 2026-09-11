@@ -4,6 +4,7 @@ package api
 import "github.com/LuigiDavideMicca/borgo"
 
 func init() {
+	borgo.Handle("GET /api/attachments/{id}", downloadAttachment)
 	borgo.Handle("GET /api/events", Events)
 	borgo.Handle("GET /api/me", currentUser)
 	borgo.Handle("GET /api/stats", stats)
@@ -12,6 +13,7 @@ func init() {
 	borgo.Handle("GET /api/workspaces", listWorkspaces)
 	borgo.Handle("POST /api/signup", signUp)
 	borgo.Handle("POST /api/w/{workspace}/channels", createChannel)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/attachments", uploadAttachment)
 	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/messages", postMessage)
 	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/read", markRead)
 	borgo.Handle("POST /api/w/{workspace}/members/role", changeRole)

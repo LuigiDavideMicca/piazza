@@ -47,6 +47,15 @@ export interface NewChannel$Request {
   kind?: string | null;
 }
 
+export interface Attachment {
+  id: string;
+  channelId: number;
+  filename: string;
+  mime: string;
+  bytes: number;
+  url: string;
+}
+
 export interface Message {
   id: number;
   channelId: number;
@@ -107,6 +116,7 @@ export interface NewWorkspace$Request {
 
 declare module "borgo-framework" {
   interface ApiRoutes {
+    "GET /api/attachments/{id}": { response: unknown };
     "GET /api/events": { response: unknown };
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
@@ -115,6 +125,7 @@ declare module "borgo-framework" {
     "GET /api/stats": { response: Stats };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: Channel; request: NewChannel$Request };
+    "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment };
     "GET /api/w/{workspace}/channels/{channel}/messages": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Record<string, boolean> | null };

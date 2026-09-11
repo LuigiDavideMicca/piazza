@@ -245,3 +245,115 @@ session, or the docs should say the arming is render-bound.
 - **The scaffolder refused to commit as nobody** (F1), and `borgo dev`
   printed the route table on boot, which is how I saw the nested route
   working before writing a single test.
+
+---
+
+## Day 1, afternoon — attachments, and a dev server that will not start
+
+### F10 — BUG (P1) · `borgo dev` cannot boot an app with a dynamic route from a clean checkout
+
+**Doing:** wiping `public/assets` and starting the dev server — which is what
+a colleague's first `git clone && bun install && bun run dev` does.
+
+**What happens:** every request answers 500, and the console says:
+
+    x ENOENT: no such file or directory, open
+      'piazza\public\assets\[slug]-y97sat4g.js'
+      at buildAssets (borgo-framework/src/build.ts:1428)
+      at serve (borgo-framework/src/server.ts:361)
+
+The file on disk is `slug-y97sat4g.js`. **Without the brackets.** Bun writes
+the sanitised name and reports the bracketed one in `result.outputs[].path`;
+borgo's dev-only `fixRefreshRedeclare` loop opens `output.path` directly, at
+build.ts:1426-1431 — and `renameUnsafeChunks`, which exists precisely because
+borgo knows chunk names can be unsafe, runs seven lines *later*.
+
+**Reproduced deterministically, three times**, from a wiped `public/assets`
+with a page at `pages/w/[slug].tsx`. It persists across restarts once it
+starts: the server is 500 until the assets directory is populated by some
+other means.
+
+**`borgo build` is unaffected** — the loop is `if (dev)`, production emits
+`slug-grdweg6r.js` and serves happily. Which is the worst possible shape for
+this bug: CI is green, production is green, and the person who just cloned
+the repository cannot start the app. It is the 0.20.1 lesson exactly — the
+people who already have state never meet the wall that the new arrival hits
+first.
+
+**Shape of a fix:** the dev loop must read the file through the same name
+reconciliation `renameUnsafeChunks` performs — either run the rename before
+the loop, or resolve `output.path` against what is actually on disk. A
+regression test needs one page with a bracketed filename and an empty outdir,
+which is a combination the framework's own example apps do not have: the
+tasks example has `pages/tasks/[id].tsx`, so what it lacks is the empty
+outdir — every CI run builds into a tree that a previous step populated.
+
+### F11 — FRICTION · Two dev sessions in one project corrupt each other's build
+**Doing:** running a second `borgo dev` on different ports to A/B a setting.
+**Found:** both write `public/assets`, and one renames chunks while the other
+reads them. The failure is the same raw ENOENT stack as F10. The same-port
+case is caught cleanly ("port 3020 already answers http — another dev session
+is the front server there", which is exactly the guard 0.22 added), and the
+same-directory-different-port case has nothing.
+**Cost:** an hour of measurements that had to be thrown away, because the two
+sessions were interfering and the symptom looked like a concurrency limit.
+**Shape of a fix:** a lockfile in `.borgo/` naming the pid and the ports, and
+a refusal with that name in it.
+
+### F12 — BUG · An app that writes files inside its own directory storms the watcher
+**Doing:** twenty concurrent uploads landing in `uploads/`, inside the project.
+**Found:** `~ (events lost) changed, rebuilding app` — three times. The
+watcher's queue overflows, borgo cannot know what changed, so it rebuilds
+everything and restarts the front server. Requests in flight at that moment
+die with ECONNRESET; requests arriving during the restart get connection
+refused.
+**Cost:** measurements again, and in a real dev session it means every burst
+of user-generated files restarts your server. The uploads have no extension
+borgo watches — the overflow happens before the extension filter.
+**Shape of a fix:** exclude the app's own write targets. `.gitignore` is
+already the list of "things that are not source"; honouring it in the watcher
+would cost nothing and fix this class outright.
+
+### F13 — MISSING · The typed client cannot express an upload
+**Doing:** `POST .../attachments` with a file.
+**Found:** the generated route map has `{ response: Attachment }` and **no
+request type**, because the body is multipart rather than `borgo.Bind`. The
+typed client's `body` is serialised as JSON, so the one call in the app that
+carries user data of any size must bypass it entirely and use `apiFetch` with
+a `FormData`.
+**Cost:** the upload path is the least type-checked code in the app, which is
+backwards.
+
+### P2 — CONFIRMED · attachments are ~200 lines of app code borgo watches from a distance
+Everything the prediction said, and it is worth listing what had to be
+written by hand for one screenshot to reach a channel: multipart decoding
+with its own byte cap (borgo's `BORGO_MAX_BODY` guards the proxy, not the
+handler), content-type sniffing because the client's claim is not evidence, a
+random storage key because the user's filename is a path traversal waiting to
+happen, a storage directory that must live *outside* the project (see F12), a
+download route that re-derives the whole authorization chain — workspace
+membership, then channel readability — before opening the file, an
+`inline` vs `attachment` decision with `nosniff` beside it, and
+`Cache-Control: private` so a shared cache never holds a file whose
+authorization was decided per request.
+
+None of that is exotic; all of it is the same in every app that accepts a
+file; and getting any one of it wrong is a vulnerability. This is the single
+largest "MISSING" of the day.
+
+**What did work:** the authorization I wrote held under attack — an anonymous
+client gets 401 on an attachment URL, and a workspace member who is not in the
+private channel gets 404 for a file posted there, while the owner downloads it
+with the right content type and length. The contrast with P1 is the whole
+point: where borgo let the app enforce the rule, the rule held; where borgo
+owns the path (the websocket relay), nothing was enforced at all.
+
+### What the upload flood actually measured, honestly
+Twenty concurrent 8 MB uploads: **20/20 in 228 ms straight to the Go API**,
+and through the Bun front server the same twenty succeed once the server is
+not restarting under the watcher storm of F12. The earlier readings that
+looked like a proxy concurrency ceiling were F10/F11/F12 interfering, and are
+withdrawn. What remains true and unmeasured: the proxy buffers every body up
+to 10 MB in memory to keep it retriable (`PROXY_RETRY_MAX_BODY`), so upload
+concurrency is bounded by the front server's heap in a way nothing in the
+docs mentions.
