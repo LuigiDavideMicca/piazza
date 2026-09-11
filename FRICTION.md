@@ -485,3 +485,17 @@ at exit; a second session finds it, checks whether that pid is alive, and
 either refuses by name — *"another borgo dev is running in this directory
 (pid 8764, ports 3020/3501)"* — or cleans up a stale entry. It costs thirty
 lines and it would have saved me four hours and one wrong bug report.
+
+### F14 — WITHDRAWN · the ISR cache does survive a container restart
+
+Measured properly this time, on the container: `/about` warmed to `hit`,
+then `docker compose restart app`, then `hit` again on the first request.
+The earlier `miss` I reported was the first request that container had ever
+served for that page — an empty cache, not a lost one. `docs/deploy.md`
+already documents the volume you need for the warmth to survive a container
+*replacement*, which is the real distinction.
+
+**Two of eighteen findings were my own mistakes** (F10, F14), and both were
+caught by trying to reproduce them before fixing them. The log keeps them
+struck through rather than deleted: a friction log that only shows the hits
+is a marketing document.
