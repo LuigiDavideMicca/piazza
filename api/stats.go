@@ -17,6 +17,7 @@ type Stats struct {
 
 // the same numbers for every visitor: the one page in this app that a shared
 // render is honest for
+//
 //borgo:route GET /api/stats
 func stats(w http.ResponseWriter, r *http.Request) {
 	var s Stats

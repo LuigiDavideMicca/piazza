@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -104,6 +105,11 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws.Role = RoleOwner
+	// the about page counts these: the copy everyone shares stops being
+	// true the moment this row lands
+	if err := borgo.RevalidateTag("stats"); err != nil {
+		log.Printf("revalidate stats: %v", err)
+	}
 	borgo.JSON(w, http.StatusCreated, ws)
 }
 

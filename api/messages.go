@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -149,6 +150,11 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 	// topic name is the only thing standing between this message and a
 	// stranger - borgo's relay lets any browser subscribe to any topic, so a
 	// private channel's traffic is readable by anyone who guesses "channel:7"
+	// the about page counts these: the copy everyone shares stops being
+	// true the moment this row lands
+	if err := borgo.RevalidateTag("stats"); err != nil {
+		log.Printf("revalidate stats: %v", err)
+	}
 	borgo.Push("channel:"+strconv.FormatInt(id, 10), "message", msg)
 	borgo.JSON(w, http.StatusCreated, msg)
 }

@@ -357,3 +357,74 @@ withdrawn. What remains true and unmeasured: the proxy buffers every body up
 to 10 MB in memory to keep it retriable (`PROXY_RETRY_MAX_BODY`), so upload
 concurrency is bounded by the front server's heap in a way nothing in the
 docs mentions.
+
+---
+
+## Day 1, evening — the three rendering modes, and the deploy
+
+### The three modes, verified in one app
+
+Not asserted — measured, against a production build:
+
+- **Static.** `/` exports to `dist/site/index.html` with **zero `<script>` tags**.
+  The app pages are skipped by name with the reason printed
+  (`/w/:slug skipped - has a loader without export const prerender = true`).
+- **ISR.** `/about` answers `X-Borgo-Cache: miss` then `hit`, and the render
+  stamp is byte-identical across replays. **The nonce is not**: three replays
+  gave three different nonces, and in every one the CSP header and the
+  `<script nonce>` in the body agreed. That is the feature that makes a
+  shared page compatible with a strict CSP, and it works.
+- **Invalidation from Go.** Posting a message calls
+  `borgo.RevalidateTag("stats")`; the very next request for `/about` is a
+  `miss`, and the one after it a `hit` again. One line on each side.
+- **SSR.** Everything behind the session guard, per request, as it should be.
+
+### F14 — FRICTION · "copies survive a restart" is true for a process, not a container
+**Doing:** `docker compose restart app`.
+**Found:** messages (postgres volume) and attachments (uploads volume)
+survive; the ISR cache does not — `X-Borgo-Cache: miss` on the first request
+after the restart. `.borgo/cache/html` lives in the container's ephemeral
+layer, so every deploy and every restart throws the shared renders away.
+**Cost:** small, and self-healing. But the deploy guide's line about copies
+surviving a restart is read by someone deploying in a container, where it is
+false unless they mount `.borgo/cache` — and nothing says so.
+**Shape of a fix:** one sentence in the deploy page, and a commented volume
+in the scaffolded compose beside the one for the database.
+
+### F15 — FRICTION · The template's own permission trap, one level deeper
+**Doing:** `volumes: [uploads:/data/uploads]` for user uploads.
+**Found:** 500 on every upload. `/data` is `bun:bun` because the scaffolded
+Dockerfile creates and chowns it — the template *anticipates* this exact
+trap, and says so in its compose comments. But a named volume mounted at
+`/data/uploads`, a path the image does not contain, is created `root:root`,
+and the app runs as `bun`. The protection covers a volume mounted **at**
+`/data` and nothing below it.
+**Cost:** twenty minutes, and the only clue was my own handler's "could not
+store the upload". Fixed by mounting at `/data` and letting the app create
+the subdirectory.
+**Shape of a fix:** the Dockerfile could `mkdir -p /data/uploads` beside the
+chown, or the compose comment could say "mount at /data, not below it".
+
+### The deploy, end to end — what worked
+
+`docker compose up -d --build` from a clean machine: postgres comes up
+healthy, the app waits for it, **runs its own migrations inside the
+container** (`migrated 0001_init.sql`, `migrated 0002_attachments.sql`), and
+reports `ready in 15ms`. `/healthz` answers `{"status":"ok","api":"reachable"}`.
+Signup, workspace, private channel, upload to the volume, message, ISR — all
+through the container. A restart keeps the data and the files.
+
+The one thing that failed on the way was the app's own compose (a stale
+postgres volume keeping its first password), and the error named the user,
+the database, the host and the SQLSTATE. That is what a good failure looks
+like.
+
+### P1, once more, in production
+
+The websocket leak is not a development artifact. Against the container, an
+anonymous client with no cookie subscribed to `channel:2` and received:
+
+    LEAKED {"topic":"channel:2","event":"message","data":{...,"body":"board-only: we are acquiring them on friday"}}
+
+Same finding, production build, real container, no session. It stands as the
+first thing 0.23 must close.

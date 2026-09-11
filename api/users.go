@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"runtime"
@@ -153,6 +154,11 @@ func signUp(w http.ResponseWriter, r *http.Request) {
 	if err := borgo.SetSession(w, me, 14*24*time.Hour); err != nil {
 		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "account created, but the session could not be issued"})
 		return
+	}
+	// the about page counts these: the copy everyone shares stops being
+	// true the moment this row lands
+	if err := borgo.RevalidateTag("stats"); err != nil {
+		log.Printf("revalidate stats: %v", err)
 	}
 	borgo.JSON(w, http.StatusCreated, me)
 }

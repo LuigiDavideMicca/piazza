@@ -14,6 +14,7 @@ import (
 // Four levels, ordered. The rank is what lets a handler ask "admin or above"
 // instead of listing the roles it accepts and forgetting one when a level is
 // added later.
+//
 //borgo:type Role "owner" | "admin" | "member" | "guest"
 type Role string
 

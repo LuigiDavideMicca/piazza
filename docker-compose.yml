@@ -1,30 +1,43 @@
-# one container, one command: `docker compose up -d`.
-# the Dockerfile already sets NODE_ENV and BUN_CONFIG_MAX_HTTP_REQUESTS, so
-# what is left here is the port and the one thing this template genuinely
-# cannot run without: a session signing key.
+# the whole app: `docker compose up -d --build`
+# postgres holds the data, a volume holds the uploads, and the app runs the
+# migrations itself before it opens the port.
 services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: piazza
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set one in .env}"
+      POSTGRES_DB: piazza
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U piazza -d piazza"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   app:
     build: .
     ports:
       - "3000:3000"
     environment:
       PORT: "3000"
-      # create-borgo generated a random SESSION_SECRET into .env next to this
-      # file, and docker compose reads .env from this directory - so this line
-      # needs no editing. it is required rather than optional on purpose: the
-      # api boots happily without a secret and then answers 500 on every login
-      # and register, so a missing key must fail the deploy, not the login.
-      SESSION_SECRET: "${SESSION_SECRET:?missing - create-borgo writes one into .env, or generate one with openssl rand -base64 48}"
+      SESSION_SECRET: "${SESSION_SECRET:?missing - create-borgo writes one into .env}"
+      DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
+      # outside the app directory on purpose: files written inside it storm
+      # the dev watcher, and a volume is where user data belongs anyway
+      UPLOAD_DIR: /data/uploads
       # serving over https? uncomment, and the session and csrf cookies get
       # the Secure attribute.
       # SESSION_SECURE: "1"
+    volumes:
+      - uploads:/data
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
-# users and notes live in memory in this template, so there is nothing to
-# persist yet and no volume here. swapping the stores in api/users.go and
-# api/notes.go for a real database? add one:
-#   environment:
-#     DB_PATH: /data/app.db
-#   volumes:
-#     - data:/data
-# volumes:
-#   data:
+
+volumes:
+  pgdata:
+  uploads:

@@ -23,10 +23,10 @@ const maxUploadBytes = 25 << 20
 
 // what a browser may be told to render inline; everything else is a download
 var inlineTypes = map[string]bool{
-	"image/png":  true,
-	"image/jpeg": true,
-	"image/gif":  true,
-	"image/webp": true,
+	"image/png":       true,
+	"image/jpeg":      true,
+	"image/gif":       true,
+	"image/webp":      true,
 	"application/pdf": true,
 }
 
