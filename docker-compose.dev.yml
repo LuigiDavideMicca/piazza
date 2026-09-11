@@ -1,0 +1,21 @@
+# the development database only: `docker compose -f docker-compose.dev.yml up -d`
+# the app itself runs on the host under `bun run dev`
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: piazza
+      POSTGRES_PASSWORD: piazza
+      POSTGRES_DB: piazza
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U piazza -d piazza"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

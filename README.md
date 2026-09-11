@@ -1,0 +1,61 @@
+# piazza
+
+A [borgo](https://github.com/LuigiDavideMicca/borgo) app: file-based React pages server-rendered by Bun, API routes written in Go.
+
+This is the `full` template — a working app skeleton: notes CRUD through form actions, register/login/logout with signed-cookie sessions and CSRF (`/login`, `/account`), a protected page guard, SSE refresh across tabs, a typed WebSocket channel (`/live`), and a cached page the api invalidates when the data changes (`/news`). Users and notes live in memory — swap the two stores in `api/users.go` and `api/notes.go` for real persistence and everything else keeps working.
+
+## Prerequisites
+
+- [Bun](https://bun.sh) >= 1.4
+- [Go](https://go.dev) >= 1.27
+
+## Setup
+
+```bash
+bun install
+go mod tidy   # fetches github.com/LuigiDavideMicca/borgo at its latest version
+bun run dev
+```
+
+Open http://localhost:3000.
+
+This template signs session cookies, so it needs `SESSION_SECRET`: without one the api boots and then answers 500 to every login and register, and a key under 32 bytes is refused at startup. `create-borgo` generated a random one into `.env` when it scaffolded this app — nothing to fill in, and nothing to commit: `.env` is gitignored, and it is the one file worth copying to the server by hand, whichever way you deploy. Replacing the key invalidates every session it signed, so everyone logged in is logged out; regenerate it on purpose with `openssl rand -base64 48`.
+
+If you are developing against a local borgo checkout, uncomment the `replace` directive in `go.mod` and point it at the checkout; drop it again once you depend on the published module.
+
+> **`error: bun is not installed in %PATH%`?** Start the app with `bun run dev` — Bun resolves its own bin shims even when `bun` is not on `PATH`. The error appears when the shim is spawned by something else (`npm run dev`, or `node_modules/.bin/borgo` directly). To call the shim from anywhere, install Bun with the [official installer](https://bun.sh).
+
+## Commands
+
+- `bun run dev` — both servers with watch, fast refresh and css hot swap
+- `bun run build` — production client assets in `public/assets/` and the Go API binary in `dist/`
+- `bun run start` — run from the build output (supervises both processes)
+- `bun run export` — prerender the statically exportable pages into `dist/site/`
+- `bun run doctor` — diagnose the environment (bun and go versions, the bun shim on `PATH`, node, docker, the two ports and who holds them, disk space, the generated types, your dependencies, write access) with a fix beside each failing check
+
+The `borgo` CLI also has `deploy init <caddy|nginx|systemd|compose>` (write the blessed deploy configs) and `pwa init` (manifest and service worker) — run them with `bunx borgo <cmd>`. The [deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md) covers reverse proxy samples, systemd, and split-service setups.
+
+## Deploy
+
+`docker compose up -d` builds the multi-stage `Dockerfile` (small `oven/bun:slim` runtime, static Go binary) and serves the app on port 3000.
+
+The compose file reads `SESSION_SECRET` from the `.env` described under [Setup](#setup) and declares the variable *required*, so a missing key stops `docker compose up` with a message instead of producing an app whose every login answers 500. Serving over https? Uncomment `SESSION_SECURE: "1"` so the session and CSRF cookies carry `Secure`.
+
+The users and notes stores are in memory, so there is no volume here yet; swap them for a real database and `docker-compose.yml` has the two lines commented in.
+
+## Layout
+
+- `pages/` — React pages; the file name is the route. This template ships `index.tsx` → `/` (the notes list, with its form actions), `login.tsx` → `/login`, `register.tsx` → `/register`, `account.tsx` → `/account` (guarded in its own loader — an unauthenticated visitor is redirected, the guard is not middleware), `live.tsx` → `/live` and `news.tsx` → `/news` — a cached page: `revalidate = 300` with `tags = ["notes"]`, rendered once and shared until the clock runs out or `api/notes.go` writes a note and calls `borgo.RevalidateTag("notes")`, which drops the copy on the spot. A page may export a `loader` (props fetched on the server before rendering), `head` (title and metas), `action` (form posts), and `hydrate` (`false` or `"visible"`) to ship less JavaScript. A file whose name starts with `_` is never routed: `_layout.tsx` — which this template uses for the header and the session strip — wraps its directory and everything below it, `_404.tsx` and `_500.tsx` are the error pages, and anything else with that prefix is simply not served.
+- `api/` — Go API routes; annotate a handler with `//borgo:route GET /api/path` (or register manually in `init()` with `borgo.Handle`). Respond with `borgo.JSON` and the route's TypeScript type is generated into `.borgo/api-types.d.ts`, so the `api` client in a loader is fully typed. `users.go` wires `borgo.Auth` to an in-memory user store for register / login / logout over signed-cookie sessions; `notes.go` is the CRUD behind the home page, open to every visitor on purpose so the list works logged out (`GET /api/me` in `users.go` is the route `borgo.Authed` guards, with a JSON 401); `events.go` exposes the `borgo.NewSSEHub()` that `notes.go` publishes into, which is how an open tab learns another one added a note. `notes.go` also calls `borgo.Push("live", "note-created", …)`, relaying the same fact onto the WebSocket topic `/live` subscribes to — and the type of that third argument is what makes the browser's callback typed.
+- `ws-events.d.ts` — declares the payload of an event the *browser* publishes. Events Go pushes are generated from the `borgo.Push` calls; one going the other way has no Go source to read, so it is declared by hand here and typed just as strictly.
+- `env.ts` — the app's typed environment. `SESSION_SECRET` mirrors the go half's rule (set but shorter than 32 characters refuses the boot); `BORGO_PUBLIC_APP_NAME` is a client variable, allowlisted into the bundle by its prefix and read by the layout's brand. Add your own variables here and every read is typed and validated before the server binds.
+- `main.go` — imports `api` and calls `borgo.Serve()`.
+- `index.html` — HTML shell. `style.scss` — global styles. `public/` — served as-is, which is where `logo.svg` comes from.
+
+The user and note stores are maps in memory, so everything disappears on restart — swap the two stores in `api/users.go` and `api/notes.go` for a real database and no page changes. The [auth guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/auth-and-sessions.md) explains what the framework guarantees and what stays yours.
+
+Ports: front server on `PORT` (default 3000), Go API on `API_PORT` (default 3501).
+
+---
+
+borgo is built by [Luigi Micca](https://luigimicca.com).

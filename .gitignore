@@ -1,0 +1,8 @@
+node_modules/
+.borgo/
+dist/
+public/assets/
+.env
+*.log
+jar.txt
+mallory.txt
