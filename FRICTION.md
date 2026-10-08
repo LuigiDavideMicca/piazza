@@ -499,3 +499,54 @@ already documents the volume you need for the warmth to survive a container
 caught by trying to reproduce them before fixing them. The log keeps them
 struck through rather than deleted: a friction log that only shows the hits
 is a marketing document.
+
+---
+
+## Rebuilt on 0.30
+
+piazza is now the standing test bench for borgo: every finding above was
+an entry in the 0.30 plan, and each step below replaces a workaround with
+what 0.30 ships, then measures what the app lost. Counted as code lines -
+no blanks, no comments, nothing generated - by `probes/loc.ts`, which runs the same
+way at every step. Baseline on 0.22.0: **1510**.
+
+The framework comes from a packed local checkout (`../borgo-pack`) and the
+go module is replaced onto `../borgo`, because 0.30 is not published yet;
+both go back to the registry once it is.
+
+### Step 0 — the upgrade, from the migration guide alone · 1510 → 1510
+
+Followed `docs/migration-0.30.md`'s checklist in order and read nothing
+else. Bump, `borgo build`, `borgo start`: every page and route came up as
+before, `/healthz` reported the render service, and the banner said the
+one thing the app had to act on - no `borgo.CanSubscribe`, every
+subscription refused. The build wrote `env/env.gen.go`, as the guide says.
+The Dockerfile change (checklist 9) applied as written.
+
+Two things the guide could not know: this app's dev compose and its
+production compose share a project name, so they share the `pgdata`
+volume, and the `.env` password matched only one of them. Mine, not
+borgo's.
+
+### Step 1 — P1, F7, F8: who may hold a topic · 1510 → 1540
+
+- **P1 closed.** `api/realtime.go` answers `CanSubscribe` for
+  `channel:{id}` with the rule the messages endpoint already used, at the
+  handshake, with the session verified; `CanPublish` refuses every browser
+  publish, since messages go through the api. `probes/realtime.ts` proves
+  it against the running app: the owner's socket hears a private
+  channel's message, a stranger's socket is closed with `4403`, a forged
+  publish reaches nobody - and run against a check that admits everyone,
+  it fails on the stranger.
+- **F7 closed.** `//borgo:topic channel:{id}` above the `Push`, and the
+  generated file carries `` `channel:${string}/message`: Message ``. The
+  hand-written `ws-events.d.ts`, kept in sync by nothing, is deleted.
+- **F8 stays as it was, on purpose.** `subscribe` still returns the
+  channel, and the docs now say why in the place the reflex happens.
+- The count goes *up* by 30: this is code that could not be written on
+  0.22. The measure for this step is the hole, not the lines.
+
+**New, for borgo:** `probes/realtime.ts` would not typecheck. TypeScript 7
+defaults `types` to `[]`, so the `@types/bun` every template installs is
+never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
+"Cannot find name". `"types": ["bun"]` in tsconfig fixes it, DOM included.

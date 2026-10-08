@@ -38,11 +38,7 @@ export default function ChannelView({
   useEffect(() => setMessages(initial), [initial]);
 
   useEffect(() => {
-    // every open tab on this channel hears the same topic. The topic name is
-    // the only thing keeping a stranger out of a private room - see
-    // FRICTION P1
-    // subscribe returns a handle, not a cleanup: `return subscribe(...)`
-    // is the reflex every react developer has and it is a type error
+    // every open tab on this channel hears the same topic
     const channel = subscribe(`channel:${channelId}`, (event, data) => {
       if (event !== "message") return;
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));

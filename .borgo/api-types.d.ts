@@ -133,6 +133,9 @@ declare module "borgo-framework" {
     "GET /api/workspaces": { response: WorkspaceList };
     "POST /api/workspaces": { response: Workspace; request: NewWorkspace$Request };
   }
+  interface WsEvents {
+    [k: `channel:${string}/message`]: Message;
+  }
 }
 
 export {};
