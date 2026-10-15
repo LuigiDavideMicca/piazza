@@ -4,17 +4,12 @@ import type { Channel } from "@/.borgo/api-types";
 export const head = { title: "Channels · piazza" };
 
 export async function loader({ params, api }: LoaderContext) {
-  try {
-    const { channels } = await api("GET /api/w/{workspace}/channels", {
-      params: { workspace: params.slug },
-    });
-    const { workspaces } = await api("GET /api/workspaces");
-    const current = (workspaces ?? []).find((w) => w.slug === params.slug);
-    return { channels: channels ?? [], workspace: current ?? null, slug: params.slug };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return redirect("/login");
-    throw error;
-  }
+  const { channels } = await api("GET /api/w/{workspace}/channels", {
+    params: { workspace: params.slug },
+  });
+  const { workspaces } = await api("GET /api/workspaces");
+  const current = (workspaces ?? []).find((w) => w.slug === params.slug);
+  return { channels: channels ?? [], workspace: current ?? null, slug: params.slug };
 }
 
 export async function action({ request, params, api }: ActionContext) {

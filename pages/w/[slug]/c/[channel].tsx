@@ -1,21 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, apiFetch, redirect, subscribe, type LoaderContext } from "borgo-framework";
+import { apiFetch, subscribe, type LoaderContext } from "borgo-framework";
 import type { Message } from "@/.borgo/api-types";
 
 export const head = { title: "piazza" };
 
 export async function loader({ params, api }: LoaderContext) {
-  try {
-    const { messages, before } = await api(
-      "GET /api/w/{workspace}/channels/{channel}/messages",
-      { params: { workspace: params.slug, channel: params.channel } },
-    );
-    const me = await api("GET /api/me");
-    return { messages, before, me, slug: params.slug, channelId: params.channel };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return redirect("/login");
-    throw error;
-  }
+  const { messages, before } = await api(
+    "GET /api/w/{workspace}/channels/{channel}/messages",
+    { params: { workspace: params.slug, channel: params.channel } },
+  );
+  const me = await api("GET /api/me");
+  return { messages, before, me, slug: params.slug, channelId: params.channel };
 }
 
 export default function ChannelView({

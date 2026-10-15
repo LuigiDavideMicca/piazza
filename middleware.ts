@@ -1,0 +1,12 @@
+import { go } from "@/.borgo/go";
+import { next, redirect, type PageMiddleware } from "borgo-framework";
+
+// the pages that need someone signed in, and for a workspace, a member of it
+export const matcher = ["/app", "/w/:slug/:path*"];
+
+export const middleware: PageMiddleware = async (_request, { session, params, url }) => {
+  const me = session as { userId: number } | null;
+  if (!me) return redirect(`/login?next=${encodeURIComponent(url.pathname)}`);
+  if (params.slug && !(await go.workspaceRole(me.userId, params.slug))) return redirect("/app");
+  return next();
+};

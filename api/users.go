@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -45,43 +44,35 @@ var auth = borgo.Auth[User]{
 		}
 		return u, u.Hash, nil
 	},
-	// Register is left nil: borgo's register handler decodes a fixed
-	// {username, password} and this app needs an email and a display name.
-	// signUp below is the replacement. See FRICTION F5.
 	Principal: func(u User) any {
 		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName}
 	},
 	MaxAge: 14 * 24 * time.Hour,
 }
 
-// borgo holds a bounded number of password hashes in flight so a flood of
-// sign-ins cannot pin every core in PBKDF2 - and keeps that guard private, so
-// a hand-written register (which every app with an email field needs) drops
-// it. Reimplemented here, badly, because it must exist. See FRICTION F6.
-var hashSlots = make(chan struct{}, max(4, runtime.GOMAXPROCS(0)))
-
-func withHashSlot(w http.ResponseWriter, r *http.Request, work func()) bool {
-	timer := time.NewTimer(5 * time.Second)
-	defer timer.Stop()
-	select {
-	case hashSlots <- struct{}{}:
-		defer func() { <-hashSlots }()
-		work()
-		return true
-	case <-r.Context().Done():
-		return false
-	case <-timer.C:
-		w.Header().Set("Retry-After", "1")
-		borgo.JSON(w, http.StatusServiceUnavailable, ErrorBody{Error: "too many sign-ups in flight, retry"})
-		return false
-	}
+type SignUp struct {
+	borgo.Credentials
+	Email       string `json:"email"`
+	DisplayName string `json:"displayName"`
 }
 
-type SignUp struct {
-	Email       string `json:"email"`
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	Password    string `json:"password"`
+// asked by borgo.Signup before the password is hashed, so a refused form
+// costs no PBKDF2; each refusal names the field the form points at
+func (f SignUp) Validate() error {
+	email := strings.ToLower(strings.TrimSpace(f.Email))
+	username := strings.ToLower(strings.TrimSpace(f.Username))
+	display := strings.TrimSpace(f.DisplayName)
+	switch {
+	case !emailRe.MatchString(email):
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
+	case !usernameRe.MatchString(username):
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
+	case display == "" || len(display) > 60:
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "a display name is required, up to 60 characters", Field: "displayName"})
+	case len(f.Password) < 10:
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "at least 10 characters", Field: "password"})
+	}
+	return nil
 }
 
 type ErrorBody struct {
@@ -94,73 +85,29 @@ var (
 	usernameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,30}$`)
 )
 
-//borgo:route POST /api/signup
-func signUp(w http.ResponseWriter, r *http.Request) {
-	in, err := borgo.Bind[SignUp](r)
-	if err != nil {
-		borgo.BindError(w, err)
-		return
-	}
-	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
-	in.Username = strings.ToLower(strings.TrimSpace(in.Username))
-	in.DisplayName = strings.TrimSpace(in.DisplayName)
-
-	switch {
-	case !emailRe.MatchString(in.Email):
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
-		return
-	case !usernameRe.MatchString(in.Username):
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
-		return
-	case in.DisplayName == "" || len(in.DisplayName) > 60:
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "a display name is required, up to 60 characters", Field: "displayName"})
-		return
-	case len(in.Password) < 10:
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "at least 10 characters", Field: "password"})
-		return
-	}
-
-	var hash string
-	if !withHashSlot(w, r, func() {
-		hash, err = borgo.DefaultHasher().Hash(in.Password)
-	}) {
-		return
-	}
-	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the account"})
-		return
-	}
-
+// borgo.Signup over the app's own form: the session, the 201, the shed
+// under a flood of hashes are borgo's; what is the app's is the store
+func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	var user User
-	err = db.DB.QueryRowContext(r.Context(),
+	err := db.DB.QueryRowContext(ctx,
 		`insert into users (email, username, display_name, hash) values ($1, $2, $3, $4)
 		 returning id, email, username, display_name`,
-		in.Email, in.Username, in.DisplayName, hash,
+		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash,
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
-	if err != nil {
-		if isUnique(err, "users_email_key") {
-			borgo.JSON(w, http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
-			return
-		}
-		if isUnique(err, "users_username_key") {
-			borgo.JSON(w, http.StatusConflict, ErrorBody{Error: "that username is taken", Field: "username"})
-			return
-		}
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the account"})
-		return
-	}
-
-	me := Me{UserID: user.ID, Username: user.Username, DisplayName: user.DisplayName}
-	if err := borgo.SetSession(w, me, 14*24*time.Hour); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "account created, but the session could not be issued"})
-		return
+	switch {
+	case isUnique(err, "users_email_key"):
+		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
+	case isUnique(err, "users_username_key"):
+		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that username is taken", Field: "username"})
+	case err != nil:
+		return User{}, err
 	}
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment this row lands
 	if err := borgo.RevalidateTag("stats"); err != nil {
 		log.Printf("revalidate stats: %v", err)
 	}
-	borgo.JSON(w, http.StatusCreated, me)
+	return user, nil
 }
 
 //borgo:route GET /api/me
@@ -174,6 +121,7 @@ func currentUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func init() {
+	borgo.Handle("POST /api/signup", borgo.Signup(&auth, register))
 	borgo.Handle("POST /api/login", auth.LoginHandler)
 	borgo.Handle("POST /api/logout", auth.LogoutHandler)
 }

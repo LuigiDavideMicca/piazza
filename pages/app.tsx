@@ -3,19 +3,12 @@ import type { Workspace } from "@/.borgo/api-types";
 
 export const head = { title: "Your workspaces · piazza" };
 
-// the guard is the loader: there is no middleware to hang it on, so every
-// protected page repeats this shape
 export async function loader({ api }: LoaderContext) {
-  try {
-    const [{ workspaces }, me] = await Promise.all([
-      api("GET /api/workspaces"),
-      api("GET /api/me"),
-    ]);
-    return { workspaces, me };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return redirect("/login");
-    throw error;
-  }
+  const [{ workspaces }, me] = await Promise.all([
+    api("GET /api/workspaces"),
+    api("GET /api/me"),
+  ]);
+  return { workspaces, me };
 }
 
 export async function action({ request, api }: ActionContext) {

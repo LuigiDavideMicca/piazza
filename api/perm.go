@@ -98,3 +98,19 @@ func readableChannel(ctx context.Context, channelID, userID int64, role Role) (C
 	).Scan(&c.ID, &c.WorkspaceID, &c.Slug, &c.Name, &c.Kind, &c.Archived)
 	return c, err
 }
+
+// the render service's question, before any page under /w/{slug} renders:
+// is this user in that workspace, and as what. Answered here, where the
+// role lives, never from the session
+//
+//borgo:export
+func WorkspaceRole(ctx context.Context, userID int64, slug string) (*Membership, error) {
+	m, err := membership(ctx, slug, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}

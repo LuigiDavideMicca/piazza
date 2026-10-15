@@ -1,0 +1,82 @@
+// signup refusals and the page guard, checked against a running piazza:
+//   bun probes/identity.ts http://localhost:5100
+const base = process.argv[2] ?? "http://localhost:3000";
+const origin = new URL(base).origin;
+const run = Date.now().toString(36);
+
+type Client = { cookies: Map<string, string> };
+
+const cookieHeader = (c: Client) => [...c.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+
+async function call(c: Client, method: string, path: string, body?: unknown) {
+  const headers: Record<string, string> = { origin, cookie: cookieHeader(c) };
+  const csrf = c.cookies.get("borgo_csrf");
+  if (csrf) headers["x-csrf-token"] = csrf;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
+  for (const line of res.headers.getSetCookie()) {
+    const [pair] = line.split(";");
+    const at = pair.indexOf("=");
+    c.cookies.set(pair.slice(0, at), pair.slice(at + 1));
+  }
+  const text = await res.text();
+  let parsed: any = text;
+  try {
+    parsed = JSON.parse(text);
+  } catch {}
+  return { status: res.status, location: res.headers.get("location"), body: parsed };
+}
+
+const failures: string[] = [];
+const expect = (ok: boolean, what: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+async function fresh() {
+  const c: Client = { cookies: new Map() };
+  await call(c, "GET", "/");
+  return c;
+}
+
+const form = (name: string, extra: Record<string, string> = {}) => ({
+  email: `${name}${run}@example.test`,
+  username: `${name}${run}`,
+  displayName: name,
+  password: "correct horse battery staple",
+  ...extra,
+});
+
+const anon = await fresh();
+let r = await call(anon, "POST", "/api/signup", form("ada", { email: "not-an-email" }));
+expect(r.status === 400 && r.body?.field === "email", `a bad email is a 400 naming the field (${r.status} ${JSON.stringify(r.body)})`);
+r = await call(anon, "POST", "/api/signup", form("ada", { password: "short" }));
+expect(r.status === 400 && r.body?.field === "password", `a short password is a 400 naming the field (${r.status})`);
+
+const ada = await fresh();
+r = await call(ada, "POST", "/api/signup", form("ada"));
+expect(r.status === 201, `a good form signs up (${r.status})`);
+const again = await fresh();
+r = await call(again, "POST", "/api/signup", form("bob", { email: `ada${run}@example.test` }));
+expect(r.status === 409 && r.body?.field === "email", `an email already registered is a 409 naming the email (${r.status} ${JSON.stringify(r.body)})`);
+
+r = await call(anon, "GET", "/app");
+expect(r.status === 303 && (r.location ?? "").startsWith("/login"), `/app signed out goes to /login (${r.status} ${r.location})`);
+r = await call(ada, "GET", "/app");
+expect(r.status === 200, `/app signed in renders (${r.status})`);
+
+const slug = `ws-${run}`;
+r = await call(ada, "POST", "/api/workspaces", { slug, name: "probe" });
+expect(r.status === 201, `ada creates a workspace (${r.status})`);
+r = await call(ada, "GET", `/w/${slug}`);
+expect(r.status === 200, `a member reaches the workspace (${r.status})`);
+
+const bob = await fresh();
+r = await call(bob, "POST", "/api/signup", form("bob"));
+r = await call(bob, "GET", `/w/${slug}`);
+expect(r.status === 303 && r.location === "/app", `a stranger is sent to /app (${r.status} ${r.location})`);
+r = await call(bob, "GET", `/w/${slug}?__borgo=props`);
+expect(r.body?.redirect === "/app", `the props door is guarded too (${JSON.stringify(r.body).slice(0, 80)})`);
+
+console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
+process.exit(failures.length ? 1 : 0);

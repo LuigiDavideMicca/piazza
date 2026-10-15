@@ -11,10 +11,10 @@ export interface Me {
 // error, and neither is one that arrives null, so every property below
 // is optional and admits null whatever its Go type is.
 export interface SignUp$Request {
-  email?: string | null;
   username?: string | null;
-  displayName?: string | null;
   password?: string | null;
+  email?: string | null;
+  displayName?: string | null;
 }
 
 export interface Stats {
@@ -114,6 +114,8 @@ export interface NewWorkspace$Request {
   name?: string | null;
 }
 
+type __app_Channel = Channel;
+
 declare module "borgo-framework" {
   interface ApiRoutes {
     "GET /api/attachments/{id}": { response: unknown };
@@ -121,10 +123,10 @@ declare module "borgo-framework" {
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
-    "POST /api/signup": { response: Me; request: SignUp$Request };
+    "POST /api/signup": { response: unknown; request: SignUp$Request };
     "GET /api/stats": { response: Stats };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
-    "POST /api/w/{workspace}/channels": { response: Channel; request: NewChannel$Request };
+    "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
     "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment };
     "GET /api/w/{workspace}/channels/{channel}/messages": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
