@@ -607,3 +607,13 @@ never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
   probe posts the form itself.
 - Not redone yet: the container (F15) still runs the 0.22 image. Its
   turn comes with the deploy step.
+
+### Two entries checked live, nothing to change in the app
+
+- **F9 closed by borgo.** A session issued by `/api/signup` still carries no
+  csrf cookie, but the post a cross-site form can send - form-encoded,
+  riding that session - is refused with a 403 now (`probes/identity.ts`).
+  JSON needs a preflight a foreign page cannot pass, so it is left alone.
+- **F12 closed by borgo.** Under `borgo dev`, twenty files written into
+  `uploads/` rebuilt nothing; touching a page rebuilt once. The watcher
+  reads the app's `.gitignore` now, which already listed `uploads/`.

@@ -78,5 +78,17 @@ expect(r.status === 303 && r.location === "/app", `a stranger is sent to /app ($
 r = await call(bob, "GET", `/w/${slug}?__borgo=props`);
 expect(r.body?.redirect === "/app", `the props door is guarded too (${JSON.stringify(r.body).slice(0, 80)})`);
 
+// F9: a session issued by the api carries no csrf cookie, and a form-shaped
+// post riding that session is what a cross-site form would send: refused
+const apiOnly: Client = { cookies: new Map() };
+await call(apiOnly, "POST", "/api/signup", form("cara"));
+const forged = await fetch(base + "/api/workspaces", {
+  method: "POST",
+  headers: { cookie: cookieHeader(apiOnly), "content-type": "application/x-www-form-urlencoded", origin },
+  body: "slug=forged-" + run + "&name=forged",
+  redirect: "manual",
+});
+expect(!apiOnly.cookies.has("borgo_csrf") && forged.status === 403, `a form post on an api-issued session is refused (${forged.status})`);
+
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);
