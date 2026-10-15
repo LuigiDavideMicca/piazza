@@ -1,0 +1,10 @@
+# borgo 0.30 is not on the registries yet: the image is built against the
+# local checkout and its packed framework.
+#   docker compose -f docker-compose.yml -f docker-compose.unreleased.yml up -d --build
+# Delete this file, and the two COPY lines in the Dockerfile, once it is.
+services:
+  app:
+    build:
+      additional_contexts:
+        borgo: ../borgo
+        borgo-pack: ../borgo-pack

@@ -617,3 +617,33 @@ never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
 - **F12 closed by borgo.** Under `borgo dev`, twenty files written into
   `uploads/` rebuilt nothing; touching a page rebuilt once. The watcher
   reads the app's `.gitignore` now, which already listed `uploads/`.
+
+### Step 4 — F15, F2, F8: the deploy, on 0.30 · 1433 → 1433
+
+- **F15 closed by borgo.** The template's Dockerfile now creates
+  `/data/uploads` and gives `/data` to the `bun` user, so the mount that
+  cost twenty minutes on 0.22 - a fresh named volume at `/data/uploads`,
+  a path the old image did not contain - comes up owned by `bun`.
+  piazza's compose mounts exactly that now, on a new `attachments` volume
+  (the old `uploads` one is left where it was, untouched).
+- The whole stack from nothing, as its own compose project with fresh
+  volumes: postgres healthy, the app migrated `0001` and `0002` inside the
+  container and reported ready, `/healthz` said the render service was
+  reachable. `probes/identity.ts`, `probes/attachments.ts` and
+  `probes/realtime.ts` all held against port 3000. A restart kept the
+  files and did not migrate again.
+- The image builds against the unreleased checkout through two named
+  build contexts (`docker-compose.unreleased.yml` and two `COPY` lines in
+  the Dockerfile, both marked for deletion at the release). Nothing else
+  in the Dockerfile differs from the template's but `DB_PATH`, which a
+  postgres app does not read.
+- **F2: the docs answer it, piazza keeps its own runner.** borgo now has
+  a database page and the `full` template ships a migration runner, as
+  F2 asked. It is SQLite's - `?` placeholders, `PRAGMA foreign_keys` -
+  and the page says so and names the two changes for Postgres. Porting it
+  over piazza's 50 lines would measure the port, not borgo. Two things it
+  does that piazza's does not, worth stealing: it refuses a migration that
+  was edited after it ran (a checksum per file), and it refuses one that
+  opens or ends a transaction of its own, which would commit the runner's
+  half way.
+- **F8 unchanged**, as decided at step 1.

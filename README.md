@@ -39,9 +39,15 @@ The `borgo` CLI also has `deploy init <caddy|nginx|systemd|compose>` (write the 
 
 `docker compose up -d` builds the multi-stage `Dockerfile` (small `oven/bun:slim` runtime, static Go binary) and serves the app on port 3000.
 
+Until borgo 0.30 is published, the image is built against the local checkout beside this one (`../borgo`, and its packed framework in `../borgo-pack`):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.unreleased.yml up -d --build
+```
+
 The compose file reads `SESSION_SECRET` from the `.env` described under [Setup](#setup) and declares the variable *required*, so a missing key stops `docker compose up` with a message instead of producing an app whose every login answers 500. Serving over https? Uncomment `SESSION_SECURE: "1"` so the session and CSRF cookies carry `Secure`.
 
-The users and notes stores are in memory, so there is no volume here yet; swap them for a real database and `docker-compose.yml` has the two lines commented in.
+Postgres holds the data on the `pgdata` volume, and the app runs its migrations itself before it opens the port. Attachments live on the `attachments` volume, mounted at `/data/uploads`, which the image creates and gives to the `bun` user.
 
 ## Layout
 

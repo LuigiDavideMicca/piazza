@@ -32,7 +32,7 @@ services:
       # the Secure attribute.
       # SESSION_SECURE: "1"
     volumes:
-      - uploads:/data
+      - attachments:/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -40,4 +40,4 @@ services:
 
 volumes:
   pgdata:
-  uploads:
+  attachments:

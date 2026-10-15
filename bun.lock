@@ -94,7 +94,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "borgo-framework": ["borgo-framework@../borgo-pack/borgo-framework-0.22.1.tgz", { "dependencies": { "react-refresh": "^0.18.0", "sass-embedded": "^1.93.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "./src/cli.ts" } }, "sha512-bw64nNHOcOT0Chz/cOd6PH6Olv5QtI2gSGvBZoQzj7LfFQsu7zGSA/x4u5y1YD8eNXCJoNjf02KfvogkfNbYKw=="],
+    "borgo-framework": ["borgo-framework@../borgo-pack/borgo-framework-0.22.1.tgz", { "dependencies": { "react-refresh": "^0.18.0", "sass-embedded": "^1.93.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "./src/cli.ts" } }, "sha512-TV4yi0NHiHxhFyYwX7fImZoaMv0GQLTJuWRCWdKt+Vg2FK10VSRZ5w0sXukmNtSEUqlikO3ai6RQfbl5VDRh3g=="],
 
     "bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 
