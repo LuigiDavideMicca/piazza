@@ -6,13 +6,13 @@ package db
 import (
 	"database/sql"
 	"embed"
-	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+
+	"piazza/env"
 )
 
 //go:embed migrations/*.sql
@@ -21,11 +21,9 @@ var migrations embed.FS
 var DB *sql.DB
 
 func Open() error {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return errors.New("DATABASE_URL is not set (postgres://user:pass@host:5432/piazza?sslmode=disable)")
-	}
-	pool, err := sql.Open("pgx", dsn)
+	// env.Must refuses a missing or malformed DATABASE_URL by name, as the
+	// render service does
+	pool, err := sql.Open("pgx", env.Must().DATABASE_URL)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}

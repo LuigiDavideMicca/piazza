@@ -19,11 +19,15 @@ type Server struct {
 
 	// a url
 	DATABASE_URL string
+
+	// a string, default "uploads"
+	UPLOAD_DIR string
 }
 
 var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
 	{Name: "DATABASE_URL", Type: "url"},
+	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
 }
 
 // Load reads the variables, every refusal named.
@@ -37,6 +41,7 @@ func Load() (Server, error) {
 		s.SESSION_SECRET = &x
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
+	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
 	return s, nil
 }
 

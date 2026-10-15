@@ -581,3 +581,29 @@ never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
 - Re-packing borgo under the same file name left the old framework in
   place: bun reused its cached copy. Re-installing needs the cache entry
   cleared; worth knowing for anyone testing an unreleased borgo this way.
+
+### Step 3 — P2, F4, F13: data · 1501 → 1433
+
+- **P2 closed.** `api/attachments.go` is 159 code lines down to 95: the
+  multipart decoding, the random name, the sniffing, the file on disk and
+  the headers a download goes out with are `borgo.BindMultipartMax` and
+  `borgo.Uploads` now. What stays is what only the app knows - who may
+  upload to a channel and who may read it back - and the row that records
+  it. `probes/attachments.ts`: a png claiming to be html is stored as a
+  png, the client's `../../` is gone from the name, the owner downloads it
+  inline with nosniff, a stranger gets a 404, an html file is always a
+  download, an empty field is a 400 naming it.
+- One behaviour moved with it: a pdf now downloads instead of opening in
+  the tab. borgo shows inline only the images a browser decodes and never
+  runs; piazza had added pdf on its own. The safer answer, and the one to
+  keep.
+- **F4 closed.** `db.Open` reads `env.Must().DATABASE_URL` from the
+  generated `env/env.gen.go`, and `UPLOAD_DIR` is declared once in
+  `env.ts` with its default: a malformed value is refused by the go half
+  in the words the render service uses, where it used to be a raw driver
+  error.
+- **F13** is closed in the types - the route is marked multipart and its
+  file field is a Blob - but piazza has no upload UI to call it from; the
+  probe posts the form itself.
+- Not redone yet: the container (F15) still runs the 0.22 image. Its
+  turn comes with the deploy step.

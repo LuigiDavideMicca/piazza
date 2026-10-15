@@ -47,6 +47,14 @@ export interface NewChannel$Request {
   kind?: string | null;
 }
 
+// AttachmentForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface AttachmentForm$Request {
+  file?: globalThis.Blob | null;
+}
+
 export interface Attachment {
   id: string;
   channelId: number;
@@ -127,7 +135,7 @@ declare module "borgo-framework" {
     "GET /api/stats": { response: Stats };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
-    "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment };
+    "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment; request: AttachmentForm$Request; multipart: true };
     "GET /api/w/{workspace}/channels/{channel}/messages": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Record<string, boolean> | null };

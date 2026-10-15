@@ -16,10 +16,11 @@ export const env = defineEnv({
         return raw;
       },
     },
-    // declared here so a malformed value is a named boot refusal - but see
-    // FRICTION F4: the go half, which is the only half that opens a
-    // connection, never sees this schema
+    // read by the go half too, from env/env.gen.go: one contract, refused in
+    // the same words on both sides (F4, closed on 0.30)
     DATABASE_URL: { type: "url" },
+    // where attachments are stored: a volume in production
+    UPLOAD_DIR: { default: "uploads" },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },
