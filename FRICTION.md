@@ -1,583 +1,583 @@
-`# Friction log
-`
-`piazza is a stress test: a real workspace chat app (Teams-shaped, Slack
-`features) built on published borgo 0.22.0, from npm, by someone who reads the
-`docs instead of the framework source. This file is the deliverable that the
-`app itself is not.
-`
-`Three kinds of entry, and the boring ones matter most:
-`
-`- **BUG** — it broke, or it is unsafe, or it lies.
-`- **MISSING** — a thing every comparable framework gives you and borgo does
-`  not, where the absence costs real work.
-`- **FRICTION** — it works, but I had to re-read, guess, or discover it the
-`  hard way. Nobody files these, and they are why people leave.
-`
-`Each entry says what I was doing, what happened, what it cost, and — where I
-`can see one — the shape of a fix. Predictions made *before* building are
-`marked; a prediction that turns out wrong is worth as much as one that lands.
-`
-`---
-`
-`## Before writing a line: two predictions from reading what the app needs
-`
-`### P1 — BUG (predicted) · WebSocket topics have no authorization
-`**Doing:** planning private channels and DMs.
-`**Found:** the `/ws` handshake checks the browser's Origin, validates topic
-`*syntax*, and upgrades. Nowhere does the app get to say "this session may
-`join `channel:42`". The relay is documented as deliberately dumb, and for the
-`tasks demo that is right — one public topic, no secrets.
-`**Cost:** for this app it is not a nuance. Any authenticated user (any
-`visitor at all, in fact) can `subscribe("dm:luigi:anna")` and receive every
-`message pushed there. Private channels and DMs cannot be built safely on the
-`relay as it stands. The workaround is to stop using borgo's realtime for
-`anything private and fan out over SSE per user, which throws away the typed
-`WebSocket bridge that is one of the framework's headline features.
-`**Shape of a fix:** an `onSubscribe(session, topic) bool` hook on the Go side
-`(the front server already proxies to Go; the handshake could ask), or topics
-`signed at render time and verified at upgrade.
-`
-`### P2 — MISSING (predicted) · No story for file uploads
-`**Doing:** planning attachments — a screenshot pasted into a message.
-`**Found:** `borgo.Bind` is JSON-only and answers 415 to anything else, so an
-`upload route is hand-written `ParseMultipartForm`. Worse is the other half:
-`there is no place to *put* the file. `public/` is build-time, and the asset
-`index is built at boot — a file written there after boot is not served until
-`a restart.
-`**Cost:** every real app has user-uploaded content. Today that means writing
-`the storage layer, the serving route, the content-type guard and the size
-`limit by hand, and reasoning about how it interacts with `BORGO_MAX_BODY`
-`and the proxy.
-`**Shape of a fix:** at minimum a documented recipe. Better: a
-``borgo.Upload`/`borgo.ServeUploads(dir)` pair with the guards already right.
-`
-`---
-`
-`## Day 1 — foundations
-`
-`### F1 — FRICTION · The scaffolder stages but does not commit, and says why
-`**Doing:** `bunx create-borgo@latest piazza --template full`.
-`**What happened:** git was initialised, files staged, and the summary read
-``set user.name/user.email, then commit`. There was no global identity on this
-`machine, and instead of committing as nobody it stopped and told me.
-`**Cost:** none — this is the good kind of friction, recorded because a log
-`that only holds complaints is not evidence of anything. Worth keeping.
-`
-`### F2 — MISSING · Nothing about database migrations, anywhere
-`**Doing:** the first real decision of any app with users.
-`**Found:** the docs say "the API is plain Go, so every Go driver works",
-`which is true and is not an answer. Rails, Django, Laravel and Prisma all
-`hand you migrations on day one; borgo hands you `database/sql` and silence.
-`The `full` template's in-memory maps are honest about being a placeholder,
-`but the placeholder has no next step.
-`**Cost:** I wrote a migration runner before I could write a login. Sixty
-`lines, embedded `.sql` files, a `schema_migrations` table — the same sixty
-`lines every borgo app will now write slightly differently.
-`**Shape of a fix:** borgo should not grow an ORM. It should have a docs page
-`called "the database" with a runner this small in it, and the `full` template
-`should scaffold it instead of a `map[string]User`.
-`
-`### F3 — BUG · Roles in the session cannot be revoked; roles out of the
-`session have nowhere to live
-`**Doing:** four permission levels (owner, admin, member, guest).
-`**Found:** `borgo.Auth[U].Principal` decides what the signed cookie carries,
-`and the session is the only thing a guarded handler gets for free. Put the
-`role in it and demoting an admin does nothing until their cookie expires —
-`borgo documents that it has no session revocation. Keep the role in the
-`database instead and every handler needs a lookup *before* its own logic,
-`which is what middleware is for, and borgo has no middleware.
-`**Cost:** authorization is hand-wired into every single handler, and the
-`correct version (DB lookup per request) is the one the framework helps with
-`least. This is the same hole as P1 seen from another side: borgo has
-`authentication and no authorization.
-`**Shape of a fix:** the 0.23 middleware work should take this as its first
-`requirement — a per-request hook that can load and cache a principal, refuse
-`with the app's own error shape, and that `borgo.Authed` composes with.
-`
-`---
-`
-`## P1 — CONFIRMED, and worse than predicted · anyone on the internet can read a private channel
-`
-`**Doing:** a private channel `#hr-salaries`, an owner posting into it, and a
-`workspace member who was never added to it.
-`
-`**What the HTTP API does — correctly.** Mallory is a `member` of the
-`workspace and not a member of the channel:
-`
-`    GET  /api/w/acme/channels            -> #general, #design   (no #hr-salaries)
-`    GET  /api/w/acme/channels/3/messages -> 404 {"error":"no such channel"}
-`
-`**What the WebSocket does.** A raw client, **no session cookie, no account,
-`no membership** — an anonymous stranger who guessed a small integer:
-`
-`    ws://host/ws?topics=channel%3A3
-`
-`    [mallory] socket open on channel:3
-`    [mallory] RECEIVED {"topic":"channel:3","event":"__count","data":1}
-`    [mallory] RECEIVED {"topic":"channel:3","event":"message","data":{
-`        "id":1,"channelId":3,"userId":1,"username":"luigi","displayName":"Luigi",
-`        "body":"CONFIDENTIAL: the salary bands for next year are attached",
-`        "createdAt":"2026-09-11T12:37:41+02:00"}}
-`
-`The message body, the author's identity and id, the timestamp. Plus
-``__count`, which hands out the number of live subscribers to a private room
-`as a bonus.
-`
-`**Severity: P0 for any borgo app that pushes anything not public.** Not a
-`misuse: this is the documented way to use `borgo.Push` and `subscribe`, and
-`the app's own authorization is airtight in the layer that has one. The
-`Origin check is not a defence — it only binds browsers, and a browser is not
-`required to hold a WebSocket.
-`
-`**Cost to this app:** realtime for private channels cannot be built on the
-`relay. The options are all bad: fan out over per-user SSE (loses the typed
-`bridge and doubles the connection count), or put an unguessable secret in
-`every topic name (security by obscurity, and the name still travels in a URL
-`that proxies and logs record).
-`
-`**Shape of a fix.** The handshake already reaches the front server with the
-`session cookie on it. It needs one hook: an app-supplied
-``canSubscribe(session, topic) -> bool`, asked once per topic per upgrade,
-`answered in Go where the app's authorization already lives — and refused
-`with the 4403 the client already understands. Anything less (signed topic
-`names, a topic allowlist per session) is a workaround for the missing hook.
-`Until it exists, the honest documentation line is: **borgo's WebSocket
-`topics are public broadcast channels, and nothing private may ride them.**
-`
-`---
-`
-`## Day 1 — the rest of what the app found
-`
-`### F4 — MISSING · The typed environment covers half the app
-`**Doing:** declaring `DATABASE_URL`.
-`**Found:** `env.ts` is TypeScript, validated by the Bun front server at boot.
-`The Go binary — the only half that opens a database connection — reads
-``os.Getenv` and knows nothing about the schema. A malformed `DATABASE_URL`
-`is a named refusal in the process that does not use it, and a raw driver
-`error in the process that does.
-`**Cost:** the app's environment contract has to be written twice, or accept
-`that half of it is unchecked. I wrote the Go side by hand in `db.Open`.
-`**Shape of a fix:** generate a Go counterpart from the same schema
-`(borgogen already reads the app), or at least let the Go side fail with the
-`same named message.
-`
-`### F5 — MISSING · `borgo.Auth` cannot register a user with an email
-`**Doing:** a signup form with name, email, username, password.
-`**Found:** `borgo.Credentials` is fixed at `{username, password}` and
-``Auth.Register` is `func(ctx, username, hash)`. There is nowhere to put the
-`other two fields. The ready-made `RegisterHandler` — the advertised path —
-`fits no signup form anybody actually ships.
-`**Cost:** wrote the whole registration route by hand. The pieces are public
-`(`DefaultHasher()`, `SetSession`), so it is ~40 lines, and that is the good
-`news; the bad news is that the paved path stops exactly where every real app
-`begins.
-`**Shape of a fix:** let Register receive the decoded body beside the hash,
-`or ship a documented "roll your own" recipe with the next entry in it.
-`
-`### F6 — BUG · Rolling your own register silently drops the DoS guard
-`**Doing:** the hand-written signup from F5.
-`**Found:** borgo bounds the number of password hashes in flight
-`(`withHashSlot`) so a flood of sign-ins cannot pin every core in 600k
-`rounds of PBKDF2 — and that function is unexported. An app that must write
-`its own register (which, per F5, is every app) calls `Hasher.Hash` directly
-`and loses the protection without being told.
-`**Cost:** reimplemented the semaphore in the app, guessing at the queue
-`depth and the shed timeout. My version will drift from borgo's.
-`**Shape of a fix:** export it. `borgo.WithHashSlot(w, r, func(){...})` is
-`the same code with a capital letter.
-`
-`### F7 — BUG · The typed realtime bridge does not apply to real topics
-`**Doing:** one topic per channel — `borgo.Push("channel:"+id, "message", msg)`.
-`**Found:** borgogen types WebSocket payloads by reading `borgo.Push` calls
-`with **literal** topic names. A computed name generates nothing: my
-``.borgo/api-types.d.ts` contains zero `WsEvents`, and `subscribe`'s callback
-`hands back `data: unknown`. Every realtime app has per-entity topics; the
-`tasks demo's single literal `"live"` is the shape that gets the feature.
-`**Cost:** worse than untyped. I found the escape hatch — declaring a
-`template-literal key in the `WsEvents` interface inside `ws-events.d.ts` —
-`and it works, which means my payload type is now **hand-written and checked
-`by nothing**. Change the Go struct and TypeScript keeps describing the old
-`shape. That is precisely the silent drift the generated bridge exists to
-`make impossible, reintroduced in the one place it cannot be detected.
-`**Shape of a fix:** a directive that names the topic pattern —
-``//borgo:topic channel:{id}` above the Push call — so the generator can key
-`the event map by prefix and keep owning the type.
-`
-`### F8 — FRICTION · `subscribe` returns a handle, not a cleanup
-`**Doing:** `useEffect(() => subscribe(topic, fn), [topic])`.
-`**Found:** it returns a `Channel`, so the reflex every React developer has
-`is a type error. Correct — `close()` and `publish()` both belong on a
-`handle — but the docs' own example is a bare call, and the one-line fix is
-`not shown anywhere next to it.
-`**Cost:** two minutes and a compiler error, which is the best possible
-`outcome. Noted because an app that reached for a type-error suppression
-`here would leak a socket per navigation.
-`
-`### F9 — FRICTION · A session issued by the API carries no CSRF cookie
-`**Doing:** signing in through my own `/api/signup`.
-`**Found:** the CSRF cookie is minted by a *page render*, not by
-``SetSession`. A browser that obtained its session purely through the API
-`holds `borgo_session` and no `borgo_csrf`, and borgo's check arms on the
-`cookie's presence — so until that browser renders a page, its unsafe `/api`
-`calls are exempt.
-`**Cost:** none here (the signup form is a page, so the next render arms it),
-`but it is a sharp edge under any client-side login modal, and it is
-`invisible.
-`**Shape of a fix:** `SetSession` should mint the CSRF cookie beside the
-`session, or the docs should say the arming is render-bound.
-`
-`---
-`
-`## What worked, unprompted and worth recording
-`
-`- **Nested dynamic routes** — `pages/w/[slug]/c/[channel].tsx` became
-`  `/w/:slug/c/:channel` with no configuration, beside `pages/w/[slug].tsx`.
-`- **`//borgo:type` earned its keep.** `Role` generated as `string`; one
-`  directive turned it into `"owner" | "admin" | "member" | "guest"`
-`  everywhere, nullable request variant included.
-`- **Path parameters in the typed client** typechecked the first time.
-`- **`time.Time` to `string`, `map[string]bool` to `Record<string, boolean> | null`,
-`  nil slices to nullable arrays.** The generated types are honest about what
-`  `encoding/json` actually puts on the wire, including the nulls an
-`  optimistic generator would hide.
-`- **Boot order.** Opening the database and running migrations before
-`  `borgo.Serve()` needed no framework support and no ceremony.
-`- **The scaffolder refused to commit as nobody** (F1), and `borgo dev`
-`  printed the route table on boot, which is how I saw the nested route
-`  working before writing a single test.
-`
-`---
-`
-`## Day 1, afternoon — attachments, and a dev server that will not start
-`
-`### F10 — WITHDRAWN (see the correction at the end of this file) · ~~borgo dev cannot boot an app with a dynamic route from a clean checkout~~
-`
-`**Doing:** wiping `public/assets` and starting the dev server — which is what
-`a colleague's first `git clone && bun install && bun run dev` does.
-`
-`**What happens:** every request answers 500, and the console says:
-`
-`    x ENOENT: no such file or directory, open
-`      'piazza\public\assets\[slug]-y97sat4g.js'
-`      at buildAssets (borgo-framework/src/build.ts:1428)
-`      at serve (borgo-framework/src/server.ts:361)
-`
-`The file on disk is `slug-y97sat4g.js`. **Without the brackets.** Bun writes
-`the sanitised name and reports the bracketed one in `result.outputs[].path`;
-`borgo's dev-only `fixRefreshRedeclare` loop opens `output.path` directly, at
-`build.ts:1426-1431 — and `renameUnsafeChunks`, which exists precisely because
-`borgo knows chunk names can be unsafe, runs seven lines *later*.
-`
-`**Reproduced deterministically, three times**, from a wiped `public/assets`
-`with a page at `pages/w/[slug].tsx`. It persists across restarts once it
-`starts: the server is 500 until the assets directory is populated by some
-`other means.
-`
-`**`borgo build` is unaffected** — the loop is `if (dev)`, production emits
-``slug-grdweg6r.js` and serves happily. Which is the worst possible shape for
-`this bug: CI is green, production is green, and the person who just cloned
-`the repository cannot start the app. It is the 0.20.1 lesson exactly — the
-`people who already have state never meet the wall that the new arrival hits
-`first.
-`
-`**Shape of a fix:** the dev loop must read the file through the same name
-`reconciliation `renameUnsafeChunks` performs — either run the rename before
-`the loop, or resolve `output.path` against what is actually on disk. A
-`regression test needs one page with a bracketed filename and an empty outdir,
-`which is a combination the framework's own example apps do not have: the
-`tasks example has `pages/tasks/[id].tsx`, so what it lacks is the empty
-`outdir — every CI run builds into a tree that a previous step populated.
-`
-`### F11 — FRICTION · Two dev sessions in one project corrupt each other's build
-`**Doing:** running a second `borgo dev` on different ports to A/B a setting.
-`**Found:** both write `public/assets`, and one renames chunks while the other
-`reads them. The failure is the same raw ENOENT stack as F10. The same-port
-`case is caught cleanly ("port 3020 already answers http — another dev session
-`is the front server there", which is exactly the guard 0.22 added), and the
-`same-directory-different-port case has nothing.
-`**Cost:** an hour of measurements that had to be thrown away, because the two
-`sessions were interfering and the symptom looked like a concurrency limit.
-`**Shape of a fix:** a lockfile in `.borgo/` naming the pid and the ports, and
-`a refusal with that name in it.
-`
-`### F12 — BUG · An app that writes files inside its own directory storms the watcher
-`**Doing:** twenty concurrent uploads landing in `uploads/`, inside the project.
-`**Found:** `~ (events lost) changed, rebuilding app` — three times. The
-`watcher's queue overflows, borgo cannot know what changed, so it rebuilds
-`everything and restarts the front server. Requests in flight at that moment
-`die with ECONNRESET; requests arriving during the restart get connection
-`refused.
-`**Cost:** measurements again, and in a real dev session it means every burst
-`of user-generated files restarts your server. The uploads have no extension
-`borgo watches — the overflow happens before the extension filter.
-`**Shape of a fix:** exclude the app's own write targets. `.gitignore` is
-`already the list of "things that are not source"; honouring it in the watcher
-`would cost nothing and fix this class outright.
-`
-`### F13 — MISSING · The typed client cannot express an upload
-`**Doing:** `POST .../attachments` with a file.
-`**Found:** the generated route map has `{ response: Attachment }` and **no
-`request type**, because the body is multipart rather than `borgo.Bind`. The
-`typed client's `body` is serialised as JSON, so the one call in the app that
-`carries user data of any size must bypass it entirely and use `apiFetch` with
-`a `FormData`.
-`**Cost:** the upload path is the least type-checked code in the app, which is
-`backwards.
-`
-`### P2 — CONFIRMED · attachments are ~200 lines of app code borgo watches from a distance
-`Everything the prediction said, and it is worth listing what had to be
-`written by hand for one screenshot to reach a channel: multipart decoding
-`with its own byte cap (borgo's `BORGO_MAX_BODY` guards the proxy, not the
-`handler), content-type sniffing because the client's claim is not evidence, a
-`random storage key because the user's filename is a path traversal waiting to
-`happen, a storage directory that must live *outside* the project (see F12), a
-`download route that re-derives the whole authorization chain — workspace
-`membership, then channel readability — before opening the file, an
-``inline` vs `attachment` decision with `nosniff` beside it, and
-``Cache-Control: private` so a shared cache never holds a file whose
-`authorization was decided per request.
-`
-`None of that is exotic; all of it is the same in every app that accepts a
-`file; and getting any one of it wrong is a vulnerability. This is the single
-`largest "MISSING" of the day.
-`
-`**What did work:** the authorization I wrote held under attack — an anonymous
-`client gets 401 on an attachment URL, and a workspace member who is not in the
-`private channel gets 404 for a file posted there, while the owner downloads it
-`with the right content type and length. The contrast with P1 is the whole
-`point: where borgo let the app enforce the rule, the rule held; where borgo
-`owns the path (the websocket relay), nothing was enforced at all.
-`
-`### What the upload flood actually measured, honestly
-`Twenty concurrent 8 MB uploads: **20/20 in 228 ms straight to the Go API**,
-`and through the Bun front server the same twenty succeed once the server is
-`not restarting under the watcher storm of F12. The earlier readings that
-`looked like a proxy concurrency ceiling were F10/F11/F12 interfering, and are
-`withdrawn. What remains true and unmeasured: the proxy buffers every body up
-`to 10 MB in memory to keep it retriable (`PROXY_RETRY_MAX_BODY`), so upload
-`concurrency is bounded by the front server's heap in a way nothing in the
-`docs mentions.
-`
-`---
-`
-`## Day 1, evening — the three rendering modes, and the deploy
-`
-`### The three modes, verified in one app
-`
-`Not asserted — measured, against a production build:
-`
-`- **Static.** `/` exports to `dist/site/index.html` with **zero `<script>` tags**.
-`  The app pages are skipped by name with the reason printed
-`  (`/w/:slug skipped - has a loader without export const prerender = true`).
-`- **ISR.** `/about` answers `X-Borgo-Cache: miss` then `hit`, and the render
-`  stamp is byte-identical across replays. **The nonce is not**: three replays
-`  gave three different nonces, and in every one the CSP header and the
-`  `<script nonce>` in the body agreed. That is the feature that makes a
-`  shared page compatible with a strict CSP, and it works.
-`- **Invalidation from Go.** Posting a message calls
-`  `borgo.RevalidateTag("stats")`; the very next request for `/about` is a
-`  `miss`, and the one after it a `hit` again. One line on each side.
-`- **SSR.** Everything behind the session guard, per request, as it should be.
-`
-`### F14 — FRICTION · "copies survive a restart" is true for a process, not a container
-`**Doing:** `docker compose restart app`.
-`**Found:** messages (postgres volume) and attachments (uploads volume)
-`survive; the ISR cache does not — `X-Borgo-Cache: miss` on the first request
-`after the restart. `.borgo/cache/html` lives in the container's ephemeral
-`layer, so every deploy and every restart throws the shared renders away.
-`**Cost:** small, and self-healing. But the deploy guide's line about copies
-`surviving a restart is read by someone deploying in a container, where it is
-`false unless they mount `.borgo/cache` — and nothing says so.
-`**Shape of a fix:** one sentence in the deploy page, and a commented volume
-`in the scaffolded compose beside the one for the database.
-`
-`### F15 — FRICTION · The template's own permission trap, one level deeper
-`**Doing:** `volumes: [uploads:/data/uploads]` for user uploads.
-`**Found:** 500 on every upload. `/data` is `bun:bun` because the scaffolded
-`Dockerfile creates and chowns it — the template *anticipates* this exact
-`trap, and says so in its compose comments. But a named volume mounted at
-``/data/uploads`, a path the image does not contain, is created `root:root`,
-`and the app runs as `bun`. The protection covers a volume mounted **at**
-``/data` and nothing below it.
-`**Cost:** twenty minutes, and the only clue was my own handler's "could not
-`store the upload". Fixed by mounting at `/data` and letting the app create
-`the subdirectory.
-`**Shape of a fix:** the Dockerfile could `mkdir -p /data/uploads` beside the
-`chown, or the compose comment could say "mount at /data, not below it".
-`
-`### The deploy, end to end — what worked
-`
-``docker compose up -d --build` from a clean machine: postgres comes up
-`healthy, the app waits for it, **runs its own migrations inside the
-`container** (`migrated 0001_init.sql`, `migrated 0002_attachments.sql`), and
-`reports `ready in 15ms`. `/healthz` answers `{"status":"ok","api":"reachable"}`.
-`Signup, workspace, private channel, upload to the volume, message, ISR — all
-`through the container. A restart keeps the data and the files.
-`
-`The one thing that failed on the way was the app's own compose (a stale
-`postgres volume keeping its first password), and the error named the user,
-`the database, the host and the SQLSTATE. That is what a good failure looks
-`like.
-`
-`### P1, once more, in production
-`
-`The websocket leak is not a development artifact. Against the container, an
-`anonymous client with no cookie subscribed to `channel:2` and received:
-`
-`    LEAKED {"topic":"channel:2","event":"message","data":{...,"body":"board-only: we are acquiring them on friday"}}
-`
-`Same finding, production build, real container, no session. It stands as the
-`first thing 0.23 must close.
-`
-`---
-`
-`## CORRECTION — F10 is withdrawn, and what it actually was
-`
-`**F10 claimed:** `borgo dev` cannot boot an app with two dynamic routes from a
-`clean checkout. **That claim is wrong and is withdrawn.**
-`
-`It does not reproduce. A single dev session, `public/assets` wiped, two
-`bracketed pages including one inside a bracketed directory: **HTTP 200**, all
-`chunks renamed correctly. The same test on a stock `base` scaffold with a
-`second bracketed page added: 200. Bun reports the bracketed name *and* writes
-`it; `Bun.file()` reads brackets without complaint; `renameUnsafeChunks` does
-`its job. Every link in the chain I accused is innocent.
-`
-`What was actually happening: **five `borgo dev` orchestrators were alive at
-`once**, accumulated over the afternoon, all watching the same directory and
-`all rebuilding into the same `public/assets`. One process renamed a chunk
-`while another was reading it, and the loser reported `ENOENT` on a name that
-`had existed a millisecond earlier. Every "clean checkout" run I did was a
-`clean checkout with four zombies attached.
-`
-`They accumulated because **killing a dev session by its ports does not kill
-`it.** `taskkill` on whatever holds 3020 and 4020 takes down the front server
-`and the Go API; the orchestrator above them — the process that watches files
-`and restarts both — survives, keeps watching, and rebuilds on the next
-`change. I did that a dozen times.
-`
-`The lesson is the one this project already knows and I walked into anyway:
-`**a measurement taken on a machine you have not verified is a measurement of
-`the machine.** I wrote 1,200 words diagnosing a framework bug that was my own
-`process hygiene, and the only reason it did not reach a release is that the
-`fix began with a reproduction instead of a patch.
-`
-`### F16 — BUG (real, and the one F10 was standing in front of) · nothing stops a second dev session from corrupting the first
-`
-`The findings that survive the correction, both about the same hole:
-`
-`- **Nothing guards the project directory.** Two or more `borgo dev` processes
-`  in one project share `public/assets` and race each other's chunk renames.
-`  The symptom is a raw `ENOENT` stack from `buildAssets` naming a file that
-`  exists under a different name — a message that sends you hunting in the
-`  bundler, which is where I spent the afternoon. The same-port case is caught
-`  cleanly and by name (0.22's guard); the same-directory case has nothing.
-`- **Sessions outlive the thing that started them** in the `(bun run dev &)`
-`  shape: the orchestrator's launcher is a wrapper, borgo watches it by pid,
-`  and when the wrapper goes the orchestrator does not always follow —
-`  dev-experience.md documents this gap for a force-killed terminal, and the
-`  practical consequence is that zombies accumulate silently until they are
-`  fighting each other over a build directory.
-`
-`**Shape of a fix (and this is now the top item for 0.22.1):** a lockfile in
-``.borgo/` carrying the pid and the two ports, written at startup and removed
-`at exit; a second session finds it, checks whether that pid is alive, and
-`either refuses by name — *"another borgo dev is running in this directory
-`(pid 8764, ports 3020/3501)"* — or cleans up a stale entry. It costs thirty
-`lines and it would have saved me four hours and one wrong bug report.
-`
-`### F14 — WITHDRAWN · the ISR cache does survive a container restart
-`
-`Measured properly this time, on the container: `/about` warmed to `hit`,
-`then `docker compose restart app`, then `hit` again on the first request.
-`The earlier `miss` I reported was the first request that container had ever
-`served for that page — an empty cache, not a lost one. `docs/deploy.md`
-`already documents the volume you need for the warmth to survive a container
-`*replacement*, which is the real distinction.
-`
-`**Two of eighteen findings were my own mistakes** (F10, F14), and both were
-`caught by trying to reproduce them before fixing them. The log keeps them
-`struck through rather than deleted: a friction log that only shows the hits
-`is a marketing document.
-`
-`---
-`
-`## Rebuilt on 0.30
-`
-`piazza is now the standing test bench for borgo: every finding above was
-`an entry in the 0.30 plan, and each step below replaces a workaround with
-`what 0.30 ships, then measures what the app lost. Counted as code lines -
-`no blanks, no comments, nothing generated - by `probes/loc.ts`, which runs the same
-`way at every step. Baseline on 0.22.0: **1510**.
-`
-`The framework comes from a packed local checkout (`../borgo-pack`) and the
-`go module is replaced onto `../borgo`, because 0.30 is not published yet;
-`both go back to the registry once it is.
-`
-`### Step 0 — the upgrade, from the migration guide alone · 1510 → 1510
-`
-`Followed `docs/migration-0.30.md`'s checklist in order and read nothing
-`else. Bump, `borgo build`, `borgo start`: every page and route came up as
-`before, `/healthz` reported the render service, and the banner said the
-`one thing the app had to act on - no `borgo.CanSubscribe`, every
-`subscription refused. The build wrote `env/env.gen.go`, as the guide says.
-`The Dockerfile change (checklist 9) applied as written.
-`
-`Two things the guide could not know: this app's dev compose and its
-`production compose share a project name, so they share the `pgdata`
-`volume, and the `.env` password matched only one of them. Mine, not
-`borgo's.
-`
-`### Step 1 — P1, F7, F8: who may hold a topic · 1510 → 1540
-`
-`- **P1 closed.** `api/realtime.go` answers `CanSubscribe` for
-`  `channel:{id}` with the rule the messages endpoint already used, at the
-`  handshake, with the session verified; `CanPublish` refuses every browser
-`  publish, since messages go through the api. `probes/realtime.ts` proves
-`  it against the running app: the owner's socket hears a private
-`  channel's message, a stranger's socket is closed with `4403`, a forged
-`  publish reaches nobody - and run against a check that admits everyone,
-`  it fails on the stranger.
-`- **F7 closed.** `//borgo:topic channel:{id}` above the `Push`, and the
-`  generated file carries `` `channel:${string}/message`: Message ``. The
-`  hand-written `ws-events.d.ts`, kept in sync by nothing, is deleted.
-`- **F8 stays as it was, on purpose.** `subscribe` still returns the
-`  channel, and the docs now say why in the place the reflex happens.
-`- The count goes *up* by 30: this is code that could not be written on
-`  0.22. The measure for this step is the hole, not the lines.
-`
-`**New, for borgo:** `probes/realtime.ts` would not typecheck. TypeScript 7
-`defaults `types` to `[]`, so the `@types/bun` every template installs is
-`never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
-`"Cannot find name". `"types": ["bun"]` in tsconfig fixes it, DOM included.
-`
-`### Step 2 — F3, F5, F6: identity · 1540 → 1501
-`
-`- **F5 closed, and it took a borgo fix to close it.** \`borgo.Signup\` as
-`  shipped could not refuse a field: everything the app's register returned
-`  was a 500 "registration failed", an email already registered said
-`  "username taken", and the form was hashed before the app saw it. borgo
-`  now asks a form's \`Validate() error\` before the hash and answers a
-`  \`borgo.Refuse(status, body)\` in the app's own words. The hand-written
-`  route is gone; \`register\` is the insert and the two 409s.
-`- **F6 closed.** The reimplemented hash semaphore is deleted: \`Signup\`
-`  runs borgo's own.
-`- **F3 closed.** \`middleware.ts\` guards \`/app\` and \`/w/:slug/...\` on all
-`  three doors, and asks Go, through a \`//borgo:export\`, whether the
-`  visitor belongs to the workspace - the role still read per request,
-`  never from the cookie. Three loaders lost the try/catch that each
-`  repeated the 401 redirect.
-`- \`probes/identity.ts\` checks it live: field-named 400s and the email
-`  409, \`/app\` signed out and in, a member and a stranger at a workspace,
-`  and the props door guarded like the document.
-`- The count goes *down* by 39 while adding a middleware, an export and a
-`  validator.
-`
-`**Two things this step found in borgo, both fixed there:**
-`- The fix that stopped an app type named like one of borgo's own
-`  declarations from hijacking the generated types *renamed* the app's
-`  type - piazza's \`Channel\` became \`ApiChannel\` and its first build
-`  failed. borgo 46ea8a5 keeps the name and reaches it through an alias.
-`- Re-packing borgo under the same file name left the old framework in
-`  place: bun reused its cached copy. Re-installing needs the cache entry
-`  cleared; worth knowing for anyone testing an unreleased borgo this way.
+# Friction log
+
+piazza is a stress test: a real workspace chat app (Teams-shaped, Slack
+features) built on published borgo 0.22.0, from npm, by someone who reads the
+docs instead of the framework source. This file is the deliverable that the
+app itself is not.
+
+Three kinds of entry, and the boring ones matter most:
+
+- **BUG** — it broke, or it is unsafe, or it lies.
+- **MISSING** — a thing every comparable framework gives you and borgo does
+  not, where the absence costs real work.
+- **FRICTION** — it works, but I had to re-read, guess, or discover it the
+  hard way. Nobody files these, and they are why people leave.
+
+Each entry says what I was doing, what happened, what it cost, and — where I
+can see one — the shape of a fix. Predictions made *before* building are
+marked; a prediction that turns out wrong is worth as much as one that lands.
+
+---
+
+## Before writing a line: two predictions from reading what the app needs
+
+### P1 — BUG (predicted) · WebSocket topics have no authorization
+**Doing:** planning private channels and DMs.
+**Found:** the `/ws` handshake checks the browser's Origin, validates topic
+*syntax*, and upgrades. Nowhere does the app get to say "this session may
+join `channel:42`". The relay is documented as deliberately dumb, and for the
+tasks demo that is right — one public topic, no secrets.
+**Cost:** for this app it is not a nuance. Any authenticated user (any
+visitor at all, in fact) can `subscribe("dm:luigi:anna")` and receive every
+message pushed there. Private channels and DMs cannot be built safely on the
+relay as it stands. The workaround is to stop using borgo's realtime for
+anything private and fan out over SSE per user, which throws away the typed
+WebSocket bridge that is one of the framework's headline features.
+**Shape of a fix:** an `onSubscribe(session, topic) bool` hook on the Go side
+(the front server already proxies to Go; the handshake could ask), or topics
+signed at render time and verified at upgrade.
+
+### P2 — MISSING (predicted) · No story for file uploads
+**Doing:** planning attachments — a screenshot pasted into a message.
+**Found:** `borgo.Bind` is JSON-only and answers 415 to anything else, so an
+upload route is hand-written `ParseMultipartForm`. Worse is the other half:
+there is no place to *put* the file. `public/` is build-time, and the asset
+index is built at boot — a file written there after boot is not served until
+a restart.
+**Cost:** every real app has user-uploaded content. Today that means writing
+the storage layer, the serving route, the content-type guard and the size
+limit by hand, and reasoning about how it interacts with `BORGO_MAX_BODY`
+and the proxy.
+**Shape of a fix:** at minimum a documented recipe. Better: a
+`borgo.Upload`/`borgo.ServeUploads(dir)` pair with the guards already right.
+
+---
+
+## Day 1 — foundations
+
+### F1 — FRICTION · The scaffolder stages but does not commit, and says why
+**Doing:** `bunx create-borgo@latest piazza --template full`.
+**What happened:** git was initialised, files staged, and the summary read
+`set user.name/user.email, then commit`. There was no global identity on this
+machine, and instead of committing as nobody it stopped and told me.
+**Cost:** none — this is the good kind of friction, recorded because a log
+that only holds complaints is not evidence of anything. Worth keeping.
+
+### F2 — MISSING · Nothing about database migrations, anywhere
+**Doing:** the first real decision of any app with users.
+**Found:** the docs say "the API is plain Go, so every Go driver works",
+which is true and is not an answer. Rails, Django, Laravel and Prisma all
+hand you migrations on day one; borgo hands you `database/sql` and silence.
+The `full` template's in-memory maps are honest about being a placeholder,
+but the placeholder has no next step.
+**Cost:** I wrote a migration runner before I could write a login. Sixty
+lines, embedded `.sql` files, a `schema_migrations` table — the same sixty
+lines every borgo app will now write slightly differently.
+**Shape of a fix:** borgo should not grow an ORM. It should have a docs page
+called "the database" with a runner this small in it, and the `full` template
+should scaffold it instead of a `map[string]User`.
+
+### F3 — BUG · Roles in the session cannot be revoked; roles out of the
+session have nowhere to live
+**Doing:** four permission levels (owner, admin, member, guest).
+**Found:** `borgo.Auth[U].Principal` decides what the signed cookie carries,
+and the session is the only thing a guarded handler gets for free. Put the
+role in it and demoting an admin does nothing until their cookie expires —
+borgo documents that it has no session revocation. Keep the role in the
+database instead and every handler needs a lookup *before* its own logic,
+which is what middleware is for, and borgo has no middleware.
+**Cost:** authorization is hand-wired into every single handler, and the
+correct version (DB lookup per request) is the one the framework helps with
+least. This is the same hole as P1 seen from another side: borgo has
+authentication and no authorization.
+**Shape of a fix:** the 0.23 middleware work should take this as its first
+requirement — a per-request hook that can load and cache a principal, refuse
+with the app's own error shape, and that `borgo.Authed` composes with.
+
+---
+
+## P1 — CONFIRMED, and worse than predicted · anyone on the internet can read a private channel
+
+**Doing:** a private channel `#hr-salaries`, an owner posting into it, and a
+workspace member who was never added to it.
+
+**What the HTTP API does — correctly.** Mallory is a `member` of the
+workspace and not a member of the channel:
+
+    GET  /api/w/acme/channels            -> #general, #design   (no #hr-salaries)
+    GET  /api/w/acme/channels/3/messages -> 404 {"error":"no such channel"}
+
+**What the WebSocket does.** A raw client, **no session cookie, no account,
+no membership** — an anonymous stranger who guessed a small integer:
+
+    ws://host/ws?topics=channel%3A3
+
+    [mallory] socket open on channel:3
+    [mallory] RECEIVED {"topic":"channel:3","event":"__count","data":1}
+    [mallory] RECEIVED {"topic":"channel:3","event":"message","data":{
+        "id":1,"channelId":3,"userId":1,"username":"luigi","displayName":"Luigi",
+        "body":"CONFIDENTIAL: the salary bands for next year are attached",
+        "createdAt":"2026-09-11T12:37:41+02:00"}}
+
+The message body, the author's identity and id, the timestamp. Plus
+`__count`, which hands out the number of live subscribers to a private room
+as a bonus.
+
+**Severity: P0 for any borgo app that pushes anything not public.** Not a
+misuse: this is the documented way to use `borgo.Push` and `subscribe`, and
+the app's own authorization is airtight in the layer that has one. The
+Origin check is not a defence — it only binds browsers, and a browser is not
+required to hold a WebSocket.
+
+**Cost to this app:** realtime for private channels cannot be built on the
+relay. The options are all bad: fan out over per-user SSE (loses the typed
+bridge and doubles the connection count), or put an unguessable secret in
+every topic name (security by obscurity, and the name still travels in a URL
+that proxies and logs record).
+
+**Shape of a fix.** The handshake already reaches the front server with the
+session cookie on it. It needs one hook: an app-supplied
+`canSubscribe(session, topic) -> bool`, asked once per topic per upgrade,
+answered in Go where the app's authorization already lives — and refused
+with the 4403 the client already understands. Anything less (signed topic
+names, a topic allowlist per session) is a workaround for the missing hook.
+Until it exists, the honest documentation line is: **borgo's WebSocket
+topics are public broadcast channels, and nothing private may ride them.**
+
+---
+
+## Day 1 — the rest of what the app found
+
+### F4 — MISSING · The typed environment covers half the app
+**Doing:** declaring `DATABASE_URL`.
+**Found:** `env.ts` is TypeScript, validated by the Bun front server at boot.
+The Go binary — the only half that opens a database connection — reads
+`os.Getenv` and knows nothing about the schema. A malformed `DATABASE_URL`
+is a named refusal in the process that does not use it, and a raw driver
+error in the process that does.
+**Cost:** the app's environment contract has to be written twice, or accept
+that half of it is unchecked. I wrote the Go side by hand in `db.Open`.
+**Shape of a fix:** generate a Go counterpart from the same schema
+(borgogen already reads the app), or at least let the Go side fail with the
+same named message.
+
+### F5 — MISSING · `borgo.Auth` cannot register a user with an email
+**Doing:** a signup form with name, email, username, password.
+**Found:** `borgo.Credentials` is fixed at `{username, password}` and
+`Auth.Register` is `func(ctx, username, hash)`. There is nowhere to put the
+other two fields. The ready-made `RegisterHandler` — the advertised path —
+fits no signup form anybody actually ships.
+**Cost:** wrote the whole registration route by hand. The pieces are public
+(`DefaultHasher()`, `SetSession`), so it is ~40 lines, and that is the good
+news; the bad news is that the paved path stops exactly where every real app
+begins.
+**Shape of a fix:** let Register receive the decoded body beside the hash,
+or ship a documented "roll your own" recipe with the next entry in it.
+
+### F6 — BUG · Rolling your own register silently drops the DoS guard
+**Doing:** the hand-written signup from F5.
+**Found:** borgo bounds the number of password hashes in flight
+(`withHashSlot`) so a flood of sign-ins cannot pin every core in 600k
+rounds of PBKDF2 — and that function is unexported. An app that must write
+its own register (which, per F5, is every app) calls `Hasher.Hash` directly
+and loses the protection without being told.
+**Cost:** reimplemented the semaphore in the app, guessing at the queue
+depth and the shed timeout. My version will drift from borgo's.
+**Shape of a fix:** export it. `borgo.WithHashSlot(w, r, func(){...})` is
+the same code with a capital letter.
+
+### F7 — BUG · The typed realtime bridge does not apply to real topics
+**Doing:** one topic per channel — `borgo.Push("channel:"+id, "message", msg)`.
+**Found:** borgogen types WebSocket payloads by reading `borgo.Push` calls
+with **literal** topic names. A computed name generates nothing: my
+`.borgo/api-types.d.ts` contains zero `WsEvents`, and `subscribe`'s callback
+hands back `data: unknown`. Every realtime app has per-entity topics; the
+tasks demo's single literal `"live"` is the shape that gets the feature.
+**Cost:** worse than untyped. I found the escape hatch — declaring a
+template-literal key in the `WsEvents` interface inside `ws-events.d.ts` —
+and it works, which means my payload type is now **hand-written and checked
+by nothing**. Change the Go struct and TypeScript keeps describing the old
+shape. That is precisely the silent drift the generated bridge exists to
+make impossible, reintroduced in the one place it cannot be detected.
+**Shape of a fix:** a directive that names the topic pattern —
+`//borgo:topic channel:{id}` above the Push call — so the generator can key
+the event map by prefix and keep owning the type.
+
+### F8 — FRICTION · `subscribe` returns a handle, not a cleanup
+**Doing:** `useEffect(() => subscribe(topic, fn), [topic])`.
+**Found:** it returns a `Channel`, so the reflex every React developer has
+is a type error. Correct — `close()` and `publish()` both belong on a
+handle — but the docs' own example is a bare call, and the one-line fix is
+not shown anywhere next to it.
+**Cost:** two minutes and a compiler error, which is the best possible
+outcome. Noted because an app that reached for a type-error suppression
+here would leak a socket per navigation.
+
+### F9 — FRICTION · A session issued by the API carries no CSRF cookie
+**Doing:** signing in through my own `/api/signup`.
+**Found:** the CSRF cookie is minted by a *page render*, not by
+`SetSession`. A browser that obtained its session purely through the API
+holds `borgo_session` and no `borgo_csrf`, and borgo's check arms on the
+cookie's presence — so until that browser renders a page, its unsafe `/api`
+calls are exempt.
+**Cost:** none here (the signup form is a page, so the next render arms it),
+but it is a sharp edge under any client-side login modal, and it is
+invisible.
+**Shape of a fix:** `SetSession` should mint the CSRF cookie beside the
+session, or the docs should say the arming is render-bound.
+
+---
+
+## What worked, unprompted and worth recording
+
+- **Nested dynamic routes** — `pages/w/[slug]/c/[channel].tsx` became
+  `/w/:slug/c/:channel` with no configuration, beside `pages/w/[slug].tsx`.
+- **`//borgo:type` earned its keep.** `Role` generated as `string`; one
+  directive turned it into `"owner" | "admin" | "member" | "guest"`
+  everywhere, nullable request variant included.
+- **Path parameters in the typed client** typechecked the first time.
+- **`time.Time` to `string`, `map[string]bool` to `Record<string, boolean> | null`,
+  nil slices to nullable arrays.** The generated types are honest about what
+  `encoding/json` actually puts on the wire, including the nulls an
+  optimistic generator would hide.
+- **Boot order.** Opening the database and running migrations before
+  `borgo.Serve()` needed no framework support and no ceremony.
+- **The scaffolder refused to commit as nobody** (F1), and `borgo dev`
+  printed the route table on boot, which is how I saw the nested route
+  working before writing a single test.
+
+---
+
+## Day 1, afternoon — attachments, and a dev server that will not start
+
+### F10 — WITHDRAWN (see the correction at the end of this file) · ~~borgo dev cannot boot an app with a dynamic route from a clean checkout~~
+
+**Doing:** wiping `public/assets` and starting the dev server — which is what
+a colleague's first `git clone && bun install && bun run dev` does.
+
+**What happens:** every request answers 500, and the console says:
+
+    x ENOENT: no such file or directory, open
+      'piazza\public\assets\[slug]-y97sat4g.js'
+      at buildAssets (borgo-framework/src/build.ts:1428)
+      at serve (borgo-framework/src/server.ts:361)
+
+The file on disk is `slug-y97sat4g.js`. **Without the brackets.** Bun writes
+the sanitised name and reports the bracketed one in `result.outputs[].path`;
+borgo's dev-only `fixRefreshRedeclare` loop opens `output.path` directly, at
+build.ts:1426-1431 — and `renameUnsafeChunks`, which exists precisely because
+borgo knows chunk names can be unsafe, runs seven lines *later*.
+
+**Reproduced deterministically, three times**, from a wiped `public/assets`
+with a page at `pages/w/[slug].tsx`. It persists across restarts once it
+starts: the server is 500 until the assets directory is populated by some
+other means.
+
+**`borgo build` is unaffected** — the loop is `if (dev)`, production emits
+`slug-grdweg6r.js` and serves happily. Which is the worst possible shape for
+this bug: CI is green, production is green, and the person who just cloned
+the repository cannot start the app. It is the 0.20.1 lesson exactly — the
+people who already have state never meet the wall that the new arrival hits
+first.
+
+**Shape of a fix:** the dev loop must read the file through the same name
+reconciliation `renameUnsafeChunks` performs — either run the rename before
+the loop, or resolve `output.path` against what is actually on disk. A
+regression test needs one page with a bracketed filename and an empty outdir,
+which is a combination the framework's own example apps do not have: the
+tasks example has `pages/tasks/[id].tsx`, so what it lacks is the empty
+outdir — every CI run builds into a tree that a previous step populated.
+
+### F11 — FRICTION · Two dev sessions in one project corrupt each other's build
+**Doing:** running a second `borgo dev` on different ports to A/B a setting.
+**Found:** both write `public/assets`, and one renames chunks while the other
+reads them. The failure is the same raw ENOENT stack as F10. The same-port
+case is caught cleanly ("port 3020 already answers http — another dev session
+is the front server there", which is exactly the guard 0.22 added), and the
+same-directory-different-port case has nothing.
+**Cost:** an hour of measurements that had to be thrown away, because the two
+sessions were interfering and the symptom looked like a concurrency limit.
+**Shape of a fix:** a lockfile in `.borgo/` naming the pid and the ports, and
+a refusal with that name in it.
+
+### F12 — BUG · An app that writes files inside its own directory storms the watcher
+**Doing:** twenty concurrent uploads landing in `uploads/`, inside the project.
+**Found:** `~ (events lost) changed, rebuilding app` — three times. The
+watcher's queue overflows, borgo cannot know what changed, so it rebuilds
+everything and restarts the front server. Requests in flight at that moment
+die with ECONNRESET; requests arriving during the restart get connection
+refused.
+**Cost:** measurements again, and in a real dev session it means every burst
+of user-generated files restarts your server. The uploads have no extension
+borgo watches — the overflow happens before the extension filter.
+**Shape of a fix:** exclude the app's own write targets. `.gitignore` is
+already the list of "things that are not source"; honouring it in the watcher
+would cost nothing and fix this class outright.
+
+### F13 — MISSING · The typed client cannot express an upload
+**Doing:** `POST .../attachments` with a file.
+**Found:** the generated route map has `{ response: Attachment }` and **no
+request type**, because the body is multipart rather than `borgo.Bind`. The
+typed client's `body` is serialised as JSON, so the one call in the app that
+carries user data of any size must bypass it entirely and use `apiFetch` with
+a `FormData`.
+**Cost:** the upload path is the least type-checked code in the app, which is
+backwards.
+
+### P2 — CONFIRMED · attachments are ~200 lines of app code borgo watches from a distance
+Everything the prediction said, and it is worth listing what had to be
+written by hand for one screenshot to reach a channel: multipart decoding
+with its own byte cap (borgo's `BORGO_MAX_BODY` guards the proxy, not the
+handler), content-type sniffing because the client's claim is not evidence, a
+random storage key because the user's filename is a path traversal waiting to
+happen, a storage directory that must live *outside* the project (see F12), a
+download route that re-derives the whole authorization chain — workspace
+membership, then channel readability — before opening the file, an
+`inline` vs `attachment` decision with `nosniff` beside it, and
+`Cache-Control: private` so a shared cache never holds a file whose
+authorization was decided per request.
+
+None of that is exotic; all of it is the same in every app that accepts a
+file; and getting any one of it wrong is a vulnerability. This is the single
+largest "MISSING" of the day.
+
+**What did work:** the authorization I wrote held under attack — an anonymous
+client gets 401 on an attachment URL, and a workspace member who is not in the
+private channel gets 404 for a file posted there, while the owner downloads it
+with the right content type and length. The contrast with P1 is the whole
+point: where borgo let the app enforce the rule, the rule held; where borgo
+owns the path (the websocket relay), nothing was enforced at all.
+
+### What the upload flood actually measured, honestly
+Twenty concurrent 8 MB uploads: **20/20 in 228 ms straight to the Go API**,
+and through the Bun front server the same twenty succeed once the server is
+not restarting under the watcher storm of F12. The earlier readings that
+looked like a proxy concurrency ceiling were F10/F11/F12 interfering, and are
+withdrawn. What remains true and unmeasured: the proxy buffers every body up
+to 10 MB in memory to keep it retriable (`PROXY_RETRY_MAX_BODY`), so upload
+concurrency is bounded by the front server's heap in a way nothing in the
+docs mentions.
+
+---
+
+## Day 1, evening — the three rendering modes, and the deploy
+
+### The three modes, verified in one app
+
+Not asserted — measured, against a production build:
+
+- **Static.** `/` exports to `dist/site/index.html` with **zero `<script>` tags**.
+  The app pages are skipped by name with the reason printed
+  (`/w/:slug skipped - has a loader without export const prerender = true`).
+- **ISR.** `/about` answers `X-Borgo-Cache: miss` then `hit`, and the render
+  stamp is byte-identical across replays. **The nonce is not**: three replays
+  gave three different nonces, and in every one the CSP header and the
+  `<script nonce>` in the body agreed. That is the feature that makes a
+  shared page compatible with a strict CSP, and it works.
+- **Invalidation from Go.** Posting a message calls
+  `borgo.RevalidateTag("stats")`; the very next request for `/about` is a
+  `miss`, and the one after it a `hit` again. One line on each side.
+- **SSR.** Everything behind the session guard, per request, as it should be.
+
+### F14 — FRICTION · "copies survive a restart" is true for a process, not a container
+**Doing:** `docker compose restart app`.
+**Found:** messages (postgres volume) and attachments (uploads volume)
+survive; the ISR cache does not — `X-Borgo-Cache: miss` on the first request
+after the restart. `.borgo/cache/html` lives in the container's ephemeral
+layer, so every deploy and every restart throws the shared renders away.
+**Cost:** small, and self-healing. But the deploy guide's line about copies
+surviving a restart is read by someone deploying in a container, where it is
+false unless they mount `.borgo/cache` — and nothing says so.
+**Shape of a fix:** one sentence in the deploy page, and a commented volume
+in the scaffolded compose beside the one for the database.
+
+### F15 — FRICTION · The template's own permission trap, one level deeper
+**Doing:** `volumes: [uploads:/data/uploads]` for user uploads.
+**Found:** 500 on every upload. `/data` is `bun:bun` because the scaffolded
+Dockerfile creates and chowns it — the template *anticipates* this exact
+trap, and says so in its compose comments. But a named volume mounted at
+`/data/uploads`, a path the image does not contain, is created `root:root`,
+and the app runs as `bun`. The protection covers a volume mounted **at**
+`/data` and nothing below it.
+**Cost:** twenty minutes, and the only clue was my own handler's "could not
+store the upload". Fixed by mounting at `/data` and letting the app create
+the subdirectory.
+**Shape of a fix:** the Dockerfile could `mkdir -p /data/uploads` beside the
+chown, or the compose comment could say "mount at /data, not below it".
+
+### The deploy, end to end — what worked
+
+`docker compose up -d --build` from a clean machine: postgres comes up
+healthy, the app waits for it, **runs its own migrations inside the
+container** (`migrated 0001_init.sql`, `migrated 0002_attachments.sql`), and
+reports `ready in 15ms`. `/healthz` answers `{"status":"ok","api":"reachable"}`.
+Signup, workspace, private channel, upload to the volume, message, ISR — all
+through the container. A restart keeps the data and the files.
+
+The one thing that failed on the way was the app's own compose (a stale
+postgres volume keeping its first password), and the error named the user,
+the database, the host and the SQLSTATE. That is what a good failure looks
+like.
+
+### P1, once more, in production
+
+The websocket leak is not a development artifact. Against the container, an
+anonymous client with no cookie subscribed to `channel:2` and received:
+
+    LEAKED {"topic":"channel:2","event":"message","data":{...,"body":"board-only: we are acquiring them on friday"}}
+
+Same finding, production build, real container, no session. It stands as the
+first thing 0.23 must close.
+
+---
+
+## CORRECTION — F10 is withdrawn, and what it actually was
+
+**F10 claimed:** `borgo dev` cannot boot an app with two dynamic routes from a
+clean checkout. **That claim is wrong and is withdrawn.**
+
+It does not reproduce. A single dev session, `public/assets` wiped, two
+bracketed pages including one inside a bracketed directory: **HTTP 200**, all
+chunks renamed correctly. The same test on a stock `base` scaffold with a
+second bracketed page added: 200. Bun reports the bracketed name *and* writes
+it; `Bun.file()` reads brackets without complaint; `renameUnsafeChunks` does
+its job. Every link in the chain I accused is innocent.
+
+What was actually happening: **five `borgo dev` orchestrators were alive at
+once**, accumulated over the afternoon, all watching the same directory and
+all rebuilding into the same `public/assets`. One process renamed a chunk
+while another was reading it, and the loser reported `ENOENT` on a name that
+had existed a millisecond earlier. Every "clean checkout" run I did was a
+clean checkout with four zombies attached.
+
+They accumulated because **killing a dev session by its ports does not kill
+it.** `taskkill` on whatever holds 3020 and 4020 takes down the front server
+and the Go API; the orchestrator above them — the process that watches files
+and restarts both — survives, keeps watching, and rebuilds on the next
+change. I did that a dozen times.
+
+The lesson is the one this project already knows and I walked into anyway:
+**a measurement taken on a machine you have not verified is a measurement of
+the machine.** I wrote 1,200 words diagnosing a framework bug that was my own
+process hygiene, and the only reason it did not reach a release is that the
+fix began with a reproduction instead of a patch.
+
+### F16 — BUG (real, and the one F10 was standing in front of) · nothing stops a second dev session from corrupting the first
+
+The findings that survive the correction, both about the same hole:
+
+- **Nothing guards the project directory.** Two or more `borgo dev` processes
+  in one project share `public/assets` and race each other's chunk renames.
+  The symptom is a raw `ENOENT` stack from `buildAssets` naming a file that
+  exists under a different name — a message that sends you hunting in the
+  bundler, which is where I spent the afternoon. The same-port case is caught
+  cleanly and by name (0.22's guard); the same-directory case has nothing.
+- **Sessions outlive the thing that started them** in the `(bun run dev &)`
+  shape: the orchestrator's launcher is a wrapper, borgo watches it by pid,
+  and when the wrapper goes the orchestrator does not always follow —
+  dev-experience.md documents this gap for a force-killed terminal, and the
+  practical consequence is that zombies accumulate silently until they are
+  fighting each other over a build directory.
+
+**Shape of a fix (and this is now the top item for 0.22.1):** a lockfile in
+`.borgo/` carrying the pid and the two ports, written at startup and removed
+at exit; a second session finds it, checks whether that pid is alive, and
+either refuses by name — *"another borgo dev is running in this directory
+(pid 8764, ports 3020/3501)"* — or cleans up a stale entry. It costs thirty
+lines and it would have saved me four hours and one wrong bug report.
+
+### F14 — WITHDRAWN · the ISR cache does survive a container restart
+
+Measured properly this time, on the container: `/about` warmed to `hit`,
+then `docker compose restart app`, then `hit` again on the first request.
+The earlier `miss` I reported was the first request that container had ever
+served for that page — an empty cache, not a lost one. `docs/deploy.md`
+already documents the volume you need for the warmth to survive a container
+*replacement*, which is the real distinction.
+
+**Two of eighteen findings were my own mistakes** (F10, F14), and both were
+caught by trying to reproduce them before fixing them. The log keeps them
+struck through rather than deleted: a friction log that only shows the hits
+is a marketing document.
+
+---
+
+## Rebuilt on 0.30
+
+piazza is now the standing test bench for borgo: every finding above was
+an entry in the 0.30 plan, and each step below replaces a workaround with
+what 0.30 ships, then measures what the app lost. Counted as code lines -
+no blanks, no comments, nothing generated - by `probes/loc.ts`, which runs the same
+way at every step. Baseline on 0.22.0: **1510**.
+
+The framework comes from a packed local checkout (`../borgo-pack`) and the
+go module is replaced onto `../borgo`, because 0.30 is not published yet;
+both go back to the registry once it is.
+
+### Step 0 — the upgrade, from the migration guide alone · 1510 → 1510
+
+Followed `docs/migration-0.30.md`'s checklist in order and read nothing
+else. Bump, `borgo build`, `borgo start`: every page and route came up as
+before, `/healthz` reported the render service, and the banner said the
+one thing the app had to act on - no `borgo.CanSubscribe`, every
+subscription refused. The build wrote `env/env.gen.go`, as the guide says.
+The Dockerfile change (checklist 9) applied as written.
+
+Two things the guide could not know: this app's dev compose and its
+production compose share a project name, so they share the `pgdata`
+volume, and the `.env` password matched only one of them. Mine, not
+borgo's.
+
+### Step 1 — P1, F7, F8: who may hold a topic · 1510 → 1540
+
+- **P1 closed.** `api/realtime.go` answers `CanSubscribe` for
+  `channel:{id}` with the rule the messages endpoint already used, at the
+  handshake, with the session verified; `CanPublish` refuses every browser
+  publish, since messages go through the api. `probes/realtime.ts` proves
+  it against the running app: the owner's socket hears a private
+  channel's message, a stranger's socket is closed with `4403`, a forged
+  publish reaches nobody - and run against a check that admits everyone,
+  it fails on the stranger.
+- **F7 closed.** `//borgo:topic channel:{id}` above the `Push`, and the
+  generated file carries `` `channel:${string}/message`: Message ``. The
+  hand-written `ws-events.d.ts`, kept in sync by nothing, is deleted.
+- **F8 stays as it was, on purpose.** `subscribe` still returns the
+  channel, and the docs now say why in the place the reflex happens.
+- The count goes *up* by 30: this is code that could not be written on
+  0.22. The measure for this step is the hole, not the lines.
+
+**New, for borgo:** `probes/realtime.ts` would not typecheck. TypeScript 7
+defaults `types` to `[]`, so the `@types/bun` every template installs is
+never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
+"Cannot find name". `"types": ["bun"]` in tsconfig fixes it, DOM included.
+
+### Step 2 — F3, F5, F6: identity · 1540 → 1501
+
+- **F5 closed, and it took a borgo fix to close it.** `borgo.Signup` as
+  shipped could not refuse a field: everything the app's register returned
+  was a 500 "registration failed", an email already registered said
+  "username taken", and the form was hashed before the app saw it. borgo
+  now asks a form's `Validate() error` before the hash and answers a
+  `borgo.Refuse(status, body)` in the app's own words. The hand-written
+  route is gone; `register` is the insert and the two 409s.
+- **F6 closed.** The reimplemented hash semaphore is deleted: `Signup`
+  runs borgo's own.
+- **F3 closed.** `middleware.ts` guards `/app` and `/w/:slug/...` on all
+  three doors, and asks Go, through a `//borgo:export`, whether the
+  visitor belongs to the workspace - the role still read per request,
+  never from the cookie. Three loaders lost the try/catch that each
+  repeated the 401 redirect.
+- `probes/identity.ts` checks it live: field-named 400s and the email
+  409, `/app` signed out and in, a member and a stranger at a workspace,
+  and the props door guarded like the document.
+- The count goes *down* by 39 while adding a middleware, an export and a
+  validator.
+
+**Two things this step found in borgo, both fixed there:**
+- The fix that stopped an app type named like one of borgo's own
+  declarations from hijacking the generated types *renamed* the app's
+  type - piazza's `Channel` became `ApiChannel` and its first build
+  failed. borgo 46ea8a5 keeps the name and reaches it through an alias.
+- Re-packing borgo under the same file name left the old framework in
+  place: bun reused its cached copy. Re-installing needs the cache entry
+  cleared; worth knowing for anyone testing an unreleased borgo this way.
