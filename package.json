@@ -10,7 +10,7 @@
     "doctor": "borgo doctor"
   },
   "dependencies": {
-    "borgo-framework": "file:../borgo-pack/borgo-framework-0.22.1.tgz",
+    "borgo-framework": "^0.30.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

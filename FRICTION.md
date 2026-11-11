@@ -647,3 +647,14 @@ never loaded: any `process.env` or `Bun.*` in app code fails `tsc` with
   opens or ends a transaction of its own, which would commit the runner's
   half way.
 - **F8 unchanged**, as decided at step 1.
+
+### Back on the registry · 1433 → 1433
+
+borgo 0.30.0 is published, so piazza depends on it the way any app would:
+`borgo-framework` ^0.30.0 from npm, the Go module at v0.30.0 with the
+local `replace` commented out again, and the two build contexts gone from
+the Dockerfile with `docker-compose.unreleased.yml`. From the registry,
+the banner reads `borgo v0.30.0`, the three probes hold, and a plain
+`docker build .` on `golang:1.27` - Go 1.27.3, the version that broke
+code generation until 0.30 required a newer `golang.org/x/tools` - builds
+an image with `/data/uploads` owned by `bun`.

@@ -5,11 +5,6 @@ FROM golang:1.27 AS build
 COPY --from=oven/bun:1.4 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
-# until borgo 0.30 is on the registries: the packed framework and the go
-# module, from docker-compose.unreleased.yml. Delete both lines with it
-COPY --from=borgo-pack . /borgo-pack
-COPY --from=borgo . /borgo
-
 COPY package.json bun.lock* ./
 RUN bun install
 
