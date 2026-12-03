@@ -3,13 +3,13 @@
 # migrations itself before it opens the port.
 services:
   db:
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_USER: piazza
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set one in .env}"
       POSTGRES_DB: piazza
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U piazza -d piazza"]
       interval: 3s
@@ -39,5 +39,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  pgdata:
+  pgdata18:
   attachments:
