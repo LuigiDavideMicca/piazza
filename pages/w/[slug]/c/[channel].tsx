@@ -1,101 +1,188 @@
-import { useEffect, useRef, useState } from "react";
-import { apiFetch, subscribe, type LoaderContext } from "borgo-framework";
-import type { Message } from "@/.borgo/api-types";
+import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
+import { ChannelMark, Icon, Tile } from "@/components/bits";
+import { Room } from "@/components/Room";
+import { Shell } from "@/components/Shell";
+import { fields, frame, refusal } from "@/lib/server";
 
-export const head = { title: "piazza" };
+type Props = { view: WorkspaceView; me: Session; detail: ChannelDetail; messages: Message[]; hasMore: boolean };
 
-export async function loader({ params, api }: LoaderContext) {
-  const { messages, before } = await api(
-    "GET /api/w/{workspace}/channels/{channel}/messages",
-    { params: { workspace: params.slug, channel: params.channel } },
-  );
-  const me = await api("GET /api/me");
-  return { messages, before, me, slug: params.slug, channelId: params.channel };
+export const head = ({ detail, view }: Props) => ({
+  title: `${detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`} · ${view.workspace.name}`,
+});
+
+export async function loader(context: LoaderContext) {
+  const { api, params } = context;
+  const where = { workspace: params.slug, channel: params.channel };
+  try {
+    const [{ view, me }, detail, page] = await Promise.all([
+      frame(context),
+      api("GET /api/w/{workspace}/channels/{channel}", { params: where }),
+      api("GET /api/w/{workspace}/channels/{channel}/messages", { params: where }),
+    ]);
+    return { view, me, detail, messages: page.messages ?? [], hasMore: page.hasMore };
+  } catch (error) {
+    // a room that closed, or never was one of theirs
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return redirect(`/w/${params.slug}/rooms`);
+    throw error;
+  }
 }
 
-export default function ChannelView({
-  messages: initial,
-  me,
-  slug,
-  channelId,
-}: {
-  messages: Message[];
-  before: string;
-  me: { userId: number };
-  slug: string;
-  channelId: string;
-}) {
-  const [messages, setMessages] = useState(initial);
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const bottom = useRef<HTMLDivElement>(null);
-
-  useEffect(() => setMessages(initial), [initial]);
-
-  useEffect(() => {
-    // every open tab on this channel hears the same topic
-    const channel = subscribe(`channel:${channelId}`, (event, data) => {
-      if (event !== "message") return;
-      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));
-    });
-    return () => channel.close();
-  }, [channelId]);
-
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setDraft("");
-    try {
-      // apiFetch, not a form action: a chat needs the message to appear now
-      // and the input to stay focused, which a page-level re-render undoes
-      const res = await apiFetch(`/api/w/${slug}/channels/${channelId}/messages`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body }),
-      });
-      if (!res.ok) {
-        setDraft(body);
-      } else {
-        const posted: Message = await res.json();
-        setMessages((prev) => (prev.some((m) => m.id === posted.id) ? prev : [...prev, posted]));
+export async function action(context: ActionContext) {
+  const { api, params, session } = context;
+  const field = await fields(context);
+  const where = { workspace: params.slug, channel: params.channel };
+  const here = `/w/${params.slug}/c/${params.channel}`;
+  try {
+    switch (field("intent")) {
+      case "describe":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { name: field("name"), topic: field("topic") } });
+        return redirect(here);
+      case "archive":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { archived: field("archived") === "yes" } });
+        return redirect(here);
+      case "add":
+        await api("POST /api/w/{workspace}/channels/{channel}/members", { params: where, body: { userId: Number(field("userId")) } });
+        return redirect(here);
+      case "remove": {
+        const user = field("userId");
+        await api("DELETE /api/w/{workspace}/channels/{channel}/members/{user}", { params: { ...where, user } });
+        return redirect(Number(user) === session?.userId ? `/w/${params.slug}/rooms` : here);
       }
-    } finally {
-      setSending(false);
     }
+  } catch (error) {
+    return refusal(error, "that did not work");
   }
+  return { error: "unknown action" };
+}
+
+function Hidden({ intent, ...more }: { intent: string } & Record<string, string | number>) {
+  return (
+    <>
+      <CsrfField />
+      <input type="hidden" name="intent" value={intent} />
+      {Object.entries(more).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+    </>
+  );
+}
+
+export default function ChannelPage({ view, me, detail, messages, hasMore, actionData }: Props & { actionData?: { error?: string } }) {
+  const { channel, canManage } = detail;
+  const inside = detail.members ?? [];
+  const everyone = view.members ?? [];
+  const online = new Set(view.online ?? []);
+  // a public room is read by every member; any other only by who is in it
+  const readers = channel.kind === "public" ? everyone.filter((p) => p.role !== "guest" || inside.some((m) => m.id === p.id)) : inside;
+  const addable = everyone.filter((p) => !inside.some((m) => m.id === p.id) && (channel.kind !== "public" || p.role === "guest"));
+  const amInside = inside.some((m) => m.id === me.userId);
+  const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest");
 
   return (
-    <main className="chat">
-      <ol className="messages">
-        {messages.map((m) => (
-          <li key={m.id} className={m.userId === me.userId ? "mine" : ""}>
-            <b>{m.displayName}</b>
-            <time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleTimeString()}</time>
-            <p>{m.body}</p>
-          </li>
-        ))}
-        <div ref={bottom} />
-      </ol>
-      <form onSubmit={send} className="composer">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Message the channel"
-          autoFocus
+    <Shell view={view} me={me} active={channel.id}>
+      <main className="room">
+        <header className="room-head">
+          <div className="room-title">
+            {channel.kind === "dm" ? <Tile id={channel.peerId} name={channel.peerName} online={online.has(channel.peerId)} /> : <ChannelMark kind={channel.kind} />}
+            <h1>{channel.kind === "dm" ? channel.peerName : channel.name}</h1>
+            {channel.archived && <span className="role role-guest">archived</span>}
+          </div>
+          <p className="room-topic">
+            {channel.kind === "dm" ? "face to face" : channel.topic || (canManage ? "no topic yet: give it one from the door" : "")}
+            {channel.kind === "private" && ` · ${inside.length} inside`}
+          </p>
+          {hasDoor && (
+            <details className="door" key={channel.id}>
+              <summary aria-label="Room settings">
+                <Icon name="gear" />
+              </summary>
+              <div className="door-panel">
+                {actionData?.error && (
+                  <p className="error" role="alert">
+                    {actionData.error}
+                  </p>
+                )}
+                {canManage && (
+                  <form method="post" className="stack">
+                    <Hidden intent="describe" />
+                    <label className="field">
+                      <span>Name</span>
+                      <input name="name" defaultValue={channel.name} maxLength={80} required />
+                    </label>
+                    <label className="field">
+                      <span>Topic</span>
+                      <input name="topic" defaultValue={channel.topic} maxLength={200} />
+                    </label>
+                    <button type="submit" className="button small">
+                      Save
+                    </button>
+                  </form>
+                )}
+                {(channel.kind === "private" || inside.length > 0) && (
+                  <>
+                    <h2>{channel.kind === "private" ? "Inside" : "Added by name"}</h2>
+                    <ul className="inside">
+                      {inside.map((p) => (
+                        <li key={p.id}>
+                          <Tile id={p.id} name={p.displayName} size="sm" />
+                          <span className="row-name">{p.displayName}</span>
+                          {(canManage || p.id === me.userId) && (channel.kind === "private" || p.role === "guest") && (
+                            <form method="post">
+                              <Hidden intent="remove" userId={p.id} />
+                              <button type="submit" className="ghost danger">
+                                {p.id === me.userId ? "leave" : "remove"}
+                              </button>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {canManage && addable.length > 0 && (
+                  <form method="post" className="stack inline">
+                    <Hidden intent="add" />
+                    <label className="field grow">
+                      <span>{channel.kind === "public" ? "Let a guest in" : "Let somebody in"}</span>
+                      <select name="userId" required defaultValue="">
+                        <option value="" disabled>
+                          choose…
+                        </option>
+                        {addable.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.displayName} ({p.role})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="submit" className="button small">
+                      Add
+                    </button>
+                  </form>
+                )}
+                {canManage && (
+                  <form method="post">
+                    <Hidden intent="archive" archived={channel.archived ? "no" : "yes"} />
+                    <button type="submit" className="ghost danger">
+                      <Icon name="archive" size={16} /> {channel.archived ? "reopen this room" : "archive this room"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </details>
+          )}
+        </header>
+        <Room
+          key={channel.id}
+          slug={view.workspace.slug}
+          detail={detail}
+          initial={messages}
+          initialHasMore={hasMore}
+          readers={readers}
+          me={me}
         />
-        <button type="submit" disabled={sending || !draft.trim()}>
-          Send
-        </button>
-      </form>
-      <p className="quiet">
-        <a href={`/w/${slug}`}>Back to channels</a>
-      </p>
-    </main>
+      </main>
+    </Shell>
   );
 }

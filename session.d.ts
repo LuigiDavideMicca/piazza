@@ -1,0 +1,17 @@
+// what api/users.go puts in the signed cookie, as loaders, actions and
+// middleware.ts receive it
+declare module "borgo-framework" {
+  interface Session {
+    userId: number;
+    username: string;
+    displayName: string;
+  }
+}
+
+declare global {
+  interface Window {
+    piazzaPhase?: { modes: string[]; get(): string; set(mode: string): void };
+  }
+}
+
+export {};

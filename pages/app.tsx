@@ -1,67 +1,82 @@
-import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Workspace } from "@/.borgo/api-types";
+import { Icon } from "@/components/bits";
+import { logout } from "@/components/Shell";
+import { Plaza } from "@/components/Site";
 
 export const head = { title: "Your workspaces · piazza" };
 
-export async function loader({ api }: LoaderContext) {
-  const [{ workspaces }, me] = await Promise.all([
-    api("GET /api/workspaces"),
-    api("GET /api/me"),
-  ]);
-  return { workspaces, me };
+export async function loader({ api, session }: LoaderContext) {
+  const { workspaces } = await api("GET /api/workspaces");
+  return { workspaces: workspaces ?? [], me: session };
 }
 
 export async function action({ request, api }: ActionContext) {
   const form = await request.formData();
-  const slug = String(form.get("slug") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim() || slug;
+  const name = String(form.get("name") ?? "").trim();
+  const slug = String(form.get("slug") ?? "").trim().toLowerCase();
   try {
-    await api("POST /api/workspaces", { body: { slug, name } });
+    await api("POST /api/workspaces", { body: { slug, name: name || slug } });
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) {
-      const detail = error.body as { error?: string } | undefined;
-      return { error: detail?.error ?? "could not create the workspace" };
+      const detail = error.body as { error?: string; field?: string } | undefined;
+      return { error: detail?.error ?? "could not create the workspace", field: detail?.field, values: { name, slug } };
     }
     throw error;
   }
   return redirect(`/w/${slug}`);
 }
 
-export default function AppHome({
-  workspaces,
-  me,
-  actionData,
-}: {
-  workspaces: Workspace[];
-  me: { displayName: string };
-  actionData?: { error?: string };
-}) {
+type Data = { error?: string; field?: string; values?: { name: string; slug: string } };
+
+export default function AppHome({ workspaces, me, actionData }: { workspaces: Workspace[]; me: Session; actionData?: Data }) {
   return (
-    <main className="narrow">
-      <h1>Hello, {me.displayName}</h1>
+    <Plaza
+      wide
+      nav={
+        <button type="button" className="ghost" onClick={logout}>
+          log out
+        </button>
+      }
+    >
+      <h1>Buongiorno, {me.displayName}</h1>
       {workspaces.length > 0 ? (
-        <ul className="cards">
+        <ul className="squares">
           {workspaces.map((w) => (
             <li key={w.id}>
               <a href={`/w/${w.slug}`}>
                 <strong>{w.name}</strong>
+                <span className="address">/w/{w.slug}</span>
                 <span className={`role role-${w.role}`}>{w.role}</span>
+                <Icon name="arrow" />
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="quiet">You are not in a workspace yet. Open one below.</p>
+        <p className="lead">You are not in a workspace yet. Open one below, or follow an invite link somebody sent you.</p>
       )}
 
-      <h2>Open another</h2>
-      <form method="post" className="row">
+      <h2>Open a new one</h2>
+      <form method="post" className="stack inline">
         <CsrfField />
-        <input name="slug" placeholder="address (e.g. acme)" />
-        <input name="name" placeholder="Name" />
-        <button type="submit">Open</button>
+        <label className="field">
+          <span>Name</span>
+          <input name="name" placeholder="Acme" defaultValue={actionData?.values?.name} maxLength={80} required />
+        </label>
+        <label className={actionData?.field === "slug" ? "field bad" : "field"}>
+          <span>Address</span>
+          <input name="slug" placeholder="acme" defaultValue={actionData?.values?.slug} pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{1,38}" required />
+        </label>
+        <button type="submit" className="button">
+          Open
+        </button>
       </form>
-      {actionData?.error && <p className="error">{actionData.error}</p>}
-    </main>
+      {actionData?.error && (
+        <p className="error" role="alert">
+          {actionData.error}
+        </p>
+      )}
+    </Plaza>
   );
 }
