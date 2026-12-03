@@ -34,9 +34,12 @@ export default function AppHome({ workspaces, me, actionData }: { workspaces: Wo
     <Plaza
       wide
       nav={
-        <button type="button" className="ghost" onClick={logout}>
-          log out
-        </button>
+        <>
+          <a href="/settings">You</a>
+          <button type="button" className="ghost" onClick={logout}>
+            log out
+          </button>
+        </>
       }
     >
       <h1>Buongiorno, {me.displayName}</h1>

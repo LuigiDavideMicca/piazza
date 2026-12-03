@@ -4,6 +4,20 @@ export interface Done {
   ok: boolean;
 }
 
+export interface Gif {
+  id: string;
+  title: string;
+  preview: string;
+  full: string;
+  width: number;
+  height: number;
+}
+
+export interface GifResults {
+  enabled: boolean;
+  gifs: Array<Gif> | null;
+}
+
 export interface InviteInfo {
   workspace: string;
   slug: string;
@@ -22,6 +36,45 @@ export interface Me {
   userId: number;
   username: string;
   displayName: string;
+}
+
+export interface Profile {
+  userId: number;
+  username: string;
+  email: string;
+  displayName: string;
+  avatar: string;
+  statusEmoji: string;
+  statusText: string;
+  bio: string;
+}
+
+// ProfilePatch as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ProfilePatch$Request {
+  displayName?: string | null;
+  statusEmoji?: string | null;
+  statusText?: string | null;
+  bio?: string | null;
+}
+
+// AvatarForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface AvatarForm$Request {
+  file?: globalThis.Blob | null;
+}
+
+// PasswordChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasswordChange$Request {
+  current?: string | null;
+  next?: string | null;
 }
 
 // SignUp as encoding/json reads it, which is not
@@ -54,6 +107,7 @@ export interface Channel {
   mentions: number;
   peerId: number;
   peerName: string;
+  peerAvatar: string;
 }
 
 export interface Person {
@@ -61,6 +115,10 @@ export interface Person {
   username: string;
   displayName: string;
   role: "owner" | "admin" | "member" | "guest";
+  avatar: string;
+  statusEmoji: string;
+  statusText: string;
+  bio: string;
 }
 
 export interface WorkspaceView {
@@ -68,6 +126,14 @@ export interface WorkspaceView {
   channels: Array<Channel> | null;
   members: Array<Person> | null;
   online: Array<number> | null;
+}
+
+// WorkspacePatch as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface WorkspacePatch$Request {
+  name?: string | null;
 }
 
 export interface ChannelList {
@@ -126,6 +192,12 @@ export interface ChannelInvite$Request {
   userId?: number | null;
 }
 
+export interface Quote {
+  id: number;
+  displayName: string;
+  body: string;
+}
+
 export interface Reaction {
   emoji: string;
   userIds: Array<number> | null;
@@ -137,9 +209,12 @@ export interface Message {
   userId: number;
   username: string;
   displayName: string;
+  avatar: string;
   body: string;
   createdAt: string;
   editedAt: string | null;
+  pinned: boolean;
+  replyTo: Quote | null;
   attachments: Array<Attachment> | null;
   reactions: Array<Reaction> | null;
 }
@@ -156,6 +231,7 @@ export interface MessageList {
 export interface NewMessage$Request {
   body?: string | null;
   attachments?: Array<string> | null;
+  replyTo?: number | null;
 }
 
 // MessageEdit as encoding/json reads it, which is not
@@ -164,6 +240,14 @@ export interface NewMessage$Request {
 // is optional and admits null whatever its Go type is.
 export interface MessageEdit$Request {
   body?: string | null;
+}
+
+// PinToggle as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PinToggle$Request {
+  pinned?: boolean | null;
 }
 
 // ReactionToggle as encoding/json reads it, which is not
@@ -277,14 +361,24 @@ declare module "borgo-framework" {
   interface ApiRoutes {
     "DELETE /api/attachments/{id}": { response: Done };
     "GET /api/attachments/{id}": { response: unknown };
+    "GET /api/avatars/{key}": { response: unknown };
+    "GET /api/gifs": { response: GifResults };
+    "GET /api/gifs/{id}/{size}": { response: unknown };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
+    "GET /api/profile": { response: Profile };
+    "PATCH /api/profile": { response: Profile; request: ProfilePatch$Request };
+    "DELETE /api/profile/avatar": { response: Profile };
+    "POST /api/profile/avatar": { response: Profile; request: AvatarForm$Request; multipart: true };
+    "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
+    "POST /api/profile/sessions/revoke": { response: Done };
     "POST /api/signup": { response: unknown; request: SignUp$Request };
     "GET /api/stats": { response: Stats };
     "GET /api/w/{workspace}": { response: WorkspaceView };
+    "PATCH /api/w/{workspace}": { response: Workspace; request: WorkspacePatch$Request };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
     "GET /api/w/{workspace}/channels/{channel}": { response: ChannelDetail };
@@ -296,7 +390,9 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Done };
     "PATCH /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Message; request: MessageEdit$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin": { response: Message; request: PinToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
+    "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };

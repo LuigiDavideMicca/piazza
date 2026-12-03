@@ -1,60 +1,89 @@
 # piazza
 
-A [borgo](https://github.com/LuigiDavideMicca/borgo) app: file-based React pages server-rendered by Bun, API routes written in Go.
+Workspace chat you host yourself: rooms, private rooms, direct conversations, presence, search. One Go binary, one Bun server, one Postgres.
 
-This is the `full` template — a working app skeleton: notes CRUD through form actions, register/login/logout with signed-cookie sessions and CSRF (`/login`, `/account`), a protected page guard, SSE refresh across tabs, a typed WebSocket channel (`/live`), and a cached page the api invalidates when the data changes (`/news`). Users and notes live in memory — swap the two stores in `api/users.go` and `api/notes.go` for real persistence and everything else keeps working.
+It is also a stress test. piazza is built on [borgo](https://github.com/LuigiDavideMicca/borgo) the way a stranger would build on it - from the registry, reading the docs and not the framework's source - to find out what breaks and what is missing when an app has a schema, permissions and a deploy. **[FRICTION.md](FRICTION.md) is the deliverable; the app is the instrument.**
 
-## Prerequisites
+## What it does
 
-- [Bun](https://bun.sh) >= 1.4
-- [Go](https://go.dev) >= 1.27
+- **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else.
+- **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face. Topics, archiving, a directory.
+- **Invites**: single-use links per role, good for a week, revocable.
+- **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks and `>` quotes; answers that quote what they answer; edits; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
+- **Files**: paste, drop or pick up to ten per message, 25 MB each. Pictures show inline, gifs move, everything else downloads. A file is as private as the room it was sent in.
+- **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
+- **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
+- **Search** over exactly the rooms the searcher may read.
+- **Profiles**: a picture, a name, a status, a few words; a password change that signs every other browser out.
+- **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, a count in the tab's title.
 
-## Setup
+And the three ways a page can be served, in one app: `/` is static (baked by `borgo export`), `/about` is rendered once and shared until its numbers move, everything else is rendered per request behind a session.
+
+## The square
+
+The theme is the village. Every person is a house on the horizon of every page, and their window is lit while they are here. The campanile's clock tells the time on the visitor's wall, and its bell swings when something is said in another room. The colours are one of four hours - *alba*, *giorno*, *tramonto*, *notte* - chosen by the visitor's clock from a script in the document's head, so midnight never paints as noon; the footer of the sidebar pins an hour for whoever prefers one. A face without a picture is a maiolica tile glazed by the person's id.
+
+## Run it
+
+Prerequisites: [Bun](https://bun.sh) >= 1.4, [Go](https://go.dev) >= 1.27, Docker for the database.
 
 ```bash
 bun install
-go mod tidy   # fetches github.com/LuigiDavideMicca/borgo at its latest version
+go mod tidy
+docker compose -f docker-compose.dev.yml up -d   # postgres 18 on localhost:5433
 bun run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. `.env` holds `SESSION_SECRET` (32 characters or more: `openssl rand -base64 48`), `DATABASE_URL` and, for the production compose, `POSTGRES_PASSWORD`. It is gitignored; the app refuses to boot on a malformed value and names it. Migrations in `db/migrations/` run before the port opens.
 
-This template signs session cookies, so it needs `SESSION_SECRET`: without one the api boots and then answers 500 to every login and register, and a key under 32 bytes is refused at startup. `create-borgo` generated a random one into `.env` when it scaffolded this app — nothing to fill in, and nothing to commit: `.env` is gitignored, and it is the one file worth copying to the server by hand, whichever way you deploy. Replacing the key invalidates every session it signed, so everyone logged in is logged out; regenerate it on purpose with `openssl rand -base64 48`.
+- `bun run dev` - both halves with watch and fast refresh
+- `bun run build`, `bun run start` - the production build, and the server that runs it
+- `bun run export` - the static pages into `dist/site/`
+- `bun run doctor` - what is wrong with this machine, with a fix beside each line
 
-If you are developing against a local borgo checkout, uncomment the `replace` directive in `go.mod` and point it at the checkout; drop it again once you depend on the published module.
+### Gifs
 
-> **`error: bun is not installed in %PATH%`?** Start the app with `bun run dev` — Bun resolves its own bin shims even when `bun` is not on `PATH`. The error appears when the shim is spawned by something else (`npm run dev`, or `node_modules/.bin/borgo` directly). To call the shim from anywhere, install Bun with the [official installer](https://bun.sh).
-
-## Commands
-
-- `bun run dev` — both servers with watch, fast refresh and css hot swap
-- `bun run build` — production client assets in `public/assets/` and the Go API binary in `dist/`
-- `bun run start` — run from the build output (supervises both processes)
-- `bun run export` — prerender the statically exportable pages into `dist/site/`
-- `bun run doctor` — diagnose the environment (bun and go versions, the bun shim on `PATH`, node, docker, the two ports and who holds them, disk space, the generated types, your dependencies, write access) with a fix beside each failing check
-
-The `borgo` CLI also has `deploy init <caddy|nginx|systemd|compose>` (write the blessed deploy configs) and `pwa init` (manifest and service worker) — run them with `bunx borgo <cmd>`. The [deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md) covers reverse proxy samples, systemd, and split-service setups.
+Search is off until `GIPHY_API_KEY` is set ([developers.giphy.com](https://developers.giphy.com)). Only the server talks to giphy: the browser gets previews from `/api/gifs/...`, and a picked gif is fetched through the app and uploaded like any other file, so a message never points at somebody else's server and the page's content security policy stays `'self'`. Without a key the picker says so; a gif pasted or dropped is sent as a picture either way.
 
 ## Deploy
 
-`docker compose up -d` builds the multi-stage `Dockerfile` (small `oven/bun:slim` runtime, static Go binary) and serves the app on port 3000.
+```bash
+docker compose up -d --build
+```
 
-The compose file reads `SESSION_SECRET` from the `.env` described under [Setup](#setup) and declares the variable *required*, so a missing key stops `docker compose up` with a message instead of producing an app whose every login answers 500. Serving over https? Uncomment `SESSION_SECURE: "1"` so the session and CSRF cookies carry `Secure`.
+Postgres 18 on the `pgdata18` volume, attachments and faces on `attachments` (mounted at `/data/uploads`), the app on port 3000 running its own migrations. Serving over https? Uncomment `SESSION_SECURE: "1"`.
 
-Postgres holds the data on the `pgdata` volume, and the app runs its migrations itself before it opens the port. Attachments live on the `attachments` volume, mounted at `/data/uploads`, which the image creates and gives to the `bun` user.
+Two things to know before more than one instance: presence, the realtime relay and the page cache live in the process, as borgo's do, so a second instance sees none of the first one's sockets.
+
+## Check it
+
+The probes attack a running app from outside, as two or three people and a stranger would:
+
+```bash
+bun probes/square.ts      http://localhost:3000   # invites, roles, guests, dms, unread, mentions, files on messages, search, presence
+bun probes/faces.ts       http://localhost:3000   # profiles, pictures, passwords and sessions, answers, pins, reactions, gifs
+bun probes/identity.ts    http://localhost:3000   # signup refusals, the page guard, csrf
+bun probes/attachments.ts http://localhost:3000   # what a file is, who may have it back
+bun probes/realtime.ts    http://localhost:3000   # who may hold a topic
+```
+
+`realtime`, `square` and `faces` open sockets from bun, which sends no `Origin` a browser would: start the app with `BORGO_WS_ALLOW_NO_ORIGIN=1` for them. The gif checks in `faces` run when the app is started against the stand-in the probe serves (the three variables are at the top of the file).
+
+`bun probes/loc.ts` counts the app's code lines the way FRICTION.md quotes them.
 
 ## Layout
 
-- `pages/` — React pages; the file name is the route. This template ships `index.tsx` → `/` (the notes list, with its form actions), `login.tsx` → `/login`, `register.tsx` → `/register`, `account.tsx` → `/account` (guarded in its own loader — an unauthenticated visitor is redirected, the guard is not middleware), `live.tsx` → `/live` and `news.tsx` → `/news` — a cached page: `revalidate = 300` with `tags = ["notes"]`, rendered once and shared until the clock runs out or `api/notes.go` writes a note and calls `borgo.RevalidateTag("notes")`, which drops the copy on the spot. A page may export a `loader` (props fetched on the server before rendering), `head` (title and metas), `action` (form posts), and `hydrate` (`false` or `"visible"`) to ship less JavaScript. A file whose name starts with `_` is never routed: `_layout.tsx` — which this template uses for the header and the session strip — wraps its directory and everything below it, `_404.tsx` and `_500.tsx` are the error pages, and anything else with that prefix is simply not served.
-- `api/` — Go API routes; annotate a handler with `//borgo:route GET /api/path` (or register manually in `init()` with `borgo.Handle`). Respond with `borgo.JSON` and the route's TypeScript type is generated into `.borgo/api-types.d.ts`, so the `api` client in a loader is fully typed. `users.go` wires `borgo.Auth` to an in-memory user store for register / login / logout over signed-cookie sessions; `notes.go` is the CRUD behind the home page, open to every visitor on purpose so the list works logged out (`GET /api/me` in `users.go` is the route `borgo.Authed` guards, with a JSON 401); `events.go` exposes the `borgo.NewSSEHub()` that `notes.go` publishes into, which is how an open tab learns another one added a note. `notes.go` also calls `borgo.Push("live", "note-created", …)`, relaying the same fact onto the WebSocket topic `/live` subscribes to — and the type of that third argument is what makes the browser's callback typed.
-- `ws-events.d.ts` — declares the payload of an event the *browser* publishes. Events Go pushes are generated from the `borgo.Push` calls; one going the other way has no Go source to read, so it is declared by hand here and typed just as strictly.
-- `env.ts` — the app's typed environment. `SESSION_SECRET` mirrors the go half's rule (set but shorter than 32 characters refuses the boot); `BORGO_PUBLIC_APP_NAME` is a client variable, allowlisted into the bundle by its prefix and read by the layout's brand. Add your own variables here and every read is typed and validated before the server binds.
-- `main.go` — imports `api` and calls `borgo.Serve()`.
-- `index.html` — HTML shell. `style.scss` — global styles. `public/` — served as-is, which is where `logo.svg` comes from.
+- `pages/` - the routes. `index.tsx` static, `about.tsx` cached, `login`, `signup`, `invite/[token]`, `app` (your workspaces), `settings` (you), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`.
+- `components/` - `Shell` is the frame around every workspace page, `Room` and `Composer` the conversation, `Skyline` the horizon, `EmojiPicker`, `GifPicker`, `ProfileCard`.
+- `api/` - the Go routes: `users`, `profile`, `channels`, `members`, `messages`, `attachments`, `gifs`, `presence`, and `realtime.go`, which says who may hold a topic. `perm.go` is the one place a role is read.
+- `middleware.ts` - who reaches `/app`, `/settings` and a workspace's pages.
+- `db/` - `database/sql` over pgx and a migration runner.
+- `public/phase.js` - the hour of the square.
+- `probes/` - the checks above.
 
-The user and note stores are maps in memory, so everything disappears on restart — swap the two stores in `api/users.go` and `api/notes.go` for a real database and no page changes. The [auth guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/auth-and-sessions.md) explains what the framework guarantees and what stays yours.
+## What it does not do
 
-Ports: front server on `PORT` (default 3000), Go API on `API_PORT` (default 3501).
+Threads, voice and video, link previews, custom emoji, message scheduling, exports, SSO, an account's deletion, email of any kind (invites are links you send yourself), rate limits of its own, and more than one instance. Mobile layouts are written and not yet checked on a phone.
 
 ---
 

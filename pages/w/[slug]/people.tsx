@@ -34,6 +34,9 @@ export async function action(context: ActionContext) {
         const invite = await api("POST /api/w/{workspace}/invites", { params: { workspace }, body: { role } });
         return { fresh: invite.token };
       }
+      case "rename":
+        await api("PATCH /api/w/{workspace}", { params: { workspace }, body: { name: field("name") } });
+        return redirect(here);
       case "revoke":
         await api("DELETE /api/w/{workspace}/invites/{token}", { params: { workspace, token: field("token") } });
         return redirect(here);
@@ -95,13 +98,16 @@ export default function People({
             const mayChange = admin && !self && (owner || rank(m.role) < rank("admin"));
             return (
               <li key={m.id}>
-                <Tile id={m.id} name={m.displayName} online={self || online.has(m.id)} />
+                <Tile id={m.id} name={m.displayName} src={m.avatar} online={self || online.has(m.id)} />
                 <div className="who">
                   <strong>
                     {m.displayName}
                     {self && <span className="quiet"> (you)</span>}
                   </strong>
-                  <span className="quiet">@{m.username}</span>
+                  <span className="quiet">
+                    @{m.username}
+                    {(m.statusEmoji || m.statusText) && ` · ${m.statusEmoji} ${m.statusText}`}
+                  </span>
                 </div>
                 {mayChange ? (
                   <form method="post" className="role-form">
@@ -136,6 +142,23 @@ export default function People({
             );
           })}
         </ul>
+
+        {owner && (
+          <section className="panel">
+            <h2>The name on the square</h2>
+            <form method="post" className="stack inline">
+              <CsrfField />
+              <input type="hidden" name="intent" value="rename" />
+              <label className="field">
+                <span>Workspace name</span>
+                <input name="name" defaultValue={view.workspace.name} maxLength={80} required />
+              </label>
+              <button type="submit" className="button">
+                Rename
+              </button>
+            </form>
+          </section>
+        )}
 
         {admin && (
           <section className="panel">

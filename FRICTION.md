@@ -658,3 +658,202 @@ the banner reads `borgo v0.30.0`, the three probes hold, and a plain
 `docker build .` on `golang:1.27` - Go 1.27.3, the version that broke
 code generation until 0.30 required a newer `golang.org/x/tools` - builds
 an image with `/data/uploads` owned by `bun`.
+
+---
+
+## The rest of the app, on 0.30 from the registry · 1433 → 5837
+
+Everything above measured borgo with a third of an app. The schema had
+tables for invites, direct conversations, read marks and soft deletes since
+day one and no route behind them; the stylesheet was the template's. This
+step built what a workspace chat actually is - invites, roles managed from a
+page, dms, unread and mentions, edits, answers, pins, reactions, files in
+the composer, gifs, search, presence, typing, profiles with pictures and
+passwords - and a theme of its own, still from npm and the go proxy, still
+reading the docs and not the source. Dependencies went to the latest of
+everything on the way (react 19.3.1, pgx 5.13, postgres 18).
+
+Five probes hold against the result, and eight mutations planted in the
+authorization and validation code were each caught by the probe line written
+for it. What follows is what the framework cost and gave while doing it.
+
+### F17 — BUG · One error helper puts `ErrorBody` in the type of every route
+**Doing:** replacing dozens of copies of `borgo.JSON(w, http.StatusNotFound, ErrorBody{...})`
+with `fail(w, status, message)`.
+**Found:** every generated route became `{ response: ErrorBody | Workspace }`,
+`ErrorBody | MessageList`, twenty-eight of them. The docs state the rule
+exactly - an error is left out when its status is *a constant of 300 or more
+at the call* - and the same page says, two paragraphs earlier, "extracting a
+helper is a refactoring, not a hole in your types". Both are true and together
+they are a trap: the generator follows the helper, finds a status it cannot
+read, and types the refusal as a success. `borgo.WriteJSON` is followed too.
+**Cost:** the loaders still compiled - a union with an extra member is not an
+error until somebody reads a field - so nothing failed; the types just got
+quietly worse everywhere. Worked around by writing refusals with
+`json.Marshal` and `w.Write`, past borgo entirely, which is the opposite of
+what a framework's response helper is for.
+**Shape of a fix:** `borgo.Error(w, status, body)`, never typed, and the
+natural thing to wrap. Or: a status that reaches `JSON` through a parameter
+is constant at every call site of the helper more often than not - read it
+there.
+
+### F18 — MISSING · A layout cannot be the frame of an app
+**Doing:** the sidebar: rooms, people, unread counts, around every page of a
+workspace.
+**Found:** a `_layout.tsx` receives `children` and nothing else - no loader,
+no params, no session. The docs say so and say why (no waterfall). But the
+frame of this app *is* data: which workspace, which rooms, who is here. So
+`pages/w/[slug]/_layout.tsx` does not exist, every page's loader fetches the
+same view, and every page wraps itself in `<Shell>`.
+**Cost:** the repetition is three lines a page and not the problem. The
+problem is that the frame is now part of each page's tree, so going from a
+room to the people page unmounts it: two websockets close and reopen, the
+presence heartbeat restarts, the sidebar loses its scroll. Between two rooms
+(same page component) it survives, which is why it took a while to notice.
+**Shape of a fix:** give a layout `params` and `session` at least - enough to
+fetch its own data client-side without guessing the url - or one loader per
+layout, run in parallel with the page's, which is not a waterfall.
+
+### F19 — MISSING · Nothing re-runs a loader, and nothing navigates from code
+**Doing:** two things every realtime page does. A websocket event says the
+page's data is stale; a keyboard shortcut (`Ctrl K`) picks a destination.
+**Found:** the runtime navigates when an `<a>` is clicked and re-runs a loader
+when a form action redirects. There is no `navigate(to)` and no
+`revalidate()` to call. Checked `api-reference.md` twice: `redirect`, `next`
+and `rewrite` are all server-side.
+**Cost:** the frame keeps a second copy of the loader's data in state and
+refetches `/api/w/{slug}` by hand when a topic says so - a parallel data path
+the loader was supposed to be. Room settings went through form actions with a
+hidden `intent` field precisely because a redirect is the only way to make
+the page reload its props. And the switcher and the notification click use
+`location.assign`, a full document load, in an app whose links are all
+client-side.
+**Shape of a fix:** export the two functions the runtime already has.
+
+### F20 — MISSING · The typed client stops at the server's edge
+**Doing:** the room: post, edit, delete, react, pin, upload, mark read, typing.
+**Found:** `api("POST /api/...")` exists in loaders and actions. In the browser
+there is `apiFetch`, which is `fetch` with the csrf header. The most
+api-heavy file in the app (`components/Room.tsx`, with `Composer.tsx`) is the
+one where every path is a template string and every response a cast.
+**Cost:** every call the room makes is untyped. Renaming a route in Go fails
+`tsc` in the loaders and nowhere in the code that calls it most.
+**Shape of a fix:** the same `ApiRoutes` map behind a browser `api()` that
+attaches the token. The types are already generated; only the function is
+missing.
+
+### F21 — FRICTION · "Refetch on reconnect", with nothing that says "reconnected"
+**Doing:** the tab that slept catches up.
+**Found:** `realtime.md` says twice that a page which must not miss an event
+should refetch when the socket comes back. `subscribe` reconnects by itself
+and tells nobody: the options are `{ onRefused }`. What does arrive on every
+(re)join is the built-in `__count` event, so piazza treats *any event that is
+not one of its own* as "the socket just joined, ask for what was missed".
+It works, and it is a coincidence the docs do not promise.
+**Also:** on a typed topic `__count` is not in the event union, so the
+handler cannot name it - the else branch catches it by elimination.
+**Shape of a fix:** `subscribe(topic, fn, { onOpen })`, called on every join
+with whether it is the first.
+
+### F22 — MISSING · Presence is a number
+**Doing:** "who is here": a lit window per person.
+**Found:** `__count` is "presence for free" and it counts sockets. Nothing in
+Go learns that a socket joined or left a topic, or whose it was, so *who* is
+not derivable: `CanSubscribe` sees the handshake and never the goodbye.
+**Cost:** an http heartbeat every twenty seconds from every open page, an
+in-memory book with a sweeper, and a push on arrival and on expiry - about a
+hundred lines, and up to fifty seconds late on a closed laptop.
+**Shape of a fix:** the relay already holds the session of every socket.
+`borgo.Subscribers(topic)` returning them, or `OnJoin`/`OnLeave`, and
+presence is ten lines.
+
+### F23 — FRICTION · A browser's publish cannot be signed, so "is typing" takes the long way
+**Doing:** the typing indicator, the one event a browser is the source of.
+**Found:** `CanPublish` answers yes or no. It cannot add to the payload, and
+`realtime.md` is honest that "a payload is not proof it came from Go": a
+socket allowed to publish `typing` could publish it with anybody's name.
+**Cost:** `CanPublish` stays `false` for everything and typing is a `POST`
+that Go turns into a `Push` with the name from the session - a request and
+three queries per keystroke-burst for an event the socket was built to carry.
+The bridge's browser-to-browser direction is unused by the app it was
+written for.
+**Shape of a fix:** a publish hook that may rewrite the event - enough to
+stamp `{userId, displayName}` from the session - and the http route goes.
+
+### F24 — MISSING · `borgo.Uploads` only stores what a form sent
+**Doing:** gifs. The server fetches a picked gif (the key stays here, the
+browser never tells giphy who it is) and should store it as an attachment.
+**Found:** `Uploads.Save` takes a `borgo.File`, whose bytes are behind
+unexported fields: a `File` exists only as the product of `BindMultipart`.
+There is no `Save(name, reader)`.
+**Cost:** the long way round: the *browser* fetches the gif through the app
+and uploads it back through the multipart route - the bytes cross the wire
+three times - so that the sniffing, the random key and the serving headers
+stay borgo's. The alternative was to reimplement `Uploads`.
+**Shape of a fix:** `(*Uploads).SaveReader(name string, r io.Reader) (Stored, error)`.
+
+### F25 — FRICTION · The ready-made auth routes are `unknown` to the bridge
+`POST /api/login`, `/api/logout` and `/api/signup` generate
+`{ response: unknown }`, though `Auth.Principal` decides exactly what they
+answer. `Principal` returns `any`, which the api reference already calls the
+one place a type is thrown away; this is where it lands. The login action
+never reads the answer, so the cost here was nil - noted because a login modal
+would.
+
+### F26 — FRICTION · `WithHashSlot` is exported and written down nowhere
+F6 asked for it and 0.30 has it: `go doc` shows
+`func WithHashSlot(w, r, hash func()) bool`. No page of the docs mentions it
+- not `auth-and-sessions.md`, not the api reference, which lists `hashSlots`
+under "not exported, but worth knowing". Found only because this log
+remembered asking. The password change uses it for its two hashes.
+
+### F27 — FRICTION · Every timestamp is a hydration hazard
+The render service formats a time in its own zone, the browser in the
+visitor's, and the two disagree on the first paint. There is no request
+time zone to read (there cannot be), and no helper for the standard dance:
+render utc, switch after hydration. piazza has `useHydrated()` and passes a
+flag to every formatter. A paragraph in `pages-and-routing.md` would save
+whoever does not see it coming their first hydration warning.
+
+### Small things, in one place
+- `borgo export` reports `404 skipped - guarded by middleware.ts` for an app
+  whose matcher is `["/app", "/settings", "/w/:slug/:path*"]`. The 404 is not
+  guarded by anything.
+- With the visitor's hour set from `public/phase.js` in the document's head,
+  the static landing has one `<script>` tag, not zero: a same-origin file the
+  default policy allows. I found no documented way to put the response's
+  nonce on an inline script in `index.html`, so it is a file.
+
+### What worked, unprompted
+- **A form may post to another page's action.** The "message this person"
+  button in the sidebar posts to `/w/{slug}/people` from any page, the action
+  redirects to the conversation, and the runtime follows it client-side.
+- **`CheckSession` with `IssuedAt`** made "change the password and sign every
+  other browser out" twenty-five lines, and it reaches pages, api routes and
+  socket handshakes at once because there is one place a session is read.
+- **`//borgo:topic` scaled** from one event to ten across three topic shapes
+  (`channel:{id}`, `user:{id}`, `workspace:{id}`) without a hand-written type.
+  `subscribe` narrowed `data` in every handler on the first compile.
+- **`borgo.Uploads` with `Types`** turned "a profile picture" into the route
+  and nothing else; markup named `.png` is refused by `Save` itself.
+- **Deleting a route left `api/borgo.gen.go` naming a function that was gone**,
+  and `borgo build` regenerated it instead of failing on its own stale output.
+- **A `<script>` and attributes added to `index.html`** survived the build,
+  the export and the strict policy.
+
+### Three of the app's own mistakes, found by its probes
+Not borgo's, and recorded because a log that only blames the framework is a
+marketing document too.
+- **A channel was read with the wrong workspace's role.** The role came from
+  the workspace in the url, the channel from its id: an owner here, a guest
+  there, read the public rooms *there* through a url *here*. It had been in
+  `readableChannel` since day one. `probes/square.ts` holds the case now.
+- **A member's read mark would have become a guest's key.** A row in
+  `channel_members` means "has read up to here" for a member of a public room
+  and "was let in" for a guest. Demoting a member turned every room they had
+  ever read into a room they had been let into.
+- **"Sign the others out" missed a session issued in the same millisecond.**
+  `IssuedAt` is to the millisecond - the docs say so, in a bullet I read
+  afterwards - and a cutoff of "now" left the other browser signed in on one
+  run of the probe and not the next. The line is the start of the next millisecond now, and
+  the browser that asked is signed in again only once it has begun.

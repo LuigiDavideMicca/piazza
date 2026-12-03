@@ -1,0 +1,333 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/LuigiDavideMicca/borgo"
+
+	"piazza/db"
+	"piazza/env"
+)
+
+const maxAvatarBytes = 4 << 20
+
+// faces live beside attachments but are not attachments: anybody signed in
+// may see one, and only pictures are taken
+var avatars = borgo.Uploads{
+	Dir:   env.Must().UPLOAD_DIR + "/avatars",
+	Types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"},
+}
+
+func avatarURL(key string) string {
+	if key == "" {
+		return ""
+	}
+	return "/api/avatars/" + key
+}
+
+type Profile struct {
+	UserID      int64  `json:"userId"`
+	Username    string `json:"username"`
+	Email       string `json:"email"`
+	DisplayName string `json:"displayName"`
+	Avatar      string `json:"avatar"`
+	StatusEmoji string `json:"statusEmoji"`
+	StatusText  string `json:"statusText"`
+	Bio         string `json:"bio"`
+}
+
+type ProfilePatch struct {
+	DisplayName string `json:"displayName"`
+	StatusEmoji string `json:"statusEmoji"`
+	StatusText  string `json:"statusText"`
+	Bio         string `json:"bio"`
+}
+
+type PasswordChange struct {
+	Current string `json:"current"`
+	Next    string `json:"next"`
+}
+
+type AvatarForm struct {
+	File borgo.File `json:"file"`
+}
+
+func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
+	var p Profile
+	var avatar, hash string
+	err := db.DB.QueryRowContext(r.Context(),
+		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash
+		   from users where id = $1`, userID,
+	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash)
+	p.Avatar = avatarURL(avatar)
+	return p, hash, err
+}
+
+// everyone who shares a workspace with them sees the new face or name
+func profileChanged(r *http.Request, userID int64) {
+	rows, err := db.DB.QueryContext(r.Context(),
+		`select w.id, w.slug from workspaces w join memberships m on m.workspace_id = w.id where m.user_id = $1`, userID)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var slug string
+		if rows.Scan(&id, &slug) == nil {
+			workspaceChanged(id, slug)
+		}
+	}
+}
+
+//borgo:route GET /api/profile
+func readProfile(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	p, _, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read your profile")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, p)
+}
+
+//borgo:route PATCH /api/profile
+func patchProfile(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	in, err := borgo.Bind[ProfilePatch](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	in.DisplayName = strings.TrimSpace(in.DisplayName)
+	in.StatusEmoji = strings.TrimSpace(in.StatusEmoji)
+	in.StatusText = strings.TrimSpace(in.StatusText)
+	in.Bio = strings.TrimSpace(in.Bio)
+	switch {
+	case in.DisplayName == "" || utf8.RuneCountInString(in.DisplayName) > 60:
+		failField(w, http.StatusBadRequest, "displayName", "a display name is required, up to 60 characters")
+		return
+	case in.StatusEmoji != "" && !isEmoji(in.StatusEmoji):
+		failField(w, http.StatusBadRequest, "statusEmoji", "one emoji, or nothing")
+		return
+	case utf8.RuneCountInString(in.StatusText) > 80:
+		failField(w, http.StatusBadRequest, "statusText", "a status is up to 80 characters")
+		return
+	case utf8.RuneCountInString(in.Bio) > 300:
+		failField(w, http.StatusBadRequest, "bio", "up to 300 characters about you")
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update users set display_name = $1, status_emoji = $2, status_text = $3, bio = $4 where id = $5`,
+		in.DisplayName, in.StatusEmoji, in.StatusText, in.Bio, me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not save your profile")
+		return
+	}
+	// the name rides in the signed cookie: a new name needs a new cookie
+	me.DisplayName = in.DisplayName
+	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
+		log.Printf("reissue session: %v", err)
+	}
+	profileChanged(r, me.UserID)
+	p, _, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "saved, but could not be read back")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, p)
+}
+
+//borgo:route POST /api/profile/avatar
+func uploadAvatar(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	form, err := borgo.BindMultipartMax[AvatarForm](r, maxAvatarBytes)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	stored, err := avatars.Save(form.File)
+	switch {
+	case errors.Is(err, borgo.ErrNoUpload):
+		failField(w, http.StatusBadRequest, "file", "no picture in the request")
+		return
+	case errors.Is(err, borgo.ErrUploadType):
+		failField(w, http.StatusUnsupportedMediaType, "file", "a face is a png, a jpeg, a webp or a gif")
+		return
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not store the picture")
+		return
+	}
+	var old string
+	err = db.DB.QueryRowContext(r.Context(),
+		`update users u set avatar = $1, avatar_type = $3 from users before
+		  where u.id = $2 and before.id = u.id returning coalesce(before.avatar, '')`, stored.Key, me.UserID, stored.Type).Scan(&old)
+	if err != nil {
+		avatars.Remove(stored.Key)
+		fail(w, http.StatusInternalServerError, "could not save the picture")
+		return
+	}
+	if old != "" {
+		avatars.Remove(old)
+	}
+	profileChanged(r, me.UserID)
+	p, _, _ := loadProfile(r, me.UserID)
+	borgo.JSON(w, http.StatusOK, p)
+}
+
+//borgo:route DELETE /api/profile/avatar
+func removeAvatar(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	var old string
+	if err := db.DB.QueryRowContext(r.Context(),
+		`update users u set avatar = null from users before
+		  where u.id = $1 and before.id = u.id returning coalesce(before.avatar, '')`, me.UserID).Scan(&old); err != nil {
+		fail(w, http.StatusInternalServerError, "could not remove the picture")
+		return
+	}
+	if old != "" {
+		avatars.Remove(old)
+	}
+	profileChanged(r, me.UserID)
+	p, _, _ := loadProfile(r, me.UserID)
+	borgo.JSON(w, http.StatusOK, p)
+}
+
+// a face is shown to whoever is signed in: it appears beside every message,
+// and a per-channel check would ask the database once per picture
+//
+//borgo:route GET /api/avatars/{key}
+func serveAvatar(w http.ResponseWriter, r *http.Request) {
+	if _, ok := borgo.GetSession[Me](r); !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	var s borgo.Stored
+	s.Key = r.PathValue("key")
+	if err := db.DB.QueryRowContext(r.Context(), `select avatar_type from users where avatar = $1`, s.Key).Scan(&s.Type); err != nil {
+		fail(w, http.StatusNotFound, "no such picture")
+		return
+	}
+	s.Name = "avatar"
+	avatars.Serve(w, r, s)
+}
+
+// revoke moves the line every older session falls behind, then signs this
+// browser in again on the right side of it. A session is stamped to the
+// millisecond, so the line is the start of the next one: a cookie issued in
+// the very millisecond of the revocation is behind it too, and this
+// browser's new cookie is written only once that millisecond has begun
+func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash string) error {
+	line := time.Now().Truncate(time.Millisecond).Add(time.Millisecond)
+	var err error
+	if setHash != "" {
+		_, err = db.DB.ExecContext(r.Context(), `update users set hash = $1, sessions_valid_from = $2 where id = $3`, setHash, line, me.UserID)
+	} else {
+		_, err = db.DB.ExecContext(r.Context(), `update users set sessions_valid_from = $1 where id = $2`, line, me.UserID)
+	}
+	if err != nil {
+		return err
+	}
+	if wait := time.Until(line); wait > 0 {
+		time.Sleep(wait)
+	}
+	return borgo.SetSession(w, me, auth.MaxAge)
+}
+
+//borgo:route POST /api/profile/password
+func changePassword(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	in, err := borgo.Bind[PasswordChange](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if len(in.Next) < 10 || len(in.Next) > 1024 {
+		failField(w, http.StatusBadRequest, "next", "at least 10 characters")
+		return
+	}
+	_, hash, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the password")
+		return
+	}
+	// two hashes: borgo's slot keeps a flood of these from pinning every core
+	var matches bool
+	var next string
+	if !borgo.WithHashSlot(w, r, func() {
+		matches = borgo.DefaultHasher().Verify(in.Current, hash)
+		if matches {
+			next, err = borgo.DefaultHasher().Hash(in.Next)
+		}
+	}) {
+		return
+	}
+	if !matches {
+		failField(w, http.StatusForbidden, "current", "that is not your current password")
+		return
+	}
+	if err != nil || next == "" {
+		fail(w, http.StatusInternalServerError, "could not change the password")
+		return
+	}
+	if err := revokeSessions(w, r, me, next); err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the password")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+//borgo:route POST /api/profile/sessions/revoke
+func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if err := revokeSessions(w, r, me, ""); err != nil {
+		fail(w, http.StatusInternalServerError, "could not sign the other sessions out")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+func init() {
+	// asked once per request, before anything reads the session: a cookie
+	// issued before its user's line is nobody's
+	borgo.CheckSession(func(r *http.Request, s borgo.SessionInfo) bool {
+		var me Me
+		if err := json.Unmarshal(s.Data, &me); err != nil || me.UserID == 0 {
+			return false
+		}
+		var line time.Time
+		if err := db.DB.QueryRowContext(r.Context(), `select sessions_valid_from from users where id = $1`, me.UserID).Scan(&line); err != nil {
+			return false
+		}
+		return !s.IssuedAt.Before(line)
+	})
+}

@@ -77,6 +77,7 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
   const readers = channel.kind === "public" ? everyone.filter((p) => p.role !== "guest" || inside.some((m) => m.id === p.id)) : inside;
   const addable = everyone.filter((p) => !inside.some((m) => m.id === p.id) && (channel.kind !== "public" || p.role === "guest"));
   const amInside = inside.some((m) => m.id === me.userId);
+  const unread = (view.channels ?? []).find((c) => c.id === channel.id)?.unread ?? 0;
   const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest");
 
   return (
@@ -84,7 +85,7 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
       <main className="room">
         <header className="room-head">
           <div className="room-title">
-            {channel.kind === "dm" ? <Tile id={channel.peerId} name={channel.peerName} online={online.has(channel.peerId)} /> : <ChannelMark kind={channel.kind} />}
+            {channel.kind === "dm" ? <Tile id={channel.peerId} name={channel.peerName} src={channel.peerAvatar} online={online.has(channel.peerId)} /> : <ChannelMark kind={channel.kind} />}
             <h1>{channel.kind === "dm" ? channel.peerName : channel.name}</h1>
             {channel.archived && <span className="role role-guest">archived</span>}
           </div>
@@ -125,7 +126,7 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
                     <ul className="inside">
                       {inside.map((p) => (
                         <li key={p.id}>
-                          <Tile id={p.id} name={p.displayName} size="sm" />
+                          <Tile id={p.id} name={p.displayName} src={p.avatar} size="sm" />
                           <span className="row-name">{p.displayName}</span>
                           {(canManage || p.id === me.userId) && (channel.kind === "private" || p.role === "guest") && (
                             <form method="post">
@@ -179,6 +180,8 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
           detail={detail}
           initial={messages}
           initialHasMore={hasMore}
+          unread={unread}
+          role={view.workspace.role}
           readers={readers}
           me={me}
         />

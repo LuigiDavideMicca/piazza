@@ -28,6 +28,8 @@ services:
       # outside the app directory on purpose: files written inside it storm
       # the dev watcher, and a volume is where user data belongs anyway
       UPLOAD_DIR: /data/uploads
+      # gif search is off until a key is set in .env: https://developers.giphy.com
+      GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       # serving over https? uncomment, and the session and csrf cookies get
       # the Secure attribute.
       # SESSION_SECURE: "1"

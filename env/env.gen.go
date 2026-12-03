@@ -22,12 +22,24 @@ type Server struct {
 
 	// a string, default "uploads"
 	UPLOAD_DIR string
+
+	// a string, optional: nil when unset
+	GIPHY_API_KEY *string
+
+	// a url, default "https://api.giphy.com"
+	GIPHY_API_URL string
+
+	// a url, default "https://media.giphy.com/media"
+	GIPHY_MEDIA_URL string
 }
 
 var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
+	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
+	{Name: "GIPHY_API_URL", Type: "url", Default: "https://api.giphy.com"},
+	{Name: "GIPHY_MEDIA_URL", Type: "url", Default: "https://media.giphy.com/media"},
 }
 
 // Load reads the variables, every refusal named.
@@ -42,6 +54,11 @@ func Load() (Server, error) {
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
+	if x, ok := v["GIPHY_API_KEY"].(string); ok {
+		s.GIPHY_API_KEY = &x
+	}
+	s.GIPHY_API_URL = v["GIPHY_API_URL"].(string)
+	s.GIPHY_MEDIA_URL = v["GIPHY_MEDIA_URL"].(string)
 	return s, nil
 }
 

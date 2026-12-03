@@ -60,7 +60,7 @@ export default function Search({ view, me, q, hits }: { view: WorkspaceView; me:
           {hits.map(({ message, channelName, channelKind }) => (
             <li key={message.id}>
               <a href={`/w/${slug}/c/${message.channelId}#m-${message.id}`}>
-                <Tile id={message.userId} name={message.displayName} size="sm" />
+                <Tile id={message.userId} name={message.displayName} src={message.avatar} size="sm" />
                 <div>
                   <p className="hit-meta">
                     <strong>{message.displayName}</strong> in{" "}

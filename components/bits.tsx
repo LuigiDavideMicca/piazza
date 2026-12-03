@@ -21,6 +21,13 @@ const PATHS: Record<string, string> = {
   up: "M12 19V5M6 11l6-6 6 6",
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8",
   file: "M7 3h7l4 4v14H7zM14 3v4h4",
+  reply: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1",
+  pin: "M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7",
+  down: "M12 5v14M6 13l6 6 6-6",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0",
+  chat: "M4 5h16v11H9l-5 4V5z",
+  check: "M5 12l5 5 9-10",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -31,12 +38,25 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; s
   );
 }
 
-// a maiolica tile for a face: the glaze is the person's, by their id
-export function Tile({ id, name, size = "md", online }: { id: number; name: string; size?: "sm" | "md" | "lg"; online?: boolean }) {
+// a maiolica tile for a face: the glaze is the person's, by their id. A
+// picture of their own sits in the same frame
+export function Tile({
+  id,
+  name,
+  src,
+  size = "md",
+  online,
+}: {
+  id: number;
+  name: string;
+  src?: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  online?: boolean;
+}) {
   const style = { "--glaze": (id * 47) % 360 } as CSSProperties;
   return (
-    <span className={`tile tile-${size} tile-p${id % 4}`} style={style} aria-hidden="true">
-      <span className="tile-letters">{initials(name)}</span>
+    <span className={`tile tile-${size} tile-p${id % 4}${src ? " tile-photo" : ""}`} style={style} aria-hidden="true">
+      {src ? <img src={src} alt="" loading="lazy" /> : <span className="tile-letters">{initials(name)}</span>}
       {online !== undefined && <span className={online ? "lamp lit" : "lamp"} />}
     </span>
   );

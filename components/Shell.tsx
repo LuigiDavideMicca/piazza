@@ -1,14 +1,81 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { apiFetch, CsrfField, subscribe, type Session } from "borgo-framework";
+import { apiFetch, subscribe, type Session } from "borgo-framework";
 import type { Channel, Presence, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
+import { ProfileCard } from "@/components/ProfileCard";
 import { Sky, Skyline } from "@/components/Skyline";
+
+// any page inside the frame can show somebody's card
+const ProfileContext = createContext<(userId: number) => void>(() => {});
+export const useProfile = () => useContext(ProfileContext);
+
+const NOTIFY = "piazza-notify";
+export const wantsNotifications = () => {
+  try {
+    return typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem(NOTIFY) === "on";
+  } catch {
+    return false;
+  }
+};
+export const setNotifications = (on: boolean) => {
+  try {
+    localStorage.setItem(NOTIFY, on ? "on" : "off");
+  } catch {}
+};
+
+// Ctrl+K: every room and person, one keystroke away
+function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel[]; onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  const [pick, setPick] = useState(0);
+  const q = query.trim().toLowerCase();
+  const found = channels
+    .filter((c) => !c.archived && (c.kind === "dm" ? c.peerName : c.name).toLowerCase().includes(q))
+    .sort((a, b) => b.unread - a.unread)
+    .slice(0, 9);
+  const go = (c: Channel | undefined) => {
+    if (c) location.assign(`/w/${slug}/c/${c.id}`);
+  };
+  return (
+    <div className="profile-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="switcher" role="dialog" aria-label="Go to a room or a person">
+        <input
+          value={query}
+          autoFocus
+          placeholder="Go to a room or a person…"
+          aria-label="Go to"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPick(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onClose();
+            if (e.key === "ArrowDown") (e.preventDefault(), setPick((pick + 1) % Math.max(1, found.length)));
+            if (e.key === "ArrowUp") (e.preventDefault(), setPick((pick + found.length - 1) % Math.max(1, found.length)));
+            if (e.key === "Enter") go(found[pick]);
+          }}
+        />
+        <ul>
+          {found.map((c, i) => (
+            <li key={c.id}>
+              <a href={`/w/${slug}/c/${c.id}`} className={i === pick ? "row current" : "row"} onClick={onClose}>
+                {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" /> : <ChannelMark kind={c.kind} />}
+                <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
+                {c.unread > 0 && <span className="badge">{c.unread}</span>}
+              </a>
+            </li>
+          ))}
+          {found.length === 0 && <li className="quiet pad">Nothing by that name.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 const BEAT = 20_000;
 
 export async function logout() {
-  await apiFetch("/api/logout", { method: "POST" });
+  await apiFetch("/api/logout", { method: "POST" }).catch(() => null);
   location.assign("/");
 }
 
@@ -48,7 +115,11 @@ export function Shell({
   const [online, setOnline] = useState<number[]>(view.online ?? []);
   const [ringing, setRinging] = useState(false);
   const [open, setOpen] = useState(false);
+  const [card, setCard] = useState(0);
+  const [switching, setSwitching] = useState(false);
   const activeRef = useRef(active);
+  const channelsRef = useRef(channels);
+  channelsRef.current = channels;
   activeRef.current = active;
 
   useEffect(() => {
@@ -57,13 +128,37 @@ export function Shell({
     setOnline((now) => (now.length ? now : (view.online ?? [])));
   }, [view]);
 
-  useEffect(() => setOpen(false), [active]);
+  useEffect(() => {
+    setOpen(false);
+    setCard(0);
+    setSwitching(false);
+  }, [active]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSwitching((now) => !now);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+
+  // the tab says how much is waiting; the runtime owns the title, so the
+  // count is put in front of whatever it last wrote
+  const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.unread), 0);
+  useEffect(() => {
+    const bare = document.title.replace(/^\(\d+\+?\) /, "");
+    document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
+  }, [waiting, active]);
 
   useEffect(() => {
     let gone = false;
     const refresh = async () => {
-      const res = await fetch(`/api/w/${slug}`);
-      if (gone) return;
+      // a server that is restarting answers nothing: the next event asks again
+      const res = await fetch(`/api/w/${slug}`).catch(() => null);
+      if (gone || !res) return;
       // shown the door while the page was open
       if (res.status === 404 || res.status === 401) return location.assign("/app");
       if (!res.ok) return;
@@ -82,6 +177,18 @@ export function Shell({
         const reading = activeRef.current === data.channelId && document.visibilityState === "visible";
         if (reading) return;
         ring();
+        const room = channelsRef.current.find((c) => c.id === data.channelId);
+        if ((data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
+          const note = new Notification(room?.kind === "dm" ? `${room.peerName} wrote to you` : `You were mentioned in #${room?.name ?? "a room"}`, {
+            body: view.workspace.name,
+            icon: "/logo.svg",
+            tag: `piazza-${data.channelId}`,
+          });
+          note.onclick = () => {
+            window.focus();
+            location.assign(`/w/${slug}/c/${data.channelId}`);
+          };
+        }
         setChannels((list) => {
           if (!list.some((c) => c.id === data.channelId)) {
             refresh();
@@ -99,8 +206,8 @@ export function Shell({
     });
     const beat = async () => {
       if (document.visibilityState !== "visible") return;
-      const res = await apiFetch(`/api/w/${slug}/presence`, { method: "POST" });
-      if (res.ok && !gone) setOnline(((await res.json()) as Presence).online ?? []);
+      const res = await apiFetch(`/api/w/${slug}/presence`, { method: "POST" }).catch(() => null);
+      if (res?.ok && !gone) setOnline(((await res.json()) as Presence).online ?? []);
     };
     beat();
     const timer = setInterval(beat, BEAT);
@@ -126,9 +233,12 @@ export function Shell({
     ["Face to face", live.filter((c) => c.kind === "dm")],
   ];
   const canTalk = view.workspace.role !== "guest";
+  const self = members.find((m) => m.id === me.userId);
+  const shown = card ? members.find((m) => m.id === card) : undefined;
   const dmWith = new Map(channels.filter((c) => c.kind === "dm").map((c) => [c.peerId, c]));
 
   return (
+    <ProfileContext.Provider value={setCard}>
     <div className={open ? "shell nav-open" : "shell"}>
       <header className="horizon">
         <Sky />
@@ -151,6 +261,9 @@ export function Shell({
           <Icon name="search" size={16} />
           <input name="q" type="search" placeholder="Search the square" aria-label="Search messages" minLength={2} required />
         </form>
+        <button type="button" className="row jump" onClick={() => setSwitching(true)}>
+          <Icon name="arrow" size={16} /> <span className="row-name">Go to…</span> <kbd>Ctrl K</kbd>
+        </button>
 
         <div className="portico-links">
           <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
@@ -169,7 +282,7 @@ export function Shell({
                 {list.map((c) => (
                   <li key={c.id}>
                     <a href={`/w/${slug}/c/${c.id}`} className={`row${active === c.id ? " current" : ""}${c.unread > 0 ? " unread" : ""}`}>
-                      {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} size="sm" online={here.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
+                      {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={here.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
                       <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
                       {c.mentions > 0 ? <span className="badge mention">@{c.mentions}</span> : c.unread > 0 ? <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span> : null}
                     </a>
@@ -187,44 +300,18 @@ export function Shell({
             {members
               .filter((m) => m.id !== me.userId)
               .sort((a, b) => Number(here.has(b.id)) - Number(here.has(a.id)))
-              .map((m) => {
-                const existing = dmWith.get(m.id);
-                const inner = (
-                  <>
-                    <Tile id={m.id} name={m.displayName} size="sm" online={here.has(m.id)} />
-                    <span className="row-name">{m.displayName}</span>
+              .map((m) => (
+                <li key={m.id}>
+                  <button type="button" className="row person" onClick={() => setCard(m.id)}>
+                    <Tile id={m.id} name={m.displayName} src={m.avatar} size="sm" online={here.has(m.id)} />
+                    <span className="row-name">
+                      {m.displayName}
+                      {m.statusEmoji && <span className="status-glyph" title={m.statusText}> {m.statusEmoji}</span>}
+                    </span>
                     {m.role !== "member" && <span className={`role role-${m.role}`}>{m.role}</span>}
-                  </>
-                );
-                if (existing) {
-                  return (
-                    <li key={m.id}>
-                      <a href={`/w/${slug}/c/${existing.id}`} className="row person">
-                        {inner}
-                      </a>
-                    </li>
-                  );
-                }
-                if (!canTalk) {
-                  return (
-                    <li key={m.id}>
-                      <span className="row person">{inner}</span>
-                    </li>
-                  );
-                }
-                return (
-                  <li key={m.id}>
-                    <form method="post" action={`/w/${slug}/people`}>
-                      <CsrfField />
-                      <input type="hidden" name="intent" value="dm" />
-                      <input type="hidden" name="userId" value={m.id} />
-                      <button type="submit" className="row person" title={`Talk to ${m.displayName} face to face`}>
-                        {inner}
-                      </button>
-                    </form>
-                  </li>
-                );
-              })}
+                  </button>
+                </li>
+              ))}
           </ul>
           {members.length < 2 && (
             <p className="quiet pad">
@@ -234,13 +321,16 @@ export function Shell({
         </section>
 
         <footer className="portico-foot">
-          <div className="me">
-            <Tile id={me.userId} name={me.displayName} size="sm" online />
+          <a className="me" href="/settings" title="Your profile and settings">
+            <Tile id={me.userId} name={self?.displayName ?? me.displayName} src={self?.avatar} online />
             <span className="row-name">
-              {me.displayName}
-              <small>{view.workspace.role}</small>
+              {self?.displayName ?? me.displayName}
+              <small>
+                {self?.statusEmoji} {self?.statusText || view.workspace.role}
+              </small>
             </span>
-          </div>
+            <Icon name="gear" size={16} />
+          </a>
           <div className="foot-actions">
             <PhaseSwitch />
             <a href="/app" className="ghost" title="All your workspaces">
@@ -256,6 +346,19 @@ export function Shell({
 
       <div className="scrim" onClick={() => setOpen(false)} />
       <div className="stage">{children}</div>
+      {shown && (
+        <ProfileCard
+          person={shown}
+          slug={slug}
+          online={shown.id === me.userId || here.has(shown.id)}
+          self={shown.id === me.userId}
+          canTalk={canTalk}
+          dmHref={dmWith.has(shown.id) ? `/w/${slug}/c/${dmWith.get(shown.id)!.id}` : undefined}
+          onClose={() => setCard(0)}
+        />
+      )}
+      {switching && <Switcher slug={slug} channels={channels} onClose={() => setSwitching(false)} />}
     </div>
+    </ProfileContext.Provider>
   );
 }

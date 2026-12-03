@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
-import type { ChannelDetail, Message, MessageList, Person, Reaction } from "@/.borgo/api-types";
+import type { ChannelDetail, Message, MessageList, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
-import { REACTIONS, clockTime, dayKey, dayLabel, fileSize, pieces, useHydrated } from "@/lib/format";
+import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
+import { useProfile } from "@/components/Shell";
+import { QUICK, rememberEmoji } from "@/lib/emoji";
+import { clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -15,54 +18,81 @@ const merge = (list: Message[], more: Message[]) => {
   return fresh.length ? [...list, ...fresh].sort((a, b) => a.id - b.id) : list;
 };
 
-function Body({ message, usernames, me }: { message: Message; usernames: Set<string>; me: string }) {
+function Spans({ parts }: { parts: Inline[] }) {
   return (
-    <p className="body">
-      {pieces(message.body, usernames, me).map((piece, i) =>
-        piece.kind === "link" ? (
-          <a key={i} href={piece.text} target="_blank" rel="noopener noreferrer nofollow">
-            {piece.text}
-          </a>
-        ) : piece.kind === "mention" ? (
-          <span key={i} className={piece.me ? "mention me" : "mention"}>
-            {piece.text}
-          </span>
-        ) : (
-          piece.text
-        ),
-      )}
-      {message.editedAt && <span className="edited"> (edited)</span>}
-    </p>
+    <>
+      {parts.map((part, i) => {
+        switch (part.kind) {
+          case "bold":
+            return <strong key={i}>{part.text}</strong>;
+          case "italic":
+            return <em key={i}>{part.text}</em>;
+          case "strike":
+            return <s key={i}>{part.text}</s>;
+          case "code":
+            return <code key={i}>{part.text}</code>;
+          case "link":
+            return (
+              <a key={i} href={part.text} target="_blank" rel="noopener noreferrer nofollow">
+                {part.text}
+              </a>
+            );
+          case "mention":
+            return (
+              <span key={i} className={part.me ? "mention me" : "mention"}>
+                {part.text}
+              </span>
+            );
+          default:
+            return part.text;
+        }
+      })}
+    </>
   );
 }
 
-function MessageItem({
-  message,
-  compact,
-  mine,
-  mayDelete,
-  locked,
-  local,
-  usernames,
-  meId,
-  meName,
-  names,
-  base,
-  flash,
-}: {
-  message: Message;
-  compact: boolean;
-  mine: boolean;
-  mayDelete: boolean;
-  locked: boolean;
+function Body({ message, usernames, me }: { message: Message; usernames: Set<string>; me: string }) {
+  const blocks = rich(message.body, usernames, me);
+  return (
+    <div className="body">
+      {blocks.map((block, i) =>
+        block.kind === "code" ? (
+          <pre key={i}>
+            <code>{block.text}</code>
+          </pre>
+        ) : block.kind === "quote" ? (
+          <blockquote key={i}>
+            <Spans parts={block.inline} />
+          </blockquote>
+        ) : (
+          <p key={i}>
+            <Spans parts={block.inline} />
+            {i === blocks.length - 1 && message.editedAt && <span className="edited"> (edited)</span>}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+type Shared = {
+  base: string;
   local: boolean;
   usernames: Set<string>;
+  names: Map<number, string>;
   meId: number;
   meName: string;
-  names: Map<number, string>;
-  base: string;
-  flash: boolean;
-}) {
+  locked: boolean;
+  canPin: boolean;
+  canManage: boolean;
+  onReply: (message: Message) => void;
+  onProfile: (userId: number) => void;
+  onJump: (id: number) => void;
+};
+
+function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
+  const { base, local, meId, locked } = shared;
+  const mine = message.userId === meId;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(message.body);
   const [picking, setPicking] = useState(false);
@@ -87,23 +117,47 @@ function MessageItem({
   };
   const react = (emoji: string) => {
     setPicking(false);
+    rememberEmoji(emoji);
     call(`${at}/reactions`, "POST", { emoji });
   };
   const save = async () => {
     if (text.trim() === message.body) return setEditing(false);
     if (await call(at, "PATCH", { body: text })) setEditing(false);
   };
+  const who = () => shared.onProfile(message.userId);
 
   return (
-    <li id={`m-${message.id}`} className={`message${compact ? " compact" : ""}${mine ? " mine" : ""}${flash ? " flash" : ""}`}>
+    <li id={`m-${message.id}`} className={`message${compact ? " compact" : ""}${mine ? " mine" : ""}${flash ? " flash" : ""}${message.pinned ? " pinned" : ""}`}>
       <div className="gutter">
-        {compact ? <time dateTime={message.createdAt}>{clockTime(message.createdAt, local)}</time> : <Tile id={message.userId} name={message.displayName} />}
+        {compact ? (
+          <time dateTime={message.createdAt}>{clockTime(message.createdAt, local)}</time>
+        ) : (
+          <button type="button" className="face" onClick={who} aria-label={`${message.displayName}'s profile`}>
+            <Tile id={message.userId} name={message.displayName} src={message.avatar} />
+          </button>
+        )}
       </div>
       <div className="said">
+        {message.pinned && (
+          <p className="pin-note">
+            <Icon name="pin" size={13} /> pinned
+          </p>
+        )}
+        {message.replyTo && (
+          <button type="button" className="quote" onClick={() => shared.onJump(message.replyTo!.id)}>
+            <Icon name="reply" size={14} />
+            <strong>{message.replyTo.displayName}</strong>
+            <span>{plain(message.replyTo.body) || "a file"}</span>
+          </button>
+        )}
         {!compact && (
           <p className="byline">
-            <strong>{message.displayName}</strong>
-            <time dateTime={message.createdAt}>{clockTime(message.createdAt, local)}</time>
+            <button type="button" className="name" onClick={who}>
+              {message.displayName}
+            </button>
+            <time dateTime={message.createdAt} title={dateTime(message.createdAt, local)}>
+              {clockTime(message.createdAt, local)}
+            </time>
           </p>
         )}
         {editing ? (
@@ -137,7 +191,7 @@ function MessageItem({
             </button>
           </form>
         ) : (
-          message.body && <Body message={message} usernames={usernames} me={meName} />
+          message.body && <Body message={message} usernames={shared.usernames} me={shared.meName} />
         )}
         {(message.attachments ?? []).length > 0 && (
           <ul className="files">
@@ -151,7 +205,7 @@ function MessageItem({
               ) : (
                 <li key={a.id}>
                   <a href={a.url} className="file" download={a.filename}>
-                    <Icon name="file" />
+                    <Icon name="file" size={22} />
                     <span className="file-name">{a.filename}</span>
                     <span className="quiet">{fileSize(a.bytes)}</span>
                   </a>
@@ -162,23 +216,30 @@ function MessageItem({
         )}
         {(message.reactions ?? []).length > 0 && (
           <ul className="reactions">
-            {(message.reactions ?? []).map((r: Reaction) => {
-              const who = r.userIds ?? [];
+            {(message.reactions ?? []).map((r) => {
+              const by = r.userIds ?? [];
               return (
                 <li key={r.emoji}>
                   <button
                     type="button"
-                    className={who.includes(meId) ? "reaction mine" : "reaction"}
+                    className={by.includes(meId) ? "reaction mine" : "reaction"}
                     onClick={() => react(r.emoji)}
                     disabled={locked}
-                    title={who.map((id) => names.get(id) ?? "someone").join(", ")}
-                    aria-label={`${r.emoji}, ${who.length}`}
+                    title={by.map((id) => shared.names.get(id) ?? "someone").join(", ")}
+                    aria-label={`${r.emoji}, ${by.length}`}
                   >
-                    <span>{REACTIONS[r.emoji] ?? r.emoji}</span> {who.length}
+                    <span className="glyph">{r.emoji}</span> {by.length}
                   </button>
                 </li>
               );
             })}
+            {!locked && (
+              <li>
+                <button type="button" className="reaction add" onClick={() => setPicking(true)} aria-label="Add a reaction">
+                  <Icon name="smile" size={15} />
+                </button>
+              </li>
+            )}
           </ul>
         )}
         {error && (
@@ -187,54 +248,88 @@ function MessageItem({
           </p>
         )}
       </div>
-      {!editing && (
+      {!editing && !locked && (
         <div className={picking ? "tools open" : "tools"}>
-          {picking ? (
-            Object.entries(REACTIONS).map(([name, glyph]) => (
-              <button key={name} type="button" className="ghost glyph" onClick={() => react(name)} aria-label={name}>
-                {glyph}
-              </button>
-            ))
-          ) : (
-            <>
-              {!locked && (
-                <button type="button" className="ghost" onClick={() => setPicking(true)} aria-label="React">
-                  <Icon name="smile" size={16} />
-                </button>
-              )}
-              {mine && !locked && (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => {
-                    setText(message.body);
-                    setEditing(true);
-                  }}
-                  aria-label="Edit"
-                >
-                  <Icon name="pencil" size={16} />
-                </button>
-              )}
-              {mayDelete &&
-                (sure ? (
-                  <button type="button" className="ghost danger" onClick={() => call(at, "DELETE")} onBlur={() => setSure(false)}>
-                    delete it
-                  </button>
-                ) : (
-                  <button type="button" className="ghost" onClick={() => setSure(true)} aria-label="Delete">
-                    <Icon name="trash" size={16} />
-                  </button>
-                ))}
-            </>
-          )}
-          {picking && (
-            <button type="button" className="ghost" onClick={() => setPicking(false)} aria-label="Close">
-              <Icon name="close" size={14} />
+          {QUICK.slice(0, 3).map((glyph) => (
+            <button key={glyph} type="button" className="ghost glyph" onClick={() => react(glyph)} aria-label={`React ${glyph}`}>
+              {glyph}
+            </button>
+          ))}
+          <button type="button" className="ghost" onClick={() => setPicking(!picking)} aria-label="React" title="More reactions">
+            <Icon name="smile" />
+          </button>
+          <button type="button" className="ghost" onClick={() => shared.onReply(message)} aria-label="Answer" title="Answer">
+            <Icon name="reply" />
+          </button>
+          {shared.canPin && (
+            <button type="button" className="ghost" onClick={() => call(`${at}/pin`, "POST", { pinned: !message.pinned })} aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"}>
+              <Icon name="pin" />
             </button>
           )}
+          {mine && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setText(message.body);
+                setEditing(true);
+              }}
+              aria-label="Edit"
+              title="Edit"
+            >
+              <Icon name="pencil" />
+            </button>
+          )}
+          {(mine || shared.canManage) &&
+            (sure ? (
+              <button type="button" className="ghost danger" onClick={() => call(at, "DELETE")} onBlur={() => setSure(false)}>
+                delete it
+              </button>
+            ) : (
+              <button type="button" className="ghost" onClick={() => setSure(true)} aria-label="Delete" title="Delete">
+                <Icon name="trash" />
+              </button>
+            ))}
+          {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} />}
         </div>
       )}
     </li>
+  );
+}
+
+function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void }) {
+  const ref = usePopover(onClose);
+  const [pins, setPins] = useState<Message[] | null>(null);
+  useEffect(() => {
+    fetch(`${base}/pins`)
+      .then((res) => (res.ok ? res.json() : { messages: [] }))
+      .then((list: MessageList) => setPins(list.messages ?? []))
+      .catch(() => setPins([]));
+  }, [base]);
+  return (
+    <div className="popover pins" ref={ref} role="dialog" aria-label="Pinned messages">
+      <h2>Pinned</h2>
+      {pins === null ? (
+        <p className="quiet">looking…</p>
+      ) : pins.length === 0 ? (
+        <p className="quiet">Nothing is pinned here yet. Pin a message to keep it at hand for everybody.</p>
+      ) : (
+        <ul>
+          {pins.map((m) => (
+            <li key={m.id}>
+              <button type="button" onClick={() => (onJump(m.id), onClose())}>
+                <Tile id={m.userId} name={m.displayName} src={m.avatar} size="sm" />
+                <span>
+                  <strong>{m.displayName}</strong> <small>{dateTime(m.createdAt, local)}</small>
+                  <br />
+                  {plain(m.body).slice(0, 140) || "a file"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -243,16 +338,21 @@ export function Room({
   detail,
   initial,
   initialHasMore,
+  unread,
   readers,
+  role,
   me,
 }: {
   slug: string;
   detail: ChannelDetail;
   initial: Message[];
   initialHasMore: boolean;
+  unread: number;
   readers: Person[];
+  role: string;
   me: { userId: number; username: string };
 }) {
+  const onProfile = useProfile();
   const { channel } = detail;
   const base = `/api/w/${slug}/channels/${channel.id}`;
   const local = useHydrated();
@@ -261,11 +361,21 @@ export function Room({
   const [loading, setLoading] = useState(false);
   const [typing, setTyping] = useState<Record<number, { name: string; until: number }>>({});
   const [flash, setFlash] = useState(0);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [showPins, setShowPins] = useState(false);
+  const [below, setBelow] = useState(0);
+  const [away, setAway] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const keep = useRef<number | null>(null);
   const latest = useRef(0);
   latest.current = messages.length ? messages[messages.length - 1].id : 0;
+
+  // the line above what was said since the last visit: fixed at arrival
+  const firstNew = useMemo(() => {
+    const others = initial.filter((m) => m.userId !== me.userId);
+    return unread > 0 && others.length > 0 ? others[Math.max(0, others.length - unread)].id : 0;
+  }, []);
 
   const usernames = useMemo(() => new Set(readers.map((p) => p.username)), [readers]);
   const names = useMemo(() => new Map(readers.map((p) => [p.id, p.displayName])), [readers]);
@@ -306,6 +416,7 @@ export function Room({
       if (event === "message") {
         setMessages((list) => merge(list, [data]));
         setTyping(({ [data.userId]: _, ...rest }) => rest);
+        if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
         markRead();
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
@@ -345,14 +456,30 @@ export function Room({
     };
   }, [base, channel.id, me.userId]);
 
-  // arriving from a search hit lands on the message; otherwise on the newest
+  const jump = (id: number) => {
+    const target = document.getElementById(`m-${id}`);
+    if (!target) return false;
+    pinned.current = false;
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    setFlash(id);
+    setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
+    return true;
+  };
+  const toLatest = () => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setBelow(0);
+  };
+
+  // arriving from a search hit lands on the message; with unread ones, on the
+  // line above them; otherwise on the newest
   useEffect(() => {
     const wanted = /^#m-(\d+)$/.exec(location.hash);
-    const target = wanted && document.getElementById(`m-${wanted[1]}`);
-    if (target) {
+    if (wanted && jump(Number(wanted[1]))) return;
+    const line = firstNew ? document.getElementById("new-line") : null;
+    if (line) {
       pinned.current = false;
-      target.scrollIntoView({ block: "center" });
-      setFlash(Number(wanted[1]));
+      line.scrollIntoView({ block: "center" });
     } else if (scroller.current) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
     }
@@ -388,15 +515,38 @@ export function Room({
 
   const writers = Object.values(typing).map((t) => t.name);
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
+  const shared: Shared = {
+    base,
+    local,
+    usernames,
+    names,
+    meId: me.userId,
+    meName: me.username,
+    locked: channel.archived,
+    canPin: role !== "guest" && !channel.archived,
+    canManage: detail.canManage,
+    onReply: setReplyingTo,
+    onProfile,
+    onJump: jump,
+  };
 
   return (
     <>
+      <div className="room-tools">
+        <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins}>
+          <Icon name="pin" size={16} /> Pinned
+        </button>
+        {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
+      </div>
       <div
         className="messages"
         ref={scroller}
         onScroll={(e) => {
           const el = e.currentTarget;
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+          pinned.current = gap < 80;
+          setAway(gap > 500);
+          if (pinned.current) setBelow(0);
         }}
       >
         {hasMore ? (
@@ -419,33 +569,34 @@ export function Room({
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt, local) !== dayKey(m.createdAt, local);
+            const fresh = m.id === firstNew;
             const compact =
-              !newDay && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
+              !newDay &&
+              !fresh &&
+              !m.replyTo &&
+              prev.userId === m.userId &&
+              new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
             return [
               newDay && (
                 <li key={`day-${m.id}`} className="day" role="separator">
                   <span>{dayLabel(m.createdAt, local)}</span>
                 </li>
               ),
-              <MessageItem
-                key={m.id}
-                message={m}
-                compact={compact}
-                mine={m.userId === me.userId}
-                mayDelete={m.userId === me.userId || detail.canManage}
-                locked={channel.archived}
-                local={local}
-                usernames={usernames}
-                meId={me.userId}
-                meName={me.username}
-                names={names}
-                base={base}
-                flash={flash === m.id}
-              />,
+              fresh && (
+                <li key="new-line" id="new-line" className="day new-line" role="separator">
+                  <span>new since you were here</span>
+                </li>
+              ),
+              <MessageItem key={m.id} message={m} compact={compact} flash={flash === m.id} shared={shared} />,
             ];
           })}
         </ol>
       </div>
+      {(away || below > 0) && (
+        <button type="button" className="to-latest" onClick={toLatest}>
+          <Icon name="down" size={16} /> {below > 0 ? `${below} new` : "latest"}
+        </button>
+      )}
       <p className="typing" aria-live="polite">
         {writers.length === 0
           ? " "
@@ -462,10 +613,14 @@ export function Room({
       ) : (
         <Composer
           base={base}
+          draftKey={`piazza-draft-${channel.id}`}
           placeholder={channel.kind === "dm" ? `Write to ${title}` : `Say something in #${title}`}
           people={readers.filter((p) => p.id !== me.userId)}
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
           onSent={(message) => {
             pinned.current = true;
+            setBelow(0);
             setMessages((list) => merge(list, [message]));
           }}
         />

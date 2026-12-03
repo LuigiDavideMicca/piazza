@@ -163,11 +163,11 @@ r = await call(member, "PATCH", `${M}/${first.id}`, { body: "rewritten by somebo
 expect(r.status === 403, `nobody edits another person's message (${r.status})`);
 r = await call(owner, "PATCH", `${M}/${first.id}`, { body: "ciao a tutti" });
 expect(r.status === 200 && r.body.editedAt && r.body.body === "ciao a tutti", `its author edits it (${r.status})`);
-r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "wine" });
+r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "🍷" });
 expect(r.status === 200 && r.body.reactions[0]?.userIds[0] === member.id, `a reaction goes on (${r.status})`);
 r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "<script>" });
-expect(r.status === 400, `only the app's reactions exist (${r.status})`);
-r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "wine" });
+expect(r.status === 400, `a reaction is an emoji, not markup (${r.status})`);
+r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "🍷" });
 expect(r.status === 200 && r.body.reactions.length === 0, "the same click takes it off");
 await call(member, "POST", `${W}/channels/${general.id}/typing`);
 await settle();

@@ -35,6 +35,7 @@ type Channel struct {
 	Mentions    int    `json:"mentions"`
 	PeerID      int64  `json:"peerId"`
 	PeerName    string `json:"peerName"`
+	PeerAvatar  string `json:"peerAvatar"`
 }
 
 type Person struct {
@@ -42,6 +43,21 @@ type Person struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Role        Role   `json:"role"`
+	Avatar      string `json:"avatar"`
+	StatusEmoji string `json:"statusEmoji"`
+	StatusText  string `json:"statusText"`
+	Bio         string `json:"bio"`
+}
+
+const personColumns = `u.id, u.username, u.display_name, m.role, coalesce(u.avatar, ''), u.status_emoji, u.status_text, u.bio`
+
+func scanPerson(row interface{ Scan(...any) error }, p *Person) error {
+	var avatar string
+	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio); err != nil {
+		return err
+	}
+	p.Avatar = avatarURL(avatar)
+	return nil
 }
 
 type WorkspaceList struct {
@@ -228,12 +244,12 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
-		        coalesce(peer.id, 0), coalesce(peer.display_name, '')
+		        coalesce(peer.id, 0), coalesce(peer.display_name, ''), coalesce(peer.avatar, '')
 		   from channels c
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
 		   left join lateral (
-		        select u.id, u.display_name from channel_members o join users u on u.id = o.user_id
+		        select u.id, u.display_name, u.avatar from channel_members o join users u on u.id = o.user_id
 		         where c.kind = 'dm' and o.channel_id = c.id and o.user_id <> $2 limit 1
 		   ) peer on true
 		  where c.workspace_id = $1
@@ -247,9 +263,10 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	out := []Channel{}
 	for rows.Next() {
 		var c Channel
-		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName); err != nil {
+		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar); err != nil {
 			return nil, err
 		}
+		c.PeerAvatar = avatarURL(c.PeerAvatar)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -260,15 +277,15 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 // public one, since every member reads it
 func peopleFor(ctx context.Context, m Membership) ([]Person, error) {
 	rows, err := db.DB.QueryContext(ctx,
-		`select u.id, u.username, u.display_name, mem.role
-		   from memberships mem join users u on u.id = mem.user_id
-		  where mem.workspace_id = $1
+		`select `+personColumns+`
+		   from memberships m join users u on u.id = m.user_id
+		  where m.workspace_id = $1
 		    and ($3 <> 'guest' or u.id = $2 or exists (
 		          select 1 from channel_members mine
 		            join channel_members theirs on theirs.channel_id = mine.channel_id
 		            join channels c on c.id = mine.channel_id
 		           where mine.user_id = $2 and theirs.user_id = u.id and c.workspace_id = $1)
-		      or (mem.role <> 'guest' and exists (
+		      or (m.role <> 'guest' and exists (
 		          select 1 from channel_members mine join channels c on c.id = mine.channel_id
 		           where mine.user_id = $2 and c.workspace_id = $1 and c.kind = 'public')))
 		  order by u.display_name, u.id`,
@@ -280,7 +297,7 @@ func peopleFor(ctx context.Context, m Membership) ([]Person, error) {
 	out := []Person{}
 	for rows.Next() {
 		var p Person
-		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role); err != nil {
+		if err := scanPerson(rows, &p); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -318,6 +335,34 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	borgo.JSON(w, http.StatusOK, view)
+}
+
+type WorkspacePatch struct {
+	Name string `json:"name"`
+}
+
+//borgo:route PATCH /api/w/{workspace}
+func renameWorkspace(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleOwner)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[WorkspacePatch](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || len(name) > 80 {
+		failField(w, http.StatusBadRequest, "name", "a name is required, up to 80 characters")
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(), `update workspaces set name = $1 where id = $2`, name, m.WorkspaceID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not rename the workspace")
+		return
+	}
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Name: name, Role: m.Role})
 }
 
 //borgo:route GET /api/w/{workspace}/channels
@@ -416,11 +461,10 @@ func joinChannel(ctx context.Context, channelID, userID int64) error {
 
 func memberOf(ctx context.Context, workspaceID, userID int64) (Person, error) {
 	var p Person
-	err := db.DB.QueryRowContext(ctx,
-		`select u.id, u.username, u.display_name, m.role
+	err := scanPerson(db.DB.QueryRowContext(ctx,
+		`select `+personColumns+`
 		   from memberships m join users u on u.id = m.user_id
-		  where m.workspace_id = $1 and u.id = $2`, workspaceID, userID,
-	).Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role)
+		  where m.workspace_id = $1 and u.id = $2`, workspaceID, userID), &p)
 	return p, err
 }
 
@@ -473,7 +517,7 @@ func openDM(w http.ResponseWriter, r *http.Request) {
 		}
 		userChanged(id, r.PathValue("workspace"))
 	}
-	c.PeerID, c.PeerName = peer.ID, peer.DisplayName
+	c.PeerID, c.PeerName, c.PeerAvatar = peer.ID, peer.DisplayName, peer.Avatar
 	borgo.JSON(w, http.StatusOK, c)
 }
 
@@ -481,7 +525,7 @@ func openDM(w http.ResponseWriter, r *http.Request) {
 // its guests: a member's row there only remembers what they have read
 func channelPeople(ctx context.Context, c Channel) ([]Person, error) {
 	rows, err := db.DB.QueryContext(ctx,
-		`select u.id, u.username, u.display_name, m.role
+		`select `+personColumns+`
 		   from channel_members cm
 		   join users u on u.id = cm.user_id
 		   join memberships m on m.user_id = u.id and m.workspace_id = $2
@@ -494,7 +538,7 @@ func channelPeople(ctx context.Context, c Channel) ([]Person, error) {
 	out := []Person{}
 	for rows.Next() {
 		var p Person
-		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role); err != nil {
+		if err := scanPerson(rows, &p); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -520,7 +564,7 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 	if c.Kind == "dm" {
 		for _, p := range people {
 			if p.ID != me.UserID {
-				c.PeerID, c.PeerName = p.ID, p.DisplayName
+				c.PeerID, c.PeerName, c.PeerAvatar = p.ID, p.DisplayName, p.Avatar
 			}
 		}
 	}

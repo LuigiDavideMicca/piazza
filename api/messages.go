@@ -21,15 +21,25 @@ type Reaction struct {
 	UserIDs []int64 `json:"userIds"`
 }
 
+// the message another one answers, as much of it as a quote shows
+type Quote struct {
+	ID          int64  `json:"id"`
+	DisplayName string `json:"displayName"`
+	Body        string `json:"body"`
+}
+
 type Message struct {
 	ID          int64        `json:"id"`
 	ChannelID   int64        `json:"channelId"`
 	UserID      int64        `json:"userId"`
 	Username    string       `json:"username"`
 	DisplayName string       `json:"displayName"`
+	Avatar      string       `json:"avatar"`
 	Body        string       `json:"body"`
 	CreatedAt   time.Time    `json:"createdAt"`
 	EditedAt    *time.Time   `json:"editedAt"`
+	Pinned      bool         `json:"pinned"`
+	ReplyTo     *Quote       `json:"replyTo"`
 	Attachments []Attachment `json:"attachments"`
 	Reactions   []Reaction   `json:"reactions"`
 }
@@ -43,6 +53,11 @@ type MessageList struct {
 type NewMessage struct {
 	Body        string   `json:"body"`
 	Attachments []string `json:"attachments"`
+	ReplyTo     int64    `json:"replyTo"`
+}
+
+type PinToggle struct {
+	Pinned bool `json:"pinned"`
 }
 
 type MessageEdit struct {
@@ -83,19 +98,48 @@ const (
 	maxAttachments = 10
 )
 
-// named, not free: the set is the app's, and a name is a key a browser
-// cannot smuggle markup or a megabyte through
-var reactionNames = map[string]bool{
-	"thumbsup": true, "heart": true, "laugh": true, "tada": true,
-	"eyes": true, "pray": true, "coffee": true, "wine": true,
+// a reaction is an emoji: no letters, digits, spaces or markup, and short.
+// What it looks like is the font's business; that it is not text is ours
+func isEmoji(s string) bool {
+	if s == "" || len(s) > 40 || !utf8.ValidString(s) {
+		return false
+	}
+	seen := false
+	for _, r := range s {
+		switch {
+		case r == 0x200d || r == 0xfe0f || (r >= 0x1f3fb && r <= 0x1f3ff) || (r >= 0xe0020 && r <= 0xe007f):
+		case r >= 0x1f000 && r <= 0x1faff, r >= 0x2190 && r <= 0x2bff, r >= 0x1f1e6 && r <= 0x1f1ff, r == 0xa9, r == 0xae, r == 0x203c, r == 0x2049, r == 0x2122, r == 0x2139, r >= 0x3030 && r <= 0x303d, r == 0x3297, r == 0x3299:
+			seen = true
+		default:
+			return false
+		}
+	}
+	return seen
 }
 
-const messageSelect = `select m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
-       coalesce(u.display_name, 'deleted user'), m.body, m.created_at, m.edited_at
-  from messages m left join users u on u.id = m.user_id`
+const messageColumns = `m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
+       coalesce(u.display_name, 'deleted user'), coalesce(u.avatar, ''), m.body, m.created_at, m.edited_at,
+       m.pinned_at is not null, coalesce(p.id, 0), coalesce(pu.display_name, 'deleted user'), coalesce(left(p.body, 160), '')`
+
+const messageJoins = `
+  from messages m
+  left join users u on u.id = m.user_id
+  left join messages p on p.id = m.reply_to and p.deleted_at is null
+  left join users pu on pu.id = p.user_id`
+
+const messageSelect = `select ` + messageColumns + messageJoins
 
 func scanMessage(row interface{ Scan(...any) error }, m *Message, more ...any) error {
-	return row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Body, &m.CreatedAt, &m.EditedAt}, more...)...)
+	var q Quote
+	if err := row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Avatar, &m.Body,
+		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body}, more...)...); err != nil {
+		return err
+	}
+	m.Avatar = avatarURL(m.Avatar)
+	if q.ID != 0 {
+		m.ReplyTo = &q
+	}
+	return nil
 }
 
 // attachments and reactions for a page of messages, in two queries however
@@ -354,10 +398,19 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	var replyTo *int64
+	if in.ReplyTo != 0 {
+		// an answer is to something said in this room
+		if _, err := loadMessage(r.Context(), c.ID, in.ReplyTo); err != nil {
+			failField(w, http.StatusBadRequest, "replyTo", "the message answered is not in this room")
+			return
+		}
+		replyTo = &in.ReplyTo
+	}
 	var id int64
 	if err := tx.QueryRowContext(r.Context(),
-		`insert into messages (channel_id, user_id, body) values ($1, $2, $3) returning id`,
-		c.ID, me.UserID, body).Scan(&id); err != nil {
+		`insert into messages (channel_id, user_id, body, reply_to) values ($1, $2, $3, $4) returning id`,
+		c.ID, me.UserID, body, replyTo).Scan(&id); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -536,8 +589,8 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if !reactionNames[in.Emoji] {
-		failField(w, http.StatusBadRequest, "emoji", "not a reaction this app has")
+	if !isEmoji(in.Emoji) {
+		failField(w, http.StatusBadRequest, "emoji", "a reaction is an emoji")
 		return
 	}
 	res, err := db.DB.ExecContext(r.Context(),
@@ -564,6 +617,72 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		log.Printf("push reactions: %v", err)
 	}
 	borgo.JSON(w, http.StatusOK, update)
+}
+
+// pinning is for whoever takes part in the room as a member: not a guest's
+//
+//borgo:route POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin
+func pinMessage(w http.ResponseWriter, r *http.Request) {
+	me, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	msg, ok := messageParam(w, r, c)
+	if !ok {
+		return
+	}
+	if !m.Role.atLeast(RoleMember) || c.Archived {
+		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+		return
+	}
+	in, err := borgo.Bind[PinToggle](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update messages set pinned_at = case when $1 then coalesce(pinned_at, now()) end,
+		        pinned_by = case when $1 then $2::bigint end where id = $3`,
+		in.Pinned, me.UserID, msg.ID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not pin the message")
+		return
+	}
+	msg.Pinned = in.Pinned
+	//borgo:topic channel:{id}
+	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", msg); err != nil {
+		log.Printf("push pin: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, msg)
+}
+
+//borgo:route GET /api/w/{workspace}/channels/{channel}/pins
+func listPins(w http.ResponseWriter, r *http.Request) {
+	_, _, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	rows, err := db.DB.QueryContext(r.Context(),
+		messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.pinned_at is not null
+		  order by m.pinned_at desc limit 50`, c.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the pins")
+		return
+	}
+	defer rows.Close()
+	out := MessageList{Messages: []Message{}}
+	for rows.Next() {
+		var msg Message
+		if err := scanMessage(rows, &msg); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the pins")
+			return
+		}
+		out.Messages = append(out.Messages, msg)
+	}
+	if err := decorate(r.Context(), out.Messages); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the pins")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, out)
 }
 
 // who is typing is said by Go, with the name from the session: a browser
@@ -628,11 +747,8 @@ func search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
-		        coalesce(u.display_name, 'deleted user'), m.body, m.created_at, m.edited_at, c.name, c.kind
-		   from messages m
+		`select `+messageColumns+`, c.name, c.kind`+messageJoins+`
 		   join channels c on c.id = m.channel_id
-		   left join users u on u.id = m.user_id
 		  where c.workspace_id = $1 and m.deleted_at is null and m.body ilike $3 escape '!'
 		    and ((c.kind = 'public' and $4 <> 'guest')
 		      or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2))

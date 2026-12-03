@@ -2,7 +2,7 @@ import { go } from "@/.borgo/go";
 import { next, redirect, type PageMiddleware } from "borgo-framework";
 
 // the pages that need someone signed in, and for a workspace, a member of it
-export const matcher = ["/app", "/w/:slug/:path*"];
+export const matcher = ["/app", "/settings", "/w/:slug/:path*"];
 
 export const middleware: PageMiddleware = async (_request, { session, params, url }) => {
   const me = session as { userId: number } | null;
