@@ -10,31 +10,44 @@ import (
 	"piazza/db"
 )
 
-// A channel's topic is held by whoever may read the channel, decided at the
-// handshake by the same rule as its messages: a guest only where added, a
-// member in every public channel of their workspace and the private ones
-// they were added to.
+// Three kinds of topic, each held by whoever the same question over http
+// would answer: a channel by who may read it, a workspace by its members,
+// and user:<id> by that user alone. Decided at the handshake.
 func init() {
 	borgo.CanSubscribe(func(r *http.Request, topic string) bool {
 		me, ok := borgo.GetSession[Me](r)
 		if !ok {
 			return false
 		}
-		id, err := strconv.ParseInt(strings.TrimPrefix(topic, "channel:"), 10, 64)
-		if !strings.HasPrefix(topic, "channel:") || err != nil {
+		kind, raw, found := strings.Cut(topic, ":")
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if !found || err != nil {
 			return false
 		}
-		var role Role
-		if err := db.DB.QueryRowContext(r.Context(),
-			`select m.role from memberships m join channels c on c.workspace_id = m.workspace_id
-			  where c.id = $1 and m.user_id = $2`, id, me.UserID,
-		).Scan(&role); err != nil {
-			return false
+		switch kind {
+		case "user":
+			return id == me.UserID
+		case "workspace":
+			var in bool
+			err := db.DB.QueryRowContext(r.Context(),
+				`select exists (select 1 from memberships where workspace_id = $1 and user_id = $2)`,
+				id, me.UserID).Scan(&in)
+			return err == nil && in
+		case "channel":
+			var m Membership
+			if err := db.DB.QueryRowContext(r.Context(),
+				`select m.workspace_id, m.user_id, m.role
+				   from memberships m join channels c on c.workspace_id = m.workspace_id
+				  where c.id = $1 and m.user_id = $2`, id, me.UserID,
+			).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
+				return false
+			}
+			_, err = readableChannel(r.Context(), id, m)
+			return err == nil
 		}
-		_, err = readableChannel(r.Context(), id, me.UserID, role)
-		return err == nil
+		return false
 	})
-	// messages are posted through the api, which checks the role and stores
-	// them; a browser writing to the topic would skip both
+	// everything said on a topic is said by Go, after the api checked the
+	// role and stored it; a browser writing to the topic would skip both
 	borgo.CanPublish(func(r *http.Request, topic string) bool { return false })
 }

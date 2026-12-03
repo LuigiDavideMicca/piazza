@@ -1,126 +1,328 @@
 package api
 
 import (
+	"context"
 	"database/sql"
-	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
 )
 
+type Reaction struct {
+	Emoji   string  `json:"emoji"`
+	UserIDs []int64 `json:"userIds"`
+}
+
 type Message struct {
-	ID          int64     `json:"id"`
-	ChannelID   int64     `json:"channelId"`
-	UserID      int64     `json:"userId"`
-	Username    string    `json:"username"`
-	DisplayName string    `json:"displayName"`
-	Body        string    `json:"body"`
-	CreatedAt   time.Time `json:"createdAt"`
+	ID          int64        `json:"id"`
+	ChannelID   int64        `json:"channelId"`
+	UserID      int64        `json:"userId"`
+	Username    string       `json:"username"`
+	DisplayName string       `json:"displayName"`
+	Body        string       `json:"body"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	EditedAt    *time.Time   `json:"editedAt"`
+	Attachments []Attachment `json:"attachments"`
+	Reactions   []Reaction   `json:"reactions"`
 }
 
 type MessageList struct {
 	Messages []Message `json:"messages"`
-	// the cursor to ask for the page before this one, or empty at the start
-	Before string `json:"before"`
+	// older messages exist before the first one returned
+	HasMore bool `json:"hasMore"`
 }
 
 type NewMessage struct {
+	Body        string   `json:"body"`
+	Attachments []string `json:"attachments"`
+}
+
+type MessageEdit struct {
 	Body string `json:"body"`
 }
 
+type MessageRef struct {
+	ID int64 `json:"id"`
+}
+
+type ReactionUpdate struct {
+	ID        int64      `json:"id"`
+	Reactions []Reaction `json:"reactions"`
+}
+
+type ReactionToggle struct {
+	Emoji string `json:"emoji"`
+}
+
+type Typing struct {
+	UserID      int64  `json:"userId"`
+	DisplayName string `json:"displayName"`
+}
+
+// what the frame of another page needs to know: something was said there
+type Activity struct {
+	Workspace string `json:"workspace"`
+	ChannelID int64  `json:"channelId"`
+	Mention   bool   `json:"mention"`
+}
+
+type ReadMark struct {
+	ChannelID int64 `json:"channelId"`
+}
+
+const (
+	maxBody        = 8000
+	maxAttachments = 10
+)
+
+// named, not free: the set is the app's, and a name is a key a browser
+// cannot smuggle markup or a megabyte through
+var reactionNames = map[string]bool{
+	"thumbsup": true, "heart": true, "laugh": true, "tada": true,
+	"eyes": true, "pray": true, "coffee": true, "wine": true,
+}
+
+const messageSelect = `select m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
+       coalesce(u.display_name, 'deleted user'), m.body, m.created_at, m.edited_at
+  from messages m left join users u on u.id = m.user_id`
+
+func scanMessage(row interface{ Scan(...any) error }, m *Message, more ...any) error {
+	return row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Body, &m.CreatedAt, &m.EditedAt}, more...)...)
+}
+
+// attachments and reactions for a page of messages, in two queries however
+// long the page is
+func decorate(ctx context.Context, messages []Message) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	at := map[int64]*Message{}
+	ids := make([]int64, 0, len(messages))
+	for i := range messages {
+		messages[i].Attachments, messages[i].Reactions = []Attachment{}, []Reaction{}
+		at[messages[i].ID] = &messages[i]
+		ids = append(ids, messages[i].ID)
+	}
+	rows, err := db.DB.QueryContext(ctx,
+		`select message_id, id, channel_id, filename, mime, bytes from attachments
+		  where message_id = any($1) order by created_at, id`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mid int64
+		var a Attachment
+		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes); err != nil {
+			return err
+		}
+		a.URL = attachmentURL(a.ID)
+		at[mid].Attachments = append(at[mid].Attachments, a)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	reacts, err := db.DB.QueryContext(ctx,
+		`select message_id, emoji, user_id from reactions
+		  where message_id = any($1) order by created_at, user_id`, ids)
+	if err != nil {
+		return err
+	}
+	defer reacts.Close()
+	for reacts.Next() {
+		var mid, uid int64
+		var emoji string
+		if err := reacts.Scan(&mid, &emoji, &uid); err != nil {
+			return err
+		}
+		m := at[mid]
+		found := false
+		for i := range m.Reactions {
+			if m.Reactions[i].Emoji == emoji {
+				m.Reactions[i].UserIDs = append(m.Reactions[i].UserIDs, uid)
+				found = true
+			}
+		}
+		if !found {
+			m.Reactions = append(m.Reactions, Reaction{Emoji: emoji, UserIDs: []int64{uid}})
+		}
+	}
+	return reacts.Err()
+}
+
+func loadMessage(ctx context.Context, channelID, id int64) (Message, error) {
+	var m Message
+	err := scanMessage(db.DB.QueryRowContext(ctx,
+		messageSelect+` where m.id = $1 and m.channel_id = $2 and m.deleted_at is null`, id, channelID), &m)
+	if err != nil {
+		return Message{}, err
+	}
+	list := []Message{m}
+	if err := decorate(ctx, list); err != nil {
+		return Message{}, err
+	}
+	return list[0], nil
+}
+
+func messageParam(w http.ResponseWriter, r *http.Request, c Channel) (Message, bool) {
+	id, err := strconv.ParseInt(r.PathValue("message"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "message id must be a number")
+		return Message{}, false
+	}
+	m, err := loadMessage(r.Context(), c.ID, id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such message")
+		return Message{}, false
+	}
+	return m, true
+}
+
+func idQuery(r *http.Request, name string) (int64, bool, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return 0, false, true
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	return n, true, err == nil && n > 0
+}
+
+// ?before=<id> pages back through history; ?after=<id> is what a tab that
+// slept asks for when it wakes
+//
 //borgo:route GET /api/w/{workspace}/channels/{channel}/messages
 func listMessages(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleGuest)
+	_, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
-	id, valid := channelIDParam(r)
-	if !valid {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "channel id must be a number"})
+	before, hasBefore, okBefore := idQuery(r, "before")
+	after, hasAfter, okAfter := idQuery(r, "after")
+	if !okBefore || !okAfter || (hasBefore && hasAfter) {
+		fail(w, http.StatusBadRequest, "before and after are message ids, and one at a time")
 		return
-	}
-	if _, err := readableChannel(r.Context(), id, me.UserID, m.Role); err != nil {
-		// a channel you cannot read must not be distinguishable from one that
-		// does not exist, or the 403 becomes a directory of private channels
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such channel"})
-		return
-	}
-
-	before := time.Now().Add(time.Hour)
-	if raw := r.URL.Query().Get("before"); raw != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, raw)
-		if err != nil {
-			borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "before must be an RFC3339 timestamp"})
-			return
-		}
-		before = parsed
 	}
 	limit := 50
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 || n > 200 {
-			borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "limit must be between 1 and 200"})
+			fail(w, http.StatusBadRequest, "limit must be between 1 and 200")
 			return
 		}
 		limit = n
 	}
 
-	rows, err := db.DB.QueryContext(r.Context(),
-		`select m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
-		        coalesce(u.display_name, 'deleted user'), m.body, m.created_at
-		   from messages m left join users u on u.id = m.user_id
-		  where m.channel_id = $1 and m.deleted_at is null and m.created_at < $2
-		  order by m.created_at desc limit $3`,
-		id, before, limit)
+	var rows *sql.Rows
+	var err error
+	switch {
+	case hasAfter:
+		rows, err = db.DB.QueryContext(r.Context(),
+			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id > $2 order by m.id limit $3`,
+			c.ID, after, limit)
+	case hasBefore:
+		rows, err = db.DB.QueryContext(r.Context(),
+			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id < $2 order by m.id desc limit $3`,
+			c.ID, before, limit+1)
+	default:
+		rows, err = db.DB.QueryContext(r.Context(),
+			messageSelect+` where m.channel_id = $1 and m.deleted_at is null order by m.id desc limit $2`,
+			c.ID, limit+1)
+	}
 	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read the messages"})
+		fail(w, http.StatusInternalServerError, "could not read the messages")
 		return
 	}
 	defer rows.Close()
 	out := MessageList{Messages: []Message{}}
 	for rows.Next() {
 		var msg Message
-		if err := rows.Scan(&msg.ID, &msg.ChannelID, &msg.UserID, &msg.Username,
-			&msg.DisplayName, &msg.Body, &msg.CreatedAt); err != nil {
-			borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read the messages"})
+		if err := scanMessage(rows, &msg); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the messages")
 			return
 		}
 		out.Messages = append(out.Messages, msg)
 	}
-	// oldest first for the reader; the cursor is the oldest row we returned
-	for i, j := 0, len(out.Messages)-1; i < j; i, j = i+1, j-1 {
-		out.Messages[i], out.Messages[j] = out.Messages[j], out.Messages[i]
+	if !hasAfter {
+		// one more than asked for was read, to know whether history goes on
+		if len(out.Messages) > limit {
+			out.Messages, out.HasMore = out.Messages[:limit], true
+		}
+		for i, j := 0, len(out.Messages)-1; i < j; i, j = i+1, j-1 {
+			out.Messages[i], out.Messages[j] = out.Messages[j], out.Messages[i]
+		}
 	}
-	if len(out.Messages) == limit {
-		out.Before = out.Messages[0].CreatedAt.Format(time.RFC3339Nano)
+	if err := decorate(r.Context(), out.Messages); err != nil {
+		log.Printf("decorate messages: %v", err)
+		fail(w, http.StatusInternalServerError, "could not read the messages")
+		return
 	}
 	borgo.JSON(w, http.StatusOK, out)
 }
 
+var mentionRe = regexp.MustCompile(`(?:^|[^a-z0-9._@-])@([a-z0-9][a-z0-9._-]{1,30})`)
+
+// the readers of the channel a body names with @username. Somebody who
+// cannot read the channel is not mentioned, however their name is spelled
+func mentioned(body string, readers map[int64]string) map[int64]bool {
+	byName := map[string]int64{}
+	for id, username := range readers {
+		byName[username] = id
+	}
+	out := map[int64]bool{}
+	for _, match := range mentionRe.FindAllStringSubmatch(strings.ToLower(body), -1) {
+		name := match[1]
+		// "@ada." ends a sentence: the dot is punctuation unless a name has it
+		for name != "" {
+			if id, ok := byName[name]; ok {
+				out[id] = true
+				break
+			}
+			trimmed := strings.TrimRight(name, "._-")
+			if trimmed == name {
+				break
+			}
+			name = trimmed
+		}
+	}
+	return out
+}
+
+func saveMentions(ctx context.Context, tx *sql.Tx, messageID int64, who map[int64]bool) error {
+	if _, err := tx.ExecContext(ctx, `delete from mentions where message_id = $1`, messageID); err != nil {
+		return err
+	}
+	for id := range who {
+		if _, err := tx.ExecContext(ctx,
+			`insert into mentions (message_id, user_id) values ($1, $2) on conflict do nothing`, messageID, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func touchRead(ctx context.Context, channelID, userID int64) error {
+	_, err := db.DB.ExecContext(ctx,
+		`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now())
+		 on conflict (channel_id, user_id) do update set last_read_at = now()`, channelID, userID)
+	return err
+}
+
 //borgo:route POST /api/w/{workspace}/channels/{channel}/messages
 func postMessage(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleGuest)
+	me, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
-	id, valid := channelIDParam(r)
-	if !valid {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "channel id must be a number"})
-		return
-	}
-	channel, err := readableChannel(r.Context(), id, me.UserID, m.Role)
-	if err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such channel"})
-		return
-	}
-	if channel.Archived {
-		borgo.JSON(w, http.StatusForbidden, ErrorBody{Error: "this channel is archived"})
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
 	in, err := borgo.Bind[NewMessage](r)
@@ -129,68 +331,326 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := strings.TrimSpace(in.Body)
-	if body == "" || len(body) > 8000 {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "a message is 1 to 8000 characters", Field: "body"})
+	if utf8.RuneCountInString(body) > maxBody || (body == "" && len(in.Attachments) == 0) {
+		failField(w, http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
 		return
 	}
-
-	var msg Message
-	err = db.DB.QueryRowContext(r.Context(),
-		`insert into messages (channel_id, user_id, body) values ($1, $2, $3)
-		 returning id, channel_id, user_id, body, created_at`,
-		id, me.UserID, body,
-	).Scan(&msg.ID, &msg.ChannelID, &msg.UserID, &msg.Body, &msg.CreatedAt)
+	if len(in.Attachments) > maxAttachments {
+		failField(w, http.StatusBadRequest, "attachments", "up to 10 files on a message")
+		return
+	}
+	readers, err := audience(r.Context(), c)
 	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not post the message"})
+		fail(w, http.StatusInternalServerError, "could not post the message")
 		return
 	}
-	msg.Username, msg.DisplayName = me.Username, me.DisplayName
+	who := mentioned(body, readers)
+	delete(who, me.UserID)
 
-	// the about page counts these: the copy everyone shares stops being
-	// true the moment this row lands
-	if err := borgo.RevalidateTag("stats"); err != nil {
-		log.Printf("revalidate stats: %v", err)
+	const broke = "could not post the message"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
 	}
+	defer tx.Rollback()
+	var id int64
+	if err := tx.QueryRowContext(r.Context(),
+		`insert into messages (channel_id, user_id, body) values ($1, $2, $3) returning id`,
+		c.ID, me.UserID, body).Scan(&id); err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if len(in.Attachments) > 0 {
+		// only files this person uploaded to this channel and has not sent
+		// yet: an id is not a claim on somebody else's upload
+		res, err := tx.ExecContext(r.Context(),
+			`update attachments set message_id = $1
+			  where id = any($2) and channel_id = $3 and user_id = $4 and message_id is null`,
+			id, in.Attachments, c.ID, me.UserID)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		if n, _ := res.RowsAffected(); int(n) != len(in.Attachments) {
+			failField(w, http.StatusBadRequest, "attachments", "one of those files is not yours to attach")
+			return
+		}
+	}
+	if err := saveMentions(r.Context(), tx, id, who); err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {
+		log.Printf("touch read: %v", err)
+	}
+	msg, err := loadMessage(r.Context(), c.ID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "posted, but could not be read back")
+		return
+	}
+	revalidateStats()
+
 	// every open tab on this channel learns about it; who may hold the topic
 	// is api/realtime.go's answer
 	//borgo:topic channel:{id}
-	borgo.Push("channel:"+strconv.FormatInt(id, 10), "message", msg)
+	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
+		log.Printf("push message: %v", err)
+	}
+	slug := r.PathValue("workspace")
+	for reader := range readers {
+		if reader == me.UserID {
+			continue
+		}
+		//borgo:topic user:{id}
+		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Mention: who[reader]}); err != nil {
+			log.Printf("push activity: %v", err)
+		}
+	}
 	borgo.JSON(w, http.StatusCreated, msg)
+}
+
+//borgo:route PATCH /api/w/{workspace}/channels/{channel}/messages/{message}
+func editMessage(w http.ResponseWriter, r *http.Request) {
+	me, _, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	msg, ok := messageParam(w, r, c)
+	if !ok {
+		return
+	}
+	// nobody edits another person's words, whatever their role
+	if msg.UserID != me.UserID {
+		fail(w, http.StatusForbidden, "only its author can edit a message")
+		return
+	}
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
+		return
+	}
+	in, err := borgo.Bind[MessageEdit](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	body := strings.TrimSpace(in.Body)
+	if utf8.RuneCountInString(body) > maxBody || (body == "" && len(msg.Attachments) == 0) {
+		failField(w, http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
+		return
+	}
+	readers, err := audience(r.Context(), c)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not edit the message")
+		return
+	}
+	who := mentioned(body, readers)
+	delete(who, me.UserID)
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not edit the message")
+		return
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(r.Context(),
+		`update messages set body = $1, edited_at = now() where id = $2`, body, msg.ID); err == nil {
+		err = saveMentions(r.Context(), tx, msg.ID, who)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not edit the message")
+		return
+	}
+	edited, err := loadMessage(r.Context(), c.ID, msg.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "edited, but could not be read back")
+		return
+	}
+	//borgo:topic channel:{id}
+	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", edited); err != nil {
+		log.Printf("push edit: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, edited)
+}
+
+//borgo:route DELETE /api/w/{workspace}/channels/{channel}/messages/{message}
+func deleteMessage(w http.ResponseWriter, r *http.Request) {
+	me, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	msg, ok := messageParam(w, r, c)
+	if !ok {
+		return
+	}
+	// its author, or an admin keeping the room in order - never in a dm,
+	// where there is no room to keep
+	if msg.UserID != me.UserID && !canManage(m, c) {
+		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+		return
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the message")
+		return
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
+	for _, table := range []string{"attachments", "reactions", "mentions"} {
+		if err == nil {
+			_, err = tx.ExecContext(r.Context(), `delete from `+table+` where message_id = $1`, msg.ID)
+		}
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the message")
+		return
+	}
+	// the bytes go after the rows: a file with no row is litter, a row with
+	// no file is a broken message
+	for _, a := range msg.Attachments {
+		if err := uploads.Remove(a.ID); err != nil {
+			log.Printf("remove attachment %s: %v", a.ID, err)
+		}
+	}
+	revalidateStats()
+	//borgo:topic channel:{id}
+	if err := borgo.Push(topicOf("channel:", c.ID), "message-deleted", MessageRef{ID: msg.ID}); err != nil {
+		log.Printf("push delete: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// one click puts a reaction on, the same click takes it off
+//
+//borgo:route POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions
+func toggleReaction(w http.ResponseWriter, r *http.Request) {
+	me, _, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	msg, ok := messageParam(w, r, c)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[ReactionToggle](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !reactionNames[in.Emoji] {
+		failField(w, http.StatusBadRequest, "emoji", "not a reaction this app has")
+		return
+	}
+	res, err := db.DB.ExecContext(r.Context(),
+		`delete from reactions where message_id = $1 and user_id = $2 and emoji = $3`, msg.ID, me.UserID, in.Emoji)
+	if err == nil {
+		if n, _ := res.RowsAffected(); n == 0 {
+			_, err = db.DB.ExecContext(r.Context(),
+				`insert into reactions (message_id, user_id, emoji) values ($1, $2, $3) on conflict do nothing`,
+				msg.ID, me.UserID, in.Emoji)
+		}
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not react")
+		return
+	}
+	fresh, err := loadMessage(r.Context(), c.ID, msg.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not react")
+		return
+	}
+	update := ReactionUpdate{ID: fresh.ID, Reactions: fresh.Reactions}
+	//borgo:topic channel:{id}
+	if err := borgo.Push(topicOf("channel:", c.ID), "message-reactions", update); err != nil {
+		log.Printf("push reactions: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, update)
+}
+
+// who is typing is said by Go, with the name from the session: a browser
+// publishing it itself could sign any name it liked
+//
+//borgo:route POST /api/w/{workspace}/channels/{channel}/typing
+func typing(w http.ResponseWriter, r *http.Request) {
+	me, _, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	//borgo:topic channel:{id}
+	if err := borgo.Push(topicOf("channel:", c.ID), "typing", Typing{UserID: me.UserID, DisplayName: me.DisplayName}); err != nil {
+		log.Printf("push typing: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
 //borgo:route POST /api/w/{workspace}/channels/{channel}/read
 func markRead(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleGuest)
+	me, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
-	id, valid := channelIDParam(r)
-	if !valid {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "channel id must be a number"})
+	if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not mark the channel read")
 		return
 	}
-	if _, err := readableChannel(r.Context(), id, me.UserID, m.Role); err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such channel"})
-		return
+	// the same person's other tabs drop the badge too
+	//borgo:topic user:{id}
+	if err := borgo.Push(topicOf("user:", me.UserID), "read", ReadMark{ChannelID: c.ID}); err != nil {
+		log.Printf("push read: %v", err)
 	}
-	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now())
-		 on conflict (channel_id, user_id) do update set last_read_at = now()`,
-		id, me.UserID,
-	); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not mark the channel read"})
-		return
-	}
-	borgo.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
-func messageByID(r *http.Request, id int64) (Message, error) {
-	var msg Message
-	err := db.DB.QueryRowContext(r.Context(),
-		`select id, channel_id, coalesce(user_id, 0), body, created_at from messages where id = $1`, id,
-	).Scan(&msg.ID, &msg.ChannelID, &msg.UserID, &msg.Body, &msg.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Message{}, errors.New("no such message")
+type SearchHit struct {
+	Message     Message `json:"message"`
+	ChannelName string  `json:"channelName"`
+	ChannelKind string  `json:"channelKind"`
+}
+
+type SearchResults struct {
+	Hits []SearchHit `json:"hits"`
+}
+
+var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
+// the words somebody may find are the words they may read: the same rule as
+// readableChannel, applied to every channel of the workspace at once
+//
+//borgo:route GET /api/w/{workspace}/search
+func search(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleGuest)
+	if !ok {
+		return
 	}
-	return msg, err
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	out := SearchResults{Hits: []SearchHit{}}
+	if utf8.RuneCountInString(q) < 2 || len(q) > 200 {
+		borgo.JSON(w, http.StatusOK, out)
+		return
+	}
+	rows, err := db.DB.QueryContext(r.Context(),
+		`select m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
+		        coalesce(u.display_name, 'deleted user'), m.body, m.created_at, m.edited_at, c.name, c.kind
+		   from messages m
+		   join channels c on c.id = m.channel_id
+		   left join users u on u.id = m.user_id
+		  where c.workspace_id = $1 and m.deleted_at is null and m.body ilike $3 escape '!'
+		    and ((c.kind = 'public' and $4 <> 'guest')
+		      or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2))
+		  order by m.id desc limit 40`,
+		m.WorkspaceID, m.UserID, "%"+likeEscaper.Replace(q)+"%", string(m.Role))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not search")
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var hit SearchHit
+		if err := scanMessage(rows, &hit.Message, &hit.ChannelName, &hit.ChannelKind); err != nil {
+			fail(w, http.StatusInternalServerError, "could not search")
+			return
+		}
+		hit.Message.Attachments, hit.Message.Reactions = []Attachment{}, []Reaction{}
+		out.Hits = append(out.Hits, hit)
+	}
+	borgo.JSON(w, http.StatusOK, out)
 }

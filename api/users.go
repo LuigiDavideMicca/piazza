@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"log"
 	"net/http"
 	"regexp"
@@ -25,7 +23,7 @@ type User struct {
 
 // what the signed cookie carries. Deliberately NOT the role: roles are
 // per-workspace and revocable, and a role in a cookie survives the demotion
-// that revoked it (borgo has no session revocation). See FRICTION F3.
+// that revoked it
 type Me struct {
 	UserID      int64  `json:"userId"`
 	Username    string `json:"username"`
@@ -73,11 +71,6 @@ func (f SignUp) Validate() error {
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "at least 10 characters", Field: "password"})
 	}
 	return nil
-}
-
-type ErrorBody struct {
-	Error string `json:"error"`
-	Field string `json:"field,omitempty"`
 }
 
 var (
@@ -128,15 +121,4 @@ func init() {
 
 func isUnique(err error, constraint string) bool {
 	return err != nil && strings.Contains(err.Error(), constraint)
-}
-
-func userByID(ctx context.Context, id int64) (User, error) {
-	var u User
-	err := db.DB.QueryRowContext(ctx,
-		`select id, email, username, display_name, hash from users where id = $1`, id,
-	).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, errors.New("user not found")
-	}
-	return u, err
 }

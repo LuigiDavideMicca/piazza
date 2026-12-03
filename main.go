@@ -5,7 +5,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
-	_ "piazza/api"
+	"piazza/api"
 	"piazza/db"
 )
 
@@ -16,5 +16,6 @@ func main() {
 	if err := db.Open(); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
+	api.StartSweeper()
 	borgo.Serve()
 }

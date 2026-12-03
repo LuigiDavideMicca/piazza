@@ -1,0 +1,325 @@
+package api
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/LuigiDavideMicca/borgo"
+
+	"piazza/db"
+)
+
+type RoleChange struct {
+	Username string `json:"username"`
+	Role     Role   `json:"role"`
+}
+
+func owners(r *http.Request, workspaceID int64) (int, error) {
+	var n int
+	err := db.DB.QueryRowContext(r.Context(),
+		`select count(*) from memberships where workspace_id = $1 and role = 'owner'`, workspaceID).Scan(&n)
+	return n, err
+}
+
+//borgo:route POST /api/w/{workspace}/members/role
+func changeRole(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[RoleChange](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if _, known := roleRank[in.Role]; !known {
+		failField(w, http.StatusBadRequest, "role", "unknown role")
+		return
+	}
+	// an admin may not create an owner, nor touch one: that is the owner's
+	// own power, and without this rule an admin promotes themselves
+	if in.Role == RoleOwner && !m.Role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "only an owner can hand out ownership")
+		return
+	}
+	var target Membership
+	err = db.DB.QueryRowContext(r.Context(),
+		`select m.workspace_id, m.user_id, m.role from memberships m
+		   join users u on u.id = m.user_id
+		  where m.workspace_id = $1 and u.username = $2`,
+		m.WorkspaceID, strings.ToLower(strings.TrimSpace(in.Username)),
+	).Scan(&target.WorkspaceID, &target.UserID, &target.Role)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such member")
+		return
+	}
+	if target.Role == RoleOwner && !m.Role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "only an owner can change an owner")
+		return
+	}
+	if target.Role == RoleOwner && in.Role != RoleOwner {
+		if n, err := owners(r, m.WorkspaceID); err != nil || n < 2 {
+			fail(w, http.StatusConflict, "a workspace keeps at least one owner")
+			return
+		}
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the role")
+		return
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(r.Context(),
+		`update memberships set role = $1 where workspace_id = $2 and user_id = $3`,
+		string(in.Role), m.WorkspaceID, target.UserID)
+	if err == nil && in.Role == RoleGuest && target.Role != RoleGuest {
+		// for a member, a row in a public channel only remembers what they
+		// read; for a guest the same row is the key to the room. Becoming a
+		// guest must not turn every room once read into a room let into
+		_, err = tx.ExecContext(r.Context(),
+			`delete from channel_members cm using channels c
+			  where c.id = cm.channel_id and c.workspace_id = $1 and c.kind = 'public' and cm.user_id = $2`,
+			m.WorkspaceID, target.UserID)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not change the role")
+		return
+	}
+	target.Role = in.Role
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	userChanged(target.UserID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, target)
+}
+
+// leaving, or being shown the door
+//
+//borgo:route DELETE /api/w/{workspace}/members/{user}
+func removeMember(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleGuest)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("user"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "user id must be a number")
+		return
+	}
+	target, err := memberOf(r.Context(), m.WorkspaceID, id)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such member")
+		return
+	}
+	if id != me.UserID {
+		// an admin removes members and guests; only an owner removes an admin
+		// or another owner
+		if !m.Role.atLeast(RoleAdmin) || (target.Role.atLeast(RoleAdmin) && !m.Role.atLeast(RoleOwner)) {
+			fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+			return
+		}
+	}
+	if target.Role == RoleOwner {
+		if n, err := owners(r, m.WorkspaceID); err != nil || n < 2 {
+			fail(w, http.StatusConflict, "a workspace keeps at least one owner")
+			return
+		}
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not remove them")
+		return
+	}
+	defer tx.Rollback()
+	// the rooms go with the membership: a row left behind would let them
+	// back into every private channel the day they are invited again
+	if _, err := tx.ExecContext(r.Context(),
+		`delete from channel_members cm using channels c
+		  where c.id = cm.channel_id and c.workspace_id = $1 and cm.user_id = $2`, m.WorkspaceID, id); err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`delete from memberships where workspace_id = $1 and user_id = $2`, m.WorkspaceID, id)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not remove them")
+		return
+	}
+	presence.leave(m.WorkspaceID, id)
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	userChanged(id, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+type Invite struct {
+	Token     string    `json:"token"`
+	Role      Role      `json:"role"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	CreatedBy string    `json:"createdBy"`
+}
+
+type InviteList struct {
+	Invites []Invite `json:"invites"`
+}
+
+type NewInvite struct {
+	Role Role `json:"role"`
+}
+
+const inviteLife = 7 * 24 * time.Hour
+
+//borgo:route POST /api/w/{workspace}/invites
+func createInvite(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[NewInvite](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if in.Role == "" {
+		in.Role = RoleMember
+	}
+	// ownership is handed over to somebody who is already here, never mailed
+	if _, known := roleRank[in.Role]; !known || in.Role == RoleOwner {
+		failField(w, http.StatusBadRequest, "role", "an invite is for an admin, a member or a guest")
+		return
+	}
+	if in.Role == RoleAdmin && !m.Role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "only an owner can invite an admin")
+		return
+	}
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the invite")
+		return
+	}
+	invite := Invite{Token: hex.EncodeToString(raw), Role: in.Role, ExpiresAt: time.Now().Add(inviteLife), CreatedBy: me.DisplayName}
+	if _, err := db.DB.ExecContext(r.Context(),
+		`insert into invites (token, workspace_id, role, created_by, expires_at) values ($1, $2, $3, $4, $5)`,
+		invite.Token, m.WorkspaceID, string(invite.Role), me.UserID, invite.ExpiresAt,
+	); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the invite")
+		return
+	}
+	borgo.JSON(w, http.StatusCreated, invite)
+}
+
+//borgo:route GET /api/w/{workspace}/invites
+func listInvites(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	rows, err := db.DB.QueryContext(r.Context(),
+		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left')
+		   from invites i left join users u on u.id = i.created_by
+		  where i.workspace_id = $1 and i.used_at is null and i.expires_at > now()
+		  order by i.expires_at desc`, m.WorkspaceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the invites")
+		return
+	}
+	defer rows.Close()
+	out := InviteList{Invites: []Invite{}}
+	for rows.Next() {
+		var i Invite
+		if err := rows.Scan(&i.Token, &i.Role, &i.ExpiresAt, &i.CreatedBy); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the invites")
+			return
+		}
+		out.Invites = append(out.Invites, i)
+	}
+	borgo.JSON(w, http.StatusOK, out)
+}
+
+//borgo:route DELETE /api/w/{workspace}/invites/{token}
+func revokeInvite(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(),
+		`delete from invites where token = $1 and workspace_id = $2 and used_at is null`,
+		r.PathValue("token"), m.WorkspaceID,
+	); err != nil {
+		fail(w, http.StatusInternalServerError, "could not revoke the invite")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// what the holder of a link is told before they have an account: the name
+// on the door and the role offered, nothing about who is inside
+type InviteInfo struct {
+	Workspace string `json:"workspace"`
+	Slug      string `json:"slug"`
+	Role      Role   `json:"role"`
+	InvitedBy string `json:"invitedBy"`
+}
+
+//borgo:route GET /api/invites/{token}
+func readInvite(w http.ResponseWriter, r *http.Request) {
+	var info InviteInfo
+	err := db.DB.QueryRowContext(r.Context(),
+		`select w.name, w.slug, i.role, coalesce(u.display_name, 'someone')
+		   from invites i join workspaces w on w.id = i.workspace_id
+		   left join users u on u.id = i.created_by
+		  where i.token = $1 and i.used_at is null and i.expires_at > now()`, r.PathValue("token"),
+	).Scan(&info.Workspace, &info.Slug, &info.Role, &info.InvitedBy)
+	if err != nil {
+		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, info)
+}
+
+//borgo:route POST /api/invites/{token}/accept
+func acceptInvite(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	const broke = "could not accept the invite"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	var ws Workspace
+	// for update: two people racing one link, and the second finds it used
+	err = tx.QueryRowContext(r.Context(),
+		`select w.id, w.slug, w.name, i.role
+		   from invites i join workspaces w on w.id = i.workspace_id
+		  where i.token = $1 and i.used_at is null and i.expires_at > now()
+		    for update of i`, r.PathValue("token"),
+	).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role)
+	if err != nil {
+		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
+		return
+	}
+	res, err := tx.ExecContext(r.Context(),
+		`insert into memberships (workspace_id, user_id, role) values ($1, $2, $3) on conflict do nothing`,
+		ws.ID, me.UserID, string(ws.Role))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	// already inside: the link is not spent on someone it changes nothing for
+	if n, _ := res.RowsAffected(); n == 0 {
+		refuse(w, http.StatusConflict, ErrorBody{Error: "you are already in " + ws.Name, Field: ws.Slug})
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(),
+		`update invites set used_at = now(), used_by = $2 where token = $1`, r.PathValue("token"), me.UserID,
+	); err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	workspaceChanged(ws.ID, ws.Slug)
+	borgo.JSON(w, http.StatusOK, ws)
+}

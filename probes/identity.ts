@@ -69,7 +69,9 @@ const slug = `ws-${run}`;
 r = await call(ada, "POST", "/api/workspaces", { slug, name: "probe" });
 expect(r.status === 201, `ada creates a workspace (${r.status})`);
 r = await call(ada, "GET", `/w/${slug}`);
-expect(r.status === 200, `a member reaches the workspace (${r.status})`);
+expect(r.status === 303 && (r.location ?? "").startsWith(`/w/${slug}/c/`), `a workspace's address leads a member to its first room (${r.status} ${r.location})`);
+r = await call(ada, "GET", r.location ?? "/");
+expect(r.status === 200, `and the room renders (${r.status})`);
 
 const bob = await fresh();
 r = await call(bob, "POST", "/api/signup", form("bob"));

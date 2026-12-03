@@ -1,8 +1,11 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -29,19 +32,19 @@ type AttachmentForm struct {
 	File borgo.File `json:"file"`
 }
 
+func attachmentURL(id string) string { return "/api/attachments/" + id }
+
+// An upload waits, unlinked, for the message that carries it: the composer
+// shows it before anything is sent.
+//
 //borgo:route POST /api/w/{workspace}/channels/{channel}/attachments
 func uploadAttachment(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleGuest)
+	me, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
-	channelID, valid := channelIDParam(r)
-	if !valid {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "channel id must be a number"})
-		return
-	}
-	if _, err := readableChannel(r.Context(), channelID, me.UserID, m.Role); err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such channel"})
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
 	form, err := borgo.BindMultipartMax[AttachmentForm](r, maxUploadBytes)
@@ -51,25 +54,25 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	stored, err := uploads.Save(form.File)
 	if errors.Is(err, borgo.ErrNoUpload) {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "no file in the request", Field: "file"})
+		failField(w, http.StatusBadRequest, "file", "no file in the request")
 		return
 	}
 	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not store the upload"})
+		fail(w, http.StatusInternalServerError, "could not store the upload")
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into attachments (id, channel_id, user_id, filename, mime, bytes)
 		 values ($1, $2, $3, $4, $5, $6)`,
-		stored.Key, channelID, me.UserID, stored.Name, stored.Type, stored.Size,
+		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size,
 	); err != nil {
 		uploads.Remove(stored.Key)
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not record the upload"})
+		fail(w, http.StatusInternalServerError, "could not record the upload")
 		return
 	}
 	borgo.JSON(w, http.StatusCreated, Attachment{
-		ID: stored.Key, ChannelID: channelID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size,
-		URL: "/api/attachments/" + stored.Key,
+		ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size,
+		URL: attachmentURL(stored.Key),
 	})
 }
 
@@ -80,34 +83,84 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 func downloadAttachment(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
 	if !ok {
-		borgo.JSON(w, http.StatusUnauthorized, ErrorBody{Error: "sign in to continue"})
+		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
 	var s borgo.Stored
 	var channelID int64
-	var workspaceSlug string
+	var m Membership
+	// the membership is read in the same breath as the file's channel: no
+	// row, no file, and no way to tell which of the two was missing
 	err := db.DB.QueryRowContext(r.Context(),
-		`select a.id, a.channel_id, a.filename, a.mime, a.bytes, w.slug
+		`select a.id, a.channel_id, a.filename, a.mime, a.bytes, m.workspace_id, m.user_id, m.role
 		   from attachments a
 		   join channels c on c.id = a.channel_id
-		   join workspaces w on w.id = c.workspace_id
-		  where a.id = $1`, r.PathValue("id"),
-	).Scan(&s.Key, &channelID, &s.Name, &s.Type, &s.Size, &workspaceSlug)
+		   join memberships m on m.workspace_id = c.workspace_id and m.user_id = $2
+		  where a.id = $1`, r.PathValue("id"), me.UserID,
+	).Scan(&s.Key, &channelID, &s.Name, &s.Type, &s.Size, &m.WorkspaceID, &m.UserID, &m.Role)
+	if err == nil {
+		_, err = readableChannel(r.Context(), channelID, m)
+	}
 	if err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such attachment"})
+		fail(w, http.StatusNotFound, "no such attachment")
 		return
 	}
-	m, err := membership(r.Context(), workspaceSlug, me.UserID)
-	if err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such attachment"})
-		return
-	}
-	if _, err := readableChannel(r.Context(), channelID, me.UserID, m.Role); err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such attachment"})
-		return
-	}
-	// private, not public: a shared cache must never hold a file whose
-	// authorization was decided per request
-	w.Header().Set("Cache-Control", "private, max-age=300")
 	uploads.Serve(w, r, s)
+}
+
+// taking a file back before it is sent; once it rides a message it goes
+// when the message does
+//
+//borgo:route DELETE /api/attachments/{id}
+func discardAttachment(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	res, err := db.DB.ExecContext(r.Context(),
+		`delete from attachments where id = $1 and user_id = $2 and message_id is null`,
+		r.PathValue("id"), me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not discard the file")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, http.StatusNotFound, "no such attachment")
+		return
+	}
+	if err := uploads.Remove(r.PathValue("id")); err != nil {
+		log.Printf("remove attachment: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// a file uploaded and never sent - a closed tab, a changed mind - is swept
+// after a day
+func sweepUploads(ctx context.Context) {
+	rows, err := db.DB.QueryContext(ctx,
+		`delete from attachments where message_id is null and created_at < now() - interval '1 day' returning id`)
+	if err != nil {
+		log.Printf("sweep uploads: %v", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			if err := uploads.Remove(id); err != nil {
+				log.Printf("sweep uploads: %v", err)
+			}
+		}
+	}
+}
+
+// StartSweeper is called once the database is open
+func StartSweeper() {
+	go func() {
+		for {
+			sweepUploads(context.Background())
+			time.Sleep(time.Hour)
+		}
+	}()
 }

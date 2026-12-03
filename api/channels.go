@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"regexp"
@@ -19,13 +21,27 @@ type Workspace struct {
 	Role Role   `json:"role"`
 }
 
+// Unread, Mentions and the peer are the reader's own: filled where a channel
+// is listed for somebody, zero where it is only named
 type Channel struct {
 	ID          int64  `json:"id"`
 	WorkspaceID int64  `json:"workspaceId"`
 	Slug        string `json:"slug"`
 	Name        string `json:"name"`
 	Kind        string `json:"kind"`
+	Topic       string `json:"topic"`
 	Archived    bool   `json:"archived"`
+	Unread      int    `json:"unread"`
+	Mentions    int    `json:"mentions"`
+	PeerID      int64  `json:"peerId"`
+	PeerName    string `json:"peerName"`
+}
+
+type Person struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+	Role        Role   `json:"role"`
 }
 
 type WorkspaceList struct {
@@ -36,7 +52,67 @@ type ChannelList struct {
 	Channels []Channel `json:"channels"`
 }
 
+// everything the frame around a workspace page shows, in one answer
+type WorkspaceView struct {
+	Workspace Workspace `json:"workspace"`
+	Channels  []Channel `json:"channels"`
+	Members   []Person  `json:"members"`
+	Online    []int64   `json:"online"`
+}
+
+type ChannelDetail struct {
+	Channel   Channel  `json:"channel"`
+	Members   []Person `json:"members"`
+	CanManage bool     `json:"canManage"`
+}
+
+type Changed struct {
+	Workspace string `json:"workspace"`
+}
+
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,38}$`)
+
+func topicOf(prefix string, id int64) string { return prefix + strconv.FormatInt(id, 10) }
+
+// the frame of everyone in the workspace is out of date: a public room
+// opened, somebody joined, a role moved
+func workspaceChanged(id int64, slug string) {
+	//borgo:topic workspace:{id}
+	if err := borgo.Push(topicOf("workspace:", id), "changed", Changed{Workspace: slug}); err != nil {
+		log.Printf("push workspace changed: %v", err)
+	}
+}
+
+// the same, for one person: something only they can see moved
+func userChanged(userID int64, slug string) {
+	//borgo:topic user:{id}
+	if err := borgo.Push(topicOf("user:", userID), "changed", Changed{Workspace: slug}); err != nil {
+		log.Printf("push user changed: %v", err)
+	}
+}
+
+func channelChanged(ctx context.Context, c Channel, slug string) {
+	if c.Kind == "public" {
+		workspaceChanged(c.WorkspaceID, slug)
+		return
+	}
+	people, err := audience(ctx, c)
+	if err != nil {
+		log.Printf("channel audience: %v", err)
+		return
+	}
+	for id := range people {
+		userChanged(id, slug)
+	}
+}
+
+func revalidateStats() {
+	// the about page counts these: the copy everyone shares stops being
+	// true the moment the row lands
+	if err := borgo.RevalidateTag("stats"); err != nil {
+		log.Printf("revalidate stats: %v", err)
+	}
+}
 
 type NewWorkspace struct {
 	Slug string `json:"slug"`
@@ -47,7 +123,7 @@ type NewWorkspace struct {
 func createWorkspace(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
 	if !ok {
-		borgo.JSON(w, http.StatusUnauthorized, ErrorBody{Error: "sign in to continue"})
+		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
 	in, err := borgo.Bind[NewWorkspace](r)
@@ -58,17 +134,18 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
 	in.Name = strings.TrimSpace(in.Name)
 	if !slugRe.MatchString(in.Slug) {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "2-39 characters: lowercase letters, digits and dashes", Field: "slug"})
+		failField(w, http.StatusBadRequest, "slug", "2-39 characters: lowercase letters, digits and dashes")
 		return
 	}
 	if in.Name == "" || len(in.Name) > 80 {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "a name is required, up to 80 characters", Field: "name"})
+		failField(w, http.StatusBadRequest, "name", "a name is required, up to 80 characters")
 		return
 	}
 
+	const broke = "could not create the workspace"
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the workspace"})
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	defer tx.Rollback()
@@ -79,10 +156,10 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 		in.Slug, in.Name,
 	).Scan(&ws.ID, &ws.Slug, &ws.Name); err != nil {
 		if isUnique(err, "workspaces_slug_key") {
-			borgo.JSON(w, http.StatusConflict, ErrorBody{Error: "that address is taken", Field: "slug"})
+			failField(w, http.StatusConflict, "slug", "that address is taken")
 			return
 		}
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the workspace"})
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	// the creator owns it, and a general channel exists from minute one
@@ -90,26 +167,23 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 		`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'owner')`,
 		ws.ID, me.UserID,
 	); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the workspace"})
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if _, err := tx.ExecContext(r.Context(),
-		`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2)`,
+		`insert into channels (workspace_id, slug, name, kind, topic, created_by)
+		 values ($1, 'general', 'general', 'public', 'Where everybody crosses paths', $2)`,
 		ws.ID, me.UserID,
 	); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the workspace"})
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if err := tx.Commit(); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the workspace"})
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	ws.Role = RoleOwner
-	// the about page counts these: the copy everyone shares stops being
-	// true the moment this row lands
-	if err := borgo.RevalidateTag("stats"); err != nil {
-		log.Printf("revalidate stats: %v", err)
-	}
+	revalidateStats()
 	borgo.JSON(w, http.StatusCreated, ws)
 }
 
@@ -117,7 +191,7 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
 	if !ok {
-		borgo.JSON(w, http.StatusUnauthorized, ErrorBody{Error: "sign in to continue"})
+		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
@@ -125,7 +199,7 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 		   from workspaces w join memberships m on m.workspace_id = w.id
 		  where m.user_id = $1 order by w.name`, me.UserID)
 	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read your workspaces"})
+		fail(w, http.StatusInternalServerError, "could not read your workspaces")
 		return
 	}
 	defer rows.Close()
@@ -133,7 +207,7 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var ws Workspace
 		if err := rows.Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role); err != nil {
-			borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read your workspaces"})
+			fail(w, http.StatusInternalServerError, "could not read your workspaces")
 			return
 		}
 		out.Workspaces = append(out.Workspaces, ws)
@@ -141,17 +215,137 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, out)
 }
 
+// the channels one member sees, each with what they have not read. A row in
+// channel_members holds the last read; without one, a public channel counts
+// from the day they joined the workspace
+func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
+	rows, err := db.DB.QueryContext(ctx,
+		`select `+channelColumns+`,
+		        (select count(*) from messages msg
+		          where msg.channel_id = c.id and msg.deleted_at is null
+		            and msg.user_id is distinct from $2
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
+		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
+		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
+		        coalesce(peer.id, 0), coalesce(peer.display_name, '')
+		   from channels c
+		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
+		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
+		   left join lateral (
+		        select u.id, u.display_name from channel_members o join users u on u.id = o.user_id
+		         where c.kind = 'dm' and o.channel_id = c.id and o.user_id <> $2 limit 1
+		   ) peer on true
+		  where c.workspace_id = $1
+		    and ((c.kind = 'public' and mem.role <> 'guest') or cm.user_id is not null)
+		  order by c.archived_at is not null, c.name`,
+		m.WorkspaceID, m.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Channel{}
+	for rows.Next() {
+		var c Channel
+		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// a guest sees the people they share a room with and nobody else: whoever
+// was added to the same channels, and every member once the guest is in a
+// public one, since every member reads it
+func peopleFor(ctx context.Context, m Membership) ([]Person, error) {
+	rows, err := db.DB.QueryContext(ctx,
+		`select u.id, u.username, u.display_name, mem.role
+		   from memberships mem join users u on u.id = mem.user_id
+		  where mem.workspace_id = $1
+		    and ($3 <> 'guest' or u.id = $2 or exists (
+		          select 1 from channel_members mine
+		            join channel_members theirs on theirs.channel_id = mine.channel_id
+		            join channels c on c.id = mine.channel_id
+		           where mine.user_id = $2 and theirs.user_id = u.id and c.workspace_id = $1)
+		      or (mem.role <> 'guest' and exists (
+		          select 1 from channel_members mine join channels c on c.id = mine.channel_id
+		           where mine.user_id = $2 and c.workspace_id = $1 and c.kind = 'public')))
+		  order by u.display_name, u.id`,
+		m.WorkspaceID, m.UserID, string(m.Role))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Person{}
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+//borgo:route GET /api/w/{workspace}
+func viewWorkspace(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleGuest)
+	if !ok {
+		return
+	}
+	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}}
+	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
+	if err == nil {
+		view.Channels, err = channelsFor(r.Context(), m)
+	}
+	if err == nil {
+		view.Members, err = peopleFor(r.Context(), m)
+	}
+	if err != nil {
+		log.Printf("workspace view: %v", err)
+		fail(w, http.StatusInternalServerError, "could not read the workspace")
+		return
+	}
+	visible := map[int64]bool{}
+	for _, p := range view.Members {
+		visible[p.ID] = true
+	}
+	view.Online = []int64{}
+	for _, id := range presence.online(m.WorkspaceID) {
+		if visible[id] {
+			view.Online = append(view.Online, id)
+		}
+	}
+	borgo.JSON(w, http.StatusOK, view)
+}
+
+//borgo:route GET /api/w/{workspace}/channels
+func listChannels(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleGuest)
+	if !ok {
+		return
+	}
+	channels, err := channelsFor(r.Context(), m)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channels")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, ChannelList{Channels: channels})
+}
+
 type NewChannel struct {
-	Slug string `json:"slug"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Topic string `json:"topic"`
 }
 
 //borgo:route POST /api/w/{workspace}/channels
 func createChannel(w http.ResponseWriter, r *http.Request) {
 	// a member may open a public channel; a private one is an admin decision,
 	// and a guest opens nothing
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleMember)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
 		return
 	}
@@ -162,19 +356,25 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
 	in.Name = strings.TrimSpace(in.Name)
+	in.Topic = strings.TrimSpace(in.Topic)
 	if in.Kind == "" {
 		in.Kind = "public"
 	}
 	if in.Kind != "public" && in.Kind != "private" {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: `kind must be "public" or "private"`, Field: "kind"})
+		failField(w, http.StatusBadRequest, "kind", `kind must be "public" or "private"`)
 		return
 	}
 	if in.Kind == "private" && !m.Role.atLeast(RoleAdmin) {
-		borgo.JSON(w, http.StatusForbidden, ErrorBody{Error: "only an admin can open a private channel"})
+		fail(w, http.StatusForbidden, "only an admin can open a private channel")
 		return
 	}
-	if !slugRe.MatchString(in.Slug) {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "2-39 characters: lowercase letters, digits and dashes", Field: "slug"})
+	// dm-<id>-<id> is how a direct conversation is addressed
+	if !slugRe.MatchString(in.Slug) || strings.HasPrefix(in.Slug, "dm-") {
+		failField(w, http.StatusBadRequest, "slug", "2-39 characters: lowercase letters, digits and dashes")
+		return
+	}
+	if len(in.Topic) > 200 {
+		failField(w, http.StatusBadRequest, "topic", "a topic is up to 200 characters")
 		return
 	}
 	if in.Name == "" {
@@ -182,117 +382,263 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var c Channel
-	err = db.DB.QueryRowContext(r.Context(),
-		`insert into channels (workspace_id, slug, name, kind, created_by)
-		 values ($1, $2, $3, $4, $5)
-		 returning id, workspace_id, slug, name, kind, archived_at is not null`,
-		m.WorkspaceID, in.Slug, in.Name, in.Kind, me.UserID,
-	).Scan(&c.ID, &c.WorkspaceID, &c.Slug, &c.Name, &c.Kind, &c.Archived)
+	err = scanChannel(db.DB.QueryRowContext(r.Context(),
+		`insert into channels as c (workspace_id, slug, name, kind, topic, created_by)
+		 values ($1, $2, $3, $4, $5, $6)
+		 returning `+channelColumns,
+		m.WorkspaceID, in.Slug, in.Name, in.Kind, in.Topic, me.UserID,
+	), &c)
 	if err != nil {
 		if isUnique(err, "channels_workspace_id_slug_key") {
-			borgo.JSON(w, http.StatusConflict, ErrorBody{Error: "a channel with that address already exists", Field: "slug"})
+			failField(w, http.StatusConflict, "slug", "a channel with that address already exists")
 			return
 		}
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not create the channel"})
+		fail(w, http.StatusInternalServerError, "could not create the channel")
 		return
 	}
 	// the opener is a member of what they opened, private or not
-	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into channel_members (channel_id, user_id) values ($1, $2) on conflict do nothing`,
-		c.ID, me.UserID,
-	); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "channel created, but you were not added to it"})
+	if err := joinChannel(r.Context(), c.ID, me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, "channel created, but you were not added to it")
 		return
 	}
+	revalidateStats()
+	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, c)
 }
 
-//borgo:route GET /api/w/{workspace}/channels
-func listChannels(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, r.PathValue("workspace"), RoleGuest)
+// joining reads from now: what was said before is history, not a backlog
+func joinChannel(ctx context.Context, channelID, userID int64) error {
+	_, err := db.DB.ExecContext(ctx,
+		`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now())
+		 on conflict do nothing`, channelID, userID)
+	return err
+}
+
+func memberOf(ctx context.Context, workspaceID, userID int64) (Person, error) {
+	var p Person
+	err := db.DB.QueryRowContext(ctx,
+		`select u.id, u.username, u.display_name, m.role
+		   from memberships m join users u on u.id = m.user_id
+		  where m.workspace_id = $1 and u.id = $2`, workspaceID, userID,
+	).Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role)
+	return p, err
+}
+
+type NewDM struct {
+	UserID int64 `json:"userId"`
+}
+
+// a direct conversation is a channel of two, found again by its address
+//
+//borgo:route POST /api/w/{workspace}/dms
+func openDM(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
 		return
 	}
-	rows, err := db.DB.QueryContext(r.Context(),
-		`select c.id, c.workspace_id, c.slug, c.name, c.kind, c.archived_at is not null
-		   from channels c
-		  where c.workspace_id = $1
-		    and (
-		      (c.kind = 'public' and $3 <> 'guest')
-		      or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2)
-		    )
-		  order by c.kind, c.name`,
-		m.WorkspaceID, me.UserID, string(m.Role))
-	if err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read the channels"})
-		return
-	}
-	defer rows.Close()
-	out := ChannelList{Channels: []Channel{}}
-	for rows.Next() {
-		var c Channel
-		if err := rows.Scan(&c.ID, &c.WorkspaceID, &c.Slug, &c.Name, &c.Kind, &c.Archived); err != nil {
-			borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read the channels"})
-			return
-		}
-		out.Channels = append(out.Channels, c)
-	}
-	borgo.JSON(w, http.StatusOK, out)
-}
-
-type RoleChange struct {
-	Username string `json:"username"`
-	Role     Role   `json:"role"`
-}
-
-//borgo:route POST /api/w/{workspace}/members/role
-func changeRole(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, r.PathValue("workspace"), RoleAdmin)
-	if !ok {
-		return
-	}
-	in, err := borgo.Bind[RoleChange](r)
+	in, err := borgo.Bind[NewDM](r)
 	if err != nil {
 		borgo.BindError(w, err)
 		return
 	}
-	if _, known := roleRank[in.Role]; !known {
-		borgo.JSON(w, http.StatusBadRequest, ErrorBody{Error: "unknown role", Field: "role"})
+	if in.UserID == me.UserID {
+		failField(w, http.StatusBadRequest, "userId", "that is you")
 		return
 	}
-	// an admin may not create an owner, nor touch one: that is the owner's
-	// own power, and without this rule an admin promotes themselves
-	if in.Role == RoleOwner && !m.Role.atLeast(RoleOwner) {
-		borgo.JSON(w, http.StatusForbidden, ErrorBody{Error: "only an owner can hand out ownership"})
-		return
-	}
-	var target Membership
-	err = db.DB.QueryRowContext(r.Context(),
-		`select m.workspace_id, m.user_id, m.role from memberships m
-		   join users u on u.id = m.user_id
-		  where m.workspace_id = $1 and u.username = $2`,
-		m.WorkspaceID, strings.ToLower(in.Username),
-	).Scan(&target.WorkspaceID, &target.UserID, &target.Role)
+	peer, err := memberOf(r.Context(), m.WorkspaceID, in.UserID)
 	if err != nil {
-		borgo.JSON(w, http.StatusNotFound, ErrorBody{Error: "no such member"})
+		failField(w, http.StatusNotFound, "userId", "no such member")
 		return
 	}
-	if target.Role == RoleOwner && !m.Role.atLeast(RoleOwner) {
-		borgo.JSON(w, http.StatusForbidden, ErrorBody{Error: "only an owner can change an owner"})
+	lo, hi := min(me.UserID, peer.ID), max(me.UserID, peer.ID)
+	slug := fmt.Sprintf("dm-%d-%d", lo, hi)
+	if _, err := db.DB.ExecContext(r.Context(),
+		`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, $2, $2, 'dm', $3)
+		 on conflict (workspace_id, slug) do nothing`, m.WorkspaceID, slug, me.UserID,
+	); err != nil {
+		fail(w, http.StatusInternalServerError, "could not open the conversation")
+		return
+	}
+	var c Channel
+	if err := scanChannel(db.DB.QueryRowContext(r.Context(),
+		`select `+channelColumns+` from channels c where c.workspace_id = $1 and c.slug = $2`,
+		m.WorkspaceID, slug), &c); err != nil {
+		fail(w, http.StatusInternalServerError, "could not open the conversation")
+		return
+	}
+	for _, id := range []int64{me.UserID, peer.ID} {
+		if err := joinChannel(r.Context(), c.ID, id); err != nil {
+			fail(w, http.StatusInternalServerError, "could not open the conversation")
+			return
+		}
+		userChanged(id, r.PathValue("workspace"))
+	}
+	c.PeerID, c.PeerName = peer.ID, peer.DisplayName
+	borgo.JSON(w, http.StatusOK, c)
+}
+
+// who is in a room because somebody let them in. In a public one that is
+// its guests: a member's row there only remembers what they have read
+func channelPeople(ctx context.Context, c Channel) ([]Person, error) {
+	rows, err := db.DB.QueryContext(ctx,
+		`select u.id, u.username, u.display_name, m.role
+		   from channel_members cm
+		   join users u on u.id = cm.user_id
+		   join memberships m on m.user_id = u.id and m.workspace_id = $2
+		  where cm.channel_id = $1 and ($3 <> 'public' or m.role = 'guest')
+		  order by u.display_name, u.id`, c.ID, c.WorkspaceID, c.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Person{}
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func canManage(m Membership, c Channel) bool {
+	return c.Kind != "dm" && m.Role.atLeast(RoleAdmin)
+}
+
+//borgo:route GET /api/w/{workspace}/channels/{channel}
+func viewChannel(w http.ResponseWriter, r *http.Request) {
+	me, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	people, err := channelPeople(r.Context(), c)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channel")
+		return
+	}
+	if c.Kind == "dm" {
+		for _, p := range people {
+			if p.ID != me.UserID {
+				c.PeerID, c.PeerName = p.ID, p.DisplayName
+			}
+		}
+	}
+	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c)})
+}
+
+type ChannelPatch struct {
+	Name     *string `json:"name"`
+	Topic    *string `json:"topic"`
+	Archived *bool   `json:"archived"`
+}
+
+//borgo:route PATCH /api/w/{workspace}/channels/{channel}
+func patchChannel(w http.ResponseWriter, r *http.Request) {
+	_, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	if !canManage(m, c) {
+		fail(w, http.StatusForbidden, "only an admin can change a channel")
+		return
+	}
+	in, err := borgo.Bind[ChannelPatch](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if in.Name != nil {
+		c.Name = strings.TrimSpace(*in.Name)
+		if c.Name == "" || len(c.Name) > 80 {
+			failField(w, http.StatusBadRequest, "name", "a name is required, up to 80 characters")
+			return
+		}
+	}
+	if in.Topic != nil {
+		c.Topic = strings.TrimSpace(*in.Topic)
+		if len(c.Topic) > 200 {
+			failField(w, http.StatusBadRequest, "topic", "a topic is up to 200 characters")
+			return
+		}
+	}
+	if in.Archived != nil {
+		c.Archived = *in.Archived
+	}
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update channels set name = $1, topic = $2,
+		        archived_at = case when $3 then coalesce(archived_at, now()) end
+		  where id = $4`, c.Name, c.Topic, c.Archived, c.ID,
+	); err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the channel")
+		return
+	}
+	channelChanged(r.Context(), c, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, c)
+}
+
+type ChannelInvite struct {
+	UserID int64 `json:"userId"`
+}
+
+// how a private room gains a member, and how a guest gains a room at all
+//
+//borgo:route POST /api/w/{workspace}/channels/{channel}/members
+func addChannelMember(w http.ResponseWriter, r *http.Request) {
+	_, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	if !canManage(m, c) {
+		fail(w, http.StatusForbidden, "only an admin can add people to a channel")
+		return
+	}
+	in, err := borgo.Bind[ChannelInvite](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	person, err := memberOf(r.Context(), m.WorkspaceID, in.UserID)
+	if err != nil {
+		failField(w, http.StatusNotFound, "userId", "no such member")
+		return
+	}
+	if err := joinChannel(r.Context(), c.ID, person.ID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not add them")
+		return
+	}
+	channelChanged(r.Context(), c, r.PathValue("workspace"))
+	userChanged(person.ID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, person)
+}
+
+//borgo:route DELETE /api/w/{workspace}/channels/{channel}/members/{user}
+func removeChannelMember(w http.ResponseWriter, r *http.Request) {
+	me, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	target, err := strconv.ParseInt(r.PathValue("user"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "user id must be a number")
+		return
+	}
+	// anyone may walk out of a room; putting someone else out is an admin's
+	if c.Kind == "dm" || (target != me.UserID && !canManage(m, c)) {
+		fail(w, http.StatusForbidden, "only an admin can remove people from a channel")
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`update memberships set role = $1 where workspace_id = $2 and user_id = $3`,
-		string(in.Role), m.WorkspaceID, target.UserID,
+		`delete from channel_members where channel_id = $1 and user_id = $2`, c.ID, target,
 	); err != nil {
-		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not change the role"})
+		fail(w, http.StatusInternalServerError, "could not remove them")
 		return
 	}
-	target.Role = in.Role
-	borgo.JSON(w, http.StatusOK, target)
+	channelChanged(r.Context(), c, r.PathValue("workspace"))
+	userChanged(target, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
-func channelIDParam(r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("channel"), 10, 64)
-	return id, err == nil
+type Done struct {
+	OK bool `json:"ok"`
 }
