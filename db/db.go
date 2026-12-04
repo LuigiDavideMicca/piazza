@@ -4,10 +4,12 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -19,6 +21,9 @@ import (
 var migrations embed.FS
 
 var DB *sql.DB
+
+// any number, as long as every piazza on this database uses the same one
+const migrationLock = 7142086
 
 func Open() error {
 	// env.Must refuses a missing or malformed DATABASE_URL by name, as the
@@ -46,15 +51,56 @@ func migrate() error {
 	)`); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
+	// one at a time: two containers started together would both find a
+	// migration unapplied and both run it. A session lock, on a connection of
+	// its own, let go when the migrations are done or the process dies
+	conn, err := DB.Conn(context.Background())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(context.Background(), "select pg_advisory_lock($1)", migrationLock); err != nil {
+		return fmt.Errorf("lock the migrations: %w", err)
+	}
+	defer conn.ExecContext(context.Background(), "select pg_advisory_unlock($1)", migrationLock)
+
 	entries, err := migrations.ReadDir("migrations")
 	if err != nil {
 		return err
 	}
 	names := make([]string, 0, len(entries))
+	known := map[string]bool{}
 	for _, e := range entries {
 		names = append(names, e.Name())
+		known[e.Name()] = true
 	}
 	sort.Strings(names)
+
+	// a database a newer piazza has migrated is not this one's to run on: its
+	// tables have columns this binary does not write and rules it does not
+	// keep. Refused by name, instead of found out one broken request at a time
+	applied, err := DB.Query("select version from schema_migrations order by version")
+	if err != nil {
+		return fmt.Errorf("read schema_migrations: %w", err)
+	}
+	var ahead []string
+	for applied.Next() {
+		var version string
+		if err := applied.Scan(&version); err != nil {
+			applied.Close()
+			return fmt.Errorf("read schema_migrations: %w", err)
+		}
+		if !known[version] {
+			ahead = append(ahead, version)
+		}
+	}
+	applied.Close()
+	if err := applied.Err(); err != nil {
+		return fmt.Errorf("read schema_migrations: %w", err)
+	}
+	if len(ahead) > 0 {
+		return fmt.Errorf("this database was migrated by a newer piazza (%s): run that version, or restore the backup taken before the upgrade", strings.Join(ahead, ", "))
+	}
 
 	for _, name := range names {
 		var applied bool
