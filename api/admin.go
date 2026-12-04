@@ -234,8 +234,36 @@ func adminGrant(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if _, err := db.DB.ExecContext(r.Context(), `update users set instance_admin = $1 where id = $2`, in.Admin, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not change the account")
+	me, _ := borgo.GetSession[Me](r)
+	const broke = "could not change the account"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	// both rows, in one order: two admins taking the flag from each other at
+	// once would each read the other as still an admin, and leave nobody.
+	// The second to get here finds they no longer are
+	locked, err := tx.QueryContext(r.Context(),
+		`select id from users where id in ($1, $2) order by id for update`, me.UserID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	for locked.Next() {
+	}
+	locked.Close()
+	var flagged bool
+	var username string
+	if err := tx.QueryRowContext(r.Context(),
+		`select instance_admin, username from users where id = $1 and suspended_at is null`, me.UserID,
+	).Scan(&flagged, &username); err != nil || !(flagged || instance.admins[username]) {
+		fail(w, http.StatusNotFound, "not found")
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `update users set instance_admin = $1 where id = $2`, in.Admin, id); err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})

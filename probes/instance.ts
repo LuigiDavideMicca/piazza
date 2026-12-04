@@ -293,6 +293,23 @@ try {
   expect((await call(admin, "DELETE", `/api/admin/users/${dan.id}`)).status === 200, "and the admin deletes an account");
   expect((await call(dan, "GET", "/api/profile")).status === 401, "whose session is gone");
 
+  // --- two admins taking the flag from each other at once ---------------------------------
+  const flag = (by: Client, who: Client, to: boolean) => call(by, "POST", `/api/admin/users/${who.id}/admin`, { admin: to });
+  const isAdmin = async (who: Client) => (await call(who, "GET", "/api/admin/overview")).status === 200;
+  const uma = await signup("uma");
+  const vito = await signup("vito");
+  let flagged = 0;
+  for (; flagged < 10; flagged++) {
+    await flag(admin, uma, true);
+    await flag(admin, vito, true);
+    const [a, b] = await Promise.all([flag(uma, vito, false), flag(vito, uma, false)]);
+    const left = [await isAdmin(uma), await isAdmin(vito)].filter(Boolean).length;
+    if (left !== 1 || [a.status, b.status].sort().join() !== "200,404") break;
+  }
+  expect(flagged === 10, `ten times over, two admins take the flag from each other at once, and one of them keeps it (${flagged} held)`);
+  await flag(admin, uma, false);
+  await flag(admin, vito, false);
+
   // --- an owner's account deleted as the other owner steps down ---------------------------
   // each alone would be allowed; together they would leave the people inside to nobody
   const yara = await signup("yara");
