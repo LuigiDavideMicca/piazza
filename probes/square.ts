@@ -277,6 +277,103 @@ await call(member, "POST", `/api/invites/${again}/accept`);
 r = await call(member, "GET", `${W}/channels/${board.id}`);
 expect(r.status === 404, `invited back, the private room they were once in stays shut (${r.status})`);
 
+// --- an admin's reach stops below their own rank ---------------------------------------------
+const role = (by: Client, who: Client, to: string) => call(by, "POST", `${W}/members/role`, { username: who.username, role: to });
+const walkIn = async (who: Client, by = owner) =>
+  call(who, "POST", `/api/invites/${(await call(by, "POST", `${W}/invites`, { role: "member" })).body.token}/accept`);
+const alba = await user("alba");
+const bruno = await user("bruno");
+const nino = await user("nino");
+for (const who of [alba, bruno, nino]) await walkIn(who);
+await role(owner, alba, "admin");
+await role(owner, bruno, "admin");
+const roleOf = async (who: Client) => (await call(owner, "GET", W)).body.members.find((m: any) => m.id === who.id)?.role;
+r = await role(alba, bruno, "member");
+expect(r.status === 403 && (await roleOf(bruno)) === "admin", `an admin does not demote another admin (${r.status})`);
+r = await role(alba, bruno, "guest");
+expect(r.status === 403 && (await roleOf(bruno)) === "admin", `not to a guest either (${r.status})`);
+r = await call(alba, "DELETE", `${W}/members/${bruno.id}`);
+expect(r.status === 403 && (await roleOf(bruno)) === "admin", `nor show them the door (${r.status})`);
+r = await role(alba, nino, "admin");
+expect(r.status === 403 && (await roleOf(nino)) === "member", `an admin names no admin (${r.status})`);
+r = await role(alba, nino, "owner");
+expect(r.status === 403 && (await roleOf(nino)) === "member", `and no owner (${r.status})`);
+r = await role(alba, owner, "member");
+expect(r.status === 403 && (await roleOf(owner)) === "owner", `an admin does not touch the owner (${r.status})`);
+r = await role(alba, nino, "guest");
+expect(r.status === 200 && (await roleOf(nino)) === "guest", `an admin makes a member a guest (${r.status})`);
+r = await role(alba, nino, "member");
+expect(r.status === 200 && (await roleOf(nino)) === "member", `and a member again (${r.status})`);
+r = await role(alba, alba, "member");
+expect(r.status === 200 && (await roleOf(alba)) === "member", `an admin steps down on their own (${r.status})`);
+r = await role(owner, bruno, "member");
+expect(r.status === 200 && (await roleOf(bruno)) === "member", `the owner demotes an admin (${r.status})`);
+
+// --- two owners leaving at once: one of them stays ---------------------------------------------
+// each alone would be allowed; together they would leave the workspace to nobody
+let keeper = owner;
+let rival = bruno;
+let held = 0;
+for (; held < 12; held++) {
+  await role(keeper, rival, "owner");
+  const stepDown = held % 2 === 0;
+  const leave = (who: Client) => (stepDown ? role(who, who, "member") : call(who, "DELETE", `${W}/members/${who.id}`));
+  const [a, b] = await Promise.all([leave(keeper), leave(rival)]);
+  const owning = (await call(nino, "GET", W)).body.members.filter((m: any) => m.role === "owner").length;
+  if (owning !== 1 || [a.status, b.status].sort().join() !== "200,409") break;
+  if (a.status === 200) [keeper, rival] = [rival, keeper];
+  if (!stepDown) await walkIn(rival, keeper);
+}
+expect(held === 12, `twelve times over, two owners leave at once, and each time one is refused (${held} held)`);
+
+// --- a role is what it is now, not what it was when the request arrived -------------------------
+// demoted while their own requests are in flight, an owner does not write themselves back
+let stayedDown = 0;
+for (; stayedDown < 10; stayedDown++) {
+  await role(keeper, rival, "owner");
+  const [down] = await Promise.all([role(keeper, rival, "member"), ...Array.from({ length: 8 }, () => role(rival, rival, "owner"))]);
+  if (down.status !== 200 || (await roleOf(rival)) !== "member") break;
+}
+expect(stayedDown === 10, `ten times over, an owner demoted mid-request stays demoted (${stayedDown} held)`);
+
+// --- an invite for an admin is an owner's, start to finish ---------------------------------------
+await role(keeper, alba, "admin");
+await role(keeper, rival, "owner");
+const adminLink = (await call(rival, "POST", `${W}/invites`, { role: "admin" })).body.token;
+r = await call(alba, "GET", `${W}/invites`);
+expect(r.status === 200 && !r.body.invites.some((i: any) => i.role === "admin"), `an admin is not shown an owner's invite for an admin (${r.status})`);
+r = await call(keeper, "GET", `${W}/invites`);
+expect(r.body.invites.some((i: any) => i.token === adminLink), "an owner is");
+const newcomer = await user("nora");
+r = await call(newcomer, "GET", `/api/invites/${adminLink}`);
+expect(r.status === 200 && r.body.role === "admin", `while its writer owns the workspace, the invite stands (${r.status})`);
+await role(keeper, rival, "member");
+r = await call(newcomer, "GET", `/api/invites/${adminLink}`);
+expect(r.status === 404, `its writer demoted, it reads as gone (${r.status})`);
+r = await call(newcomer, "POST", `/api/invites/${adminLink}/accept`);
+expect(r.status === 404 && (await roleOf(newcomer)) === undefined, `and makes nobody an admin (${r.status})`);
+r = await call(keeper, "GET", `${W}/invites`);
+expect(!r.body.invites.some((i: any) => i.token === adminLink), "nor is it listed as waiting");
+
+// --- an owner demoted while closing the workspace closes nothing -------------------------------
+// a workspace a round: when the closing arrives first it is an owner's, and the workspace goes
+let kept = 0;
+for (; kept < 12; kept++) {
+  const place = `cl${kept}-${run}`;
+  await call(keeper, "POST", "/api/workspaces", { slug: place, name: "Closing" });
+  const link = (await call(keeper, "POST", `/api/w/${place}/invites`, { role: "member" })).body.token;
+  await call(nino, "POST", `/api/invites/${link}/accept`);
+  await call(keeper, "POST", `/api/w/${place}/members/role`, { username: nino.username, role: "owner" });
+  const [down, closed] = await Promise.all([
+    call(keeper, "POST", `/api/w/${place}/members/role`, { username: nino.username, role: "member" }),
+    call(nino, "DELETE", `/api/w/${place}`, { confirm: place }),
+  ]);
+  const there = (await call(keeper, "GET", `/api/w/${place}`)).status === 200;
+  if ((down.status === 200) !== there || (closed.status === 200) === there) break;
+  if (there) await call(keeper, "DELETE", `/api/w/${place}`, { confirm: place });
+}
+expect(kept === 12, `twelve times over, a demotion and a closing race, and only an owner's closing closes (${kept} held)`);
+
 for (const s of [memberUser, memberSpace, room]) s.ws.close();
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);

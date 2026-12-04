@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"net/http"
 	"strconv"
@@ -19,9 +20,26 @@ type RoleChange struct {
 	Role     Role   `json:"role"`
 }
 
-func owners(r *http.Request, workspaceID int64) (int, error) {
+// Every change to who holds a workspace takes this lock first, so the count
+// of owners is read after the change it would race with has committed.
+func lockRoles(ctx context.Context, tx *sql.Tx, workspaceID int64) error {
+	var id int64
+	return tx.QueryRowContext(ctx, `select id from workspaces where id = $1 for update`, workspaceID).Scan(&id)
+}
+
+// The role the request arrived with was read before the lock: an owner
+// demoted in between would act as the owner they no longer are. Asked again
+// here, where nothing can change it; gone from the workspace is no role.
+func roleUnderLock(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) (Role, error) {
+	var role Role
+	err := tx.QueryRowContext(ctx,
+		`select role from memberships where workspace_id = $1 and user_id = $2`, workspaceID, userID).Scan(&role)
+	return role, err
+}
+
+func owners(ctx context.Context, tx *sql.Tx, workspaceID int64) (int, error) {
 	var n int
-	err := db.DB.QueryRowContext(r.Context(),
+	err := tx.QueryRowContext(ctx,
 		`select count(*) from memberships where workspace_id = $1 and role = 'owner'`, workspaceID).Scan(&n)
 	return n, err
 }
@@ -41,14 +59,35 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "role", "unknown role")
 		return
 	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the role")
+		return
+	}
+	defer tx.Rollback()
+	// no row to lock: the workspace was closed while this was on its way
+	if err := lockRoles(r.Context(), tx, m.WorkspaceID); err != nil {
+		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	if m.Role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil || !m.Role.atLeast(RoleAdmin) {
+		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+		return
+	}
 	// an admin may not create an owner, nor touch one: that is the owner's
 	// own power, and without this rule an admin promotes themselves
 	if in.Role == RoleOwner && !m.Role.atLeast(RoleOwner) {
 		fail(w, http.StatusForbidden, "only an owner can hand out ownership")
 		return
 	}
+	// an admin names members and guests. Naming an admin is an owner's call:
+	// otherwise an admin makes more of themselves and outvotes the owner
+	if in.Role == RoleAdmin && !m.Role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "only an owner can name an admin")
+		return
+	}
 	var target Membership
-	err = db.DB.QueryRowContext(r.Context(),
+	err = tx.QueryRowContext(r.Context(),
 		`select m.workspace_id, m.user_id, m.role from memberships m
 		   join users u on u.id = m.user_id
 		  where m.workspace_id = $1 and u.username = $2`,
@@ -62,18 +101,18 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "only an owner can change an owner")
 		return
 	}
+	// the same line removeMember draws: an admin stepping down is their own
+	// business, another admin's role is an owner's
+	if target.Role == RoleAdmin && target.UserID != m.UserID && !m.Role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "only an owner can change an admin")
+		return
+	}
 	if target.Role == RoleOwner && in.Role != RoleOwner {
-		if n, err := owners(r, m.WorkspaceID); err != nil || n < 2 {
+		if n, err := owners(r.Context(), tx, m.WorkspaceID); err != nil || n < 2 {
 			fail(w, http.StatusConflict, "a workspace keeps at least one owner")
 			return
 		}
 	}
-	tx, err := db.DB.BeginTx(r.Context(), nil)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not change the role")
-		return
-	}
-	defer tx.Rollback()
 	_, err = tx.ExecContext(r.Context(),
 		`update memberships set role = $1 where workspace_id = $2 and user_id = $3`,
 		string(in.Role), m.WorkspaceID, target.UserID)
@@ -109,8 +148,25 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "user id must be a number")
 		return
 	}
-	target, err := memberOf(r.Context(), m.WorkspaceID, id)
+	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not remove them")
+		return
+	}
+	defer tx.Rollback()
+	// no row to lock: the workspace was closed while this was on its way
+	if err := lockRoles(r.Context(), tx, m.WorkspaceID); err != nil {
+		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	if m.Role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil {
+		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	var target Membership
+	if err := tx.QueryRowContext(r.Context(),
+		`select workspace_id, user_id, role from memberships where workspace_id = $1 and user_id = $2`,
+		m.WorkspaceID, id).Scan(&target.WorkspaceID, &target.UserID, &target.Role); err != nil {
 		fail(w, http.StatusNotFound, "no such member")
 		return
 	}
@@ -123,17 +179,11 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if target.Role == RoleOwner {
-		if n, err := owners(r, m.WorkspaceID); err != nil || n < 2 {
+		if n, err := owners(r.Context(), tx, m.WorkspaceID); err != nil || n < 2 {
 			fail(w, http.StatusConflict, "a workspace keeps at least one owner")
 			return
 		}
 	}
-	tx, err := db.DB.BeginTx(r.Context(), nil)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not remove them")
-		return
-	}
-	defer tx.Rollback()
 	// the rooms go with the membership: a row left behind would let them
 	// back into every private channel the day they are invited again
 	if _, err := tx.ExecContext(r.Context(),
@@ -173,6 +223,14 @@ type NewInvite struct {
 }
 
 const inviteLife = 7 * 24 * time.Hour
+
+// An invite that makes an admin carries its writer's ownership, and is worth
+// what that is worth today: an owner demoted, removed or gone leaves no
+// admins behind them. For "invites i".
+const inviteAlive = `i.used_at is null and i.expires_at > now()
+	and (i.role <> 'admin' or exists (
+		select 1 from memberships o
+		 where o.workspace_id = i.workspace_id and o.user_id = i.created_by and o.role = 'owner'))`
 
 // MAX_MEMBERS, asked where a person is about to be let in
 func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {
@@ -255,11 +313,14 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// the link is the invite: an admin who could read an owner's invite for
+	// an admin could hand it to anybody, themselves included
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left'), coalesce(i.email, '')
 		   from invites i left join users u on u.id = i.created_by
-		  where i.workspace_id = $1 and i.used_at is null and i.expires_at > now()
-		  order by i.expires_at desc`, m.WorkspaceID)
+		  where i.workspace_id = $1 and i.claimed_by is null and `+inviteAlive+`
+		    and (i.role <> 'admin' or $2 = 'owner')
+		  order by i.expires_at desc`, m.WorkspaceID, string(m.Role))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the invites")
 		return
@@ -304,12 +365,15 @@ type InviteInfo struct {
 
 //borgo:route GET /api/invites/{token}
 func readInvite(w http.ResponseWriter, r *http.Request) {
+	// a visitor not signed in is user 0, who has claimed nothing
+	me, _ := borgo.GetSession[Me](r)
 	var info InviteInfo
 	err := db.DB.QueryRowContext(r.Context(),
 		`select w.name, w.slug, i.role, coalesce(u.display_name, 'someone')
 		   from invites i join workspaces w on w.id = i.workspace_id
 		   left join users u on u.id = i.created_by
-		  where i.token = $1 and i.used_at is null and i.expires_at > now()`, r.PathValue("token"),
+		  where i.token = $1 and `+inviteAlive+`
+		    and (i.claimed_by is null or i.claimed_by = $2)`, r.PathValue("token"), me.UserID,
 	).Scan(&info.Workspace, &info.Slug, &info.Role, &info.InvitedBy)
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
@@ -333,13 +397,22 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var ws Workspace
-	// for update: two people racing one link, and the second finds it used
+	// walking in changes who holds the workspace, so it waits its turn with
+	// the role changes: the writer's ownership is read after any demotion
+	// this would race. For update: two people race one link, and the second
+	// finds it used
 	err = tx.QueryRowContext(r.Context(),
-		`select w.id, w.slug, w.name, i.role
-		   from invites i join workspaces w on w.id = i.workspace_id
-		  where i.token = $1 and i.used_at is null and i.expires_at > now()
-		    for update of i`, r.PathValue("token"),
-	).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role)
+		`select w.id from invites i join workspaces w on w.id = i.workspace_id where i.token = $1 for update of w`,
+		r.PathValue("token")).Scan(&ws.ID)
+	if err == nil {
+		err = tx.QueryRowContext(r.Context(),
+			`select w.id, w.slug, w.name, i.role
+			   from invites i join workspaces w on w.id = i.workspace_id
+			  where i.token = $1 and `+inviteAlive+`
+			    and (i.claimed_by is null or i.claimed_by = $2)
+			    for update of i`, r.PathValue("token"), me.UserID,
+		).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role)
+	}
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
 		return

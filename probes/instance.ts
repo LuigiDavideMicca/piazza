@@ -292,6 +292,34 @@ try {
   expect((await call(ada, "POST", "/api/profile/delete", { password: next })).status === 200, "with nothing left to hold, the owner leaves");
   expect((await call(admin, "DELETE", `/api/admin/users/${dan.id}`)).status === 200, "and the admin deletes an account");
   expect((await call(dan, "GET", "/api/profile")).status === 401, "whose session is gone");
+
+  // --- an owner's account deleted as the other owner steps down ---------------------------
+  // each alone would be allowed; together they would leave the people inside to nobody
+  const yara = await signup("yara");
+  const zeno = await signup("zeno");
+  const pair = `pair-${run}`;
+  const P = `/api/w/${pair}`;
+  await confirm(yara);
+  expect((await call(yara, "POST", "/api/workspaces", { slug: pair, name: "Pair" })).status === 201, "two people share a workspace");
+  const into = async (who: Client, by: Client) =>
+    call(who, "POST", `/api/invites/${(await call(by, "POST", `${P}/invites`, { role: "member" })).body.token}/accept`);
+  const name = (by: Client, who: Client, to: string) => call(by, "POST", `${P}/members/role`, { username: who.username, role: to });
+  await into(zeno, yara);
+  let owned = 0;
+  for (; owned < 10; owned++) {
+    const second = await signup(`second${owned}x`);
+    await into(second, yara);
+    await name(yara, second, "owner");
+    const [gone, down] = await Promise.all([call(admin, "DELETE", `/api/admin/users/${second.id}`), name(yara, yara, "member")]);
+    const owning = (await call(zeno, "GET", P)).body?.members?.filter((m: any) => m.role === "owner").length;
+    if (owning !== 1 || (gone.status === 200) === (down.status === 200)) break;
+    if (down.status === 200) {
+      // the second owner was kept: they hand the workspace back, and go
+      await name(second, yara, "owner");
+      await call(admin, "DELETE", `/api/admin/users/${second.id}`);
+    }
+  }
+  expect(owned === 10, `ten times over, an owner's account is deleted as the other steps down, and one of the two is refused (${owned} held)`);
 } finally {
   relay.stop(true);
 }

@@ -304,8 +304,8 @@ type soleOwner struct {
 }
 
 // the workspaces that would be left with nobody holding them
-func soleOwnerships(ctx context.Context, userID int64) ([]soleOwner, error) {
-	rows, err := db.DB.QueryContext(ctx,
+func soleOwnerships(ctx context.Context, q querier, userID int64) ([]soleOwner, error) {
+	rows, err := q.QueryContext(ctx,
 		`select w.id, w.slug, w.name, (select count(*) from memberships x where x.workspace_id = w.id)
 		   from workspaces w join memberships m on m.workspace_id = w.id
 		  where m.user_id = $1 and m.role = 'owner'
@@ -335,7 +335,30 @@ var errHoldsWorkspaces = errors.New("holds workspaces")
 // alone owns and others are in is not deleted from under them: errHoldsWorkspaces
 // names those, and the owner hands them over or closes them first.
 func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
-	sole, err := soleOwnerships(ctx, userID)
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	// somebody leaving for good is a change of who holds each workspace they
+	// are in: it takes the lock that role changes take, on all of them and in
+	// one order, so "the other owner is still there" is read after anything
+	// the other owner was doing at the same moment. Every workspace, not just
+	// the ones owned when this began: a member can be made an owner while it
+	// runs
+	locked, err := tx.QueryContext(ctx,
+		`select w.id from workspaces w join memberships m on m.workspace_id = w.id
+		  where m.user_id = $1 order by w.id for update of w`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for locked.Next() {
+	}
+	locked.Close()
+	if err := locked.Err(); err != nil {
+		return nil, err
+	}
+	sole, err := soleOwnerships(ctx, tx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -348,10 +371,13 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	if len(held) > 0 {
 		return held, errHoldsWorkspaces
 	}
+	var swept []func()
 	for _, s := range sole {
-		if err := deleteWorkspace(ctx, s.WorkspaceID); err != nil {
+		after, err := dropWorkspace(ctx, tx, s.WorkspaceID)
+		if err != nil {
 			return nil, err
 		}
+		swept = append(swept, after)
 	}
 	// the workspaces whose frames show this person, before the rows go
 	type place struct {
@@ -359,7 +385,7 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 		slug string
 	}
 	var places []place
-	rows, err := db.DB.QueryContext(ctx,
+	rows, err := tx.QueryContext(ctx,
 		`select w.id, w.slug from workspaces w join memberships m on m.workspace_id = w.id where m.user_id = $1`, userID)
 	if err != nil {
 		return nil, err
@@ -373,9 +399,20 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	rows.Close()
 
 	var avatar string
-	if err := db.DB.QueryRowContext(ctx,
-		`delete from users where id = $1 returning coalesce(avatar, '')`, userID).Scan(&avatar); err != nil {
+	err = tx.QueryRowContext(ctx,
+		`delete from users where id = $1 returning coalesce(avatar, '')`, userID).Scan(&avatar)
+	if errors.Is(err, sql.ErrNoRows) {
+		// deleted by a request that got here first: gone is what was asked
+		return nil, nil
+	}
+	if err != nil {
 		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	for _, after := range swept {
+		after()
 	}
 	if avatar != "" {
 		if err := avatars.Remove(avatar); err != nil {

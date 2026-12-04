@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"net/http"
 	"regexp"
@@ -87,12 +88,18 @@ var (
 // borgo.Signup over the app's own form: the session, the 201, the shed
 // under a flood of hashes are borgo's; what is the app's is the store
 func register(ctx context.Context, in SignUp, hash string) (User, error) {
-	if err := maySignUp(ctx, in.Invite); err != nil {
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback()
+	invited, err := maySignUp(ctx, tx, in.Invite)
+	if err != nil {
 		return User{}, err
 	}
 	var user User
 	// the first account of an instance is whoever installed it: its admin
-	err := db.DB.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`insert into users (email, username, display_name, hash, instance_admin)
 		 values ($1, $2, $3, $4, not exists (select 1 from users))
 		 returning id, email, username, display_name`,
@@ -106,6 +113,14 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	case err != nil:
 		return User{}, err
 	}
+	if invited != "" {
+		if _, err := tx.ExecContext(ctx, `update invites set claimed_by = $2 where token = $1`, invited, user.ID); err != nil {
+			return User{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
+	}
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment this row lands
 	if err := borgo.RevalidateTag("stats"); err != nil {
@@ -117,22 +132,28 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 
 // SIGNUPS, asked after the form was found well-formed and the password
 // hashed: borgo.Signup calls register last. An empty instance always lets its
-// first account in, or a closed one could never be opened
-func maySignUp(ctx context.Context, invite string) error {
+// first account in, or a closed one could never be opened.
+//
+// Where an invite is what lets the account in, its token comes back locked
+// for the caller to claim in the same transaction: one link, one account. A
+// second signup racing the first waits on the row and finds it claimed.
+func maySignUp(ctx context.Context, tx *sql.Tx, invite string) (string, error) {
 	if instance.signups == "open" || instanceEmpty(ctx) {
-		return nil
+		return "", nil
 	}
 	if instance.signups == "invite" {
-		var live bool
-		err := db.DB.QueryRowContext(ctx,
-			`select exists (select 1 from invites where token = $1 and used_at is null and expires_at > now())`,
-			strings.TrimSpace(invite)).Scan(&live)
-		if err == nil && live {
-			return nil
+		var token string
+		err := tx.QueryRowContext(ctx,
+			`select i.token from invites i
+			  where i.token = $1 and i.claimed_by is null and `+inviteAlive+`
+			    for update of i`,
+			strings.TrimSpace(invite)).Scan(&token)
+		if err == nil {
+			return token, nil
 		}
-		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are created from an invite link: ask somebody inside for one"})
+		return "", borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are created from an invite link: ask somebody inside for one"})
 	}
-	return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "this server is not taking new accounts"})
+	return "", borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "this server is not taking new accounts"})
 }
 
 //borgo:route GET /api/me

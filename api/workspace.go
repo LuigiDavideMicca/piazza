@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"net/http"
 	"strings"
@@ -50,11 +51,27 @@ func workspaceUsage(w http.ResponseWriter, r *http.Request) {
 // after, because a file with no row is litter and a row with no file is a
 // broken message. Everyone inside is told, and their page walks them out.
 func deleteWorkspace(ctx context.Context, workspaceID int64) error {
-	var files []string
-	rows, err := db.DB.QueryContext(ctx,
-		`select a.id from attachments a join channels c on c.id = a.channel_id where c.workspace_id = $1`, workspaceID)
+	swept, err := dropWorkspace(ctx, db.DB, workspaceID)
 	if err != nil {
 		return err
+	}
+	swept()
+	return nil
+}
+
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// dropWorkspace deletes the rows through q, and hands back what is left to
+// do once they are really gone: inside a transaction, after its commit.
+func dropWorkspace(ctx context.Context, q querier, workspaceID int64) (func(), error) {
+	var files []string
+	rows, err := q.QueryContext(ctx,
+		`select a.id from attachments a join channels c on c.id = a.channel_id where c.workspace_id = $1`, workspaceID)
+	if err != nil {
+		return nil, err
 	}
 	for rows.Next() {
 		var id string
@@ -64,12 +81,12 @@ func deleteWorkspace(ctx context.Context, workspaceID int64) error {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	var people []int64
-	members, err := db.DB.QueryContext(ctx, `select user_id from memberships where workspace_id = $1`, workspaceID)
+	members, err := q.QueryContext(ctx, `select user_id from memberships where workspace_id = $1`, workspaceID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for members.Next() {
 		var id int64
@@ -80,20 +97,21 @@ func deleteWorkspace(ctx context.Context, workspaceID int64) error {
 	members.Close()
 
 	var slug string
-	if err := db.DB.QueryRowContext(ctx, `delete from workspaces where id = $1 returning slug`, workspaceID).Scan(&slug); err != nil {
-		return err
+	if err := q.QueryRowContext(ctx, `delete from workspaces where id = $1 returning slug`, workspaceID).Scan(&slug); err != nil {
+		return nil, err
 	}
-	for _, id := range files {
-		if err := uploads.Remove(id); err != nil {
-			log.Printf("remove attachment %s: %v", id, err)
+	return func() {
+		for _, id := range files {
+			if err := uploads.Remove(id); err != nil {
+				log.Printf("remove attachment %s: %v", id, err)
+			}
 		}
-	}
-	for _, id := range people {
-		presence.leave(workspaceID, id)
-		userChanged(id, slug)
-	}
-	revalidateStats()
-	return nil
+		for _, id := range people {
+			presence.leave(workspaceID, id)
+			userChanged(id, slug)
+		}
+		revalidateStats()
+	}, nil
 }
 
 type WorkspaceDeletion struct {
@@ -117,11 +135,35 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "confirm", "type the workspace's address to confirm: "+r.PathValue("workspace"))
 		return
 	}
-	if err := deleteWorkspace(r.Context(), m.WorkspaceID); err != nil {
-		log.Printf("delete workspace: %v", err)
-		fail(w, http.StatusInternalServerError, "could not delete the workspace")
+	const broke = "could not delete the workspace"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
+	defer tx.Rollback()
+	// closing a workspace is the last thing an owner does with it: decided
+	// under the lock that role changes take, by the role held there. An owner
+	// demoted while this request was on its way closes nothing, and a
+	// workspace somebody else just closed is not there to close
+	if lockRoles(r.Context(), tx, m.WorkspaceID) != nil {
+		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	if role, err := roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil || !role.atLeast(RoleOwner) {
+		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+		return
+	}
+	swept, err := dropWorkspace(r.Context(), tx, m.WorkspaceID)
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		log.Printf("delete workspace: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	swept()
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

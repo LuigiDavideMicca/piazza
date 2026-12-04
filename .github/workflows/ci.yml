@@ -53,6 +53,16 @@ jobs:
           for probe in identity attachments realtime square faces; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
+          bun probes/door.ts http://localhost:3000 prepare
+          kill "$(cat app.pid)"; sleep 3
+      - name: probes, as a server that takes accounts by invite
+        env:
+          RATE_LIMITS: "0"
+          SIGNUPS: invite
+        run: |
+          bun run start > app3.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/door.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       - name: probes, as an instance with limits and mail
         env:
@@ -71,4 +81,4 @@ jobs:
           bun probes/instance.ts http://localhost:3000
           kill "$(cat app.pid)"
       - if: failure()
-        run: tail -n 200 app.log app2.log || true
+        run: tail -n 200 app.log app2.log app3.log || true
