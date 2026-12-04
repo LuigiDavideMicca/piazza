@@ -1,5 +1,10 @@
 # piazza
 
+[![ci](https://github.com/LuigiDavideMicca/piazza/actions/workflows/ci.yml/badge.svg)](https://github.com/LuigiDavideMicca/piazza/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/LuigiDavideMicca/piazza)](https://github.com/LuigiDavideMicca/piazza/releases)
+[![licence](https://img.shields.io/badge/licence-AGPL--3.0-a44f2b)](LICENSE)
+[![image](https://img.shields.io/badge/image-ghcr.io-4f6f45)](https://github.com/LuigiDavideMicca/piazza/pkgs/container/piazza)
+
 **Where the village talks.** Workspace chat you host yourself: rooms, private rooms, direct conversations, files, search and presence. One command to run, no seat pricing, nothing leaves your server.
 
 ![piazza](public/social.png)

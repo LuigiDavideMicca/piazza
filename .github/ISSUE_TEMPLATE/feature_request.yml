@@ -1,0 +1,22 @@
+name: Feature request
+description: Something piazza does not do and you wish it did
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The situation, not the solution. Who is it for, and what do they do today instead?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before sending
+      options:
+        - label: I read "What it does not do" in the README and searched the existing issues
+          required: true

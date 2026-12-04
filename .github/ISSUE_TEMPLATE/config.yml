@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/LuigiDavideMicca/piazza/security/advisories/new
+    about: Report privately anything that lets one person read or change what is not theirs.
+  - name: Something about borgo, the framework underneath
+    url: https://github.com/LuigiDavideMicca/borgo/issues
+    about: Routing, the typed bridge, sessions, the build.
+  - name: Have piazza installed and looked after for you
+    url: https://luigimicca.com
+    about: Write to the author.
