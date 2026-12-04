@@ -7,7 +7,9 @@
 
 **Where the village talks.** Workspace chat you host yourself: rooms, private rooms, direct conversations, files, search and presence. One command to run, no seat pricing, nothing leaves your server.
 
-![piazza](public/social.png)
+**Try it: [piazza.luigimicca.com](https://piazza.luigimicca.com)**
+
+![A room in piazza: the village skyline above, rooms on the left, a conversation with reactions](docs/screenshots/room.png)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy/install.sh | sh
@@ -30,6 +32,10 @@ piazza is built on [borgo](https://github.com/LuigiDavideMicca/borgo), a framewo
 - **Accounts**: sign in by username or address; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
 - **Yours to leave**: an account exports everything it wrote and deletes itself; an owner exports a workspace's rooms and closes it. No form, nobody to ask.
 - **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, a count in the tab's title, a layout that fits a phone and installs to its home screen.
+
+| At night | On a phone |
+| --- | --- |
+| ![The same room after dark: the square keeps the visitor's hour](docs/screenshots/room-night.png) | <img src="docs/screenshots/phone.png" alt="piazza on a phone" width="280"> |
 
 ## What whoever runs it decides
 
@@ -106,6 +112,10 @@ piazza began as a way to find out what breaks, and what is missing, when somethi
 ## Support it
 
 piazza is free and has no paid tier. If it is useful to you, [sponsoring it](https://github.com/sponsors/LuigiDavideMicca) pays for the time to keep it maintained.
+
+### Sponsors
+
+Nobody yet: [be the first](https://github.com/sponsors/LuigiDavideMicca), and your name goes here.
 
 ## Somebody to run it for you
 
