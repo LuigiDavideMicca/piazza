@@ -535,6 +535,9 @@ func openDM(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !throttleUser(w, me.UserID, "dm", 60, time.Minute, "slow down a little") {
+		return
+	}
 	in, err := borgo.Bind[NewDM](r)
 	if err != nil {
 		borgo.BindError(w, err)

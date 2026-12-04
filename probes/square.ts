@@ -255,6 +255,10 @@ r = await call(owner, "PATCH", `${W}/channels/${general.id}`, { archived: true }
 expect(r.status === 200 && r.body.archived === true, `an admin archives a channel (${r.status})`);
 r = await call(member, "POST", M, { body: "too late" });
 expect(r.status === 403, `an archived channel takes no message (${r.status})`);
+r = await call(member, "POST", `${M}/${first.id}/reactions`, { emoji: "🍷" });
+expect(r.status === 403 && (await call(member, "GET", M)).body.messages.find((m: any) => m.id === first.id).reactions.length === 0, `nor a reaction (${r.status})`);
+r = await call(member, "POST", `${W}/channels/${general.id}/typing`);
+expect(r.status === 403, `and nobody is writing in it (${r.status})`);
 await call(owner, "PATCH", `${W}/channels/${general.id}`, { archived: false });
 r = await call(member, "GET", M);
 expect(r.status === 200, `a member who posted in #general reads it (${r.status})`);

@@ -474,6 +474,9 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !throttleUser(w, me.UserID, "edit", 30, time.Minute, "slow down a little") {
+		return
+	}
 	msg, ok := messageParam(w, r, c)
 	if !ok {
 		return
@@ -536,6 +539,9 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !throttleUser(w, me.UserID, "unsay", 30, time.Minute, "slow down a little") {
+		return
+	}
 	msg, ok := messageParam(w, r, c)
 	if !ok {
 		return
@@ -583,6 +589,12 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 func toggleReaction(w http.ResponseWriter, r *http.Request) {
 	me, _, c, ok := channelScope(w, r)
 	if !ok {
+		return
+	}
+	// an archived room is as it was left: nothing is added to it, a reaction
+	// included. Taking a message back stays possible, which adds nothing
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
 	msg, ok := messageParam(w, r, c)
@@ -633,6 +645,9 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 func pinMessage(w http.ResponseWriter, r *http.Request) {
 	me, m, c, ok := channelScope(w, r)
 	if !ok {
+		return
+	}
+	if !throttleUser(w, me.UserID, "pin", 30, time.Minute, "slow down a little") {
 		return
 	}
 	msg, ok := messageParam(w, r, c)
@@ -702,6 +717,14 @@ func typing(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
+		return
+	}
+	// the page says it once every three seconds while somebody writes
+	if !throttleUser(w, me.UserID, "typing", 40, time.Minute, "slow down a little") {
+		return
+	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "typing", Typing{UserID: me.UserID, DisplayName: me.DisplayName}); err != nil {
 		log.Printf("push typing: %v", err)
@@ -713,6 +736,9 @@ func typing(w http.ResponseWriter, r *http.Request) {
 func markRead(w http.ResponseWriter, r *http.Request) {
 	me, _, c, ok := channelScope(w, r)
 	if !ok {
+		return
+	}
+	if !throttleUser(w, me.UserID, "read", 240, time.Minute, "slow down a little") {
 		return
 	}
 	if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {

@@ -114,6 +114,9 @@ func patchProfile(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
+	if !throttleUser(w, me.UserID, "profile", 60, time.Hour, "that is a lot of changes") {
+		return
+	}
 	in, err := borgo.Bind[ProfilePatch](r)
 	if err != nil {
 		borgo.BindError(w, err)
@@ -162,6 +165,9 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
 	if !ok {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if !throttleUser(w, me.UserID, "avatar", 20, time.Hour, "that is a lot of pictures") {
 		return
 	}
 	form, err := borgo.BindMultipartMax[AvatarForm](r, maxAvatarBytes)
@@ -266,6 +272,10 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
 	if !ok {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	// whoever holds a stolen session guesses the current password here
+	if !throttleUser(w, me.UserID, "password", 10, time.Hour, "too many attempts") {
 		return
 	}
 	in, err := borgo.Bind[PasswordChange](r)

@@ -79,6 +79,14 @@ jobs:
           bun run start > app2.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/instance.ts http://localhost:3000
+          kill "$(cat app.pid)"; sleep 3
+      # every boot above turns the limits off, or the probes' own accounts
+      # would trip them: this one leaves them on and asks for the 429s
+      - name: probes, with the attempt limits on
+        run: |
+          bun run start > app4.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/limits.ts http://localhost:3000
           kill "$(cat app.pid)"
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log || true

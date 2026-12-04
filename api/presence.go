@@ -94,6 +94,10 @@ func heartbeat(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// the page beats every twenty seconds, and once more when it is looked at
+	if !throttleUser(w, me.UserID, "beat", 30, time.Minute, "slow down a little") {
+		return
+	}
 	if presence.beat(m.WorkspaceID, me.UserID) {
 		pushPresence(m.WorkspaceID)
 	}
