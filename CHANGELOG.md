@@ -22,6 +22,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 - `BORGO_MAX_BODY`, `BORGO_TRUSTED_PROXIES`, `BORGO_CSP` and `BORGO_METRICS` in `.env` now reach the app; they did not before. `PIAZZA_MAX_BODY` raises the proxy's limit, for a `MAX_UPLOAD_MB` above 30.
 - Attempt limits on changing the password, typing, read marks, heartbeats, edits, deletions, pins, opening a conversation, and the profile.
 - Indexes for the pages of a room and for the rooms a person is in.
+- The nightly backup of the `backup` profile writes the files too, not the database alone.
 
 ### For whoever uses it
 

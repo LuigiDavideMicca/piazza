@@ -105,9 +105,10 @@ services:
       - app
     restart: unless-stopped
 
-  # a compressed dump of the database every night into ./backups, the last
-  # fourteen kept. The files are the other half: docs/self-hosting.md says
-  # how to copy both off this machine, and how to restore
+  # every night into ./backups: a compressed dump of the database and a
+  # tarball of the files, the last fourteen of each kept, under the names
+  # deploy/backup.sh writes and deploy/restore.sh reads. On this machine
+  # only: docs/self-hosting.md says how to copy them off it
   backup:
     profiles: ["backup"]
     image: postgres:18
@@ -116,6 +117,7 @@ services:
       BACKUP_KEEP: "${BACKUP_KEEP:-14}"
     volumes:
       - ./backups:/backups
+      - attachments:/data/uploads:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -128,6 +130,14 @@ services:
           else
             rm -f /backups/piazza-$$stamp.dump.part
             echo "backup: pg_dump failed" >&2
+          fi
+          if tar -czf /backups/piazza-$$stamp.files.tar.gz.part -C /data uploads; then
+            mv /backups/piazza-$$stamp.files.tar.gz.part /backups/piazza-$$stamp.files.tar.gz
+            echo "backup: wrote piazza-$$stamp.files.tar.gz"
+            ls -1t /backups/piazza-*.files.tar.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+          else
+            rm -f /backups/piazza-$$stamp.files.tar.gz.part
+            echo "backup: tar of the files failed" >&2
           fi
           sleep 86400
         done

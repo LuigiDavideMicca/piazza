@@ -81,7 +81,7 @@ A server for one team: create your account, open the workspace, set `SIGNUPS=inv
 
 Two things hold everything: the database, and the volume with the files.
 
-`docker compose --profile backup up -d` (the installer starts it) writes a compressed dump of the database into `./backups/` every night and keeps the last fourteen. That covers every message and account, and **not the files, and not a disk that dies**: for both, `deploy/backup.sh` writes the dump and a tarball of the files, and copies them elsewhere with [rclone](https://rclone.org) when given a destination:
+`docker compose --profile backup up -d` (the installer starts it) writes a compressed dump of the database and a tarball of the files into `./backups/` every night, and keeps the last fourteen of each. That covers every message, account and file, and **not a disk that dies**: `deploy/backup.sh` writes the same two and copies them elsewhere with [rclone](https://rclone.org) when given a destination:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy/backup.sh
