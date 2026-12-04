@@ -63,6 +63,12 @@ services:
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
+      # borgo's own, passed on when .env sets them and left unset when it
+      # does not: an empty value is not the same as none
+      BORGO_MAX_BODY:
+      BORGO_TRUSTED_PROXIES:
+      BORGO_CSP:
+      BORGO_METRICS:
     volumes:
       - attachments:/data/uploads
     depends_on:
@@ -90,6 +96,7 @@ services:
       # compose reads this line even when the profile is off, so it cannot
       # be a required one: unset, caddy serves "localhost" with its own ca
       PIAZZA_DOMAIN: "${PIAZZA_DOMAIN:-localhost}"
+      PIAZZA_MAX_BODY: "${PIAZZA_MAX_BODY:-30MB}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

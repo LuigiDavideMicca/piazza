@@ -59,7 +59,7 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 
 | Variable | Default | What it caps |
 | --- | --- | --- |
-| `MAX_UPLOAD_MB` | `25` | One file. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it. |
+| `MAX_UPLOAD_MB` | `25` | One file. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
 | `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
 | `MAX_MEMBERS` | `0` | The people in one workspace. |

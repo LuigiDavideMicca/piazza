@@ -2,9 +2,10 @@
 # caddy obtains and renews the certificate for PIAZZA_DOMAIN by itself.
 {$PIAZZA_DOMAIN} {
 	# the largest request the app reads is one file: MAX_UPLOAD_MB and a
-	# little room for the form around it. Raise the two together
+	# little room for the form around it. Raise them together, with
+	# PIAZZA_MAX_BODY here and BORGO_MAX_BODY in the app
 	request_body {
-		max_size 30MB
+		max_size {$PIAZZA_MAX_BODY:30MB}
 	}
 	reverse_proxy app:3000 {
 		# written from the peer, never from what the client sent: the app's
