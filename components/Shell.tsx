@@ -181,15 +181,19 @@ export function Shell({
         const hushed = Boolean(room?.muted) && !data.mention;
         if (!hushed) ring();
         if (!hushed && (data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
-          const note = new Notification(room?.kind === "dm" ? `${room.peerName} wrote to you` : `You were mentioned in #${room?.name ?? "a room"}`, {
-            body: view.workspace.name,
-            icon: "/logo.svg",
-            tag: `piazza-${data.channelId}`,
-          });
-          note.onclick = () => {
-            window.focus();
-            location.assign(`/w/${slug}/c/${data.channelId}`);
-          };
+          // chrome on android has the permission and throws on the constructor:
+          // without the catch the count below is never updated either
+          try {
+            const note = new Notification(room?.kind === "dm" ? `${room.peerName} wrote to you` : `You were mentioned in #${room?.name ?? "a room"}`, {
+              body: view.workspace.name,
+              icon: "/logo.svg",
+              tag: `piazza-${data.channelId}`,
+            });
+            note.onclick = () => {
+              window.focus();
+              location.assign(`/w/${slug}/c/${data.channelId}`);
+            };
+          } catch {}
         }
         setChannels((list) => {
           if (!list.some((c) => c.id === data.channelId)) {
