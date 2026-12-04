@@ -874,7 +874,7 @@ may be asserted to. `detail?.error` on a string is `undefined`, so each page
 fell back to its own sentence.
 **Cost:** since 0.1, a sign-up refused for a taken username or a short
 password said "could not create the account" and pointed at no field; a
-limited login never said how long to wait; an invite accepted by somebody
+rate-limited login never said how long to wait; an invite accepted by somebody
 already inside never took them to the workspace. No probe saw it, because the
 probes talked to the api and the api was right. Six call sites, one helper
 now (`said` in `lib/server.ts`).

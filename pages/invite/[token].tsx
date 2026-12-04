@@ -50,7 +50,7 @@ export default function InvitePage({
     return (
       <Plaza>
         <h1>No room yet</h1>
-        <p className="lead">{invite.workspace} is full. Your invite still stands: ask {invite.invitedBy} to make room, and open this link again.</p>
+        <p className="lead">{invite.workspace} is full. Your invite still stands: ask {invite.invitedBy} to make room, then open this link again.</p>
         <p>
           <a className="button quiet-button" href="/app">
             Your workspaces

@@ -14,7 +14,7 @@ export function instanceOf({ api }: Pick<LoaderContext, "api">) {
 }
 
 // What the api said when it refused: {error, field}. ApiError.body is the
-// response's text, not its json - read as an object it has no fields at all,
+// response's text, not its json - read as an object, it has no fields at all,
 // and every form fell back to its own vague sentence. Anything that is not
 // the api's json (a proxy's html, a cut-off body) says nothing
 export function said(error: ApiError): { error?: string; field?: string } {

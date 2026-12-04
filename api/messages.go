@@ -592,7 +592,7 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// an archived room is as it was left: nothing is added to it, a reaction
-	// included. Taking a message back stays possible, which adds nothing
+	// included. Taking a message back stays possible: it adds nothing
 	if c.Archived {
 		fail(w, http.StatusForbidden, "this channel is archived")
 		return

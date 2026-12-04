@@ -1,5 +1,5 @@
 -- a room's pages are read by id, newest first, and the index from 0001 was on
--- the time: it stays for nothing and goes
+-- the time: it would stay for nothing, so it goes
 create index messages_channel_id on messages (channel_id, id desc);
 drop index messages_channel_created;
 

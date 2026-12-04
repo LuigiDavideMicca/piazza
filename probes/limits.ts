@@ -52,7 +52,7 @@ await call(ada, "POST", "/api/workspaces", { slug, name: "Limits" });
 const general = (await call(ada, "GET", `/api/w/${slug}`)).body.channels.find((c: any) => c.slug === "general").id;
 const room = `/api/w/${slug}/channels/${general}`;
 
-// --- a stolen session does not guess the password at leisure --------------------------------
+// --- a stolen session does not guess the password at its leisure --------------------------------
 let got = await until429(() => call(ada, "POST", "/api/profile/password", { current: "not the password", next: "another long password" }), 40);
 expect(got.passed === 10 && got.retryAfter > 0, `ten guesses at the current password, then a wait (${got.passed} answered, retry after ${got.retryAfter}s)`);
 const right = await call(ada, "POST", "/api/profile/password", { current: password, next: "another long password" });
@@ -69,11 +69,11 @@ got = await until429(() => call(ada, "PATCH", `${room}/messages/${said.id}`, { b
 expect(got.passed === 30, `thirty edits a minute (${got.passed})`);
 expect((await call(ada, "GET", `${room}/messages`)).status === 200, "reading is not counted with them");
 
-// --- signing in, by address ------------------------------------------------------------------
+// --- signing in, by ip address ------------------------------------------------------------------
 const guesser: Client = { cookies: new Map(), username: "guesser" };
 await call(guesser, "GET", "/login");
 got = await until429(() => call(guesser, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }), 40);
-expect(got.passed === 10 && got.retryAfter > 0, `ten tries at signing in a minute from one address (${got.passed})`);
+expect(got.passed === 10 && got.retryAfter > 0, `ten tries a minute at signing in, from one ip address (${got.passed})`);
 
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);
