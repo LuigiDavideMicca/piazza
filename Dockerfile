@@ -21,6 +21,7 @@ RUN mkdir /out \
     cd /out && bun install --production
 
 FROM oven/bun:1.4-slim
+LABEL org.opencontainers.image.title="piazza"       org.opencontainers.image.description="Workspace chat you host yourself"       org.opencontainers.image.source="https://github.com/LuigiDavideMicca/piazza"       org.opencontainers.image.licenses="AGPL-3.0-only"
 WORKDIR /app
 ENV NODE_ENV=production
 # bun's outbound fetch pool defaults to 256 requests, and the render

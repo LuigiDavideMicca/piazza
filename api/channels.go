@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -33,6 +34,7 @@ type Channel struct {
 	Archived    bool   `json:"archived"`
 	Unread      int    `json:"unread"`
 	Mentions    int    `json:"mentions"`
+	Muted       bool   `json:"muted"`
 	PeerID      int64  `json:"peerId"`
 	PeerName    string `json:"peerName"`
 	PeerAvatar  string `json:"peerAvatar"`
@@ -60,8 +62,12 @@ func scanPerson(row interface{ Scan(...any) error }, p *Person) error {
 	return nil
 }
 
+// CanCreate is whether this person may open another workspace here, and
+// Why says what stands in the way when they may not
 type WorkspaceList struct {
 	Workspaces []Workspace `json:"workspaces"`
+	CanCreate  bool        `json:"canCreate"`
+	Why        string      `json:"why"`
 }
 
 type ChannelList struct {
@@ -74,6 +80,8 @@ type WorkspaceView struct {
 	Channels  []Channel `json:"channels"`
 	Members   []Person  `json:"members"`
 	Online    []int64   `json:"online"`
+	// megabytes one file may weigh on this instance: the composer says so
+	MaxUploadMB int `json:"maxUploadMb"`
 }
 
 type ChannelDetail struct {
@@ -135,6 +143,32 @@ type NewWorkspace struct {
 	Name string `json:"name"`
 }
 
+// addresses that would read as a page of the app, or as the app speaking
+var reservedSlugs = map[string]bool{"admin": true, "api": true, "app": true, "piazza": true, "settings": true, "support": true, "help": true}
+
+// why this person may not open a workspace, or "" when they may: the
+// instance's policy, its cap, and an address nobody has confirmed
+func cannotCreate(ctx context.Context, userID int64) (string, error) {
+	var verified bool
+	var owned int
+	if err := db.DB.QueryRowContext(ctx,
+		`select email_verified_at is not null,
+		        (select count(*) from memberships where user_id = $1 and role = 'owner')
+		   from users where id = $1`, userID).Scan(&verified, &owned); err != nil {
+		return "", err
+	}
+	admin := isInstanceAdmin(ctx, userID)
+	switch {
+	case instance.workspaceCreation == "admins" && !admin:
+		return "on this server workspaces are opened by its admins: ask one of them, or follow an invite link", nil
+	case mailEnabled() && !verified && !admin:
+		return "confirm your email address first: the link is in the letter this server sent you", nil
+	case instance.maxWorkspaces > 0 && owned >= instance.maxWorkspaces && !admin:
+		return "you own " + strconv.Itoa(owned) + " workspaces, which is as many as one account may here", nil
+	}
+	return "", nil
+}
+
 //borgo:route POST /api/workspaces
 func createWorkspace(w http.ResponseWriter, r *http.Request) {
 	me, ok := borgo.GetSession[Me](r)
@@ -147,9 +181,19 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
+	if why, err := cannotCreate(r.Context(), me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the workspace")
+		return
+	} else if why != "" {
+		fail(w, http.StatusForbidden, why)
+		return
+	}
+	if !throttleUser(w, me.UserID, "workspace", 5, 24*time.Hour, "that is a lot of workspaces for one day") {
+		return
+	}
 	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
 	in.Name = strings.TrimSpace(in.Name)
-	if !slugRe.MatchString(in.Slug) {
+	if !slugRe.MatchString(in.Slug) || reservedSlugs[in.Slug] {
 		failField(w, http.StatusBadRequest, "slug", "2-39 characters: lowercase letters, digits and dashes")
 		return
 	}
@@ -228,6 +272,9 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Workspaces = append(out.Workspaces, ws)
 	}
+	if why, err := cannotCreate(r.Context(), me.UserID); err == nil {
+		out.CanCreate, out.Why = why == "", why
+	}
 	borgo.JSON(w, http.StatusOK, out)
 }
 
@@ -244,7 +291,8 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
-		        coalesce(peer.id, 0), coalesce(peer.display_name, ''), coalesce(peer.avatar, '')
+		        coalesce(peer.id, 0), coalesce(peer.display_name, ''), coalesce(peer.avatar, ''),
+		        coalesce(cm.muted, false)
 		   from channels c
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
@@ -263,10 +311,14 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	out := []Channel{}
 	for rows.Next() {
 		var c Channel
-		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar); err != nil {
+		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar, &c.Muted); err != nil {
 			return nil, err
 		}
 		c.PeerAvatar = avatarURL(c.PeerAvatar)
+		if c.Kind == "dm" && c.PeerID == 0 {
+			// the other half of the conversation deleted their account
+			c.PeerName = gonePeer
+		}
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -311,7 +363,7 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}}
+	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20)}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -392,6 +444,9 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	// and a guest opens nothing
 	me, m, ok := require(w, r, RoleMember)
 	if !ok {
+		return
+	}
+	if !throttleUser(w, me.UserID, "channel", 30, time.Hour, "that is a lot of rooms for one hour") {
 		return
 	}
 	in, err := borgo.Bind[NewChannel](r)
@@ -562,11 +617,18 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.Kind == "dm" {
+		c.PeerName = gonePeer
 		for _, p := range people {
 			if p.ID != me.UserID {
 				c.PeerID, c.PeerName, c.PeerAvatar = p.ID, p.DisplayName, p.Avatar
 			}
 		}
+	}
+	if err := db.DB.QueryRowContext(r.Context(),
+		`select coalesce((select muted from channel_members where channel_id = $1 and user_id = $2), false)`,
+		c.ID, me.UserID).Scan(&c.Muted); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channel")
+		return
 	}
 	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c)})
 }
@@ -682,6 +744,8 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	userChanged(target, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
+
+const gonePeer = "someone who left"
 
 type Done struct {
 	OK bool `json:"ok"`

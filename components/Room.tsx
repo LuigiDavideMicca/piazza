@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
-import type { ChannelDetail, Message, MessageList, Person } from "@/.borgo/api-types";
+import type { Attachment, ChannelDetail, Message, MessageList, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
@@ -88,6 +88,12 @@ type Shared = {
   onReply: (message: Message) => void;
   onProfile: (userId: number) => void;
   onJump: (id: number) => void;
+  onZoom: (picture: Attachment) => void;
+  // the message the composer asked to edit with the up arrow, and when
+  edit: { id: number; tick: number };
+  // on a phone there is no hover: the message last touched shows its tools
+  touched: number;
+  onTouch: (id: number) => void;
 };
 
 function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
@@ -99,6 +105,12 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
   const [sure, setSure] = useState(false);
   const [error, setError] = useState("");
   const at = `${base}/messages/${message.id}`;
+  useEffect(() => {
+    if (shared.edit.id === message.id && shared.edit.tick > 0) {
+      setText(message.body);
+      setEditing(true);
+    }
+  }, [shared.edit.tick]);
 
   const call = async (path: string, method: string, body?: unknown) => {
     try {
@@ -127,7 +139,14 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
   const who = () => shared.onProfile(message.userId);
 
   return (
-    <li id={`m-${message.id}`} className={`message${compact ? " compact" : ""}${mine ? " mine" : ""}${flash ? " flash" : ""}${message.pinned ? " pinned" : ""}`}>
+    <li
+      id={`m-${message.id}`}
+      className={`message${compact ? " compact" : ""}${mine ? " mine" : ""}${flash ? " flash" : ""}${message.pinned ? " pinned" : ""}${shared.touched === message.id ? " touched" : ""}`}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a, button, textarea, input, form")) return;
+        shared.onTouch(shared.touched === message.id ? 0 : message.id);
+      }}
+    >
       <div className="gutter">
         {compact ? (
           <time dateTime={message.createdAt}>{clockTime(message.createdAt, local)}</time>
@@ -198,7 +217,17 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             {(message.attachments ?? []).map((a) =>
               INLINE.has(a.mime) ? (
                 <li key={a.id} className="picture">
-                  <a href={a.url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    href={a.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      // a plain click looks closer in place; a modified one keeps its meaning
+                      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                      e.preventDefault();
+                      shared.onZoom(a);
+                    }}
+                  >
                     <img src={a.url} alt={a.filename} loading="lazy" />
                   </a>
                 </li>
@@ -333,6 +362,29 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
   );
 }
 
+// a picture, closer: Escape or a click anywhere around it puts it back
+function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div className="lightbox" role="dialog" aria-label={picture.filename} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <img src={picture.url} alt={picture.filename} />
+      <p>
+        <span className="file-name">{picture.filename}</span> <span>{fileSize(picture.bytes)}</span>
+        <a href={picture.url} download={picture.filename} className="ghost">
+          <Icon name="download" size={16} /> download
+        </a>
+        <button type="button" className="ghost" onClick={onClose} autoFocus>
+          <Icon name="close" size={16} /> close
+        </button>
+      </p>
+    </div>
+  );
+}
+
 export function Room({
   slug,
   detail,
@@ -342,6 +394,8 @@ export function Room({
   readers,
   role,
   me,
+  maxUploadMb,
+  inviteHref,
 }: {
   slug: string;
   detail: ChannelDetail;
@@ -351,6 +405,9 @@ export function Room({
   readers: Person[];
   role: string;
   me: { userId: number; username: string };
+  maxUploadMb: number;
+  // set when the reader is alone here and may invite: the room says how
+  inviteHref?: string;
 }) {
   const onProfile = useProfile();
   const { channel } = detail;
@@ -365,6 +422,9 @@ export function Room({
   const [showPins, setShowPins] = useState(false);
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
+  const [zoom, setZoom] = useState<Attachment | null>(null);
+  const [edit, setEdit] = useState({ id: 0, tick: 0 });
+  const [touched, setTouched] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const keep = useRef<number | null>(null);
@@ -528,13 +588,24 @@ export function Room({
     onReply: setReplyingTo,
     onProfile,
     onJump: jump,
+    onZoom: setZoom,
+    edit,
+    touched,
+    onTouch: setTouched,
+  };
+  // the up arrow in an empty composer reaches for the last thing you said
+  const editLast = () => {
+    const last = [...messages].reverse().find((m) => m.userId === me.userId && m.body);
+    if (!last || channel.archived) return false;
+    setEdit((now) => ({ id: last.id, tick: now.tick + 1 }));
+    return true;
   };
 
   return (
     <>
       <div className="room-tools">
-        <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins}>
-          <Icon name="pin" size={16} /> Pinned
+        <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label="Pinned messages">
+          <Icon name="pin" size={16} /> <span className="wide-only">Pinned</span>
         </button>
         {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
       </div>
@@ -563,6 +634,14 @@ export function Room({
                   ? "A room with a door: only the people added to it read what is said here."
                   : "The room begins here."}
             </p>
+            {inviteHref && (
+              <p className="first-steps">
+                It is quiet because nobody else is here yet.{" "}
+                <a className="button small" href={inviteHref}>
+                  Invite somebody
+                </a>
+              </p>
+            )}
           </div>
         )}
         <ol role="log" aria-live="polite" aria-label={`Messages in ${title}`}>
@@ -606,6 +685,7 @@ export function Room({
               ? `${writers[0]} and ${writers[1]} are writing…`
               : "several people are writing…"}
       </p>
+      {zoom && <Lightbox picture={zoom} onClose={() => setZoom(null)} />}
       {channel.archived ? (
         <p className="archived-note">
           <Icon name="archive" size={16} /> This room is archived: it can be read, and nothing more is said in it.
@@ -616,6 +696,8 @@ export function Room({
           draftKey={`piazza-draft-${channel.id}`}
           placeholder={channel.kind === "dm" ? `Write to ${title}` : `Say something in #${title}`}
           people={readers.filter((p) => p.id !== me.userId)}
+          maxUploadMb={maxUploadMb}
+          onEditLast={editLast}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}
           onSent={(message) => {

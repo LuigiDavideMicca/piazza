@@ -51,8 +51,13 @@ func gifKey() string {
 
 //borgo:route GET /api/gifs
 func searchGifs(w http.ResponseWriter, r *http.Request) {
-	if _, ok := borgo.GetSession[Me](r); !ok {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	// the key is the operator's, and so is its quota
+	if !throttleUser(w, me.UserID, "gifs", 60, time.Minute, "that is a lot of gifs") {
 		return
 	}
 	conf := env.Must()

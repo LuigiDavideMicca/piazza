@@ -369,6 +369,11 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
+	// a person types a line every few seconds; twenty in ten is a script
+	if !throttleUser(w, me.UserID, "say", 20, 10*time.Second, "slow down a little") ||
+		!throttleUser(w, me.UserID, "say-hour", 1500, time.Hour, "that is a lot for one hour") {
+		return
+	}
 	in, err := borgo.Bind[NewMessage](r)
 	if err != nil {
 		borgo.BindError(w, err)
@@ -584,6 +589,9 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !throttleUser(w, me.UserID, "react", 60, time.Minute, "slow down a little") {
+		return
+	}
 	in, err := borgo.Bind[ReactionToggle](r)
 	if err != nil {
 		borgo.BindError(w, err)
@@ -736,8 +744,11 @@ var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
 //
 //borgo:route GET /api/w/{workspace}/search
 func search(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleGuest)
+	me, m, ok := require(w, r, RoleGuest)
 	if !ok {
+		return
+	}
+	if !throttleUser(w, me.UserID, "search", 40, time.Minute, "that is a lot of searching") {
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))

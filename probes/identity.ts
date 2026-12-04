@@ -35,7 +35,7 @@ const expect = (ok: boolean, what: string) => {
 
 async function fresh() {
   const c: Client = { cookies: new Map() };
-  await call(c, "GET", "/");
+  await call(c, "GET", "/login"); // a rendered page mints the csrf cookie; the landing is served from the shared cache and mints none
   return c;
 }
 

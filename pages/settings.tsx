@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { apiFetch, CsrfField, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { Profile } from "@/.borgo/api-types";
+import { apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import type { Instance, Profile } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
-import { fields, refusal } from "@/lib/server";
+import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = { title: "You · piazza" };
 
-export async function loader({ api }: LoaderContext) {
-  return { profile: await api("GET /api/profile") };
+export async function loader(context: LoaderContext) {
+  const [profile, instance] = await Promise.all([context.api("GET /api/profile"), instanceOf(context)]);
+  return { profile, instance };
 }
 
 export async function action(context: ActionContext) {
@@ -24,6 +25,12 @@ export async function action(context: ActionContext) {
           body: { displayName: field("displayName"), statusEmoji: field("statusEmoji"), statusText: field("statusText"), bio: field("bio") },
         });
         return { done: "profile" };
+      case "email":
+        await api("POST /api/profile/email", { body: { email: field("email"), password: field("password") } });
+        return { done: "email" };
+      case "verify":
+        await api("POST /api/profile/verify");
+        return { done: "verify" };
       case "password":
         if (field("next") !== field("again")) return { intent, field: "again", error: "the two new passwords are not the same" };
         await api("POST /api/profile/password", { body: { current: field("current"), next: field("next") } });
@@ -31,6 +38,10 @@ export async function action(context: ActionContext) {
       case "revoke":
         await api("POST /api/profile/sessions/revoke");
         return { done: "revoke" };
+      case "delete":
+        if (field("sure") !== "delete") return { intent, field: "sure", error: 'type "delete" to confirm' };
+        await api("POST /api/profile/delete", { body: { password: field("password") } });
+        return redirect("/login?note=gone");
     }
   } catch (error) {
     return { intent, ...refusal(error, "that did not work") };
@@ -48,7 +59,7 @@ function Saved({ when, children }: { when: boolean; children: string }) {
   ) : null;
 }
 
-export default function Settings({ profile, actionData }: { profile: Profile; actionData?: Data }) {
+export default function Settings({ profile, instance, actionData }: { profile: Profile; instance: Instance; actionData?: Data }) {
   const [avatar, setAvatar] = useState(profile.avatar);
   const [emoji, setEmoji] = useState(profile.statusEmoji);
   const [picking, setPicking] = useState(false);
@@ -99,6 +110,7 @@ export default function Settings({ profile, actionData }: { profile: Profile; ac
       wide
       nav={
         <>
+          {profile.instanceAdmin && <a href="/admin">Admin</a>}
           <a href="/app">Workspaces</a>
           <button type="button" className="ghost" onClick={logout}>
             log out
@@ -108,7 +120,7 @@ export default function Settings({ profile, actionData }: { profile: Profile; ac
     >
       <h1>You</h1>
 
-      <section className="settings-block">
+      <section className="settings-block first">
         <h2>Your face</h2>
         <div className="face-row">
           <Tile id={profile.userId} name={profile.displayName} src={avatar} size="xl" />
@@ -163,9 +175,7 @@ export default function Settings({ profile, actionData }: { profile: Profile; ac
             <span>About you</span>
             <textarea name="bio" defaultValue={profile.bio} maxLength={300} rows={3} placeholder="What you do, where you are, what to ask you about" />
           </label>
-          <p className="quiet">
-            @{profile.username} · {profile.email}
-          </p>
+          <p className="quiet">Your username is @{profile.username}. It is how people mention you, and it does not change.</p>
           {wrong("profile") && (
             <p className="error" role="alert">
               {actionData?.error}
@@ -178,11 +188,66 @@ export default function Settings({ profile, actionData }: { profile: Profile; ac
         </form>
       </section>
 
+      <section className="settings-block" id="address">
+        <h2>Email address</h2>
+        <p className="address-line">
+          <Icon name="mail" size={16} /> <strong>{profile.email}</strong>
+          {instance.mail && (
+            <span className={profile.emailVerified ? "role role-admin" : "role role-guest"}>{profile.emailVerified ? "confirmed" : "not confirmed"}</span>
+          )}
+        </p>
+        <p className="quiet">
+          Nobody in your workspaces sees it. {instance.mail ? "It is where a password reset goes." : "This server sends no mail: it is how whoever runs it knows the account is yours."}
+        </p>
+        {instance.mail && !profile.emailVerified && (
+          <form method="post" className="inline-form">
+            <CsrfField />
+            <input type="hidden" name="intent" value="verify" />
+            <button type="submit" className="button small quiet-button">
+              Send the confirmation again
+            </button>
+            <Saved when={actionData?.done === "verify"}>Sent. Look in the spam folder too.</Saved>
+          </form>
+        )}
+        {wrong("verify") && (
+          <p className="error" role="alert">
+            {actionData?.error}
+          </p>
+        )}
+        <details className="fold" open={Boolean(wrong("email")) || undefined}>
+          <summary>Change it</summary>
+          <form method="post" className="stack">
+            <CsrfField />
+            <input type="hidden" name="intent" value="email" />
+            <label className={wrong("email", "email") ? "field bad" : "field"}>
+              <span>New address</span>
+              <input name="email" type="email" autoComplete="email" maxLength={254} required />
+              {wrong("email", "email") && <small role="alert">{actionData?.error}</small>}
+            </label>
+            <label className={wrong("email", "password") ? "field bad" : "field"}>
+              <span>Your password</span>
+              <input name="password" type="password" autoComplete="current-password" required />
+              {wrong("email", "password") && <small role="alert">{actionData?.error}</small>}
+            </label>
+            {wrong("email") && !actionData?.field && (
+              <p className="error" role="alert">
+                {actionData?.error}
+              </p>
+            )}
+            <button type="submit" className="button small">
+              Change the address
+            </button>
+          </form>
+        </details>
+        <Saved when={actionData?.done === "email"}>{instance.mail ? "Changed. A letter went to the new address to confirm it." : "Changed."}</Saved>
+      </section>
+
       <section className="settings-block">
         <h2>Password</h2>
         <form method="post" className="stack">
           <CsrfField />
           <input type="hidden" name="intent" value="password" />
+          <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
           <label className={wrong("password", "current") ? "field bad" : "field"}>
             <span>Current password</span>
             <input name="current" type="password" autoComplete="current-password" required />
@@ -238,6 +303,53 @@ export default function Settings({ profile, actionData }: { profile: Profile; ac
               Sign the others out
             </button>
           </form>
+        </div>
+      </section>
+
+      <section className="settings-block" id="data">
+        <h2>Your data</h2>
+        <div className="switch-row">
+          <div>
+            <strong>Take a copy</strong>
+            <p className="quiet">Your profile, the workspaces you are in and every message you wrote, as one JSON file.</p>
+          </div>
+          <a className="button small quiet-button" href="/api/profile/export" download>
+            <Icon name="download" size={16} /> Download
+          </a>
+        </div>
+        <div className="switch-row danger-row">
+          <div>
+            <strong>Delete your account</strong>
+            <p className="quiet">
+              Your account, your profile and your place in every workspace go, and so do the workspaces only you are in. What you
+              said in rooms other people still read stays, signed "deleted user". There is no undo.
+            </p>
+            <details className="fold" open={Boolean(wrong("delete")) || undefined}>
+              <summary>I want to delete it</summary>
+              <form method="post" className="stack">
+                <CsrfField />
+                <input type="hidden" name="intent" value="delete" />
+                <label className={wrong("delete", "password") ? "field bad" : "field"}>
+                  <span>Your password</span>
+                  <input name="password" type="password" autoComplete="current-password" required />
+                  {wrong("delete", "password") && <small role="alert">{actionData?.error}</small>}
+                </label>
+                <label className={wrong("delete", "sure") ? "field bad" : "field"}>
+                  <span>Type "delete" to confirm</span>
+                  <input name="sure" autoComplete="off" autoCapitalize="none" required />
+                  {wrong("delete", "sure") && <small role="alert">{actionData?.error}</small>}
+                </label>
+                {wrong("delete") && !actionData?.field && (
+                  <p className="error" role="alert">
+                    {actionData?.error}
+                  </p>
+                )}
+                <button type="submit" className="button small danger-button">
+                  Delete my account for good
+                </button>
+              </form>
+            </details>
+          </div>
         </div>
       </section>
     </Plaza>

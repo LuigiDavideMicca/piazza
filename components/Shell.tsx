@@ -106,7 +106,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search";
+  active?: number | "rooms" | "people" | "search" | "settings";
   children: ReactNode;
 }) {
   const slug = view.workspace.slug;
@@ -147,7 +147,8 @@ export function Shell({
 
   // the tab says how much is waiting; the runtime owns the title, so the
   // count is put in front of whatever it last wrote
-  const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.unread), 0);
+  // a muted room waits in silence: only a mention there is worth the tab's attention
+  const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0);
   useEffect(() => {
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
@@ -176,9 +177,10 @@ export function Shell({
       if (event === "activity" && data.workspace === slug) {
         const reading = activeRef.current === data.channelId && document.visibilityState === "visible";
         if (reading) return;
-        ring();
         const room = channelsRef.current.find((c) => c.id === data.channelId);
-        if ((data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
+        const hushed = Boolean(room?.muted) && !data.mention;
+        if (!hushed) ring();
+        if (!hushed && (data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
           const note = new Notification(room?.kind === "dm" ? `${room.peerName} wrote to you` : `You were mentioned in #${room?.name ?? "a room"}`, {
             body: view.workspace.name,
             icon: "/logo.svg",
@@ -272,6 +274,11 @@ export function Shell({
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> People
           </a>
+          {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
+            <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
+              <Icon name="gear" size={16} /> Workspace settings
+            </a>
+          )}
         </div>
 
         {groups.map(([label, list]) =>
@@ -281,10 +288,21 @@ export function Shell({
               <ul>
                 {list.map((c) => (
                   <li key={c.id}>
-                    <a href={`/w/${slug}/c/${c.id}`} className={`row${active === c.id ? " current" : ""}${c.unread > 0 ? " unread" : ""}`}>
+                    <a
+                      href={`/w/${slug}/c/${c.id}`}
+                      className={`row${active === c.id ? " current" : ""}${c.muted ? (c.mentions > 0 ? " unread muted" : " muted") : c.unread > 0 ? " unread" : ""}`}
+                    >
                       {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={here.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
                       <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
-                      {c.mentions > 0 ? <span className="badge mention">@{c.mentions}</span> : c.unread > 0 ? <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span> : null}
+                      {c.mentions > 0 ? (
+                        <span className="badge mention">@{c.mentions}</span>
+                      ) : c.muted ? (
+                        <span className="row-mark" title="Muted">
+                          <Icon name="mute" size={14} />
+                        </span>
+                      ) : c.unread > 0 ? (
+                        <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>
+                      ) : null}
                     </a>
                   </li>
                 ))}

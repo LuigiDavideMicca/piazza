@@ -1,0 +1,11 @@
+# the public pages are for everybody; what is behind a session is nobody's to index
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /app
+Disallow: /settings
+Disallow: /admin
+Disallow: /w/
+Disallow: /invite/
+Disallow: /reset/
+Disallow: /verify/

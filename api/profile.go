@@ -40,6 +40,9 @@ type Profile struct {
 	StatusEmoji string `json:"statusEmoji"`
 	StatusText  string `json:"statusText"`
 	Bio         string `json:"bio"`
+	// the reader's own standing on this instance: nobody else's is ever sent
+	EmailVerified bool `json:"emailVerified"`
+	InstanceAdmin bool `json:"instanceAdmin"`
 }
 
 type ProfilePatch struct {
@@ -62,10 +65,13 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	var p Profile
 	var avatar, hash string
 	err := db.DB.QueryRowContext(r.Context(),
-		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash
+		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
+		        email_verified_at is not null, instance_admin
 		   from users where id = $1`, userID,
-	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash)
+	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
+		&p.EmailVerified, &p.InstanceAdmin)
 	p.Avatar = avatarURL(avatar)
+	p.InstanceAdmin = p.InstanceAdmin || instance.admins[p.Username]
 	return p, hash, err
 }
 
@@ -325,9 +331,13 @@ func init() {
 			return false
 		}
 		var line time.Time
-		if err := db.DB.QueryRowContext(r.Context(), `select sessions_valid_from from users where id = $1`, me.UserID).Scan(&line); err != nil {
+		var suspended bool
+		// no row is a deleted account, and a suspended one is nobody's
+		// either: both stop on their next request, not at the cookie's expiry
+		if err := db.DB.QueryRowContext(r.Context(),
+			`select sessions_valid_from, suspended_at is not null from users where id = $1`, me.UserID).Scan(&line, &suspended); err != nil {
 			return false
 		}
-		return !s.IssuedAt.Before(line)
+		return !suspended && !s.IssuedAt.Before(line)
 	})
 }

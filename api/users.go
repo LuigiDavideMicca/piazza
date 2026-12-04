@@ -34,8 +34,11 @@ var auth = borgo.Auth[User]{
 	Lookup: func(ctx context.Context, username string) (User, string, error) {
 		var u User
 		err := db.DB.QueryRowContext(ctx,
-			`select id, email, username, display_name, hash from users where username = $1`,
-			strings.ToLower(username),
+			// by the name or by the address, whichever the person remembers. A
+			// suspended account has no row here, so it reads as a wrong password
+			`select id, email, username, display_name, hash from users
+			  where (username = $1 or email = $1) and suspended_at is null`,
+			strings.ToLower(strings.TrimSpace(username)),
 		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash)
 		if err != nil {
 			return User{}, "", err
@@ -52,6 +55,9 @@ type SignUp struct {
 	borgo.Credentials
 	Email       string `json:"email"`
 	DisplayName string `json:"displayName"`
+	// the invite link that brought them here, when there is one: where
+	// SIGNUPS is "invite" it is what lets the account be created
+	Invite string `json:"invite"`
 }
 
 // asked by borgo.Signup before the password is hashed, so a refused form
@@ -61,7 +67,7 @@ func (f SignUp) Validate() error {
 	username := strings.ToLower(strings.TrimSpace(f.Username))
 	display := strings.TrimSpace(f.DisplayName)
 	switch {
-	case !emailRe.MatchString(email):
+	case !emailRe.MatchString(email) || len(email) > 254:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
 	case !usernameRe.MatchString(username):
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
@@ -81,9 +87,14 @@ var (
 // borgo.Signup over the app's own form: the session, the 201, the shed
 // under a flood of hashes are borgo's; what is the app's is the store
 func register(ctx context.Context, in SignUp, hash string) (User, error) {
+	if err := maySignUp(ctx, in.Invite); err != nil {
+		return User{}, err
+	}
 	var user User
+	// the first account of an instance is whoever installed it: its admin
 	err := db.DB.QueryRowContext(ctx,
-		`insert into users (email, username, display_name, hash) values ($1, $2, $3, $4)
+		`insert into users (email, username, display_name, hash, instance_admin)
+		 values ($1, $2, $3, $4, not exists (select 1 from users))
 		 returning id, email, username, display_name`,
 		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash,
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
@@ -100,7 +111,28 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	if err := borgo.RevalidateTag("stats"); err != nil {
 		log.Printf("revalidate stats: %v", err)
 	}
+	sendVerification(ctx, user.ID, user.Email, user.DisplayName)
 	return user, nil
+}
+
+// SIGNUPS, asked after the form was found well-formed and the password
+// hashed: borgo.Signup calls register last. An empty instance always lets its
+// first account in, or a closed one could never be opened
+func maySignUp(ctx context.Context, invite string) error {
+	if instance.signups == "open" || instanceEmpty(ctx) {
+		return nil
+	}
+	if instance.signups == "invite" {
+		var live bool
+		err := db.DB.QueryRowContext(ctx,
+			`select exists (select 1 from invites where token = $1 and used_at is null and expires_at > now())`,
+			strings.TrimSpace(invite)).Scan(&live)
+		if err == nil && live {
+			return nil
+		}
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are created from an invite link: ask somebody inside for one"})
+	}
+	return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "this server is not taking new accounts"})
 }
 
 //borgo:route GET /api/me

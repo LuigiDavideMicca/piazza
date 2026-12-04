@@ -1,9 +1,9 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Invite, WorkspaceView } from "@/.borgo/api-types";
-import { Tile } from "@/components/bits";
+import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { Shell } from "@/components/Shell";
 import { ROLES, dateTime, useHydrated } from "@/lib/format";
-import { fields, frame, refusal } from "@/lib/server";
+import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
 export const head = (props: { view: WorkspaceView }) => ({ title: `People · ${props.view.workspace.name}` });
 
@@ -12,10 +12,16 @@ const rank = (role: string) => ROLES.length - ROLES.indexOf(role as (typeof ROLE
 export async function loader(context: LoaderContext) {
   const { view, me } = await frame(context);
   let invites: Invite[] = [];
+  let mail = false;
   if (rank(view.workspace.role) >= rank("admin")) {
-    invites = (await context.api("GET /api/w/{workspace}/invites", { params: { workspace: context.params.slug } })).invites ?? [];
+    const [list, instance] = await Promise.all([
+      context.api("GET /api/w/{workspace}/invites", { params: { workspace: context.params.slug } }),
+      instanceOf(context),
+    ]);
+    invites = list.invites ?? [];
+    mail = instance.mail;
   }
-  return { view, me, invites, origin: new URL(context.request.url).origin };
+  return { view, me, invites, mail, origin: new URL(context.request.url).origin };
 }
 
 export async function action(context: ActionContext) {
@@ -31,12 +37,9 @@ export async function action(context: ActionContext) {
       }
       case "invite": {
         const role = field("role") as "admin" | "member" | "guest";
-        const invite = await api("POST /api/w/{workspace}/invites", { params: { workspace }, body: { role } });
-        return { fresh: invite.token };
+        const invite = await api("POST /api/w/{workspace}/invites", { params: { workspace }, body: { role, email: field("email") } });
+        return { fresh: invite.token, sentTo: invite.sent ? invite.email : "" };
       }
-      case "rename":
-        await api("PATCH /api/w/{workspace}", { params: { workspace }, body: { name: field("name") } });
-        return redirect(here);
       case "revoke":
         await api("DELETE /api/w/{workspace}/invites/{token}", { params: { workspace, token: field("token") } });
         return redirect(here);
@@ -58,18 +61,20 @@ export async function action(context: ActionContext) {
   return { error: "unknown action" };
 }
 
-type Data = { error?: string; fresh?: string };
+type Data = { error?: string; field?: string; fresh?: string; sentTo?: string };
 
 export default function People({
   view,
   me,
   invites,
+  mail,
   origin,
   actionData,
 }: {
   view: WorkspaceView;
   me: Session;
   invites: Invite[];
+  mail: boolean;
   origin: string;
   actionData?: Data;
 }) {
@@ -133,41 +138,51 @@ export default function People({
                     <CsrfField />
                     <input type="hidden" name="intent" value="remove" />
                     <input type="hidden" name="userId" value={m.id} />
-                    <button type="submit" className="ghost danger">
-                      {self ? "leave" : "remove"}
-                    </button>
+                    <ConfirmButton sure={self ? "yes, leave the workspace" : `yes, remove ${m.displayName}`}>{self ? "leave" : "remove"}</ConfirmButton>
                   </form>
                 )}
               </li>
             );
           })}
         </ul>
-
-        {owner && (
-          <section className="panel">
-            <h2>The name on the square</h2>
-            <form method="post" className="stack inline">
-              <CsrfField />
-              <input type="hidden" name="intent" value="rename" />
-              <label className="field">
-                <span>Workspace name</span>
-                <input name="name" defaultValue={view.workspace.name} maxLength={80} required />
-              </label>
-              <button type="submit" className="button">
-                Rename
-              </button>
-            </form>
-          </section>
-        )}
+        <details className="legend">
+          <summary>What each role may do</summary>
+          <dl>
+            <dt>
+              <span className="role role-owner">owner</span>
+            </dt>
+            <dd>Everything an admin does, and names owners and admins, renames, exports and closes the workspace.</dd>
+            <dt>
+              <span className="role role-admin">admin</span>
+            </dt>
+            <dd>Invites people, opens private rooms, adds and removes people from rooms, archives rooms, deletes any message in a room.</dd>
+            <dt>
+              <span className="role">member</span>
+            </dt>
+            <dd>Reads and writes in every public room, opens public rooms, pins messages, talks to anybody face to face.</dd>
+            <dt>
+              <span className="role role-guest">guest</span>
+            </dt>
+            <dd>Sees only the rooms they were added to, and the people in them.</dd>
+          </dl>
+        </details>
 
         {admin && (
           <section className="panel">
             <h2>Invite somebody</h2>
-            <p className="quiet">A link opens the door once, for a week. Send it however you like.</p>
+            <p className="quiet">
+              A link opens the door once, for a week. {mail ? "Write an address and it is sent there; leave it empty and send the link yourself." : "Send it however you like."}
+            </p>
             <form method="post" className="stack inline">
               <CsrfField />
               <input type="hidden" name="intent" value="invite" />
-              <label className="field">
+              {mail && (
+                <label className={actionData?.field === "email" ? "field bad grow" : "field grow"}>
+                  <span>Their email (optional)</span>
+                  <input name="email" type="email" placeholder="ada@example.com" maxLength={254} />
+                </label>
+              )}
+              <label className="field narrow">
                 <span>They join as</span>
                 <select name="role" defaultValue="member">
                   {grantable
@@ -180,35 +195,46 @@ export default function People({
                 </select>
               </label>
               <button type="submit" className="button">
-                Write an invite
+                {mail ? "Invite" : "Write an invite"}
               </button>
             </form>
             {actionData?.fresh && (
-              <p className="fresh-invite" role="status">
-                <span>Copy this link and send it:</span>
-                <input readOnly value={link(actionData.fresh)} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
-              </p>
+              <div className="fresh-invite" role="status">
+                <span>
+                  {actionData.sentTo ? (
+                    <>
+                      <Icon name="check" size={16} /> Sent to {actionData.sentTo}. The same link, if you want to pass it on yourself:
+                    </>
+                  ) : (
+                    "Copy this link and send it:"
+                  )}
+                </span>
+                <CopyField value={link(actionData.fresh)} label="Invite link" />
+              </div>
             )}
             {invites.length > 0 && (
-              <ul className="invites">
-                {invites.map((i) => (
-                  <li key={i.token}>
-                    <span className={`role role-${i.role}`}>{i.role}</span>
-                    <input readOnly value={link(i.token)} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
-                    <span className="quiet">
-                      by {i.createdBy}, until {dateTime(i.expiresAt, local)}
-                    </span>
-                    <form method="post">
-                      <CsrfField />
-                      <input type="hidden" name="intent" value="revoke" />
-                      <input type="hidden" name="token" value={i.token} />
-                      <button type="submit" className="ghost danger">
-                        revoke
-                      </button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <h3>Waiting to be used</h3>
+                <ul className="invites">
+                  {invites.map((i) => (
+                    <li key={i.token}>
+                      <span className={`role role-${i.role}`}>{i.role}</span>
+                      <CopyField value={link(i.token)} label="Invite link" />
+                      <span className="quiet">
+                        {i.email ? `for ${i.email}, ` : ""}by {i.createdBy}, until {dateTime(i.expiresAt, local)}
+                      </span>
+                      <form method="post">
+                        <CsrfField />
+                        <input type="hidden" name="intent" value="revoke" />
+                        <input type="hidden" name="token" value={i.token} />
+                        <button type="submit" className="ghost danger">
+                          revoke
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         )}

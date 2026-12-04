@@ -1,6 +1,6 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
-import { ChannelMark, Icon, Tile } from "@/components/bits";
+import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
 import { Shell } from "@/components/Shell";
 import { fields, frame, refusal } from "@/lib/server";
@@ -41,6 +41,9 @@ export async function action(context: ActionContext) {
       case "archive":
         await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { archived: field("archived") === "yes" } });
         return redirect(here);
+      case "mute":
+        await api("POST /api/w/{workspace}/channels/{channel}/mute", { params: where, body: { muted: field("muted") === "yes" } });
+        return redirect(here);
       case "add":
         await api("POST /api/w/{workspace}/channels/{channel}/members", { params: where, body: { userId: Number(field("userId")) } });
         return redirect(here);
@@ -79,6 +82,9 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
   const amInside = inside.some((m) => m.id === me.userId);
   const unread = (view.channels ?? []).find((c) => c.id === channel.id)?.unread ?? 0;
   const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest");
+  const title = channel.kind === "dm" ? channel.peerName : channel.name;
+  // somebody alone in a workspace they can invite into is told how
+  const alone = everyone.length < 2 && (view.workspace.role === "owner" || view.workspace.role === "admin");
 
   return (
     <Shell view={view} me={me} active={channel.id}>
@@ -92,7 +98,20 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
           <p className="room-topic">
             {channel.kind === "dm" ? "face to face" : channel.topic || (canManage ? "no topic yet: give it one from the door" : "")}
             {channel.kind === "private" && ` · ${inside.length} inside`}
+            {channel.kind === "public" && ` · ${readers.length} ${readers.length === 1 ? "reader" : "readers"}`}
           </p>
+          <form method="post" className="mute-form">
+            <Hidden intent="mute" muted={channel.muted ? "no" : "yes"} />
+            <button
+              type="submit"
+              className={channel.muted ? "ghost muted" : "ghost"}
+              aria-pressed={channel.muted}
+              aria-label={channel.muted ? `Unmute ${title}` : `Mute ${title}`}
+              title={channel.muted ? "Muted: it counts what is said and rings only for a mention. Click to unmute" : "Mute: stop the bell for this room"}
+            >
+              <Icon name={channel.muted ? "mute" : "bell"} />
+            </button>
+          </form>
           {hasDoor && (
             <details className="door" key={channel.id}>
               <summary aria-label="Room settings">
@@ -131,9 +150,7 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
                           {(canManage || p.id === me.userId) && (channel.kind === "private" || p.role === "guest") && (
                             <form method="post">
                               <Hidden intent="remove" userId={p.id} />
-                              <button type="submit" className="ghost danger">
-                                {p.id === me.userId ? "leave" : "remove"}
-                              </button>
+                              <ConfirmButton sure={p.id === me.userId ? "yes, leave" : "yes, remove"}>{p.id === me.userId ? "leave" : "remove"}</ConfirmButton>
                             </form>
                           )}
                         </li>
@@ -165,9 +182,15 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
                 {canManage && (
                   <form method="post">
                     <Hidden intent="archive" archived={channel.archived ? "no" : "yes"} />
-                    <button type="submit" className="ghost danger">
-                      <Icon name="archive" size={16} /> {channel.archived ? "reopen this room" : "archive this room"}
-                    </button>
+                    {channel.archived ? (
+                      <button type="submit" className="ghost">
+                        <Icon name="archive" size={16} /> reopen this room
+                      </button>
+                    ) : (
+                      <ConfirmButton sure="yes, archive it: it can be read, and nothing more is said in it">
+                        <Icon name="archive" size={16} /> archive this room
+                      </ConfirmButton>
+                    )}
                   </form>
                 )}
               </div>
@@ -184,6 +207,8 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
           role={view.workspace.role}
           readers={readers}
           me={me}
+          maxUploadMb={view.maxUploadMb}
+          inviteHref={alone ? `/w/${view.workspace.slug}/people` : undefined}
         />
       </main>
     </Shell>

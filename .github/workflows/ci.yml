@@ -1,0 +1,74 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: piazza
+          POSTGRES_PASSWORD: piazza
+          POSTGRES_DB: piazza
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U piazza -d piazza"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://piazza:piazza@localhost:5433/piazza?sslmode=disable
+      SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l api db main.go)"
+      - run: bun run build
+      - run: bunx tsc --noEmit -p .
+
+      # the probes attack a running app from outside. Two boots: the first as
+      # anybody would run it, the second with the limits and the mail relay
+      # probes/instance.ts expects
+      - name: probes, as shipped
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+        run: |
+          bun run start > app.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          for probe in identity attachments realtime square faces; do
+            echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
+          done
+          kill "$(cat app.pid)"; sleep 3
+      - name: probes, as an instance with limits and mail
+        env:
+          RATE_LIMITS: "0"
+          PUBLIC_URL: http://localhost:3000
+          SMTP_HOST: 127.0.0.1
+          SMTP_PORT: "2525"
+          MAIL_FROM: piazza@example.test
+          INSTANCE_ADMINS: probeadmin
+          MAX_STORAGE_MB: "1"
+          MAX_MEMBERS: "3"
+          MAX_WORKSPACES_PER_USER: "2"
+        run: |
+          bun run start > app2.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/instance.ts http://localhost:3000
+          kill "$(cat app.pid)"
+      - if: failure()
+        run: tail -n 200 app.log app2.log || true

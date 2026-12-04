@@ -16,6 +16,8 @@ export function Composer({
   draftKey,
   placeholder,
   people,
+  maxUploadMb,
+  onEditLast,
   replyingTo,
   onCancelReply,
   onSent,
@@ -24,6 +26,9 @@ export function Composer({
   draftKey: string;
   placeholder: string;
   people: Person[];
+  maxUploadMb: number;
+  // true when there was a message of the writer's own to edit
+  onEditLast: () => boolean;
   replyingTo: Message | null;
   onCancelReply: () => void;
   onSent: (message: Message) => void;
@@ -92,6 +97,11 @@ export function Composer({
     const room = MAX_FILES - files.length;
     if (list.length > room) setError(`up to ${MAX_FILES} files on a message`);
     for (const file of list.slice(0, Math.max(0, room))) {
+      // refused here, before the bytes travel only to be turned away
+      if (file.size > maxUploadMb * 1024 * 1024) {
+        setError(`${file.name} is over the ${maxUploadMb} MB a file may weigh`);
+        continue;
+      }
       setUploading((n) => n + 1);
       try {
         const form = new FormData();
@@ -102,7 +112,7 @@ export function Composer({
           setFiles((now) => [...now, stored]);
           setError("");
         } else if (res.status === 413) {
-          setError(`${file.name} is over the 25 MB a file may weigh`);
+          setError(`${file.name} is over the ${maxUploadMb} MB a file may weigh`);
         } else {
           setError((await res.json().catch(() => null))?.error ?? `${file.name} could not be uploaded`);
         }
@@ -182,6 +192,10 @@ export function Composer({
       }
     }
     if (e.key === "Escape" && replyingTo) onCancelReply();
+    if (e.key === "ArrowUp" && !draft && !e.shiftKey && !e.altKey && onEditLast()) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
@@ -303,7 +317,8 @@ export function Composer({
           </p>
         ) : (
           <p className="hint">
-            <kbd>Enter</kbd> sends · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <code>**bold**</code> <code>*italic*</code> <code>`code`</code>
+            <kbd>Enter</kbd> sends · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>↑</kbd> edits your last · <code>**bold**</code> <code>*italic*</code>{" "}
+            <code>`code`</code>
           </p>
         )}
         <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label="Send">

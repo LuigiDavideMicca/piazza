@@ -39,7 +39,7 @@ const expect = (ok: boolean, what: string) => {
 
 async function user(name: string) {
   const c: Client = { cookies: new Map() };
-  await call(c, "GET", "/");
+  await call(c, "GET", "/login"); // a rendered page mints the csrf cookie; the landing is served from the shared cache and mints none
   const username = `${name}${run}`;
   await call(c, "POST", "/api/signup", { email: `${username}@example.test`, username, displayName: name, password: "correct horse battery staple" });
   return c;

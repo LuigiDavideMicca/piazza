@@ -4,6 +4,11 @@ import { defineEnv } from "borgo-framework";
 // the call site. server values stay on this machine; client values carry the
 // BORGO_PUBLIC_ prefix and ride into the bundle through the build's define -
 // explicit and allowlisted, never by osmosis.
+//
+// everything an operator may want to turn is a server value on purpose: a
+// client value is frozen when the image is built, and an image people pull
+// must be configurable by whoever runs it. docs/configuration.md is the
+// reference for each of these.
 export const env = defineEnv({
   server: {
     // mirrors the rule borgo.Serve enforces on the go half: unset boots with
@@ -26,6 +31,55 @@ export const env = defineEnv({
     GIPHY_API_KEY: { optional: true },
     GIPHY_API_URL: { type: "url", default: "https://api.giphy.com" },
     GIPHY_MEDIA_URL: { type: "url", default: "https://media.giphy.com/media" },
+
+    // -- the instance ------------------------------------------------------
+    // the address people reach this instance at, with its scheme and no
+    // trailing slash: https://chat.example.com. Links in emails are built
+    // from it and from nothing a request says, so mail stays off without it
+    PUBLIC_URL: { type: "url", optional: true },
+    // who may create an account: "open" (anybody), "invite" (only the holder
+    // of an invite link) or "closed" (nobody). The first account of an empty
+    // instance is always let in, and it is the instance's admin
+    SIGNUPS: { default: "open" },
+    // who may open a workspace: "anyone" signed in, or instance "admins" only
+    WORKSPACE_CREATION: { default: "anyone" },
+    // usernames, comma separated, who are instance admins beside the first
+    // account: they reach /admin
+    INSTANCE_ADMINS: { optional: true },
+    // who runs this instance, for the privacy and terms pages and for the
+    // "write to" links: a name, an address people can write to, a country
+    OPERATOR_NAME: { optional: true },
+    OPERATOR_EMAIL: { optional: true },
+    OPERATOR_COUNTRY: { optional: true },
+    // true on an instance open to the public: the landing page then says
+    // what the free plan holds and whom to write to for more
+    HOSTED: { type: "boolean", default: false },
+
+    // -- mail ----------------------------------------------------------------
+    // any smtp relay: password resets, address confirmation and invites by
+    // email are on when SMTP_HOST, MAIL_FROM and PUBLIC_URL are all set.
+    // Port 465 speaks tls from the first byte, any other upgrades with
+    // STARTTLS when the relay offers it
+    SMTP_HOST: { optional: true },
+    SMTP_PORT: { type: "port", default: 587 },
+    SMTP_USERNAME: { optional: true },
+    SMTP_PASSWORD: { optional: true },
+    // "piazza <chat@example.com>" or a bare address
+    MAIL_FROM: { optional: true },
+
+    // -- limits: 0 means no limit ---------------------------------------------
+    // megabytes one file may weigh. Above 30, raise BORGO_MAX_BODY with it
+    MAX_UPLOAD_MB: { type: "number", default: 25 },
+    // megabytes of files one workspace may keep
+    MAX_STORAGE_MB: { type: "number", default: 0 },
+    // workspaces one person may own
+    MAX_WORKSPACES_PER_USER: { type: "number", default: 0 },
+    // people in one workspace
+    MAX_MEMBERS: { type: "number", default: 0 },
+    // the app's own attempt limits on signing up, signing in, resets,
+    // messages and uploads. Off only for tests: a proxy does not know a
+    // person from an address
+    RATE_LIMITS: { type: "boolean", default: true },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

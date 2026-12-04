@@ -1,0 +1,19 @@
+# https for piazza: `docker compose --profile https up -d`
+# caddy obtains and renews the certificate for PIAZZA_DOMAIN by itself.
+{$PIAZZA_DOMAIN} {
+	# the largest request the app reads is one file: MAX_UPLOAD_MB and a
+	# little room for the form around it. Raise the two together
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy app:3000 {
+		# written from the peer, never from what the client sent: the app's
+		# attempt limits count against this address
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

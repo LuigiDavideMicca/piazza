@@ -1,6 +1,17 @@
-# the whole app: `docker compose up -d --build`
-# postgres holds the data, a volume holds the uploads, and the app runs the
-# migrations itself before it opens the port.
+# piazza, whole: `docker compose up -d`
+#
+# postgres holds the data, a volume holds the files, and the app runs its own
+# migrations before it opens the port. Everything is configured from the .env
+# beside this file: .env.example lists every switch, docs/configuration.md
+# explains them.
+#
+#   docker compose up -d                     the app on http://localhost:3000
+#   docker compose --profile https up -d     the same behind caddy, with a
+#                                            certificate for PIAZZA_DOMAIN
+#   docker compose --profile backup up -d    and a dump of the database every night
+#
+# the image is pulled from the registry; `docker compose up -d --build`
+# builds it from this checkout instead.
 services:
   db:
     image: postgres:18
@@ -18,23 +29,101 @@ services:
     restart: unless-stopped
 
   app:
+    image: "${PIAZZA_IMAGE:-ghcr.io/luigidavidemicca/piazza:latest}"
     build: .
     ports:
-      - "3000:3000"
+      # only this machine reaches the port directly once a proxy is in front:
+      # set PIAZZA_BIND=127.0.0.1 with the https profile
+      - "${PIAZZA_BIND:-0.0.0.0}:${PIAZZA_PORT:-3000}:3000"
     environment:
       PORT: "3000"
-      SESSION_SECRET: "${SESSION_SECRET:?missing - create-borgo writes one into .env}"
+      SESSION_SECRET: "${SESSION_SECRET:?missing - openssl rand -base64 48}"
       DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
-      # outside the app directory on purpose: files written inside it storm
-      # the dev watcher, and a volume is where user data belongs anyway
+      # outside the app directory on purpose: a volume is where user data belongs
       UPLOAD_DIR: /data/uploads
-      # gif search is off until a key is set in .env: https://developers.giphy.com
+      # behind https the session and csrf cookies carry the Secure attribute.
+      # the installer sets it together with PIAZZA_DOMAIN
+      SESSION_SECURE: "${SESSION_SECURE:-0}"
+      # the instance: see .env.example
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+      SIGNUPS: "${SIGNUPS:-open}"
+      WORKSPACE_CREATION: "${WORKSPACE_CREATION:-anyone}"
+      INSTANCE_ADMINS: "${INSTANCE_ADMINS:-}"
+      OPERATOR_NAME: "${OPERATOR_NAME:-}"
+      OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}"
+      OPERATOR_COUNTRY: "${OPERATOR_COUNTRY:-}"
+      HOSTED: "${HOSTED:-0}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      MAIL_FROM: "${MAIL_FROM:-}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-25}"
+      MAX_STORAGE_MB: "${MAX_STORAGE_MB:-0}"
+      MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
+      MAX_MEMBERS: "${MAX_MEMBERS:-0}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
-      # serving over https? uncomment, and the session and csrf cookies get
-      # the Secure attribute.
-      # SESSION_SECURE: "1"
     volumes:
       - attachments:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # https in front of the app: a certificate for PIAZZA_DOMAIN, obtained and
+  # renewed by caddy. Ports 80 and 443 of this machine must be reachable, and
+  # the domain's dns must already point here
+  caddy:
+    profiles: ["https"]
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # compose reads this line even when the profile is off, so it cannot
+      # be a required one: unset, caddy serves "localhost" with its own ca
+      PIAZZA_DOMAIN: "${PIAZZA_DOMAIN:-localhost}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  # a compressed dump of the database every night into ./backups, the last
+  # fourteen kept. The files are the other half: docs/self-hosting.md says
+  # how to copy both off this machine, and how to restore
+  backup:
+    profiles: ["backup"]
+    image: postgres:18
+    environment:
+      PGPASSWORD: "${POSTGRES_PASSWORD}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          stamp=$$(date +%Y%m%d-%H%M%S)
+          if pg_dump -h db -U piazza -d piazza --format=custom --file=/backups/piazza-$$stamp.dump.part; then
+            mv /backups/piazza-$$stamp.dump.part /backups/piazza-$$stamp.dump
+            echo "backup: wrote piazza-$$stamp.dump"
+            ls -1t /backups/piazza-*.dump | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+          else
+            rm -f /backups/piazza-$$stamp.dump.part
+            echo "backup: pg_dump failed" >&2
+          fi
+          sleep 86400
+        done
     depends_on:
       db:
         condition: service_healthy
@@ -43,3 +132,5 @@ services:
 volumes:
   pgdata18:
   attachments:
+  caddy_data:
+  caddy_config:

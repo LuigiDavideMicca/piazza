@@ -1,0 +1,300 @@
+// what an instance decides and what an account can do about itself, checked
+// against a running piazza:
+//   bun probes/instance.ts http://localhost:3000
+// the app is started with the limits and the mail relay this probe expects -
+// it runs the relay itself, on 127.0.0.1:2525:
+//   RATE_LIMITS=0 PUBLIC_URL=http://localhost:3000 SMTP_HOST=127.0.0.1 SMTP_PORT=2525
+//   MAIL_FROM=piazza@example.test INSTANCE_ADMINS=probeadmin
+//   MAX_STORAGE_MB=1 MAX_MEMBERS=3 MAX_WORKSPACES_PER_USER=2
+const base = process.argv[2] ?? "http://localhost:3000";
+const origin = new URL(base).origin;
+const run = Date.now().toString(36);
+
+type Client = { cookies: Map<string, string>; id: number; username: string; email: string };
+const cookieHeader = (c: Client) => [...c.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+
+async function call(c: Client, method: string, path: string, body?: unknown) {
+  const headers: Record<string, string> = { origin, cookie: cookieHeader(c) };
+  const csrf = c.cookies.get("borgo_csrf");
+  if (csrf) headers["x-csrf-token"] = csrf;
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers["content-type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(base + path, { method, headers, body: payload, redirect: "manual" });
+  for (const line of res.headers.getSetCookie()) {
+    const [pair] = line.split(";");
+    const at = pair.indexOf("=");
+    const value = pair.slice(at + 1);
+    if (value) c.cookies.set(pair.slice(0, at), value);
+    else c.cookies.delete(pair.slice(0, at));
+  }
+  const text = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {}
+  return { status: res.status, headers: res.headers, text, body: parsed };
+}
+
+const failures: string[] = [];
+const expect = (ok: boolean, what: string) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failures.push(what);
+};
+
+// --- a mail relay that keeps what it is handed --------------------------------
+type Letter = { to: string; subject: string; body: string };
+const letters: Letter[] = [];
+const unquote = (raw: string) =>
+  raw.replace(/=\r?\n/g, "").replace(/((?:=[0-9A-F]{2})+)/g, (run) => new TextDecoder().decode(Uint8Array.from(run.split("=").slice(1), (h) => parseInt(h, 16))));
+
+const relay = Bun.listen<{ buffer: string; data: boolean }>({
+  hostname: "127.0.0.1",
+  port: 2525,
+  socket: {
+    open(socket) {
+      socket.data = { buffer: "", data: false };
+      socket.write("220 probe ready\r\n");
+    },
+    data(socket, chunk) {
+      const state = socket.data;
+      state.buffer += chunk.toString();
+      for (;;) {
+        if (state.data) {
+          const end = state.buffer.indexOf("\r\n.\r\n");
+          if (end < 0) return;
+          const raw = state.buffer.slice(0, end);
+          state.buffer = state.buffer.slice(end + 5);
+          state.data = false;
+          const split = raw.indexOf("\r\n\r\n");
+          const head = raw.slice(0, split);
+          letters.push({
+            to: /^To: .*?<?([^<>\s]+@[^<>\s]+)>?\s*$/m.exec(head)?.[1] ?? "",
+            subject: /^Subject: (.*)$/m.exec(head)?.[1] ?? "",
+            body: unquote(raw.slice(split + 4)),
+          });
+          socket.write("250 kept\r\n");
+          continue;
+        }
+        const line = state.buffer.indexOf("\r\n");
+        if (line < 0) return;
+        const command = state.buffer.slice(0, line).toUpperCase();
+        state.buffer = state.buffer.slice(line + 2);
+        if (command.startsWith("EHLO")) socket.write("250 probe\r\n");
+        else if (command.startsWith("DATA")) {
+          state.data = true;
+          socket.write("354 go on\r\n");
+        } else if (command.startsWith("QUIT")) {
+          socket.write("221 bye\r\n");
+          socket.end();
+        } else socket.write("250 ok\r\n");
+      }
+    },
+  },
+});
+
+async function letterTo(address: string, after = 0) {
+  for (let i = 0; i < 60; i++) {
+    const found = letters.slice(after).find((l) => l.to === address);
+    if (found) return found;
+    await Bun.sleep(100);
+  }
+  return null;
+}
+const linkIn = (letter: Letter | null, kind: string) => new RegExp(`/${kind}/([a-f0-9]{48,})`).exec(letter?.body ?? "")?.[1] ?? "";
+
+// --- people -----------------------------------------------------------------------
+const password = "correct horse battery staple";
+const fresh = (name: string): Client => ({ cookies: new Map(), id: 0, username: `${name}${run}`, email: `${name}${run}@example.test` });
+
+async function signup(name: string, exact?: string): Promise<Client> {
+  const c = fresh(name);
+  if (exact) c.username = exact;
+  await call(c, "GET", "/login");
+  const res = await call(c, "POST", "/api/signup", { email: c.email, username: c.username, displayName: name, password });
+  if (res.status === 409 && exact) {
+    const back = await call(c, "POST", "/api/login", { username: exact, password });
+    if (back.status >= 300) throw new Error(`login ${exact}: ${back.status}`);
+    c.id = back.body.userId;
+    return c;
+  }
+  if (res.status >= 300) throw new Error(`signup ${name}: ${res.status} ${res.text}`);
+  c.id = res.body.userId;
+  return c;
+}
+
+async function confirm(c: Client) {
+  const token = linkIn(await letterTo(c.email), "verify");
+  return call(fresh("nobody"), "POST", `/api/verify/${token}`);
+}
+
+const blob = (bytes: number) => {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(bytes).fill(65)], { type: "text/plain" }), "weight.txt");
+  return form;
+};
+
+try {
+  // --- what the instance says about itself ----------------------------------------
+  const anon = fresh("anon");
+  const info = (await call(anon, "GET", "/api/instance")).body;
+  expect(info?.mail === true && info?.signups === "open", "the instance says mail is on and accounts are open");
+  expect(info?.maxStorageMb === 1 && info?.maxMembers === 3 && info?.maxWorkspaces === 2, "and names the limits it was started with");
+
+  const admin = await signup("admin", "probeadmin");
+  const ada = await signup("ada");
+  expect((await call(admin, "GET", "/api/admin/overview")).status === 200, "INSTANCE_ADMINS reaches the admin api");
+  expect((await call(ada, "GET", "/api/admin/overview")).status === 404, "anybody else gets a 404 from it");
+  expect((await call(anon, "GET", "/api/admin/users")).status === 404, "and so does nobody");
+
+  // --- an address is confirmed before a workspace is opened ----------------------
+  const slug = `inst-${run}`;
+  const early = await call(ada, "POST", "/api/workspaces", { slug, name: "Instance" });
+  expect(early.status === 403 && /confirm/.test(early.body?.error ?? ""), "an unconfirmed address opens no workspace, and is told why");
+  const list = (await call(ada, "GET", "/api/workspaces")).body;
+  expect(list?.canCreate === false && Boolean(list?.why), "the list of workspaces says so before the form is shown");
+  const verifyLetter = await letterTo(ada.email);
+  const verifyToken = linkIn(verifyLetter, "verify");
+  expect(Boolean(verifyToken), "a letter with a confirmation link arrives at signup");
+  expect((verifyLetter?.body ?? "").includes(`${base}/verify/`), "the link is built from PUBLIC_URL");
+  expect((await call(anon, "POST", "/api/verify/nope")).status === 404, "a made-up link confirms nothing");
+  expect((await call(anon, "POST", `/api/verify/${verifyToken}`)).status === 200, "the link confirms the address without a session");
+  expect((await call(anon, "POST", `/api/verify/${verifyToken}`)).status === 404, "and works once");
+  expect((await call(ada, "GET", "/api/profile")).body?.emailVerified === true, "the profile says the address is confirmed");
+  expect((await call(ada, "POST", "/api/workspaces", { slug, name: "Instance" })).status === 201, "a confirmed address opens a workspace");
+  expect((await call(ada, "POST", "/api/workspaces", { slug: "admin", name: "x" })).status === 400, "a reserved address is refused");
+
+  // --- signing in by address, and getting back in ---------------------------------
+  const byMail = fresh("ada");
+  await call(byMail, "GET", "/login");
+  expect((await call(byMail, "POST", "/api/login", { username: ada.email.toUpperCase(), password })).status === 200, "the address signs in as well as the username");
+
+  const before = letters.length;
+  expect((await call(anon, "POST", "/api/password/forgot", { email: `nobody${run}@example.test` })).status === 200, "a reset for an address nobody has answers the same");
+  expect((await call(anon, "POST", "/api/password/forgot", { email: ada.email })).status === 200, "a reset is asked for");
+  const resetToken = linkIn(await letterTo(ada.email, before), "reset");
+  expect(Boolean(resetToken), "and the letter arrives with a link");
+  await Bun.sleep(300);
+  expect(!letters.slice(before).some((l) => l.to.startsWith("nobody")), "no letter goes to the address nobody has");
+  expect((await call(anon, "GET", `/api/password/reset/${resetToken}`)).body?.username === ada.username, "the link says whose password it sets");
+  expect((await call(anon, "POST", `/api/password/reset/${resetToken}`, { password: "short" })).status === 400, "a short password is refused and the link survives");
+  const next = "a brand new password";
+  expect((await call(anon, "POST", `/api/password/reset/${resetToken}`, { password: next })).status === 200, "the password is changed through the link");
+  expect((await call(anon, "POST", `/api/password/reset/${resetToken}`, { password: next })).status === 404, "the link works once");
+  expect((await call(ada, "GET", "/api/profile")).status === 401, "every session of the old password is signed out");
+  expect((await call(ada, "POST", "/api/login", { username: ada.username, password })).status === 401, "the old password is no good");
+  expect((await call(ada, "POST", "/api/login", { username: ada.username, password: next })).status === 200, "the new one signs in");
+
+  // --- changing the address ---------------------------------------------------------
+  const moved = `moved${run}@example.test`;
+  expect((await call(ada, "POST", "/api/profile/email", { email: moved, password: "wrong" })).status === 403, "the address does not change without the password");
+  const changed = await call(ada, "POST", "/api/profile/email", { email: moved, password: next });
+  expect(changed.status === 200 && changed.body?.email === moved && changed.body?.emailVerified === false, "it changes with it, and is unconfirmed again");
+  expect(Boolean(linkIn(await letterTo(moved), "verify")), "a confirmation goes to the new address");
+  // the admin may be an account from an earlier run, with that run's address
+  const taken = await signup("taken");
+  expect((await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next })).status === 409, "somebody else's address is refused");
+  ada.email = moved;
+  await confirm(ada);
+
+  // --- the caps ------------------------------------------------------------------------
+  expect((await call(ada, "POST", "/api/workspaces", { slug: `inst2-${run}`, name: "Second" })).status === 201, "a second workspace is within the cap");
+  const third = await call(ada, "POST", "/api/workspaces", { slug: `inst3-${run}`, name: "Third" });
+  expect(third.status === 403 && /as many/.test(third.body?.error ?? ""), "a third is over MAX_WORKSPACES_PER_USER");
+
+  const invite = async (role = "member", email = "") => (await call(ada, "POST", `/api/w/${slug}/invites`, { role, email })).body;
+  const bob = await signup("bob");
+  const cy = await signup("cy");
+  const dan = await signup("dan");
+  expect((await call(bob, "POST", `/api/invites/${(await invite()).token}/accept`)).status === 200, "a second person walks in");
+  const sentBefore = letters.length;
+  const mailed = await invite("member", cy.email);
+  expect(mailed?.sent === true && mailed?.email === cy.email, "an invite written to an address says it was sent");
+  const inviteLetter = await letterTo(cy.email, sentBefore);
+  expect(linkIn(inviteLetter, "invite") === mailed.token, "and the letter carries the same link");
+  expect((await call(cy, "POST", `/api/invites/${mailed.token}/accept`)).status === 200, "a third person walks in through it");
+  const full = await call(ada, "POST", `/api/w/${slug}/invites`, { role: "member" });
+  expect(full.status === 409, "a full workspace writes no more invites");
+
+  const view = (await call(ada, "GET", `/api/w/${slug}`)).body;
+  const general = view.channels.find((c: any) => c.slug === "general").id;
+  const room = `/api/w/${slug}/channels/${general}`;
+  expect(view.maxUploadMb === 25, "the frame says how much a file may weigh");
+  const first = await call(ada, "POST", `${room}/attachments`, blob(700_000));
+  expect(first.status === 201, "a file within the workspace's storage is taken");
+  const over = await call(ada, "POST", `${room}/attachments`, blob(700_000));
+  expect(over.status === 403 && /MB of files/.test(over.body?.error ?? ""), "one that would pass MAX_STORAGE_MB is refused, and says why");
+  const usage = (await call(ada, "GET", `/api/w/${slug}/usage`)).body;
+  expect(usage?.storageBytes === 700_000 && usage?.members === 3 && usage?.maxMembers === 3, "usage counts the bytes and the people");
+  expect((await call(bob, "GET", `/api/w/${slug}/usage`)).status === 403, "usage is for admins");
+  const said = await call(ada, "POST", `${room}/messages`, { body: "a file for everybody", attachments: [first.body.id] });
+  expect(said.status === 201, "the file rides a message");
+
+  // --- a muted room ---------------------------------------------------------------------
+  expect((await call(bob, "POST", `${room}/mute`, { muted: true })).body?.muted === true, "a member mutes a room");
+  await call(ada, "POST", `${room}/messages`, { body: "said while bob was not listening" });
+  const bobs = (await call(bob, "GET", `/api/w/${slug}`)).body.channels.find((c: any) => c.id === general);
+  expect(bobs.muted === true && bobs.unread >= 1, "it still counts what was said");
+  expect((await call(cy, "GET", `/api/w/${slug}`)).body.channels.find((c: any) => c.id === general).muted === false, "muting is one person's, not the room's");
+  expect((await call(bob, "POST", `${room}/mute`, { muted: false })).body?.muted === false, "and is taken off again");
+  expect((await call(dan, "POST", `${room}/mute`, { muted: true })).status === 404, "an outsider mutes nothing");
+
+  // --- taking data away -----------------------------------------------------------------
+  await call(bob, "POST", `${room}/messages`, { body: "bob was here" });
+  const mine = await call(bob, "GET", "/api/profile/export");
+  expect(mine.status === 200 && /attachment/.test(mine.headers.get("content-disposition") ?? ""), "an account's export downloads as a file");
+  expect(mine.body?.messages?.some((m: any) => m.body === "bob was here") && !mine.text.includes("a file for everybody"), "it holds that person's words and nobody else's");
+  expect(!mine.text.includes("pbkdf2"), "and no password hash");
+  const whole = await call(ada, "GET", `/api/w/${slug}/export`);
+  expect(whole.status === 200 && whole.body?.rooms?.[0]?.messages?.length >= 3, "an owner exports the workspace's rooms");
+  expect(whole.body?.rooms?.[0]?.messages?.some((m: any) => m.attachments?.[0] === "weight.txt"), "with the names of the files");
+  expect((await call(bob, "GET", `/api/w/${slug}/export`)).status === 403, "a member does not");
+
+  // --- leaving for good ------------------------------------------------------------------
+  const stuck = await call(ada, "POST", "/api/profile/delete", { password: next });
+  expect(stuck.status === 409 && stuck.body?.error.includes("Instance"), "the only owner of a workspace others are in cannot leave it ownerless");
+  expect((await call(bob, "POST", "/api/profile/delete", { password: "wrong" })).status === 403, "an account is not deleted without its password");
+  expect((await call(bob, "POST", "/api/profile/delete", { password })).status === 200, "a member deletes their account");
+  expect((await call(bob, "GET", "/api/profile")).status === 401, "the session goes with it");
+  expect((await call(bob, "POST", "/api/login", { username: bob.username, password })).status === 401, "and so does the way back in");
+  const after = (await call(ada, "GET", `${room}/messages`)).body.messages;
+  expect(after.some((m: any) => m.body === "bob was here" && m.displayName === "deleted user"), "what they said in a shared room stays, unsigned");
+  expect(!(await call(ada, "GET", `/api/w/${slug}`)).body.members.some((p: any) => p.id === bob.id), "they are in nobody's list of people");
+
+  // --- what an admin does ----------------------------------------------------------------
+  const users = (await call(admin, "GET", `/api/admin/users?q=${cy.username}`)).body;
+  expect(users?.users?.length === 1 && users.users[0].email === cy.email, "the admin finds an account by its username");
+  expect((await call(admin, "POST", `/api/admin/users/${admin.id}/suspend`, { suspended: true })).status === 409, "an admin does not suspend themselves");
+  expect((await call(ada, "POST", `/api/admin/users/${cy.id}/suspend`, { suspended: true })).status === 404, "nobody else suspends anybody");
+  expect((await call(admin, "POST", `/api/admin/users/${cy.id}/suspend`, { suspended: true })).status === 200, "the admin suspends an account");
+  expect((await call(cy, "GET", "/api/profile")).status === 401, "its open session is nobody's on the next request");
+  expect((await call(cy, "POST", "/api/login", { username: cy.username, password })).status === 401, "and it does not sign in");
+  expect((await call(admin, "POST", `/api/admin/users/${cy.id}/suspend`, { suspended: false })).status === 200, "the admin lets it back in");
+  expect((await call(cy, "POST", "/api/login", { username: cy.username, password })).status === 200, "and it signs in again");
+  const handed = await call(admin, "POST", `/api/admin/users/${cy.id}/reset-link`);
+  expect(handed.status === 201 && /^\/reset\/[a-f0-9]{64}$/.test(handed.body?.path ?? ""), "the admin writes a reset link to hand over");
+  expect((await call(anon, "POST", `/api/password/reset/${handed.body.path.split("/")[2]}`, { password: next })).status === 200, "which sets the password");
+  const places = (await call(admin, "GET", `/api/admin/workspaces?q=${slug}`)).body;
+  expect(places?.workspaces?.[0]?.storageBytes === 700_000 && places.workspaces[0].owners === ada.username, "the admin sees what a workspace weighs and who owns it");
+  expect(!JSON.stringify(places).includes("a file for everybody"), "and none of what is said in it");
+
+  // --- closing a workspace ------------------------------------------------------------------
+  const file = `/api/attachments/${first.body.id}`;
+  expect((await call(ada, "GET", file)).status === 200, "the file is there while the workspace is");
+  expect((await call(ada, "DELETE", `/api/w/${slug}`, { confirm: "something else" })).status === 400, "a workspace is not closed without its address typed out");
+  expect((await call(ada, "DELETE", `/api/w/${slug}`, { confirm: slug })).status === 200, "its owner closes it");
+  expect((await call(ada, "GET", `/api/w/${slug}`)).status === 404, "it is gone");
+  expect((await call(ada, "GET", file)).status === 404, "and so are its files");
+  expect((await call(admin, "DELETE", `/api/admin/workspaces/${(await call(ada, "GET", "/api/workspaces")).body.workspaces[0].id}`)).status === 200, "the admin closes a workspace too");
+  expect((await call(ada, "POST", "/api/profile/delete", { password: next })).status === 200, "with nothing left to hold, the owner leaves");
+  expect((await call(admin, "DELETE", `/api/admin/users/${dan.id}`)).status === 200, "and the admin deletes an account");
+  expect((await call(dan, "GET", "/api/profile")).status === 401, "whose session is gone");
+} finally {
+  relay.stop(true);
+}
+
+console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
+process.exit(failures.length ? 1 : 0);

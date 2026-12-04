@@ -31,6 +31,60 @@ type Server struct {
 
 	// a url, default "https://media.giphy.com/media"
 	GIPHY_MEDIA_URL string
+
+	// a url, optional: nil when unset
+	PUBLIC_URL *string
+
+	// a string, default "open"
+	SIGNUPS string
+
+	// a string, default "anyone"
+	WORKSPACE_CREATION string
+
+	// a string, optional: nil when unset
+	INSTANCE_ADMINS *string
+
+	// a string, optional: nil when unset
+	OPERATOR_NAME *string
+
+	// a string, optional: nil when unset
+	OPERATOR_EMAIL *string
+
+	// a string, optional: nil when unset
+	OPERATOR_COUNTRY *string
+
+	// a boolean, default false
+	HOSTED bool
+
+	// a string, optional: nil when unset
+	SMTP_HOST *string
+
+	// a port, default 587
+	SMTP_PORT int
+
+	// a string, optional: nil when unset
+	SMTP_USERNAME *string
+
+	// a string, optional: nil when unset
+	SMTP_PASSWORD *string
+
+	// a string, optional: nil when unset
+	MAIL_FROM *string
+
+	// a number, default 25
+	MAX_UPLOAD_MB float64
+
+	// a number, default 0
+	MAX_STORAGE_MB float64
+
+	// a number, default 0
+	MAX_WORKSPACES_PER_USER float64
+
+	// a number, default 0
+	MAX_MEMBERS float64
+
+	// a boolean, default true
+	RATE_LIMITS bool
 }
 
 var vars = []borgo.EnvVar{
@@ -40,6 +94,24 @@ var vars = []borgo.EnvVar{
 	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
 	{Name: "GIPHY_API_URL", Type: "url", Default: "https://api.giphy.com"},
 	{Name: "GIPHY_MEDIA_URL", Type: "url", Default: "https://media.giphy.com/media"},
+	{Name: "PUBLIC_URL", Type: "url", Optional: true},
+	{Name: "SIGNUPS", Type: "string", Default: "open"},
+	{Name: "WORKSPACE_CREATION", Type: "string", Default: "anyone"},
+	{Name: "INSTANCE_ADMINS", Type: "string", Optional: true},
+	{Name: "OPERATOR_NAME", Type: "string", Optional: true},
+	{Name: "OPERATOR_EMAIL", Type: "string", Optional: true},
+	{Name: "OPERATOR_COUNTRY", Type: "string", Optional: true},
+	{Name: "HOSTED", Type: "boolean", Default: false},
+	{Name: "SMTP_HOST", Type: "string", Optional: true},
+	{Name: "SMTP_PORT", Type: "port", Default: 587},
+	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
+	{Name: "SMTP_PASSWORD", Type: "string", Optional: true},
+	{Name: "MAIL_FROM", Type: "string", Optional: true},
+	{Name: "MAX_UPLOAD_MB", Type: "number", Default: float64(25)},
+	{Name: "MAX_STORAGE_MB", Type: "number", Default: float64(0)},
+	{Name: "MAX_WORKSPACES_PER_USER", Type: "number", Default: float64(0)},
+	{Name: "MAX_MEMBERS", Type: "number", Default: float64(0)},
+	{Name: "RATE_LIMITS", Type: "boolean", Default: true},
 }
 
 // Load reads the variables, every refusal named.
@@ -59,6 +131,42 @@ func Load() (Server, error) {
 	}
 	s.GIPHY_API_URL = v["GIPHY_API_URL"].(string)
 	s.GIPHY_MEDIA_URL = v["GIPHY_MEDIA_URL"].(string)
+	if x, ok := v["PUBLIC_URL"].(string); ok {
+		s.PUBLIC_URL = &x
+	}
+	s.SIGNUPS = v["SIGNUPS"].(string)
+	s.WORKSPACE_CREATION = v["WORKSPACE_CREATION"].(string)
+	if x, ok := v["INSTANCE_ADMINS"].(string); ok {
+		s.INSTANCE_ADMINS = &x
+	}
+	if x, ok := v["OPERATOR_NAME"].(string); ok {
+		s.OPERATOR_NAME = &x
+	}
+	if x, ok := v["OPERATOR_EMAIL"].(string); ok {
+		s.OPERATOR_EMAIL = &x
+	}
+	if x, ok := v["OPERATOR_COUNTRY"].(string); ok {
+		s.OPERATOR_COUNTRY = &x
+	}
+	s.HOSTED = v["HOSTED"].(bool)
+	if x, ok := v["SMTP_HOST"].(string); ok {
+		s.SMTP_HOST = &x
+	}
+	s.SMTP_PORT = v["SMTP_PORT"].(int)
+	if x, ok := v["SMTP_USERNAME"].(string); ok {
+		s.SMTP_USERNAME = &x
+	}
+	if x, ok := v["SMTP_PASSWORD"].(string); ok {
+		s.SMTP_PASSWORD = &x
+	}
+	if x, ok := v["MAIL_FROM"].(string); ok {
+		s.MAIL_FROM = &x
+	}
+	s.MAX_UPLOAD_MB = v["MAX_UPLOAD_MB"].(float64)
+	s.MAX_STORAGE_MB = v["MAX_STORAGE_MB"].(float64)
+	s.MAX_WORKSPACES_PER_USER = v["MAX_WORKSPACES_PER_USER"].(float64)
+	s.MAX_MEMBERS = v["MAX_MEMBERS"].(float64)
+	s.RATE_LIMITS = v["RATE_LIMITS"].(bool)
 	return s, nil
 }
 

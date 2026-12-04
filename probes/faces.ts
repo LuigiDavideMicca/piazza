@@ -36,7 +36,7 @@ async function call(c: Client, method: string, path: string, body?: unknown) {
 const password = "correct horse battery staple";
 async function user(name: string): Promise<Client> {
   const c: Client = { cookies: new Map(), id: 0, username: `${name}${run}` };
-  await call(c, "GET", "/");
+  await call(c, "GET", "/login"); // a rendered page mints the csrf cookie; the landing is served from the shared cache and mints none
   const res = await call(c, "POST", "/api/signup", { email: `${c.username}@example.test`, username: c.username, displayName: name, password });
   if (res.status >= 300) throw new Error(`signup ${name}: ${res.status}`);
   c.id = res.body.userId;
@@ -156,7 +156,7 @@ expect(r.status === 200 && (await call(bob, "GET", W)).body.workspace.name === "
 
 // --- the password, and every other browser -------------------------------------------------
 const laptop: Client = { cookies: new Map(), id: ada.id, username: ada.username };
-await call(laptop, "GET", "/");
+await call(laptop, "GET", "/login"); // a rendered page mints the csrf cookie; the landing is served from the shared cache and mints none
 r = await call(laptop, "POST", "/api/login", { username: ada.username, password });
 expect(r.status === 200, `ada signs in on a second browser (${r.status})`);
 r = await call(ada, "POST", "/api/profile/password", { current: "not it", next: "a brand new password" });

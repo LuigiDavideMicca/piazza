@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { initials } from "@/lib/format";
 
 const PATHS: Record<string, string> = {
@@ -28,6 +29,13 @@ const PATHS: Record<string, string> = {
   chat: "M4 5h16v11H9l-5 4V5z",
   check: "M5 12l5 5 9-10",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  mute: "M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16",
+  copy: "M9 9h10v11H9zM5 15V4h10",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  warn: "M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -65,4 +73,79 @@ export function Tile({
 export function ChannelMark({ kind }: { kind: string }) {
   if (kind === "private") return <Icon name="lock" size={15} />;
   return <span className="hashmark">#</span>;
+}
+
+// A thing that cannot be taken back is asked twice, in place: the button
+// becomes the question. Without javascript it is a plain submit, and the
+// server's own rules are what stand between a click and the deed
+export function ConfirmButton({
+  children,
+  sure,
+  className = "ghost danger",
+  name,
+  value,
+}: {
+  children: ReactNode;
+  sure: string;
+  className?: string;
+  name?: string;
+  value?: string;
+}) {
+  const [live, setLive] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => setLive(true), []);
+  if (!live) {
+    return (
+      <button type="submit" className={className} name={name} value={value}>
+        {children}
+      </button>
+    );
+  }
+  if (!asking) {
+    return (
+      <button type="button" className={className} onClick={() => setAsking(true)}>
+        {children}
+      </button>
+    );
+  }
+  return (
+    <span className="confirm" role="group" aria-label="Are you sure?">
+      <button type="submit" className="ghost danger sure" name={name} value={value} autoFocus>
+        {sure}
+      </button>
+      <button type="button" className="ghost" onClick={() => setAsking(false)}>
+        no
+      </button>
+    </span>
+  );
+}
+
+// a link somebody has to send by hand deserves better than select-and-copy
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  };
+  return (
+    <span className="copy-field">
+      <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+      <button type="button" className="button small quiet-button" onClick={copy}>
+        <Icon name={copied ? "check" : "copy"} size={15} /> {copied ? "copied" : "copy"}
+      </button>
+    </span>
+  );
+}
+
+// how full something is, against what it may hold
+export function Meter({ used, max, label }: { used: number; max: number; label: string }) {
+  const part = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
+  return (
+    <div className={part >= 90 ? "meter full" : "meter"} role="img" aria-label={label}>
+      <span style={{ width: `${part}%` }} />
+    </div>
+  );
 }

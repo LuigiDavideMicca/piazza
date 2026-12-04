@@ -1,0 +1,549 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/LuigiDavideMicca/borgo"
+
+	"piazza/db"
+)
+
+// Everything an account can do about itself that is not its profile: get
+// back in without the password, prove its address, change it, take its data
+// away, and leave for good.
+
+type ForgotPassword struct {
+	Email string `json:"email"`
+}
+
+// Always the same answer, whether or not the address has an account: the
+// form must not be a way to ask who is registered here
+//
+//borgo:route POST /api/password/forgot
+func forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if !throttleIP(w, r, "forgot", 5, time.Hour, "too many reset requests from this address") {
+		return
+	}
+	in, err := borgo.Bind[ForgotPassword](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !mailEnabled() {
+		fail(w, http.StatusServiceUnavailable, "this server sends no mail: ask whoever runs it for a reset link")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if !emailRe.MatchString(email) {
+		failField(w, http.StatusBadRequest, "email", "that does not look like an email address")
+		return
+	}
+	// three letters an hour to one inbox, whoever asks and from wherever
+	if ok, _ := limits.allow("forgot|email|"+email, 3, time.Hour); ok || !instance.rateLimits {
+		var id int64
+		var name string
+		err := db.DB.QueryRowContext(r.Context(),
+			`select id, display_name from users where email = $1 and suspended_at is null`, email).Scan(&id, &name)
+		if err == nil {
+			if token, err := newEmailToken(r.Context(), id, "reset", email, resetLife); err != nil {
+				log.Printf("reset token: %v", err)
+			} else {
+				sendMail(email, "Reset your piazza password",
+					"Ciao "+name+",\n\n"+
+						"somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:\n\n"+
+						link("/reset/"+token)+"\n\n"+
+						"The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.")
+			}
+		}
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+type ResetInfo struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+}
+
+type emailToken struct {
+	UserID int64
+	Email  string
+}
+
+func liveToken(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, token, kind string, lock bool) (emailToken, error) {
+	var t emailToken
+	query := `select user_id, email from email_tokens
+	           where token_hash = $1 and kind = $2 and used_at is null and expires_at > now()`
+	if lock {
+		query += ` for update`
+	}
+	err := q.QueryRowContext(ctx, query, tokenHash(token), kind).Scan(&t.UserID, &t.Email)
+	return t, err
+}
+
+const deadLink = "this link was used already, or has expired. Ask for a new one"
+
+//borgo:route GET /api/password/reset/{token}
+func readReset(w http.ResponseWriter, r *http.Request) {
+	if !throttleIP(w, r, "token", 30, time.Minute, "too many attempts") {
+		return
+	}
+	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	if err != nil {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	var info ResetInfo
+	if err := db.DB.QueryRowContext(r.Context(),
+		`select username, display_name from users where id = $1 and suspended_at is null`, t.UserID,
+	).Scan(&info.Username, &info.DisplayName); err != nil {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	borgo.JSON(w, http.StatusOK, info)
+}
+
+type NewPassword struct {
+	Password string `json:"password"`
+}
+
+//borgo:route POST /api/password/reset/{token}
+func resetPassword(w http.ResponseWriter, r *http.Request) {
+	if !throttleIP(w, r, "token", 30, time.Minute, "too many attempts") {
+		return
+	}
+	in, err := borgo.Bind[NewPassword](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if len(in.Password) < 10 || len(in.Password) > 1024 {
+		failField(w, http.StatusBadRequest, "password", "at least 10 characters")
+		return
+	}
+	// the link is checked before the hash is paid for
+	if _, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false); err != nil {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	var hash string
+	if !borgo.WithHashSlot(w, r, func() { hash, err = borgo.DefaultHasher().Hash(in.Password) }) {
+		return
+	}
+	const broke = "could not change the password"
+	if err != nil || hash == "" {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	// read again under a lock: two tabs with one link, and the second loses
+	t, err := liveToken(r.Context(), tx, r.PathValue("token"), "reset", true)
+	if err != nil {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	// every browser signed in with the old password is signed out; and
+	// whoever opened a link sent to an address has shown the address is theirs
+	_, err = tx.ExecContext(r.Context(),
+		`update users set hash = $1, sessions_valid_from = now(),
+		        email_verified_at = case when email = $3 then coalesce(email_verified_at, now()) else email_verified_at end
+		  where id = $2`, hash, t.UserID, t.Email)
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'reset'`, t.UserID)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// a letter with a new confirmation link, for whoever lost the first
+//
+//borgo:route POST /api/profile/verify
+func resendVerification(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if !mailEnabled() {
+		fail(w, http.StatusServiceUnavailable, "this server sends no mail")
+		return
+	}
+	if !throttleUser(w, me.UserID, "verify", 3, time.Hour, "that is a lot of letters") {
+		return
+	}
+	p, _, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read your profile")
+		return
+	}
+	if !p.EmailVerified {
+		sendVerification(r.Context(), me.UserID, p.Email, p.DisplayName)
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// No session asked: the link is opened wherever the mail is read, which is
+// often not the browser that is signed in
+//
+//borgo:route POST /api/verify/{token}
+func verifyEmail(w http.ResponseWriter, r *http.Request) {
+	if !throttleIP(w, r, "token", 30, time.Minute, "too many attempts") {
+		return
+	}
+	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "verify", false)
+	if err != nil {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	// only while the account still has the address the letter went to
+	res, err := db.DB.ExecContext(r.Context(),
+		`update users set email_verified_at = now() where id = $1 and email = $2`, t.UserID, t.Email)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not confirm the address")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'verify'`, t.UserID); err != nil {
+		log.Printf("spend verify token: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+type EmailChange struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// the password is asked again: the address is where a reset goes, so
+// changing it from a browser left open is taking the account
+//
+//borgo:route POST /api/profile/email
+func changeEmail(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if !throttleUser(w, me.UserID, "email", 5, time.Hour, "too many changes of address") {
+		return
+	}
+	in, err := borgo.Bind[EmailChange](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if !emailRe.MatchString(email) || len(email) > 254 {
+		failField(w, http.StatusBadRequest, "email", "that does not look like an email address")
+		return
+	}
+	p, hash, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the address")
+		return
+	}
+	var matches bool
+	if !borgo.WithHashSlot(w, r, func() { matches = borgo.DefaultHasher().Verify(in.Password, hash) }) {
+		return
+	}
+	if !matches {
+		failField(w, http.StatusForbidden, "password", "that is not your password")
+		return
+	}
+	if email != p.Email {
+		_, err = db.DB.ExecContext(r.Context(),
+			`update users set email = $1, email_verified_at = null where id = $2`, email, me.UserID)
+		if isUnique(err, "users_email_key") {
+			failField(w, http.StatusConflict, "email", "that email is already registered")
+			return
+		}
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not change the address")
+			return
+		}
+		// a reset link written to the old address must not outlive it
+		if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1`, me.UserID); err != nil {
+			log.Printf("withdraw tokens: %v", err)
+		}
+		sendVerification(r.Context(), me.UserID, email, p.DisplayName)
+	}
+	p, _, err = loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "changed, but could not be read back")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, p)
+}
+
+// ---------------------------------------------------------------------------
+// leaving for good
+
+type soleOwner struct {
+	WorkspaceID int64
+	Slug, Name  string
+	Members     int
+}
+
+// the workspaces that would be left with nobody holding them
+func soleOwnerships(ctx context.Context, userID int64) ([]soleOwner, error) {
+	rows, err := db.DB.QueryContext(ctx,
+		`select w.id, w.slug, w.name, (select count(*) from memberships x where x.workspace_id = w.id)
+		   from workspaces w join memberships m on m.workspace_id = w.id
+		  where m.user_id = $1 and m.role = 'owner'
+		    and not exists (select 1 from memberships o
+		                     where o.workspace_id = w.id and o.role = 'owner' and o.user_id <> $1)`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []soleOwner
+	for rows.Next() {
+		var s soleOwner
+		if err := rows.Scan(&s.WorkspaceID, &s.Slug, &s.Name, &s.Members); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+var errHoldsWorkspaces = errors.New("holds workspaces")
+
+// An account goes with what is only its own: its sessions, its memberships,
+// its reactions, its face, and the workspaces it was alone in. What it said
+// in rooms other people still read stays, signed "deleted user": a
+// conversation with holes in it is everybody else's loss. A workspace it
+// alone owns and others are in is not deleted from under them: errHoldsWorkspaces
+// names those, and the owner hands them over or closes them first.
+func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
+	sole, err := soleOwnerships(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var held []string
+	for _, s := range sole {
+		if s.Members > 1 {
+			held = append(held, s.Name)
+		}
+	}
+	if len(held) > 0 {
+		return held, errHoldsWorkspaces
+	}
+	for _, s := range sole {
+		if err := deleteWorkspace(ctx, s.WorkspaceID); err != nil {
+			return nil, err
+		}
+	}
+	// the workspaces whose frames show this person, before the rows go
+	type place struct {
+		id   int64
+		slug string
+	}
+	var places []place
+	rows, err := db.DB.QueryContext(ctx,
+		`select w.id, w.slug from workspaces w join memberships m on m.workspace_id = w.id where m.user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var p place
+		if rows.Scan(&p.id, &p.slug) == nil {
+			places = append(places, p)
+		}
+	}
+	rows.Close()
+
+	var avatar string
+	if err := db.DB.QueryRowContext(ctx,
+		`delete from users where id = $1 returning coalesce(avatar, '')`, userID).Scan(&avatar); err != nil {
+		return nil, err
+	}
+	if avatar != "" {
+		if err := avatars.Remove(avatar); err != nil {
+			log.Printf("remove avatar: %v", err)
+		}
+	}
+	for _, p := range places {
+		presence.leave(p.id, userID)
+		workspaceChanged(p.id, p.slug)
+	}
+	revalidateStats()
+	return nil, nil
+}
+
+func heldWords(held []string) string {
+	return "you are the only owner of " + strings.Join(held, ", ") +
+		": make somebody else an owner there, or delete the workspace, and then come back"
+}
+
+type AccountDeletion struct {
+	Password string `json:"password"`
+}
+
+//borgo:route POST /api/profile/delete
+func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if !throttleUser(w, me.UserID, "delete-account", 10, time.Hour, "too many attempts") {
+		return
+	}
+	in, err := borgo.Bind[AccountDeletion](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	_, hash, err := loadProfile(r, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the account")
+		return
+	}
+	var matches bool
+	if !borgo.WithHashSlot(w, r, func() { matches = borgo.DefaultHasher().Verify(in.Password, hash) }) {
+		return
+	}
+	if !matches {
+		failField(w, http.StatusForbidden, "password", "that is not your password")
+		return
+	}
+	held, err := deleteAccount(r.Context(), me.UserID)
+	if errors.Is(err, errHoldsWorkspaces) {
+		fail(w, http.StatusConflict, heldWords(held))
+		return
+	}
+	if err != nil {
+		log.Printf("delete account: %v", err)
+		fail(w, http.StatusInternalServerError, "could not delete the account")
+		return
+	}
+	borgo.ClearSession(w)
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// ---------------------------------------------------------------------------
+// taking your data with you
+
+type exportedMessage struct {
+	Workspace   string     `json:"workspace"`
+	Room        string     `json:"room"`
+	Kind        string     `json:"kind"`
+	Body        string     `json:"body"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	EditedAt    *time.Time `json:"editedAt,omitempty"`
+	Attachments []string   `json:"attachments,omitempty"`
+}
+
+type exportedMembership struct {
+	Workspace string    `json:"workspace"`
+	Address   string    `json:"address"`
+	Role      Role      `json:"role"`
+	Since     time.Time `json:"since"`
+}
+
+type accountExport struct {
+	ExportedAt  time.Time            `json:"exportedAt"`
+	Profile     Profile              `json:"profile"`
+	CreatedAt   time.Time            `json:"createdAt"`
+	Memberships []exportedMembership `json:"memberships"`
+	Messages    []exportedMessage    `json:"messages"`
+}
+
+func download(w http.ResponseWriter, filename string, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		log.Printf("export: %v", err)
+	}
+}
+
+// everything the server holds that this person wrote or set, as one file
+//
+//borgo:route GET /api/profile/export
+func exportAccount(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	if !throttleUser(w, me.UserID, "export", 6, time.Hour, "that is a lot of exports") {
+		return
+	}
+	const broke = "could not gather your data"
+	out := accountExport{ExportedAt: time.Now().UTC(), Memberships: []exportedMembership{}, Messages: []exportedMessage{}}
+	var err error
+	if out.Profile, _, err = loadProfile(r, me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if err := db.DB.QueryRowContext(r.Context(), `select created_at from users where id = $1`, me.UserID).Scan(&out.CreatedAt); err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	places, err := db.DB.QueryContext(r.Context(),
+		`select w.name, w.slug, m.role, m.created_at from memberships m join workspaces w on w.id = m.workspace_id
+		  where m.user_id = $1 order by m.created_at`, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer places.Close()
+	for places.Next() {
+		var m exportedMembership
+		if err := places.Scan(&m.Workspace, &m.Address, &m.Role, &m.Since); err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		out.Memberships = append(out.Memberships, m)
+	}
+	said, err := db.DB.QueryContext(r.Context(),
+		`select w.name, c.name, c.kind, m.body, m.created_at, m.edited_at,
+		        coalesce((select string_agg(a.filename, chr(10) order by a.created_at) from attachments a where a.message_id = m.id), '')
+		   from messages m join channels c on c.id = m.channel_id join workspaces w on w.id = c.workspace_id
+		  where m.user_id = $1 and m.deleted_at is null order by m.id`, me.UserID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer said.Close()
+	for said.Next() {
+		var m exportedMessage
+		var files string
+		if err := said.Scan(&m.Workspace, &m.Room, &m.Kind, &m.Body, &m.CreatedAt, &m.EditedAt, &files); err != nil {
+			log.Printf("export account: %v", err)
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		if m.Kind == "dm" {
+			m.Room = "a conversation face to face"
+		}
+		if files != "" {
+			m.Attachments = strings.Split(files, "\n")
+		}
+		out.Messages = append(out.Messages, m)
+	}
+	download(w, "piazza-"+me.Username+".json", out)
+}

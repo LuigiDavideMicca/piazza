@@ -1,0 +1,174 @@
+package api
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/LuigiDavideMicca/borgo"
+
+	"piazza/db"
+	"piazza/env"
+)
+
+// Version is what this build calls itself: the admin page and /api/instance
+// say it, and a release moves it together with the tag
+const Version = "0.2.0"
+
+// What whoever runs this instance decided, read once. The same image serves
+// a closed family server and a public one: the difference is all here
+type instanceConfig struct {
+	publicURL         string
+	signups           string
+	workspaceCreation string
+	admins            map[string]bool
+	operatorName      string
+	operatorEmail     string
+	operatorCountry   string
+	hosted            bool
+	maxUploadBytes    int64
+	maxStorageBytes   int64
+	maxWorkspaces     int
+	maxMembers        int
+	rateLimits        bool
+}
+
+var instance = readInstance(env.Must())
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return strings.TrimSpace(*s)
+}
+
+func megabytes(n float64) int64 {
+	if n <= 0 {
+		return 0
+	}
+	return int64(n * (1 << 20))
+}
+
+func readInstance(e env.Server) instanceConfig {
+	c := instanceConfig{
+		publicURL:         strings.TrimRight(deref(e.PUBLIC_URL), "/"),
+		signups:           strings.ToLower(strings.TrimSpace(e.SIGNUPS)),
+		workspaceCreation: strings.ToLower(strings.TrimSpace(e.WORKSPACE_CREATION)),
+		admins:            map[string]bool{},
+		operatorName:      deref(e.OPERATOR_NAME),
+		operatorEmail:     deref(e.OPERATOR_EMAIL),
+		operatorCountry:   deref(e.OPERATOR_COUNTRY),
+		hosted:            e.HOSTED,
+		maxUploadBytes:    megabytes(e.MAX_UPLOAD_MB),
+		maxStorageBytes:   megabytes(e.MAX_STORAGE_MB),
+		maxWorkspaces:     max(0, int(e.MAX_WORKSPACES_PER_USER)),
+		maxMembers:        max(0, int(e.MAX_MEMBERS)),
+		rateLimits:        e.RATE_LIMITS,
+	}
+	// a value nobody recognises is refused by name at boot, like every other
+	// malformed variable: a typo in SIGNUPS must not read as "open"
+	switch c.signups {
+	case "open", "invite", "closed":
+	default:
+		log.Fatalf(`piazza: SIGNUPS: expected "open", "invite" or "closed", got %q`, e.SIGNUPS)
+	}
+	switch c.workspaceCreation {
+	case "anyone", "admins":
+	default:
+		log.Fatalf(`piazza: WORKSPACE_CREATION: expected "anyone" or "admins", got %q`, e.WORKSPACE_CREATION)
+	}
+	if c.maxUploadBytes == 0 {
+		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
+	}
+	for _, name := range strings.Split(deref(e.INSTANCE_ADMINS), ",") {
+		if name = strings.ToLower(strings.TrimSpace(name)); name != "" {
+			c.admins[name] = true
+		}
+	}
+	return c
+}
+
+// Instance is what anybody may know about this server before signing in: it
+// is what the landing, the signup form and the legal pages are written from
+type Instance struct {
+	Version string `json:"version"`
+	// PUBLIC_URL, or "" where nobody set it: what an absolute link is built on
+	PublicURL         string `json:"publicUrl"`
+	Signups           string `json:"signups"`
+	WorkspaceCreation string `json:"workspaceCreation"`
+	// an empty instance lets its first account in whatever Signups says
+	Empty           bool   `json:"empty"`
+	Mail            bool   `json:"mail"`
+	Hosted          bool   `json:"hosted"`
+	OperatorName    string `json:"operatorName"`
+	OperatorEmail   string `json:"operatorEmail"`
+	OperatorCountry string `json:"operatorCountry"`
+	MaxUploadMB     int    `json:"maxUploadMb"`
+	MaxStorageMB    int    `json:"maxStorageMb"`
+	MaxWorkspaces   int    `json:"maxWorkspaces"`
+	MaxMembers      int    `json:"maxMembers"`
+	Gifs            bool   `json:"gifs"`
+}
+
+func instanceEmpty(ctx context.Context) bool {
+	var any bool
+	if err := db.DB.QueryRowContext(ctx, `select exists (select 1 from users)`).Scan(&any); err != nil {
+		return false
+	}
+	return !any
+}
+
+//borgo:route GET /api/instance
+func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
+	borgo.JSON(w, http.StatusOK, Instance{
+		Version:           Version,
+		PublicURL:         instance.publicURL,
+		Signups:           instance.signups,
+		WorkspaceCreation: instance.workspaceCreation,
+		Empty:             instanceEmpty(r.Context()),
+		Mail:              mailEnabled(),
+		Hosted:            instance.hosted,
+		OperatorName:      instance.operatorName,
+		OperatorEmail:     instance.operatorEmail,
+		OperatorCountry:   instance.operatorCountry,
+		MaxUploadMB:       int(instance.maxUploadBytes >> 20),
+		MaxStorageMB:      int(instance.maxStorageBytes >> 20),
+		MaxWorkspaces:     instance.maxWorkspaces,
+		MaxMembers:        instance.maxMembers,
+		Gifs:              env.Must().GIPHY_API_KEY != nil,
+	})
+}
+
+// read per request, like a workspace role and for the same reason: a flag in
+// a signed cookie outlives the day it was taken away
+func isInstanceAdmin(ctx context.Context, userID int64) bool {
+	var flagged bool
+	var username string
+	if err := db.DB.QueryRowContext(ctx,
+		`select instance_admin, username from users where id = $1 and suspended_at is null`, userID,
+	).Scan(&flagged, &username); err != nil {
+		return false
+	}
+	return flagged || instance.admins[username]
+}
+
+// Returns false having already answered. 404, not 403: whether there is an
+// admin page at all is nobody else's business
+func requireAdmin(w http.ResponseWriter, r *http.Request) (Me, bool) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok || !isInstanceAdmin(r.Context(), me.UserID) {
+		fail(w, http.StatusNotFound, "not found")
+		return Me{}, false
+	}
+	return me, true
+}
+
+// what a workspace's files weigh, sent or still waiting in a composer
+func storageUsed(ctx context.Context, workspaceID int64) (int64, error) {
+	var bytes int64
+	err := db.DB.QueryRowContext(ctx,
+		`select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id
+		  where c.workspace_id = $1`, workspaceID).Scan(&bytes)
+	return bytes, err
+}

@@ -1,0 +1,26 @@
+# Security
+
+## Reporting a vulnerability
+
+Please do not open a public issue for something that lets one person read or change what is not theirs. Use GitHub's **Report a vulnerability** on this repository (Security tab), or write to the address on [luigimicca.com](https://luigimicca.com). Say what you did, what happened, and what you expected; a probe in the style of `probes/` is the best report there is.
+
+You will get an answer within a few days. A fix is released before the details are published, and you are credited unless you would rather not be.
+
+## What is in scope
+
+piazza's own code: who may read a room, a file, a profile or a topic; sessions, resets and invites; the admin api; the limits. Problems in the framework underneath belong to [borgo](https://github.com/LuigiDavideMicca/borgo), and are welcome here if you are not sure which it is.
+
+## Supported versions
+
+The latest release. Fixes are not backported.
+
+## What piazza does, briefly
+
+- Passwords are PBKDF2-SHA256 hashes; sessions are signed, HttpOnly cookies that a password change or reset revokes everywhere.
+- Roles are read from the database on every request, never from the cookie.
+- Reset and confirmation links are 32 random bytes, stored only as a hash, single use, short lived, and built from `PUBLIC_URL` rather than from a request's `Host`.
+- Files are served by the api after the same check as the room they were sent in, with a sandboxing content security policy.
+- CSRF protection on forms and on `/api` calls, a strict content security policy, and attempt limits on signing in, signing up, resets, messages and uploads.
+- No third-party scripts, no telemetry.
+
+What it does not have: two-factor sign-in, SSO, end-to-end encryption, an audit log. Whoever runs an instance can read its database.

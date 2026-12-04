@@ -1,22 +1,31 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { safeNext } from "@/lib/format";
+import { instanceOf } from "@/lib/server";
 
 export const head = { title: "Create an account · piazza" };
 
-export async function loader({ request, session }: LoaderContext) {
+// the invite link somebody followed here, if that is where they are headed
+// back to: on an invite-only server it is what lets the account be created
+const inviteIn = (next: string) => /^\/invite\/([a-f0-9]{16,128})$/.exec(next)?.[1] ?? "";
+
+export async function loader(context: LoaderContext) {
+  const { request, session } = context;
   const next = safeNext(new URL(request.url).searchParams.get("next"));
   if (session) return redirect(next);
-  return { next };
+  return { next, instance: await instanceOf(context) };
 }
 
 export async function action({ request, api }: ActionContext) {
   const form = await request.formData();
+  const next = safeNext(String(form.get("next") ?? ""));
   const body = {
     email: String(form.get("email") ?? "").trim(),
     username: String(form.get("username") ?? "").trim(),
     displayName: String(form.get("displayName") ?? "").trim(),
     password: String(form.get("password") ?? ""),
+    invite: inviteIn(next),
   };
   try {
     await api("POST /api/signup", { body });
@@ -25,19 +34,47 @@ export async function action({ request, api }: ActionContext) {
       // the api answers {error, field}; the field is what the form needs to
       // point at the right input
       const detail = error.body as { error?: string; field?: string } | undefined;
-      const { password: _, ...values } = body;
+      const { password: _, invite: __, ...values } = body;
       return { error: detail?.error ?? "could not create the account", field: detail?.field, values };
+    }
+    if (error instanceof ApiError && error.status === 503) {
+      const { password: _, invite: __, ...values } = body;
+      return { error: "too many people are signing up at once. Try again in a moment", values };
     }
     throw error;
   }
-  return redirect(safeNext(String(form.get("next") ?? "")));
+  return redirect(next);
 }
 
 type Data = { error?: string; field?: string; values?: Record<string, string> };
 
-export default function SignUp({ next, actionData }: { next: string; actionData?: Data }) {
+export default function SignUp({ next, instance, actionData }: { next: string; instance: Instance; actionData?: Data }) {
   const v = actionData?.values ?? {};
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
+  const invited = inviteIn(next) !== "";
+  const shut = !instance.empty && (instance.signups === "closed" || (instance.signups === "invite" && !invited));
+
+  if (shut) {
+    return (
+      <Plaza>
+        <h1>{instance.signups === "invite" ? "By invitation" : "The square is full"}</h1>
+        <p className="lead">
+          {instance.signups === "invite"
+            ? "Accounts on this server start from an invite link. Ask somebody who is already inside to write you one, and open it."
+            : "This server is not taking new accounts."}
+        </p>
+        {instance.operatorEmail && (
+          <p>
+            Whoever runs it answers at <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a>.
+          </p>
+        )}
+        <p className="quiet">
+          Already have an account? <a href={`/login${carry}`}>Log in</a>.
+        </p>
+      </Plaza>
+    );
+  }
+
   const field = (name: string, label: string, props: Record<string, unknown>, hint?: string) => {
     const bad = actionData?.field === name;
     return (
@@ -51,12 +88,27 @@ export default function SignUp({ next, actionData }: { next: string; actionData?
   return (
     <Plaza>
       <h1>Take a house on the square</h1>
+      {instance.empty && (
+        <p className="notice" role="status">
+          This is the first account of this server: it will be its admin.
+        </p>
+      )}
       <form method="post" className="stack">
         <CsrfField />
         <input type="hidden" name="next" value={next} />
         {field("displayName", "Your name", { defaultValue: v.displayName, autoComplete: "name", autoFocus: true, maxLength: 60 })}
-        {field("email", "Email", { defaultValue: v.email, type: "email", autoComplete: "email" })}
-        {field("username", "Username", { defaultValue: v.username, autoComplete: "username", maxLength: 31 }, "what people type after @ to call you")}
+        {field(
+          "email",
+          "Email",
+          { defaultValue: v.email, type: "email", autoComplete: "email", maxLength: 254 },
+          instance.mail ? "a letter goes there to confirm it is yours" : "how you get back in if the password is lost",
+        )}
+        {field(
+          "username",
+          "Username",
+          { defaultValue: v.username, autoComplete: "username", autoCapitalize: "none", maxLength: 31, pattern: "[a-zA-Z0-9][a-zA-Z0-9._\\-]{1,30}" },
+          "what people type after @ to call you",
+        )}
         {field("password", "Password", { type: "password", autoComplete: "new-password", minLength: 10 }, "at least 10 characters")}
         {actionData?.error && !actionData.field && (
           <p className="error" role="alert">
@@ -66,6 +118,10 @@ export default function SignUp({ next, actionData }: { next: string; actionData?
         <button type="submit" className="button">
           Create the account
         </button>
+        <p className="fine-print">
+          By creating an account you agree to the <a href="/terms">terms</a> of this server and to how it handles what you write,
+          which the <a href="/privacy">privacy</a> page sets out.
+        </p>
       </form>
       <p className="quiet">
         Already have one? <a href={`/login${carry}`}>Log in</a>.

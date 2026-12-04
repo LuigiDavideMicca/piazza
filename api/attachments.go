@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -12,8 +13,6 @@ import (
 	"piazza/db"
 	"piazza/env"
 )
-
-const maxUploadBytes = 25 << 20
 
 // where the bytes live, what they are and how they go back out are borgo's;
 // who may see them is this file's
@@ -47,9 +46,27 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
-	form, err := borgo.BindMultipartMax[AttachmentForm](r, maxUploadBytes)
+	if !throttleUser(w, me.UserID, "upload", 40, time.Minute, "that is a lot of files at once") {
+		return
+	}
+	// MAX_STORAGE_MB: asked before the bytes are read, and again once their
+	// size is known. A full workspace takes no more until somebody deletes
+	used, err := storageUsed(r.Context(), c.WorkspaceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not store the upload")
+		return
+	}
+	if instance.maxStorageBytes > 0 && used >= instance.maxStorageBytes {
+		fail(w, http.StatusForbidden, storageFullWords())
+		return
+	}
+	form, err := borgo.BindMultipartMax[AttachmentForm](r, instance.maxUploadBytes)
 	if err != nil {
 		borgo.BindError(w, err)
+		return
+	}
+	if instance.maxStorageBytes > 0 && used+form.File.Size > instance.maxStorageBytes {
+		fail(w, http.StatusForbidden, storageFullWords())
 		return
 	}
 	stored, err := uploads.Save(form.File)
@@ -74,6 +91,11 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size,
 		URL: attachmentURL(stored.Key),
 	})
+}
+
+func storageFullWords() string {
+	return "this workspace has used the " + strconv.FormatInt(instance.maxStorageBytes>>20, 10) +
+		" MB of files it may keep here: deleting messages with files makes room"
 }
 
 // Served by go, not by public/: an attachment in a private channel is as
@@ -160,6 +182,7 @@ func StartSweeper() {
 	go func() {
 		for {
 			sweepUploads(context.Background())
+			sweepEmailTokens(context.Background())
 			time.Sleep(time.Hour)
 		}
 	}()

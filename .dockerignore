@@ -6,3 +6,9 @@ public/assets
 .env
 .env.*
 .git
+.github
+uploads
+backups
+probes
+docs
+*.md

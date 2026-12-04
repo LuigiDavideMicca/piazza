@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -156,6 +157,10 @@ type Invite struct {
 	Role      Role      `json:"role"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	CreatedBy string    `json:"createdBy"`
+	// the address it was written to, when it was sent by mail
+	Email string `json:"email"`
+	// whether a letter went out with it
+	Sent bool `json:"sent"`
 }
 
 type InviteList struct {
@@ -163,10 +168,25 @@ type InviteList struct {
 }
 
 type NewInvite struct {
-	Role Role `json:"role"`
+	Role  Role   `json:"role"`
+	Email string `json:"email"`
 }
 
 const inviteLife = 7 * 24 * time.Hour
+
+// MAX_MEMBERS, asked where a person is about to be let in
+func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {
+	if instance.maxMembers == 0 {
+		return false, nil
+	}
+	var n int
+	err := db.DB.QueryRowContext(ctx, `select count(*) from memberships where workspace_id = $1`, workspaceID).Scan(&n)
+	return n >= instance.maxMembers, err
+}
+
+func fullWords() string {
+	return "this workspace has " + strconv.Itoa(instance.maxMembers) + " people, which is as many as one holds on this server"
+}
 
 //borgo:route POST /api/w/{workspace}/invites
 func createInvite(w http.ResponseWriter, r *http.Request) {
@@ -191,18 +211,40 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "only an owner can invite an admin")
 		return
 	}
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if email != "" && (!emailRe.MatchString(email) || len(email) > 254) {
+		failField(w, http.StatusBadRequest, "email", "that does not look like an email address")
+		return
+	}
+	if !throttleUser(w, me.UserID, "invite", 40, time.Hour, "that is a lot of invites for one hour") {
+		return
+	}
+	if full, err := workspaceFull(r.Context(), m.WorkspaceID); err != nil || full {
+		fail(w, http.StatusConflict, fullWords())
+		return
+	}
 	raw := make([]byte, 24)
 	if _, err := rand.Read(raw); err != nil {
 		fail(w, http.StatusInternalServerError, "could not create the invite")
 		return
 	}
-	invite := Invite{Token: hex.EncodeToString(raw), Role: in.Role, ExpiresAt: time.Now().Add(inviteLife), CreatedBy: me.DisplayName}
+	invite := Invite{Token: hex.EncodeToString(raw), Role: in.Role, ExpiresAt: time.Now().Add(inviteLife), CreatedBy: me.DisplayName, Email: email}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into invites (token, workspace_id, role, created_by, expires_at) values ($1, $2, $3, $4, $5)`,
-		invite.Token, m.WorkspaceID, string(invite.Role), me.UserID, invite.ExpiresAt,
+		`insert into invites (token, workspace_id, role, created_by, expires_at, email) values ($1, $2, $3, $4, $5, nullif($6, ''))`,
+		invite.Token, m.WorkspaceID, string(invite.Role), me.UserID, invite.ExpiresAt, email,
 	); err != nil {
 		fail(w, http.StatusInternalServerError, "could not create the invite")
 		return
+	}
+	if email != "" && mailEnabled() {
+		var workspace string
+		if err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&workspace); err == nil {
+			sendMail(email, me.DisplayName+" invites you to "+workspace+" on piazza",
+				me.DisplayName+" invites you to join "+workspace+", a workspace on piazza, as "+string(in.Role)+".\n\n"+
+					"Walk in through this link:\n\n"+link("/invite/"+invite.Token)+"\n\n"+
+					"It opens the door once, and for a week. If you do not know "+me.DisplayName+", ignore this letter.")
+			invite.Sent = true
+		}
 	}
 	borgo.JSON(w, http.StatusCreated, invite)
 }
@@ -214,7 +256,7 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left')
+		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left'), coalesce(i.email, '')
 		   from invites i left join users u on u.id = i.created_by
 		  where i.workspace_id = $1 and i.used_at is null and i.expires_at > now()
 		  order by i.expires_at desc`, m.WorkspaceID)
@@ -226,7 +268,7 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 	out := InviteList{Invites: []Invite{}}
 	for rows.Next() {
 		var i Invite
-		if err := rows.Scan(&i.Token, &i.Role, &i.ExpiresAt, &i.CreatedBy); err != nil {
+		if err := rows.Scan(&i.Token, &i.Role, &i.ExpiresAt, &i.CreatedBy, &i.Email); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read the invites")
 			return
 		}
@@ -301,6 +343,18 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
 		return
+	}
+	var inside bool
+	if err := tx.QueryRowContext(r.Context(),
+		`select exists (select 1 from memberships where workspace_id = $1 and user_id = $2)`, ws.ID, me.UserID).Scan(&inside); err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if !inside {
+		if full, err := workspaceFull(r.Context(), ws.ID); err != nil || full {
+			fail(w, http.StatusConflict, "this workspace is full: ask whoever invited you to make room")
+			return
+		}
 	}
 	res, err := tx.ExecContext(r.Context(),
 		`insert into memberships (workspace_id, user_id, role) values ($1, $2, $3) on conflict do nothing`,

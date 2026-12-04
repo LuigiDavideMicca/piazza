@@ -4,10 +4,18 @@ import { safeNext } from "@/lib/format";
 
 export const head = { title: "Log in · piazza" };
 
+// what brought somebody here from another page of the app
+const NOTES: Record<string, string> = {
+  reset: "Password changed. Log in with the new one.",
+  verified: "Address confirmed. Log in to carry on.",
+  gone: "Your account and what was only yours are deleted. Arrivederci.",
+};
+
 export async function loader({ request, session }: LoaderContext) {
-  const next = safeNext(new URL(request.url).searchParams.get("next"));
+  const url = new URL(request.url);
+  const next = safeNext(url.searchParams.get("next"));
   if (session) return redirect(next);
-  return { next };
+  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "" };
 }
 
 export async function action({ request, api }: ActionContext) {
@@ -18,7 +26,11 @@ export async function action({ request, api }: ActionContext) {
     await api("POST /api/login", { body: { username, password } });
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
-      return { error: "wrong username or password", username };
+      return { error: "wrong name or password", username };
+    }
+    if (error instanceof ApiError && error.status === 429) {
+      const detail = error.body as { error?: string } | undefined;
+      return { error: detail?.error ?? "too many attempts. Try again in a minute", username };
     }
     if (error instanceof ApiError && error.status === 503) {
       return { error: "too many people are signing in at once. Try again in a moment", username };
@@ -28,17 +40,22 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
-export default function Login({ next, actionData }: { next: string; actionData?: { error?: string; username?: string } }) {
+export default function Login({ next, note, actionData }: { next: string; note: string; actionData?: { error?: string; username?: string } }) {
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
     <Plaza>
       <h1>Welcome back</h1>
+      {note && !actionData && (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      )}
       <form method="post" className="stack">
         <CsrfField />
         <input type="hidden" name="next" value={next} />
         <label className="field">
-          <span>Username</span>
-          <input name="username" defaultValue={actionData?.username} autoComplete="username" autoFocus required />
+          <span>Username or email</span>
+          <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus required />
         </label>
         <label className="field">
           <span>Password</span>
@@ -52,6 +69,9 @@ export default function Login({ next, actionData }: { next: string; actionData?:
         <button type="submit" className="button">
           Log in
         </button>
+        <p className="fine-print">
+          <a href="/forgot">Forgot your password?</a>
+        </p>
       </form>
       <p className="quiet">
         New here? <a href={`/signup${carry}`}>Create an account</a>.

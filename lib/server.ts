@@ -7,11 +7,22 @@ export async function frame({ api, params, session }: LoaderContext) {
   return { view, me: session as Session };
 }
 
+// what whoever runs this server decided: who may sign up, whether it sends
+// mail, who to write to. Asked by the pages that say any of it
+export function instanceOf({ api }: Pick<LoaderContext, "api">) {
+  return api("GET /api/instance");
+}
+
 // an action's refusal, in the api's own words
 export function refusal(error: unknown, fallback: string) {
   if (error instanceof ApiError && error.status < 500) {
     const detail = error.body as { error?: string; field?: string } | undefined;
     return { error: detail?.error ?? fallback, field: detail?.field };
+  }
+  // the api is busy hashing passwords and shed this one: a moment, not a fault
+  if (error instanceof ApiError && error.status === 503) {
+    const detail = error.body as { error?: string } | undefined;
+    return { error: detail?.error ?? "too much is happening at once. Try again in a moment", field: undefined };
   }
   throw error;
 }

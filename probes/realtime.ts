@@ -33,7 +33,7 @@ async function call(c: Client, method: string, path: string, body?: unknown) {
 
 async function user(name: string): Promise<Client> {
   const c: Client = { cookies: new Map(), name };
-  await call(c, "GET", "/");
+  await call(c, "GET", "/login"); // a rendered page mints the csrf cookie; the landing is served from the shared cache and mints none
   const username = `${name}${run}`;
   const res = await call(c, "POST", "/api/signup", {
     email: `${username}@example.test`,
