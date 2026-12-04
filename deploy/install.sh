@@ -78,6 +78,8 @@ else
   else
     set_var PUBLIC_URL "http://localhost:3000"
   fi
+  # sed writes a new file each time, and a new file is readable by everybody
+  chmod 600 .env
   say "piazza: wrote .env with fresh secrets"
 fi
 
