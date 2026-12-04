@@ -151,11 +151,11 @@ export default function People({
             <dt>
               <span className="role role-owner">owner</span>
             </dt>
-            <dd>Everything an admin does, and names owners and admins, renames, exports and closes the workspace.</dd>
+            <dd>Does everything an admin does, and also names owners and admins, changes or removes them, invites admins, renames, exports and closes the workspace.</dd>
             <dt>
               <span className="role role-admin">admin</span>
             </dt>
-            <dd>Invites people, opens private rooms, adds and removes people from rooms, archives rooms, deletes any message in a room.</dd>
+            <dd>Invites members and guests, changes their roles and removes them, opens private rooms, adds people to rooms and removes them, archives rooms, deletes any message in a room.</dd>
             <dt>
               <span className="role">member</span>
             </dt>
@@ -163,7 +163,7 @@ export default function People({
             <dt>
               <span className="role role-guest">guest</span>
             </dt>
-            <dd>Sees only the rooms they were added to, and the people in them.</dd>
+            <dd>Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.</dd>
           </dl>
         </details>
 

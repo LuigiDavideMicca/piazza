@@ -543,7 +543,7 @@ export function Room({
   };
   // a message that is not on the page - older than what was loaded - is
   // fetched with what surrounds it, and the page becomes that window. One
-  // that was deleted since is nowhere to land, and nothing moves
+  // that has since been deleted is nowhere to land, and nothing moves
   async function land(id: number) {
     if (loading) return;
     setLoading(true);
@@ -601,7 +601,7 @@ export function Room({
     }
   }, []);
 
-  // a link to a message of the room already open changes the hash and
+  // a link to a message in the room already open changes the hash and
   // nothing else: no page loads, so nothing above runs again
   const jumpRef = useRef(jump);
   jumpRef.current = jump;

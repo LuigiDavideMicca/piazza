@@ -4,7 +4,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## Unreleased
 
-**Updating from 0.2:** the migrations `0006_claims.sql` and `0007_indexes.sql` run by themselves. `:latest` is the last release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.
+**Updating from 0.2:** the migrations `0006_claims.sql` and `0007_indexes.sql` run by themselves. `:latest` is the latest release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.
 
 ### Fixed, and worth updating for
 
@@ -26,7 +26,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever uses it
 
-- A search hit, a pin or a quoted answer takes you to its message however old it is: the room opens around it, with "later messages" below and the way back to the latest. Before, one older than the last fifty did nothing.
+- A search hit, a pin or a quoted answer takes you to its message however old it is: the room opens around it, with "later messages" below and a way back to the latest. Before, one that pointed at a message older than the last fifty did nothing.
 - On a phone, a mention that could not be shown as a notification is still counted.
 
 ## 0.2.0

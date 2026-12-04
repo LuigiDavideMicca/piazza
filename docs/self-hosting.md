@@ -103,11 +103,13 @@ docker compose --profile backup --profile https pull
 docker compose --profile backup --profile https up -d
 ```
 
-(with the profiles you use). The app runs its own migrations before it opens the port, so there is no other step. Running the installer again does the same and keeps your `.env`. To stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.2` in `.env`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
+(with the profiles you use). The app runs its own migrations before it opens the port, so there is no other step. Running the installer again does the same and keeps your `.env`. `:latest` is the latest release; to stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.2` in `.env`, and to run what was merged today, `:edge`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
+
+**Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`.
 
 ## Looking after it
 
-- `GET /healthz` answers 200 while the app is up: point an uptime monitor at it.
+- `GET /healthz` answers 200 while the app's two processes are up: point an uptime monitor at it. It does not ask the database: a database that is down shows in `docker compose ps`, where its own health check is.
 - `docker compose logs -f app` is where a refused boot explains itself: a missing or malformed variable is named.
 - `/admin` shows who is here and what each workspace weighs.
 - `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the public port: only behind a proxy that keeps it private.
