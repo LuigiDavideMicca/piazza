@@ -210,6 +210,7 @@ try {
   const cy = await signup("cy");
   const dan = await signup("dan");
   expect((await call(bob, "POST", `/api/invites/${(await invite()).token}/accept`)).status === 200, "a second person walks in");
+  const spare = (await invite()).token;
   const sentBefore = letters.length;
   const mailed = await invite("member", cy.email);
   expect(mailed?.sent === true && mailed?.email === cy.email, "an invite written to an address says it was sent");
@@ -218,6 +219,16 @@ try {
   expect((await call(cy, "POST", `/api/invites/${mailed.token}/accept`)).status === 200, "a third person walks in through it");
   const full = await call(ada, "POST", `/api/w/${slug}/invites`, { role: "member" });
   expect(full.status === 409, "a full workspace writes no more invites");
+  // the page's own form, as the browser posts it
+  const door = await fetch(`${base}/invite/${spare}`, {
+    method: "POST",
+    headers: { origin, cookie: cookieHeader(dan), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ __borgo_csrf: dan.cookies.get("borgo_csrf") ?? "" }),
+    redirect: "manual",
+  });
+  const answer = await door.text();
+  expect(door.status === 200 && answer.includes("No room yet") && !answer.includes("This door is closed"), `an invite to a full workspace says it is full, not that the invite expired (${door.status})`);
+  expect((await call(dan, "GET", `/api/invites/${spare}`)).status === 200, "and the invite still stands");
 
   const view = (await call(ada, "GET", `/api/w/${slug}`)).body;
   const general = view.channels.find((c: any) => c.slug === "general").id;

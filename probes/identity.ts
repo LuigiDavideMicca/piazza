@@ -92,5 +92,28 @@ const forged = await fetch(base + "/api/workspaces", {
 });
 expect(!apiOnly.cookies.has("borgo_csrf") && forged.status === 403, `a form post on an api-issued session is refused (${forged.status})`);
 
+// --- the pages say what the api said -----------------------------------------------------
+// a form posted as the browser posts it: the refusal reaches the person in the
+// api's words, beside the field it is about, not as "could not create the account"
+async function page(c: Client, path: string, fields: Record<string, string>) {
+  const res = await fetch(base + path, {
+    method: "POST",
+    headers: { origin, cookie: cookieHeader(c), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ __borgo_csrf: c.cookies.get("borgo_csrf") ?? "", ...fields }),
+    redirect: "manual",
+  });
+  return { status: res.status, html: await res.text() };
+}
+const alertOf = (html: string) => /role="alert"[^>]*>([^<]*)</.exec(html)?.[1] ?? "";
+const invalid = (html: string) => /<input[^>]*name="([^"]+)"[^>]*aria-invalid/.exec(html)?.[1] ?? /<input[^>]*aria-invalid[^>]*name="([^"]+)"/.exec(html)?.[1] ?? "";
+
+const walkIn = await fresh();
+let shown = await page(walkIn, "/signup", { ...form("dora"), password: "short" });
+expect(alertOf(shown.html) === "at least 10 characters" && invalid(shown.html) === "password", `a short password is refused in the api's words, at its field (${alertOf(shown.html) || shown.status})`);
+shown = await page(walkIn, "/signup", { ...form("dora"), username: `ada${run}` });
+expect(alertOf(shown.html) === "that username is taken" && invalid(shown.html) === "username", `and so is a taken username (${alertOf(shown.html) || shown.status})`);
+shown = await page(walkIn, "/signup", form("dora"));
+expect(shown.status === 303, `a good form signs up through the page (${shown.status})`);
+
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);

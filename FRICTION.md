@@ -857,3 +857,37 @@ marketing document too.
   afterwards - and a cutoff of "now" left the other browser signed in on one
   run of the probe and not the next. The line is the start of the next millisecond now, and
   the browser that asked is signed in again only once it has begun.
+
+## Towards 0.3 · a second person reads the pages
+
+Nothing below came from building a feature. It came from posting piazza's own
+forms the way a browser does, from a probe, for the first time.
+
+### F28 — FRICTION · `ApiError.body` is text, and a cast says otherwise without a sound
+**Doing:** an action catches the api's refusal and shows the person what it
+said: `{error, field}`, the shape every refusal in this app has.
+**Found:** `error.body` is a `string` - the first 2 kB of the response, as the
+api reference says in six words. Every page here read it as
+`error.body as { error?: string; field?: string }`, and TypeScript let the
+cast through: an object type whose properties are all optional is one a string
+may be asserted to. `detail?.error` on a string is `undefined`, so each page
+fell back to its own sentence.
+**Cost:** since 0.1, a sign-up refused for a taken username or a short
+password said "could not create the account" and pointed at no field; a
+limited login never said how long to wait; an invite accepted by somebody
+already inside never took them to the workspace. No probe saw it, because the
+probes talked to the api and the api was right. Six call sites, one helper
+now (`said` in `lib/server.ts`).
+**Shape of a fix:** the typed client knows the route, and the generator has
+already seen what the route answers with a status of 300 or more - it leaves
+those out of the response type on purpose. Hand them to the error instead:
+`ApiError<"POST /api/signup">` with `json()` typed as the union of the
+route's refusals, or at least a `json(): unknown` beside `body`, so the
+honest thing to write is also the short one.
+
+### One of the app's own, found the same way
+- **"This invite has expired", said of a workspace that was full.** The
+  invite page turned every refusal into the same closed door, the 409 that
+  means "no room" included, and sent the person to ask for a new link that
+  would not have worked either. `probes/instance.ts` posts the page's form
+  now, and reads what it answers.

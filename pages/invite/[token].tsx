@@ -1,6 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { InviteInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { said } from "@/lib/server";
 
 export const head = { title: "You are invited · piazza" };
 
@@ -22,8 +23,11 @@ export async function action({ params, api, session }: ActionContext) {
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
       // already a member: the refusal carries the workspace's address
-      const detail = error.body as { field?: string } | undefined;
-      if (detail?.field) return redirect(`/w/${detail.field}`);
+      const detail = said(error);
+      if (detail.field) return redirect(`/w/${detail.field}`);
+      // a full workspace: the link is good, and saying "expired" sends the
+      // person to ask for a new one that will not work either
+      if (detail.error) return { full: detail.error };
     }
     if (error instanceof ApiError && error.status < 500) return { error: "this invite was used, revoked, or has expired" };
     throw error;
@@ -39,9 +43,22 @@ export default function InvitePage({
   invite: InviteInfo | null;
   signedIn: string | null;
   token: string;
-  actionData?: { error?: string };
+  actionData?: { error?: string; full?: string };
 }) {
   const next = encodeURIComponent(`/invite/${token}`);
+  if (invite && actionData?.full) {
+    return (
+      <Plaza>
+        <h1>No room yet</h1>
+        <p className="lead">{invite.workspace} is full. Your invite still stands: ask {invite.invitedBy} to make room, and open this link again.</p>
+        <p>
+          <a className="button quiet-button" href="/app">
+            Your workspaces
+          </a>
+        </p>
+      </Plaza>
+    );
+  }
   if (!invite || actionData?.error) {
     return (
       <Plaza>

@@ -1,5 +1,6 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
+import { said } from "@/lib/server";
 
 export const head = { title: "Confirm your address · piazza" };
 
@@ -14,8 +15,7 @@ export async function action({ params, api, session }: ActionContext) {
     await api("POST /api/verify/{token}", { params: { token: params.token } });
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) {
-      const detail = error.body as { error?: string } | undefined;
-      return { error: detail?.error ?? "this link was used already, or has expired" };
+      return { error: said(error).error ?? "this link was used already, or has expired" };
     }
     throw error;
   }

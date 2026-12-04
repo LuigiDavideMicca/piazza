@@ -1,6 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
 import { safeNext } from "@/lib/format";
+import { said } from "@/lib/server";
 
 export const head = { title: "Log in · piazza" };
 
@@ -29,8 +30,7 @@ export async function action({ request, api }: ActionContext) {
       return { error: "wrong name or password", username };
     }
     if (error instanceof ApiError && error.status === 429) {
-      const detail = error.body as { error?: string } | undefined;
-      return { error: detail?.error ?? "too many attempts. Try again in a minute", username };
+      return { error: said(error).error ?? "too many attempts. Try again in a minute", username };
     }
     if (error instanceof ApiError && error.status === 503) {
       return { error: "too many people are signing in at once. Try again in a moment", username };

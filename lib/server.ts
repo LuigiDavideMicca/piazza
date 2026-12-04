@@ -13,16 +13,30 @@ export function instanceOf({ api }: Pick<LoaderContext, "api">) {
   return api("GET /api/instance");
 }
 
+// What the api said when it refused: {error, field}. ApiError.body is the
+// response's text, not its json - read as an object it has no fields at all,
+// and every form fell back to its own vague sentence. Anything that is not
+// the api's json (a proxy's html, a cut-off body) says nothing
+export function said(error: ApiError): { error?: string; field?: string } {
+  try {
+    const body: unknown = JSON.parse(error.body);
+    if (typeof body !== "object" || body === null) return {};
+    const { error: words, field } = body as Record<string, unknown>;
+    return { error: typeof words === "string" ? words : undefined, field: typeof field === "string" ? field : undefined };
+  } catch {
+    return {};
+  }
+}
+
 // an action's refusal, in the api's own words
 export function refusal(error: unknown, fallback: string) {
   if (error instanceof ApiError && error.status < 500) {
-    const detail = error.body as { error?: string; field?: string } | undefined;
-    return { error: detail?.error ?? fallback, field: detail?.field };
+    const detail = said(error);
+    return { error: detail.error ?? fallback, field: detail.field };
   }
   // the api is busy hashing passwords and shed this one: a moment, not a fault
   if (error instanceof ApiError && error.status === 503) {
-    const detail = error.body as { error?: string } | undefined;
-    return { error: detail?.error ?? "too much is happening at once. Try again in a moment", field: undefined };
+    return { error: said(error).error ?? "too much is happening at once. Try again in a moment", field: undefined };
   }
   throw error;
 }

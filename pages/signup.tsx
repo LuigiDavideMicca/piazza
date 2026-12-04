@@ -2,7 +2,7 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext }
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { safeNext } from "@/lib/format";
-import { instanceOf } from "@/lib/server";
+import { instanceOf, said } from "@/lib/server";
 
 export const head = { title: "Create an account · piazza" };
 
@@ -33,9 +33,9 @@ export async function action({ request, api }: ActionContext) {
     if (error instanceof ApiError && error.status < 500) {
       // the api answers {error, field}; the field is what the form needs to
       // point at the right input
-      const detail = error.body as { error?: string; field?: string } | undefined;
+      const detail = said(error);
       const { password: _, invite: __, ...values } = body;
-      return { error: detail?.error ?? "could not create the account", field: detail?.field, values };
+      return { error: detail.error ?? "could not create the account", field: detail.field, values };
     }
     if (error instanceof ApiError && error.status === 503) {
       const { password: _, invite: __, ...values } = body;
