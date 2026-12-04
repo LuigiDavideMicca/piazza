@@ -1,8 +1,9 @@
 name: release
 
 # the image people pull: built for amd64 and arm64 and pushed to the
-# registry of this repository. main moves :latest, a tag v1.2.3 writes
-# :1.2.3 and :1.2 beside it.
+# registry of this repository. A tag v1.2.3 writes :1.2.3 and :1.2 and moves
+# :latest, which is what the compose file runs: an install follows the
+# releases. main moves :edge, for whoever wants what was merged today.
 on:
   push:
     branches: [main]
@@ -30,7 +31,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short

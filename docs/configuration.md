@@ -27,7 +27,7 @@ Everything piazza can be told is an environment variable. With Docker they live 
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `SIGNUPS` | `open` | `open`: anybody creates an account. `invite`: only whoever arrives from a live invite link. `closed`: nobody. The first account of an empty instance is always let in. |
+| `SIGNUPS` | `open` | `open`: anybody creates an account. `invite`: only whoever arrives from a live invite link, and one link lets one account in. `closed`: nobody. The first account of an empty instance is always let in. Invites are written by the owners and admins of a workspace, and with `WORKSPACE_CREATION=anyone` every account can open a workspace and be its owner: `invite` then means "friends of friends". Set `WORKSPACE_CREATION=admins` beside it when you alone decide who comes in. |
 | `WORKSPACE_CREATION` | `anyone` | `anyone` signed in opens a workspace, or instance `admins` only. |
 | `INSTANCE_ADMINS` | unset | Usernames, comma separated, who are instance admins beside the first account. The first account, and anyone made admin from `/admin`, need no entry here. |
 

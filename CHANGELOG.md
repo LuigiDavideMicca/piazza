@@ -1,6 +1,31 @@
 # Changelog
 
-What each version changes for whoever runs or uses piazza. Versions follow the tags; `:latest` follows `main`.
+What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
+
+## Unreleased
+
+**Updating from 0.2:** the migrations `0006_claims.sql` and `0007_indexes.sql` run by themselves. `:latest` is the last release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.
+
+### Fixed, and worth updating for
+
+- An admin could demote or remove another admin, and name admins: both are an owner's now.
+- Two owners stepping down, leaving or deleting their accounts at the same moment could leave a workspace with nobody holding it. So could two instance admins taking the flag from each other.
+- An owner demoted while their own requests were on the way could write themselves back, or close the workspace.
+- An admin could read an owner's invite for an admin and hand it on, and such an invite outlived the demotion of whoever wrote it.
+- With `SIGNUPS=invite`, one invite link let any number of accounts sign up. It lets one in now.
+- A form that was refused said "could not create the account" instead of what was wrong, and pointed at no field. The same when a sign-in was rate-limited, and on an invite to a workspace that was full, which was called expired.
+- An archived room still took reactions.
+
+### For whoever runs it
+
+- An older image refuses to start on a database a newer one has migrated, and names what it does not know. Two containers started together no longer run the same migration twice.
+- `BORGO_MAX_BODY`, `BORGO_TRUSTED_PROXIES`, `BORGO_CSP` and `BORGO_METRICS` in `.env` now reach the app; they did not before. `PIAZZA_MAX_BODY` raises the proxy's limit, for a `MAX_UPLOAD_MB` above 30.
+- Attempt limits on changing the password, typing, read marks, heartbeats, edits, deletions, pins, opening a conversation, and the profile.
+- Indexes for the pages of a room and for the rooms a person is in.
+
+### For whoever uses it
+
+- On a phone, a mention that could not be shown as a notification is still counted.
 
 ## 0.2.0
 
