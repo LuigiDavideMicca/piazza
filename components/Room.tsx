@@ -415,6 +415,9 @@ export function Room({
   const local = useHydrated();
   const [messages, setMessages] = useState(initial);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  // the page is a window into the room's past: it was landed on from a search
+  // hit, a pin or a quoted answer, and does not reach what is said now
+  const [hasNewer, setHasNewer] = useState(false);
   const [loading, setLoading] = useState(false);
   const [typing, setTyping] = useState<Record<number, { name: string; until: number }>>({});
   const [flash, setFlash] = useState(0);
@@ -430,6 +433,10 @@ export function Room({
   const keep = useRef<number | null>(null);
   const latest = useRef(0);
   latest.current = messages.length ? messages[messages.length - 1].id : 0;
+  const past = useRef(false);
+  past.current = hasNewer;
+  const landing = useRef(0);
+  const goLatest = useRef(() => {});
 
   // the line above what was said since the last visit: fixed at arrival
   const firstNew = useMemo(() => {
@@ -453,7 +460,9 @@ export function Room({
     // relay replays nothing, so the page asks for everything after its last
     let catching = false;
     const catchUp = async () => {
-      if (catching || gone) return;
+      // in the past there is nothing to catch up from: "after the last
+      // message here" is the rest of the room, not what was missed
+      if (catching || gone || past.current) return;
       catching = true;
       try {
         for (let round = 0; round < 6; round++) {
@@ -474,6 +483,13 @@ export function Room({
     };
     const room = subscribe(`channel:${channel.id}`, (event, data) => {
       if (event === "message") {
+        if (past.current) {
+          // appended here it would sit after a gap the page does not hold.
+          // Somebody else's is counted; your own takes you to where it is
+          if (data.userId === me.userId) goLatest.current();
+          else setBelow((n) => n + 1);
+          return;
+        }
         setMessages((list) => merge(list, [data]));
         setTyping(({ [data.userId]: _, ...rest }) => rest);
         if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
@@ -516,20 +532,60 @@ export function Room({
     };
   }, [base, channel.id, me.userId]);
 
-  const jump = (id: number) => {
+  const show = (id: number, smooth: boolean) => {
     const target = document.getElementById(`m-${id}`);
     if (!target) return false;
     pinned.current = false;
-    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
     setFlash(id);
     setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
     return true;
   };
-  const toLatest = () => {
-    const el = scroller.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-    setBelow(0);
+  // a message that is not on the page - older than what was loaded - is
+  // fetched with what surrounds it, and the page becomes that window. One
+  // that was deleted since is nowhere to land, and nothing moves
+  async function land(id: number) {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${base}/messages?around=${id}`);
+      if (!res.ok) return;
+      const page: MessageList = await res.json();
+      const found = page.messages ?? [];
+      if (!found.some((m) => m.id === id)) return;
+      pinned.current = false;
+      landing.current = id;
+      setMessages(found);
+      setHasMore(page.hasMore);
+      setHasNewer(page.hasNewer);
+    } catch {
+    } finally {
+      setLoading(false);
+    }
+  }
+  const jump = (id: number) => {
+    if (show(id, true)) return true;
+    land(id);
+    return false;
   };
+  const toLatest = async () => {
+    setBelow(0);
+    if (!past.current) {
+      const el = scroller.current;
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      return;
+    }
+    try {
+      const res = await fetch(`${base}/messages`);
+      if (!res.ok) return;
+      const page: MessageList = await res.json();
+      pinned.current = true;
+      setMessages(page.messages ?? []);
+      setHasMore(page.hasMore);
+      setHasNewer(false);
+    } catch {}
+  };
+  goLatest.current = toLatest;
 
   // arriving from a search hit lands on the message; with unread ones, on the
   // line above them; otherwise on the newest
@@ -545,10 +601,27 @@ export function Room({
     }
   }, []);
 
+  // a link to a message of the room already open changes the hash and
+  // nothing else: no page loads, so nothing above runs again
+  const jumpRef = useRef(jump);
+  jumpRef.current = jump;
+  useEffect(() => {
+    const onHash = () => {
+      const wanted = /^#m-(\d+)$/.exec(location.hash);
+      if (wanted) jumpRef.current(Number(wanted[1]));
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    if (keep.current !== null) {
+    if (landing.current) {
+      const id = landing.current;
+      landing.current = 0;
+      show(id, false);
+    } else if (keep.current !== null) {
       el.scrollTop = el.scrollHeight - keep.current;
       keep.current = null;
     } else if (pinned.current) {
@@ -568,6 +641,23 @@ export function Room({
         setMessages((list) => merge(list, page.messages ?? []));
         setHasMore(page.hasMore);
       }
+    } catch {
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function later() {
+    if (loading || messages.length === 0) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${base}/messages?after=${messages[messages.length - 1].id}`);
+      if (res.ok) {
+        const page: MessageList = await res.json();
+        setMessages((list) => merge(list, page.messages ?? []));
+        setHasNewer(page.hasNewer);
+      }
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -670,8 +760,13 @@ export function Room({
             ];
           })}
         </ol>
+        {hasNewer && (
+          <button type="button" className="ghost earlier" onClick={later} disabled={loading}>
+            <Icon name="down" size={15} /> {loading ? "fetching…" : "later messages"}
+          </button>
+        )}
       </div>
-      {(away || below > 0) && (
+      {(away || below > 0 || hasNewer) && (
         <button type="button" className="to-latest" onClick={toLatest}>
           <Icon name="down" size={16} /> {below > 0 ? `${below} new` : "latest"}
         </button>

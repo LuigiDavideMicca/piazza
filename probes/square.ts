@@ -213,6 +213,28 @@ expect(r.body.hasMore === false && r.body.messages.at(-1).body === "line 1", "th
 r = await call(member, "GET", `${M}?after=${oldest}`);
 expect(r.body.messages.length === 2, `after=<id> is what was missed (${r.body.messages?.length})`);
 
+// --- landing on a message that is not on the newest page ----------------------------------
+const lines = (await call(member, "GET", `${M}?limit=5`)).body.messages;
+const bodies = (page: any) => page.messages.map((m: any) => m.body).join(",");
+r = await call(member, "GET", `${M}?around=${lines[2].id}&limit=2`);
+expect(bodies(r.body) === "line 2,line 3" && r.body.hasMore === true && r.body.hasNewer === true, `around=<id> is the message and what follows, with more on both sides (${bodies(r.body)})`);
+r = await call(member, "GET", `${M}?around=${lines[2].id}&limit=4`);
+expect(bodies(r.body) === "line 1,line 2,line 3,line 4" && r.body.hasMore === true && r.body.hasNewer === false, `a wider page reaches the end of the room and says so (${bodies(r.body)})`);
+r = await call(member, "GET", `${M}?around=${lines[0].id}&limit=200`);
+expect(r.body.hasNewer === false && r.body.messages.at(-1).body === "line 4" && r.body.messages.some((m: any) => m.id === lines[0].id), "and a page wide enough is the whole room");
+r = await call(member, "GET", `${M}?around=${withFile.id}&limit=4`);
+expect(r.status === 200 && r.body.messages.length > 0 && !r.body.messages.some((m: any) => m.id === withFile.id), `around a message that was deleted, its neighbours and not itself (${r.status})`);
+r = await call(member, "GET", `${M}?after=${lines[0].id}&limit=2`);
+expect(bodies(r.body) === "line 1,line 2" && r.body.hasNewer === true, `after=<id> says when there is more after its page (${bodies(r.body)})`);
+r = await call(member, "GET", `${M}?after=${lines[2].id}&limit=2`);
+expect(bodies(r.body) === "line 3,line 4" && r.body.hasNewer === false, "and when there is not");
+r = await call(member, "GET", `${M}?around=${lines[2].id}&before=${lines[4].id}`);
+expect(r.status === 400, `around and before together are refused (${r.status})`);
+r = await call(member, "GET", `${M}?around=nothing`);
+expect(r.status === 400, `and so is an id that is not one (${r.status})`);
+r = await call(stranger, "GET", `${M}?around=${lines[2].id}`);
+expect(r.status === 404, `a stranger lands nowhere (${r.status})`);
+
 // --- direct conversations --------------------------------------------------------------
 r = await call(member, "POST", `${W}/dms`, { userId: owner.id });
 expect(r.status === 200 && r.body.kind === "dm" && r.body.peerId === owner.id, `a member opens a conversation with the owner (${r.status})`);

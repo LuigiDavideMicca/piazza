@@ -360,6 +360,7 @@ export interface Message {
 export interface MessageList {
   messages: Array<Message> | null;
   hasMore: boolean;
+  hasNewer: boolean;
 }
 
 // NewMessage as encoding/json reads it, which is not

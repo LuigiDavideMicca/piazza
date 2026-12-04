@@ -26,6 +26,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever uses it
 
+- A search hit, a pin or a quoted answer takes you to its message however old it is: the room opens around it, with "later messages" below and the way back to the latest. Before, one older than the last fifty did nothing.
 - On a phone, a mention that could not be shown as a notification is still counted.
 
 ## 0.2.0

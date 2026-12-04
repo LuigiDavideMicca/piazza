@@ -48,6 +48,9 @@ type MessageList struct {
 	Messages []Message `json:"messages"`
 	// older messages exist before the first one returned
 	HasMore bool `json:"hasMore"`
+	// newer ones exist after the last: the page is a window into the room's
+	// past, not its end
+	HasNewer bool `json:"hasNewer"`
 }
 
 type NewMessage struct {
@@ -250,8 +253,15 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	before, hasBefore, okBefore := idQuery(r, "before")
 	after, hasAfter, okAfter := idQuery(r, "after")
-	if !okBefore || !okAfter || (hasBefore && hasAfter) {
-		fail(w, http.StatusBadRequest, "before and after are message ids, and one at a time")
+	around, hasAround, okAround := idQuery(r, "around")
+	asked := 0
+	for _, has := range []bool{hasBefore, hasAfter, hasAround} {
+		if has {
+			asked++
+		}
+	}
+	if !okBefore || !okAfter || !okAround || asked > 1 {
+		fail(w, http.StatusBadRequest, "before, after and around are message ids, and one at a time")
 		return
 	}
 	limit := 50
@@ -264,13 +274,28 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 
+	// the page a search hit, a pin or a quoted answer lands on: the message
+	// with half the page before it and half after, each end saying whether
+	// the room goes on past it. A message that was deleted, or is another
+	// room's, is not there to land on - but its neighbours still are
+	if hasAround {
+		out, err := messagesAround(r.Context(), c.ID, around, limit)
+		if err != nil {
+			log.Printf("messages around: %v", err)
+			fail(w, http.StatusInternalServerError, "could not read the messages")
+			return
+		}
+		borgo.JSON(w, http.StatusOK, out)
+		return
+	}
+
 	var rows *sql.Rows
 	var err error
 	switch {
 	case hasAfter:
 		rows, err = db.DB.QueryContext(r.Context(),
 			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id > $2 order by m.id limit $3`,
-			c.ID, after, limit)
+			c.ID, after, limit+1)
 	case hasBefore:
 		rows, err = db.DB.QueryContext(r.Context(),
 			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id < $2 order by m.id desc limit $3`,
@@ -294,8 +319,13 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Messages = append(out.Messages, msg)
 	}
-	if !hasAfter {
-		// one more than asked for was read, to know whether history goes on
+	if hasAfter {
+		// one more than asked for was read, to know whether the room goes on
+		if len(out.Messages) > limit {
+			out.Messages, out.HasNewer = out.Messages[:limit], true
+		}
+	} else {
+		// and here, whether history does
 		if len(out.Messages) > limit {
 			out.Messages, out.HasMore = out.Messages[:limit], true
 		}
@@ -315,6 +345,47 @@ var mentionRe = regexp.MustCompile(`(?:^|[^a-z0-9._@-])@([a-z0-9][a-z0-9._-]{1,3
 
 // the readers of the channel a body names with @username. Somebody who
 // cannot read the channel is not mentioned, however their name is spelled
+func messagesAround(ctx context.Context, channelID, around int64, limit int) (MessageList, error) {
+	older, newer := limit-limit/2, limit/2
+	out := MessageList{Messages: []Message{}}
+	read := func(query string, args ...any) ([]Message, error) {
+		rows, err := db.DB.QueryContext(ctx, messageSelect+query, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var page []Message
+		for rows.Next() {
+			var msg Message
+			if err := scanMessage(rows, &msg); err != nil {
+				return nil, err
+			}
+			page = append(page, msg)
+		}
+		return page, rows.Err()
+	}
+	// the message itself is the last of the older half
+	back, err := read(` where m.channel_id = $1 and m.deleted_at is null and m.id <= $2 order by m.id desc limit $3`, channelID, around, older+1)
+	if err != nil {
+		return out, err
+	}
+	if len(back) > older {
+		back, out.HasMore = back[:older], true
+	}
+	for i := len(back) - 1; i >= 0; i-- {
+		out.Messages = append(out.Messages, back[i])
+	}
+	ahead, err := read(` where m.channel_id = $1 and m.deleted_at is null and m.id > $2 order by m.id limit $3`, channelID, around, newer+1)
+	if err != nil {
+		return out, err
+	}
+	if len(ahead) > newer {
+		ahead, out.HasNewer = ahead[:newer], true
+	}
+	out.Messages = append(out.Messages, ahead...)
+	return out, decorate(ctx, out.Messages)
+}
+
 func mentioned(body string, readers map[int64]string) map[int64]bool {
 	byName := map[string]int64{}
 	for id, username := range readers {
