@@ -1,12 +1,12 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
-import { Shell } from "@/components/Shell";
+import { useFrame } from "@/components/Shell";
 import { fields, frame, refusal } from "@/lib/server";
 
-export const head = (props: { view: WorkspaceView }) => ({ title: `Rooms · ${props.view.workspace.name}` });
+export const head = (props: { workspace: string }) => ({ title: `Rooms · ${props.workspace}` });
 
-export const loader = (context: LoaderContext) => frame(context);
+export const loader = async (context: LoaderContext) => ({ workspace: (await frame(context)).view.workspace.name });
 
 export async function action(context: ActionContext) {
   const { api, params } = context;
@@ -27,12 +27,13 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; values?: { name: string; topic: string; kind: string } };
 
-export default function Rooms({ view, me, actionData }: { view: WorkspaceView; me: Session; actionData?: Data }) {
+export default function Rooms({ actionData }: { actionData?: Data }) {
+  const { view } = useFrame();
   const slug = view.workspace.slug;
   const rooms = (view.channels ?? []).filter((c) => c.kind !== "dm");
   const role = view.workspace.role;
   return (
-    <Shell view={view} me={me} active="rooms">
+    <>
       <main className="page">
         <h1>Rooms</h1>
         {rooms.length === 0 ? (
@@ -91,6 +92,6 @@ export default function Rooms({ view, me, actionData }: { view: WorkspaceView; m
           </section>
         )}
       </main>
-    </Shell>
+    </>
   );
 }

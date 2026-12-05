@@ -1,7 +1,7 @@
 import type { LoaderContext, Session } from "borgo-framework";
 import type { SearchHit, WorkspaceView } from "@/.borgo/api-types";
 import { Tile } from "@/components/bits";
-import { Shell } from "@/components/Shell";
+import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
 import { frame } from "@/lib/server";
 
@@ -9,13 +9,12 @@ export const head = (props: { q: string }) => ({ title: props.q ? `"${props.q}" 
 
 export async function loader(context: LoaderContext) {
   const q = (new URL(context.request.url).searchParams.get("q") ?? "").trim();
-  const [{ view, me }, found] = await Promise.all([
-    frame(context),
+  const found = await (
     q.length >= 2
       ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: { q } })
-      : Promise.resolve({ hits: [] as SearchHit[] }),
-  ]);
-  return { view, me, q, hits: found.hits ?? [] };
+      : Promise.resolve({ hits: [] as SearchHit[] })
+  );
+  return { q, hits: found.hits ?? [] };
 }
 
 function Marked({ text, q }: { text: string; q: string }) {
@@ -33,12 +32,13 @@ function Marked({ text, q }: { text: string; q: string }) {
   );
 }
 
-export default function Search({ view, me, q, hits }: { view: WorkspaceView; me: Session; q: string; hits: SearchHit[] }) {
+export default function Search({ q, hits }: { q: string; hits: SearchHit[] }) {
+  const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
   const peers = new Map((view.channels ?? []).map((c) => [c.id, c.peerName]));
   return (
-    <Shell view={view} me={me} active="search">
+    <>
       <main className="page">
         <h1>Search</h1>
         <form method="get" className="stack inline">
@@ -76,6 +76,6 @@ export default function Search({ view, me, q, hits }: { view: WorkspaceView; me:
           ))}
         </ul>
       </main>
-    </Shell>
+    </>
   );
 }

@@ -1,16 +1,16 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Invite, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
-import { Shell } from "@/components/Shell";
+import { useFrame } from "@/components/Shell";
 import { ROLES, dateTime, useHydrated } from "@/lib/format";
 import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
-export const head = (props: { view: WorkspaceView }) => ({ title: `People · ${props.view.workspace.name}` });
+export const head = (props: { workspace: string }) => ({ title: `People · ${props.workspace}` });
 
 const rank = (role: string) => ROLES.length - ROLES.indexOf(role as (typeof ROLES)[number]);
 
 export async function loader(context: LoaderContext) {
-  const { view, me } = await frame(context);
+  const { view } = await frame(context);
   let invites: Invite[] = [];
   let mail = false;
   if (rank(view.workspace.role) >= rank("admin")) {
@@ -21,7 +21,7 @@ export async function loader(context: LoaderContext) {
     invites = list.invites ?? [];
     mail = instance.mail;
   }
-  return { view, me, invites, mail, origin: new URL(context.request.url).origin };
+  return { workspace: view.workspace.name, invites, mail, origin: new URL(context.request.url).origin };
 }
 
 export async function action(context: ActionContext) {
@@ -64,21 +64,18 @@ export async function action(context: ActionContext) {
 type Data = { error?: string; field?: string; fresh?: string; sentTo?: string };
 
 export default function People({
-  view,
-  me,
   invites,
   mail,
   origin,
   actionData,
 }: {
-  view: WorkspaceView;
-  me: Session;
   invites: Invite[];
   mail: boolean;
   origin: string;
   actionData?: Data;
 }) {
   const local = useHydrated();
+  const { view, me } = useFrame();
   const mine = view.workspace.role;
   const admin = rank(mine) >= rank("admin");
   const owner = mine === "owner";
@@ -89,7 +86,7 @@ export default function People({
   const link = (token: string) => `${origin}/invite/${token}`;
 
   return (
-    <Shell view={view} me={me} active="people">
+    <>
       <main className="page">
         <h1>People</h1>
         {actionData?.error && (
@@ -239,6 +236,6 @@ export default function People({
           </section>
         )}
       </main>
-    </Shell>
+    </>
   );
 }

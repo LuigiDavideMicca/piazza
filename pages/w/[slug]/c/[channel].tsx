@@ -2,25 +2,25 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, 
 import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
-import { Shell } from "@/components/Shell";
+import { useFrame } from "@/components/Shell";
 import { fields, frame, refusal } from "@/lib/server";
 
-type Props = { view: WorkspaceView; me: Session; detail: ChannelDetail; messages: Message[]; hasMore: boolean };
+type Props = { workspace: string; detail: ChannelDetail; messages: Message[]; hasMore: boolean };
 
-export const head = ({ detail, view }: Props) => ({
-  title: `${detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`} · ${view.workspace.name}`,
+export const head = ({ detail, workspace }: Props) => ({
+  title: `${detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`} · ${workspace}`,
 });
 
 export async function loader(context: LoaderContext) {
   const { api, params } = context;
   const where = { workspace: params.slug, channel: params.channel };
   try {
-    const [{ view, me }, detail, page] = await Promise.all([
+    const [{ view }, detail, page] = await Promise.all([
       frame(context),
       api("GET /api/w/{workspace}/channels/{channel}", { params: where }),
       api("GET /api/w/{workspace}/channels/{channel}/messages", { params: where }),
     ]);
-    return { view, me, detail, messages: page.messages ?? [], hasMore: page.hasMore };
+    return { workspace: view.workspace.name, detail, messages: page.messages ?? [], hasMore: page.hasMore };
   } catch (error) {
     // a room that closed, or never was one of theirs
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return redirect(`/w/${params.slug}/rooms`);
@@ -71,7 +71,8 @@ function Hidden({ intent, ...more }: { intent: string } & Record<string, string 
   );
 }
 
-export default function ChannelPage({ view, me, detail, messages, hasMore, actionData }: Props & { actionData?: { error?: string } }) {
+export default function ChannelPage({ detail, messages, hasMore, actionData }: Props & { actionData?: { error?: string } }) {
+  const { view, me } = useFrame();
   const { channel, canManage } = detail;
   const inside = detail.members ?? [];
   const everyone = view.members ?? [];
@@ -87,7 +88,7 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
   const alone = everyone.length < 2 && (view.workspace.role === "owner" || view.workspace.role === "admin");
 
   return (
-    <Shell view={view} me={me} active={channel.id}>
+    <>
       <main className="room">
         <header className="room-head">
           <div className="room-title">
@@ -211,6 +212,6 @@ export default function ChannelPage({ view, me, detail, messages, hasMore, actio
           inviteHref={alone ? `/w/${view.workspace.slug}/people` : undefined}
         />
       </main>
-    </Shell>
+    </>
   );
 }

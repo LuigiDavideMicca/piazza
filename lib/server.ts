@@ -1,10 +1,20 @@
 import { ApiError, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import type { WorkspaceView } from "@/.borgo/api-types";
 
-// what every page of a workspace loads for the frame around it.
-// middleware.ts has already turned away whoever is not a member
-export async function frame({ api, params, session }: LoaderContext) {
-  const view = await api("GET /api/w/{workspace}", { params: { workspace: params.slug } });
-  return { view, me: session as Session };
+// The workspace as this person sees it. The layout around every page of a
+// workspace loads it for the frame, and a page that decides something by it -
+// a role, a name for its title - asks too. The loaders of a route run side
+// by side on the same request, so the answer is kept per request: asked
+// twice, fetched once. middleware.ts has already turned away whoever is not
+// a member
+const frames = new WeakMap<Request, Promise<WorkspaceView>>();
+export async function frame({ api, params, session, request }: LoaderContext) {
+  let asked = frames.get(request);
+  if (!asked) {
+    asked = api("GET /api/w/{workspace}", { params: { workspace: params.slug } });
+    frames.set(request, asked);
+  }
+  return { view: await asked, me: session as Session };
 }
 
 // what whoever runs this server decided: who may sign up, whether it sends

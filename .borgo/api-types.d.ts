@@ -125,6 +125,15 @@ export interface Me {
   displayName: string;
 }
 
+// Credentials as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Credentials$Request {
+  username?: string | null;
+  password?: string | null;
+}
+
 // ForgotPassword as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -537,7 +546,7 @@ declare module "borgo-framework" {
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
-    "POST /api/login": { response: unknown };
+    "POST /api/login": { response: Me; request: Credentials$Request };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
@@ -553,7 +562,7 @@ declare module "borgo-framework" {
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "POST /api/profile/sessions/revoke": { response: Done };
     "POST /api/profile/verify": { response: Done };
-    "POST /api/signup": { response: unknown; request: SignUp$Request };
+    "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/stats": { response: Stats };
     "POST /api/verify/{token}": { response: Done };
     "DELETE /api/w/{workspace}": { response: Done; request: WorkspaceDeletion$Request };

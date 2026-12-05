@@ -6,6 +6,16 @@ import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { Sky, Skyline } from "@/components/Skyline";
 
+// what the layout loaded for the frame, for the pages inside it: who is
+// here, which rooms, what this person may do
+const FrameContext = createContext<{ view: WorkspaceView; me: Session } | null>(null);
+export const FrameProvider = FrameContext.Provider;
+export function useFrame() {
+  const frame = useContext(FrameContext);
+  if (!frame) throw new Error("useFrame is for pages under pages/w/[slug]/, inside the workspace layout");
+  return frame;
+}
+
 // any page inside the frame can show somebody's card
 const ProfileContext = createContext<(userId: number) => void>(() => {});
 export const useProfile = () => useContext(ProfileContext);

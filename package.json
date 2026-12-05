@@ -13,7 +13,7 @@
     "doctor": "borgo doctor"
   },
   "dependencies": {
-    "borgo-framework": "^0.30.0",
+    "borgo-framework": "^1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

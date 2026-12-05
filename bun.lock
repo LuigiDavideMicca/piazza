@@ -5,7 +5,7 @@
     "": {
       "name": "piazza",
       "dependencies": {
-        "borgo-framework": "^0.30.0",
+        "borgo-framework": "^1.0.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -94,7 +94,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "borgo-framework": ["borgo-framework@0.30.0", "", { "dependencies": { "react-refresh": "^0.18.0", "sass-embedded": "^1.93.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "src/cli.ts" } }, "sha512-ZkwsYxkhuRzXiRtz0IGvbTSzsg1YwemloxuRxQYfa8be/JCpJ0cngG5V5v7D5kY1olSG18xQQBKcZgkffIAr4Q=="],
+    "borgo-framework": ["borgo-framework@1.0.0", "", { "dependencies": { "react-refresh": "^0.18.0", "sass-embedded": "^1.93.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "src/cli.ts" } }, "sha512-5VtMckkG2HUXAn3v1owlY2grueO2a8kkm0vhHpTziVMqUfTcu+nEZZZBaJEDz/LraPVQlYPmENlpPYf7Wzr+wA=="],
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 

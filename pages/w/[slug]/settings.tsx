@@ -1,20 +1,20 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Usage, WorkspaceView } from "@/.borgo/api-types";
 import { Icon, Meter } from "@/components/bits";
-import { Shell } from "@/components/Shell";
+import { useFrame } from "@/components/Shell";
 import { fileSize } from "@/lib/format";
 import { fields, frame, refusal } from "@/lib/server";
 
-export const head = (props: { view: WorkspaceView }) => ({ title: `Settings · ${props.view.workspace.name}` });
+export const head = (props: { workspace: string }) => ({ title: `Settings · ${props.workspace}` });
 
 // the workspace as its keepers see it: what it holds, what it is called,
 // how to take it away and how to close it
 export async function loader(context: LoaderContext) {
-  const { view, me } = await frame(context);
+  const { view } = await frame(context);
   const role = view.workspace.role;
   if (role !== "owner" && role !== "admin") return redirect(`/w/${context.params.slug}`);
   const usage = await context.api("GET /api/w/{workspace}/usage", { params: { workspace: context.params.slug } });
-  return { view, me, usage };
+  return { workspace: view.workspace.name, usage };
 }
 
 export async function action(context: ActionContext) {
@@ -39,7 +39,8 @@ export async function action(context: ActionContext) {
 
 type Data = { intent?: string; done?: string; error?: string; field?: string };
 
-export default function WorkspaceSettings({ view, me, usage, actionData }: { view: WorkspaceView; me: Session; usage: Usage; actionData?: Data }) {
+export default function WorkspaceSettings({ usage, actionData }: { usage: Usage; actionData?: Data }) {
+  const { view } = useFrame();
   const owner = view.workspace.role === "owner";
   const slug = view.workspace.slug;
   const wrong = (intent: string) => actionData?.intent === intent && actionData.error;
@@ -50,7 +51,7 @@ export default function WorkspaceSettings({ view, me, usage, actionData }: { vie
     ["files", String(usage.files)],
   ];
   return (
-    <Shell view={view} me={me} active="settings">
+    <>
       <main className="page">
         <h1>Workspace settings</h1>
 
@@ -149,6 +150,6 @@ export default function WorkspaceSettings({ view, me, usage, actionData }: { vie
           </section>
         )}
       </main>
-    </Shell>
+    </>
   );
 }
