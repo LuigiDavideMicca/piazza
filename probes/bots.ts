@@ -1,0 +1,160 @@
+// bots, tokens and webhooks, checked against a running piazza started with
+// OUTGOING_HOOKS=any (the receiver is on this machine):
+//   bun probes/bots.ts http://localhost:5100
+import { createHmac } from "node:crypto";
+import { base, call, done, expect, settle, user, workspace, type Client } from "./kit";
+
+const olga = await user("olga");
+const marco = await user("marco");
+const sam = await user("sam");
+const { W, general, slug } = await workspace("bt", "Bots", olga, [[marco, "member"]]);
+const G = `${W}/channels/${general.id}`;
+const nobody: Client = { cookies: new Map(), name: "", id: 0, username: "" };
+const asToken = (token: string, method: string, path: string, body?: unknown) =>
+  fetch(base + path, { method, headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) }).then(
+    async (res) => ({ status: res.status, body: await res.json().catch(() => null) }),
+  );
+
+// --- a bot and its token ----------------------------------------------------------
+let r = await call(marco, "POST", `${W}/bots`, { name: "Deploys" });
+expect(r.status === 403, `a member makes no bot (${r.status})`);
+r = await call(olga, "POST", `${W}/bots`, { name: "Deploys" });
+expect(r.status === 201 && /^pz_[0-9a-f]{48}$/.test(r.body.secret), `an admin makes one and is shown its token, once (${r.status})`);
+const bot = r.body.id as number;
+const token = r.body.secret as string;
+r = await call(olga, "GET", `${W}/integrations`);
+expect(r.body.bots.length === 1 && r.body.bots[0].name === "Deploys" && !JSON.stringify(r.body).includes(token), "it is listed, without its token");
+let t = await asToken(token, "GET", "/api/me");
+expect(t.status === 200 && t.body.userId === bot && t.body.displayName === "Deploys", `the token is its bot (${t.status})`);
+t = await asToken(token, "POST", `${G}/messages`, { body: "deployed 1.4.2 to production" });
+expect(t.status === 201 && t.body.userId === bot && t.body.displayName === "Deploys", `and writes in a room as it, with no cookie and no csrf token (${t.status})`);
+t = await asToken(token, "GET", `${G}/messages`);
+expect(t.status === 200 && t.body.messages.some((m: any) => m.body.startsWith("deployed")), `and reads it (${t.status})`);
+const view = (await call(marco, "GET", W)).body;
+expect(view.members.find((p: any) => p.id === bot)?.bot === true && view.members.find((p: any) => p.id === marco.id).bot === false, "people see which of them is a bot");
+const board = (await call(olga, "POST", `${W}/channels`, { slug: "board", name: "board", kind: "private", topic: "" })).body;
+t = await asToken(token, "GET", `${W}/channels/${board.id}/messages`);
+expect(t.status === 404, `a private room it was not let into is closed to it (${t.status})`);
+for (const [what, method, path, body] of [
+  ["read the integrations", "GET", `${W}/integrations`, undefined],
+  ["make a bot", "POST", `${W}/bots`, { name: "x" }],
+  ["write an invite", "POST", `${W}/invites`, { role: "member" }],
+  ["read the record", "GET", `${W}/actions`, undefined],
+  ["open a workspace", "POST", "/api/workspaces", { slug: "x-x", name: "x" }],
+  ["change a profile", "PATCH", "/api/profile", { displayName: "x", statusEmoji: "", statusText: "", bio: "" }],
+  ["turn on a second step", "POST", "/api/profile/two-step/begin", undefined],
+  ["read the instance's admin page", "GET", "/api/admin/overview", undefined],
+] as const) {
+  t = await asToken(token, method, path, body);
+  expect(t.status === 403, `a token does not ${what} (${t.status})`);
+}
+t = await asToken("pz_" + "0".repeat(48), "GET", "/api/me");
+expect(t.status === 401, `a token nobody made opens nothing (${t.status})`);
+r = await call(nobody, "POST", "/api/login", { username: view.members.find((p: any) => p.id === bot).username, password: "!" });
+expect(r.status === 401, `nobody signs in as a bot (${r.status})`);
+r = await call(olga, "POST", `${W}/bots/${bot}/token`);
+expect(r.status === 200 && r.body.secret !== token, `a new token is cut for it (${r.status})`);
+t = await asToken(token, "GET", "/api/me");
+expect(t.status === 401, `and the old one opens nothing (${t.status})`);
+t = await asToken(r.body.secret, "GET", "/api/me");
+expect(t.status === 200, `the new one does (${t.status})`);
+const other = await workspace("bt2", "Other", sam);
+t = await asToken(r.body.secret, "GET", other.W);
+expect(t.status === 404, `a bot is of one workspace: another is not there for it (${t.status})`);
+
+// --- an address that writes in a room ----------------------------------------------
+r = await call(olga, "POST", `${W}/webhooks`, { name: "CI", channelId: general.id });
+expect(r.status === 201 && r.body.url.endsWith(`/api/hooks/${r.body.secret}`), `an admin makes an address that writes in a room (${r.status})`);
+const hook = `/api/hooks/${r.body.secret}`;
+const hookId = r.body.id;
+const post = (path: string, body: unknown, type = "application/json") =>
+  fetch(base + path, { method: "POST", headers: { "content-type": type }, body: typeof body === "string" ? body : JSON.stringify(body) }).then(async (res) => ({ status: res.status, body: await res.json().catch(() => null) }));
+let h = await post(hook, { text: "build 812 is green" });
+expect(h.status === 201 && h.body.ok === true, `what is posted to it is said there (${h.status})`);
+r = await call(marco, "GET", `${G}/messages`);
+const said = (r.body.messages as any[]).find((m) => m.id === h.body.id);
+expect(said?.body === "build 812 is green" && said.displayName === "CI", "in the webhook's own name");
+h = await post(hook, { body: "also under this name" });
+expect(h.status === 201, `text or body, either is taken (${h.status})`);
+h = await post(hook, { text: "" });
+expect(h.status === 400, `nothing is not a message (${h.status})`);
+h = await post(hook, "text=hello", "application/x-www-form-urlencoded");
+expect(h.status === 400 || h.status === 415, `what is not json is refused (${h.status})`);
+h = await post("/api/hooks/" + "0".repeat(48), { text: "x" });
+expect(h.status === 404, `an address nobody made writes nowhere (${h.status})`);
+await call(olga, "PATCH", `${G.replace(String(general.id), String(general.id))}`, { posting: "admins" });
+h = await post(hook, { text: "into a room of announcements" });
+expect(h.status === 201, `it writes where an admin pointed it, a room of announcements included (${h.status})`);
+await call(olga, "PATCH", G, { posting: "everyone" });
+r = await call(marco, "DELETE", `${W}/webhooks/${hookId}`);
+expect(r.status === 403, `a member removes none (${r.status})`);
+r = await call(olga, "DELETE", `${W}/webhooks/${hookId}`);
+h = await post(hook, { text: "after it was removed" });
+expect(r.status === 200 && h.status === 404, `removed, the address writes nothing (${h.status})`);
+r = await call(marco, "GET", `${G}/messages`);
+expect((r.body.messages as any[]).some((m) => m.body === "build 812 is green"), "what it said before stays");
+
+// --- piazza posts to an address ------------------------------------------------------
+const mode = (await call(olga, "GET", `${W}/integrations`)).body.outgoingTo;
+const got: { body: any; signature: string; raw: string }[] = [];
+const receiver = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 5191,
+  async fetch(req) {
+    const raw = await req.text();
+    got.push({ body: JSON.parse(raw), signature: req.headers.get("x-piazza-signature") ?? "", raw });
+    const ev = JSON.parse(raw);
+    if (ev.trigger === "/weather") return Response.json({ text: `sunny in ${ev.text}` });
+    if (ev.text === "loop") return Response.json({ text: "/weather Rome" });
+    return new Response(null, { status: 204 });
+  },
+});
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Weather", channelId: general.id, url: "http://127.0.0.1:5191/in", trigger: "/weather" });
+expect(r.status === 201 && r.body.secret.length === 48, `an admin points a word at an address (${r.status})`);
+const secret = r.body.secret as string;
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Everything", channelId: general.id, url: "http://127.0.0.1:5191/all", trigger: "" });
+const allSecret = r.body.secret as string;
+for (const [what, body] of [
+  ["a file address", { name: "x", channelId: general.id, url: "file:///etc/passwd", trigger: "" }],
+  ["a password in it", { name: "x", channelId: general.id, url: "https://user:pass@example.com/", trigger: "" }],
+  ["two words", { name: "x", channelId: general.id, url: "https://example.com/", trigger: "two words" }],
+  ["a room that is not there", { name: "x", channelId: 999999999, url: "https://example.com/", trigger: "" }],
+] as const) {
+  r = await call(olga, "POST", `${W}/outgoing`, body);
+  expect(r.status === 400 || r.status === 404, `not with ${what} (${r.status})`);
+}
+if (mode === "any") {
+  const asked = (await call(marco, "POST", `${G}/messages`, { body: "/weather Turin" })).body;
+  await settle(1500);
+  const heard = got.find((g) => g.body.trigger === "/weather");
+  expect(heard?.body.text === "Turin" && heard.body.message.id === asked.id && heard.body.message.user.username === marco.username && heard.body.workspace === slug && heard.body.channel.id === general.id, "a message that begins with the word is posted there, with who said it and where");
+  expect(heard?.signature === "sha256=" + createHmac("sha256", secret).update(heard!.raw).digest("hex"), "signed with the hook's secret, over the bytes as sent");
+  const all = got.filter((g) => g.body.trigger === "" && g.body.message.id === asked.id);
+  expect(all.length === 1 && all[0].signature === "sha256=" + createHmac("sha256", allSecret).update(all[0].raw).digest("hex"), "a hook with no word hears it too, under its own secret");
+  r = await call(marco, "GET", `${G}/messages`);
+  const answer = (r.body.messages as any[]).find((m) => m.body === "sunny in Turin");
+  expect(answer?.displayName === "Weather" && answer.replyTo?.id === asked.id, "what the address answers is said in the room, in the hook's name, as an answer");
+  const before = got.length;
+  await call(marco, "POST", `${G}/messages`, { body: "no word here" });
+  await settle(1200);
+  expect(got.length === before + 1 && got.at(-1)!.body.trigger === "", "a message without the word reaches only the hook that hears everything");
+  // what a bot says wakes no hook: an answer that begins with the word does not call the address again
+  const mark = got.length;
+  await call(marco, "POST", `${G}/messages`, { body: "loop" });
+  await settle(1800);
+  const after = got.slice(mark);
+  expect(after.length === 1 && after[0].body.text === "loop", `a hook's own answer wakes no hook (${after.length} calls)`);
+  r = await call(marco, "GET", `${G}/messages`);
+  expect((r.body.messages as any[]).some((m) => m.body === "/weather Rome" && m.displayName === "Everything") && !(r.body.messages as any[]).some((m) => m.body === "sunny in Rome"), "the answer is said, and goes no further");
+  r = await call(olga, "GET", `${W}/integrations`);
+  expect(r.body.outgoing.every((o: any) => o.lastStatus >= 200 && o.lastStatus < 300 && !o.stopped), "each says how its last delivery went");
+} else {
+  await call(marco, "POST", `${G}/messages`, { body: "/weather Turin" });
+  await settle(1500);
+  expect(got.length === 0, `with OUTGOING_HOOKS=${mode} an address on this machine is never posted to`);
+}
+r = await call(olga, "GET", `${W}/actions`);
+const record = (r.body.actions as any[]).map((a) => a.action);
+expect(["bot-made", "bot-rekeyed", "webhook-made", "webhook-removed", "outgoing-hook-made"].every((a) => record.includes(a)), "the record holds all of it");
+receiver.stop(true);
+done();

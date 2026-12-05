@@ -565,8 +565,8 @@ function ThreadPanel({
 // reads them in a message as it always has. Ids below zero, so they are
 // nobody's
 const CALL_PEOPLE: Person[] = [
-  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "" },
-  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "" },
+  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false },
+  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false },
 ];
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back

@@ -96,3 +96,35 @@ test("the workspace's record is read by its owner, who also decides how long thi
   await marco.page.goto(`/w/${slug}/settings`);
   await expect(marco.page).not.toHaveURL(/settings/);
 });
+
+test("an admin makes a bot and an address that writes in a room, and each speaks", async ({ browser, request }) => {
+  const olga = await person(browser, "olga");
+  const { slug, W, general, room } = await workspace("r4", "Rooms", olga);
+  const page = olga.page;
+  await page.goto(`/w/${slug}/settings`);
+  const panel = page.locator("#integrations");
+
+  await panel.getByLabel("A bot called").fill("Deploys");
+  await panel.getByRole("button", { name: "Make the bot" }).click();
+  await expect(panel.locator(".notice")).toContainText("Deploys is made");
+  const token = await panel.locator(".notice input").inputValue();
+  expect(token).toMatch(/^pz_[0-9a-f]{48}$/);
+  await panel.getByRole("button", { name: "I have kept it" }).click();
+  await expect(panel).toContainText("never used");
+  // the token speaks, with no cookie
+  const said = await request.post(`${W}/channels/${general.id}/messages`, { headers: { authorization: `Bearer ${token}` }, data: { body: "deployed 1.4.2" } });
+  expect(said.status()).toBe(201);
+
+  await panel.locator("form").filter({ hasText: "Make the address" }).getByLabel("Called").fill("CI");
+  await panel.locator("form").filter({ hasText: "Make the address" }).getByLabel("Room").selectOption(String(general.id));
+  await panel.getByRole("button", { name: "Make the address" }).click();
+  await expect(panel.locator(".notice")).toContainText("CI is made");
+  const address = await panel.locator(".notice input").inputValue();
+  expect(address).toContain("/api/hooks/");
+  const posted = await request.post(new URL(address, "http://localhost:5100").pathname, { data: { text: "build 812 is green" } });
+  expect(posted.status()).toBe(201);
+
+  await page.goto(room);
+  await expect(page.locator(".message").filter({ hasText: "deployed 1.4.2" })).toContainText("Deploys");
+  await expect(page.locator(".message").filter({ hasText: "build 812 is green" })).toContainText("CI");
+});

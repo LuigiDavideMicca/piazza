@@ -1,0 +1,672 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/LuigiDavideMicca/borgo"
+
+	"piazza/db"
+	"piazza/env"
+	"piazza/linkpreview"
+)
+
+// What is not a person and still speaks in a room.
+//
+// A bot is an account of one workspace that nobody signs in to. A script
+// speaks as it with a token (api/middleware.go); an address writes into one
+// room as it when something is posted there (an incoming webhook); and
+// piazza posts to an address when something is said in a room, and says in
+// the bot's name what comes back (an outgoing one).
+
+const maxIntegrations = 50
+
+type Bot struct {
+	ID       int64      `json:"id"`
+	Name     string     `json:"name"`
+	Username string     `json:"username"`
+	LastUsed *time.Time `json:"lastUsed"`
+}
+
+type Webhook struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	ChannelID   int64      `json:"channelId"`
+	ChannelName string     `json:"channelName"`
+	LastUsed    *time.Time `json:"lastUsed"`
+}
+
+type Outgoing struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	ChannelID   int64      `json:"channelId"`
+	ChannelName string     `json:"channelName"`
+	URL         string     `json:"url"`
+	Trigger     string     `json:"trigger"`
+	LastStatus  int        `json:"lastStatus"`
+	LastAt      *time.Time `json:"lastAt"`
+	// stopped after too many deliveries in a row that failed
+	Stopped bool `json:"stopped"`
+}
+
+type Integrations struct {
+	Bots     []Bot      `json:"bots"`
+	Webhooks []Webhook  `json:"webhooks"`
+	Outgoing []Outgoing `json:"outgoing"`
+	// where piazza may post to: "public" addresses only, "any", or "off"
+	OutgoingTo string `json:"outgoingTo"`
+}
+
+// shown once, when it is made: only its hash is kept
+type Secret struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Secret string `json:"secret"`
+	// for a webhook: the whole address to post to
+	URL string `json:"url"`
+}
+
+type NewBot struct {
+	Name string `json:"name"`
+}
+
+type NewWebhook struct {
+	Name      string `json:"name"`
+	ChannelID int64  `json:"channelId"`
+}
+
+type NewOutgoing struct {
+	Name      string `json:"name"`
+	ChannelID int64  `json:"channelId"`
+	URL       string `json:"url"`
+	Trigger   string `json:"trigger"`
+}
+
+var botSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+// newBot makes the account a token or a webhook speaks as, in a workspace
+func newBot(ctx context.Context, tx *sql.Tx, workspaceID int64, name string) (Me, error) {
+	base := strings.Trim(botSlug.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if len(base) < 2 {
+		base = "bot"
+	}
+	if len(base) > 18 {
+		base = base[:18]
+	}
+	me := Me{DisplayName: name}
+	for try := 0; try < 20; try++ {
+		username := base + "-bot-" + randomHex(2)
+		err := tx.QueryRowContext(ctx,
+			`insert into users (email, username, display_name, hash, bot_of, email_verified_at)
+			 values ($1, $2, $3, '!', $4, now()) on conflict (username) do nothing returning id, username`,
+			username+"@bots.invalid", username, name, workspaceID).Scan(&me.UserID, &me.Username)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return Me{}, err
+		}
+		_, err = tx.ExecContext(ctx, `insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, workspaceID, me.UserID)
+		return me, err
+	}
+	return Me{}, sql.ErrNoRows
+}
+
+func integrationName(w http.ResponseWriter, raw string) (string, bool) {
+	name := strings.TrimSpace(raw)
+	if name == "" || utf8.RuneCountInString(name) > 40 {
+		failField(w, http.StatusBadRequest, "name", "a name is required, up to 40 characters")
+		return "", false
+	}
+	return name, true
+}
+
+// fifty of everything together is more than a workspace wires up by hand
+func integrationsFull(ctx context.Context, workspaceID int64) bool {
+	var n int
+	if err := db.DB.QueryRowContext(ctx, `select count(*) from users where bot_of = $1`, workspaceID).Scan(&n); err != nil {
+		return true
+	}
+	return n >= maxIntegrations
+}
+
+//borgo:route GET /api/w/{workspace}/integrations
+func listIntegrations(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	out := Integrations{Bots: []Bot{}, Webhooks: []Webhook{}, Outgoing: []Outgoing{}, OutgoingTo: outgoingTo()}
+	const broke = "could not list the integrations"
+	bots, err := db.DB.QueryContext(r.Context(),
+		`select u.id, u.display_name, u.username, t.last_used_at
+		   from api_tokens t join users u on u.id = t.user_id where t.workspace_id = $1 order by u.display_name`, m.WorkspaceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer bots.Close()
+	for bots.Next() {
+		var b Bot
+		if err := bots.Scan(&b.ID, &b.Name, &b.Username, &b.LastUsed); err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		out.Bots = append(out.Bots, b)
+	}
+	hooks, err := db.DB.QueryContext(r.Context(),
+		`select h.id, u.display_name, h.channel_id, c.name, h.last_used_at
+		   from webhooks h join users u on u.id = h.user_id join channels c on c.id = h.channel_id
+		  where h.workspace_id = $1 order by u.display_name`, m.WorkspaceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer hooks.Close()
+	for hooks.Next() {
+		var h Webhook
+		if err := hooks.Scan(&h.ID, &h.Name, &h.ChannelID, &h.ChannelName, &h.LastUsed); err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		out.Webhooks = append(out.Webhooks, h)
+	}
+	outs, err := db.DB.QueryContext(r.Context(),
+		`select o.id, u.display_name, o.channel_id, c.name, o.url, o.trigger, o.last_status, o.last_at, o.failures >= $2
+		   from outgoing_hooks o join users u on u.id = o.user_id join channels c on c.id = o.channel_id
+		  where o.workspace_id = $1 order by u.display_name`, m.WorkspaceID, outgoingGiveUp)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer outs.Close()
+	for outs.Next() {
+		var o Outgoing
+		if err := outs.Scan(&o.ID, &o.Name, &o.ChannelID, &o.ChannelName, &o.URL, &o.Trigger, &o.LastStatus, &o.LastAt, &o.Stopped); err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		out.Outgoing = append(out.Outgoing, o)
+	}
+	borgo.JSON(w, http.StatusOK, out)
+}
+
+//borgo:route POST /api/w/{workspace}/bots
+func createBot(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[NewBot](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	name, ok := integrationName(w, in.Name)
+	if !ok {
+		return
+	}
+	if integrationsFull(r.Context(), m.WorkspaceID) {
+		fail(w, http.StatusConflict, "fifty integrations is the most a workspace keeps: remove one first")
+		return
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not make the bot")
+		return
+	}
+	defer tx.Rollback()
+	bot, err := newBot(r.Context(), tx, m.WorkspaceID, name)
+	token := newToken()
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`insert into api_tokens (user_id, workspace_id, token_hash, created_by) values ($1, $2, $3, $4)`, bot.UserID, m.WorkspaceID, tokenHash(token), me.UserID)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not make the bot")
+		return
+	}
+	noted(r, m.WorkspaceID, "bot-made", name)
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusCreated, Secret{ID: bot.UserID, Name: name, Secret: token})
+}
+
+// a new key for a bot: the one before it opens nothing from now
+//
+//borgo:route POST /api/w/{workspace}/bots/{id}/token
+func rollBotToken(w http.ResponseWriter, r *http.Request) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	token := newToken()
+	var name string
+	err := db.DB.QueryRowContext(r.Context(),
+		`update api_tokens t set token_hash = $1, last_used_at = null from users u
+		  where u.id = t.user_id and t.user_id = $2 and t.workspace_id = $3 returning u.display_name`, tokenHash(token), id, m.WorkspaceID).Scan(&name)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such bot")
+		return
+	}
+	noted(r, m.WorkspaceID, "bot-rekeyed", name)
+	borgo.JSON(w, http.StatusOK, Secret{ID: id, Name: name, Secret: token})
+}
+
+// removeBot takes away the account an integration spoke as, and with it
+// whatever was hung on it. What it said stays, as said by somebody gone.
+func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
+	_, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var name string
+	if err := db.DB.QueryRowContext(r.Context(), query, id, m.WorkspaceID).Scan(&name); err != nil {
+		fail(w, http.StatusNotFound, "no such "+what)
+		return
+	}
+	noted(r, m.WorkspaceID, what+"-removed", name)
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+//borgo:route DELETE /api/w/{workspace}/bots/{id}
+func deleteBot(w http.ResponseWriter, r *http.Request) {
+	removeBot(w, r, `delete from users u using api_tokens t
+	                  where t.user_id = u.id and u.id = $1 and u.bot_of = $2 returning u.display_name`, "bot")
+}
+
+//borgo:route DELETE /api/w/{workspace}/webhooks/{id}
+func deleteWebhook(w http.ResponseWriter, r *http.Request) {
+	removeBot(w, r, `delete from users u using webhooks h
+	                  where h.user_id = u.id and h.id = $1 and u.bot_of = $2 returning u.display_name`, "webhook")
+}
+
+//borgo:route DELETE /api/w/{workspace}/outgoing/{id}
+func deleteOutgoing(w http.ResponseWriter, r *http.Request) {
+	removeBot(w, r, `delete from users u using outgoing_hooks o
+	                  where o.user_id = u.id and o.id = $1 and u.bot_of = $2 returning u.display_name`, "outgoing-hook")
+}
+
+// the room an integration is tied to: one of this workspace, not archived,
+// and not a conversation between people
+func integrationRoom(w http.ResponseWriter, r *http.Request, m Membership, channelID int64) (Channel, bool) {
+	var c Channel
+	err := scanChannel(db.DB.QueryRowContext(r.Context(),
+		`select `+channelColumns+` from channels c where c.id = $1 and c.workspace_id = $2 and c.kind <> 'dm'`, channelID, m.WorkspaceID), &c)
+	if err != nil {
+		failField(w, http.StatusNotFound, "channelId", "no such room")
+		return c, false
+	}
+	// an admin ties things to rooms they are in themselves
+	if _, err := readableChannel(r.Context(), c.ID, m); err != nil {
+		failField(w, http.StatusNotFound, "channelId", "no such room")
+		return c, false
+	}
+	return c, true
+}
+
+//borgo:route POST /api/w/{workspace}/webhooks
+func createWebhook(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	in, err := borgo.Bind[NewWebhook](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	name, ok := integrationName(w, in.Name)
+	if !ok {
+		return
+	}
+	c, ok := integrationRoom(w, r, m, in.ChannelID)
+	if !ok {
+		return
+	}
+	if integrationsFull(r.Context(), m.WorkspaceID) {
+		fail(w, http.StatusConflict, "fifty integrations is the most a workspace keeps: remove one first")
+		return
+	}
+	const broke = "could not make the webhook"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	bot, err := newBot(r.Context(), tx, m.WorkspaceID, name)
+	token := randomHex(24)
+	var id int64
+	if err == nil {
+		// in the room it writes in, as its people are
+		_, err = tx.ExecContext(r.Context(),
+			`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now()) on conflict do nothing`, c.ID, bot.UserID)
+	}
+	if err == nil {
+		err = tx.QueryRowContext(r.Context(),
+			`insert into webhooks (workspace_id, channel_id, user_id, token_hash, created_by) values ($1, $2, $3, $4, $5) returning id`,
+			m.WorkspaceID, c.ID, bot.UserID, tokenHash(token), me.UserID).Scan(&id)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	noted(r, m.WorkspaceID, "webhook-made", name+" into #"+c.Name)
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: token, URL: instance.publicURL + "/api/hooks/" + token})
+}
+
+// what a webhook is posted: text is the word other services use for it
+type HookPost struct {
+	Text string `json:"text"`
+	Body string `json:"body"`
+}
+
+type HookDone struct {
+	OK bool  `json:"ok"`
+	ID int64 `json:"id"`
+}
+
+// Anybody who holds the address writes in its room, as its bot: the address
+// is the key, so it is long, random, and kept as a hash. It writes where an
+// admin pointed it, a room of announcements included - that is what most of
+// them are for.
+//
+//borgo:route POST /api/hooks/{token}
+func postWebhook(w http.ResponseWriter, r *http.Request) {
+	token := r.PathValue("token")
+	// before the database: an address somebody is guessing at is refused cheaply
+	if !throttleIP(w, r, "hook", 120, time.Minute, "too many posts") {
+		return
+	}
+	var bot Me
+	var c Channel
+	var hookID int64
+	var slug string
+	err := scanChannel(db.DB.QueryRowContext(r.Context(),
+		`select `+channelColumns+`, h.id, u.id, u.username, u.display_name, w.slug
+		   from webhooks h join channels c on c.id = h.channel_id join users u on u.id = h.user_id join workspaces w on w.id = h.workspace_id
+		  where h.token_hash = $1`, tokenHash(token)), &c, &hookID, &bot.UserID, &bot.Username, &bot.DisplayName, &slug)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such webhook")
+		return
+	}
+	if ok, wait := limits.allow("hook|"+strconv.FormatInt(hookID, 10), 60, time.Minute); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		fail(w, http.StatusTooManyRequests, "that is a lot for one minute")
+		return
+	}
+	if c.Archived {
+		fail(w, http.StatusConflict, "the room this writes in is archived")
+		return
+	}
+	in, err := borgo.Bind[HookPost](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	text := in.Text
+	if text == "" {
+		text = in.Body
+	}
+	msg, no := say(r.Context(), c, slug, bot, RoleMember, saying{Body: text, FromBot: true})
+	if no != nil {
+		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
+		return
+	}
+	db.DB.ExecContext(r.Context(), `update webhooks set last_used_at = now() where id = $1`, hookID)
+	borgo.JSON(w, http.StatusCreated, HookDone{OK: true, ID: msg.ID})
+}
+
+// ---------------------------------------------------------------------------
+// what piazza posts to somebody else's address
+
+const (
+	outgoingGiveUp  = 20
+	outgoingTimeout = 6 * time.Second
+	outgoingReply   = 16 << 10
+)
+
+// OUTGOING_HOOKS: "public" lets an admin point one at the open internet and
+// nowhere else, which is the safe answer for a server its admins do not
+// run; "any" also at private addresses, for a server that belongs to the
+// organisation whose services it calls; "off" at nothing
+func outgoingTo() string {
+	switch v := strings.ToLower(strings.TrimSpace(env.Must().OUTGOING_HOOKS)); v {
+	case "any", "off":
+		return v
+	default:
+		return "public"
+	}
+}
+
+var outgoingClient = func() *http.Client {
+	f := &linkpreview.Fetcher{Timeout: outgoingTimeout}
+	if outgoingTo() == "any" {
+		f.Allow = func(net.IP) bool { return true }
+	}
+	c := f.Client()
+	// what is posted is said to one address: a redirect is not followed
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
+}()
+
+var outgoingSlots = make(chan struct{}, 8)
+
+//borgo:route POST /api/w/{workspace}/outgoing
+func createOutgoing(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleAdmin)
+	if !ok {
+		return
+	}
+	if outgoingTo() == "off" {
+		fail(w, http.StatusForbidden, "this server posts to nobody: its operator turned outgoing webhooks off")
+		return
+	}
+	in, err := borgo.Bind[NewOutgoing](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	name, ok := integrationName(w, in.Name)
+	if !ok {
+		return
+	}
+	target, err := url.Parse(strings.TrimSpace(in.URL))
+	if err != nil || (target.Scheme != "https" && target.Scheme != "http") || target.Hostname() == "" || target.User != nil || len(in.URL) > 500 {
+		failField(w, http.StatusBadRequest, "url", "an http or https address, without a name and password in it")
+		return
+	}
+	trigger := strings.TrimSpace(in.Trigger)
+	if utf8.RuneCountInString(trigger) > 40 || strings.ContainsAny(trigger, " \t\n") {
+		failField(w, http.StatusBadRequest, "trigger", "one word a message begins with, like /deploy, or nothing for every message")
+		return
+	}
+	c, ok := integrationRoom(w, r, m, in.ChannelID)
+	if !ok {
+		return
+	}
+	if integrationsFull(r.Context(), m.WorkspaceID) {
+		fail(w, http.StatusConflict, "fifty integrations is the most a workspace keeps: remove one first")
+		return
+	}
+	const broke = "could not make the webhook"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	bot, err := newBot(r.Context(), tx, m.WorkspaceID, name)
+	secret := randomHex(24)
+	var id int64
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now()) on conflict do nothing`, c.ID, bot.UserID)
+	}
+	if err == nil {
+		err = tx.QueryRowContext(r.Context(),
+			`insert into outgoing_hooks (workspace_id, channel_id, user_id, url, secret, trigger, created_by) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+			m.WorkspaceID, c.ID, bot.UserID, target.String(), secret, trigger, me.UserID).Scan(&id)
+	}
+	if err != nil || tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	noted(r, m.WorkspaceID, "outgoing-hook-made", name+" from #"+c.Name+" to "+target.Host)
+	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: secret})
+}
+
+// what is posted
+type hookEvent struct {
+	Workspace string `json:"workspace"`
+	Channel   struct {
+		ID   int64  `json:"id"`
+		Name string `json:"name"`
+	} `json:"channel"`
+	Message struct {
+		ID        int64     `json:"id"`
+		Body      string    `json:"body"`
+		CreatedAt time.Time `json:"createdAt"`
+		User      struct {
+			Username    string `json:"username"`
+			DisplayName string `json:"displayName"`
+		} `json:"user"`
+	} `json:"message"`
+	// the word that woke this hook, "" when it hears everything
+	Trigger string `json:"trigger"`
+	// what was said after the word
+	Text string `json:"text"`
+}
+
+// tellHooks is called after a person says something in a room. What a bot
+// says wakes nobody: two hooks answering each other would never stop.
+func tellHooks(c Channel, slug string, msg Message) {
+	if outgoingTo() == "off" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		rows, err := db.DB.QueryContext(ctx,
+			`select o.id, o.url, o.secret, o.trigger, u.id, u.username, u.display_name
+			   from outgoing_hooks o join users u on u.id = o.user_id
+			  where o.channel_id = $1 and o.failures < $2`, c.ID, outgoingGiveUp)
+		if err != nil {
+			return
+		}
+		type hook struct {
+			id                   int64
+			url, secret, trigger string
+			bot                  Me
+		}
+		var hooks []hook
+		for rows.Next() {
+			var h hook
+			if rows.Scan(&h.id, &h.url, &h.secret, &h.trigger, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName) == nil {
+				hooks = append(hooks, h)
+			}
+		}
+		rows.Close()
+		for _, h := range hooks {
+			text := msg.Body
+			if h.trigger != "" {
+				first, rest, _ := strings.Cut(strings.TrimSpace(msg.Body), " ")
+				if !strings.EqualFold(first, h.trigger) {
+					continue
+				}
+				text = strings.TrimSpace(rest)
+			}
+			var ev hookEvent
+			ev.Workspace, ev.Channel.ID, ev.Channel.Name = slug, c.ID, c.Name
+			ev.Message.ID, ev.Message.Body, ev.Message.CreatedAt = msg.ID, msg.Body, msg.CreatedAt
+			ev.Message.User.Username, ev.Message.User.DisplayName = msg.Username, msg.DisplayName
+			ev.Trigger, ev.Text = h.trigger, text
+			select {
+			case outgoingSlots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			status, reply := deliver(ctx, h.url, h.secret, ev)
+			<-outgoingSlots
+			failed := status < 200 || status >= 300
+			if _, err := db.DB.ExecContext(ctx,
+				`update outgoing_hooks set last_status = $2, last_at = now(), failures = case when $3 then failures + 1 else 0 end where id = $1`,
+				h.id, status, failed); err != nil {
+				log.Printf("outgoing hook %d: %v", h.id, err)
+			}
+			if failed || strings.TrimSpace(reply) == "" {
+				continue
+			}
+			// what came back is said in the room, in the hook's own name
+			fresh, err := readableChannelByID(ctx, c.ID)
+			if err != nil || fresh.Archived {
+				continue
+			}
+			if _, no := say(ctx, fresh, slug, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, FromBot: true}); no != nil {
+				log.Printf("outgoing hook %d: its answer was not said: %s", h.id, no.message)
+			}
+		}
+	}()
+}
+
+func readableChannelByID(ctx context.Context, id int64) (Channel, error) {
+	var c Channel
+	err := scanChannel(db.DB.QueryRowContext(ctx, `select `+channelColumns+` from channels c where c.id = $1`, id), &c)
+	return c, err
+}
+
+// deliver posts one event, signed with the hook's secret so that whoever
+// receives it can tell it is piazza's, and reads the few words of an answer
+func deliver(ctx context.Context, address, secret string, ev hookEvent) (int, string) {
+	body, err := json.Marshal(ev)
+	if err != nil {
+		return 0, ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, outgoingTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
+	if err != nil {
+		return 0, ""
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "piazza-webhook/1")
+	req.Header.Set("X-Piazza-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	res, err := outgoingClient.Do(req)
+	if err != nil {
+		return 0, ""
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, outgoingReply))
+	if res.StatusCode < 200 || res.StatusCode >= 300 || !strings.HasPrefix(strings.ToLower(res.Header.Get("Content-Type")), "application/json") {
+		return res.StatusCode, ""
+	}
+	var reply struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &reply) != nil {
+		return res.StatusCode, ""
+	}
+	return res.StatusCode, reply.Text
+}

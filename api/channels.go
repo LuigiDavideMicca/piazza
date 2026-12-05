@@ -60,16 +60,18 @@ type Person struct {
 	Bio         string `json:"bio"`
 	// where they are, for the hour it is there: "" when they did not say
 	Timezone string `json:"timezone"`
+	// an integration's account: nobody signs in to it
+	Bot bool `json:"bot"`
 }
 
 // a status that has run out is no status: read that way, never swept
 const personColumns = `u.id, u.username, u.display_name, m.role, coalesce(u.avatar, ''),
        case when u.status_until is null or u.status_until > now() then u.status_emoji else '' end,
-       case when u.status_until is null or u.status_until > now() then u.status_text else '' end, u.bio, u.timezone`
+       case when u.status_until is null or u.status_until > now() then u.status_text else '' end, u.bio, u.timezone, u.bot_of is not null`
 
 func scanPerson(row interface{ Scan(...any) error }, p *Person) error {
 	var avatar string
-	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &p.Timezone); err != nil {
+	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &p.Timezone, &p.Bot); err != nil {
 		return err
 	}
 	p.Avatar = avatarURL(avatar)

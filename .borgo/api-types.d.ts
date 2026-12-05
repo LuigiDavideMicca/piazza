@@ -100,6 +100,20 @@ export interface GifResults {
   gifs: Array<Gif> | null;
 }
 
+// HookPost as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface HookPost$Request {
+  text?: string | null;
+  body?: string | null;
+}
+
+export interface HookDone {
+  ok: boolean;
+  id: number;
+}
+
 export interface Instance {
   version: string;
   publicUrl: string;
@@ -350,6 +364,7 @@ export interface Person {
   statusText: string;
   bio: string;
   timezone: string;
+  bot: boolean;
 }
 
 export interface UserGroup {
@@ -393,6 +408,21 @@ export interface Action {
 export interface ActionList {
   actions: Array<Action> | null;
   hasMore: boolean;
+}
+
+// NewBot as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewBot$Request {
+  name?: string | null;
+}
+
+export interface Secret {
+  id: number;
+  name: string;
+  secret: string;
+  url: string;
 }
 
 export interface ChannelList {
@@ -727,6 +757,40 @@ export interface FoundList {
   items: Array<Found> | null;
 }
 
+export interface Bot {
+  id: number;
+  name: string;
+  username: string;
+  lastUsed: string | null;
+}
+
+export interface Webhook {
+  id: number;
+  name: string;
+  channelId: number;
+  channelName: string;
+  lastUsed: string | null;
+}
+
+export interface Outgoing {
+  id: number;
+  name: string;
+  channelId: number;
+  channelName: string;
+  url: string;
+  trigger: string;
+  lastStatus: number;
+  lastAt: string | null;
+  stopped: boolean;
+}
+
+export interface Integrations {
+  bots: Array<Bot> | null;
+  webhooks: Array<Webhook> | null;
+  outgoing: Array<Outgoing> | null;
+  outgoingTo: string;
+}
+
 export interface Invite {
   token: string;
   role: "owner" | "admin" | "member" | "guest";
@@ -762,6 +826,17 @@ export interface Membership {
   workspaceId: number;
   userId: number;
   role: "owner" | "admin" | "member" | "guest";
+}
+
+// NewOutgoing as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewOutgoing$Request {
+  name?: string | null;
+  channelId?: number | null;
+  url?: string | null;
+  trigger?: string | null;
 }
 
 export interface Presence {
@@ -832,6 +907,15 @@ export interface Usage {
   files: number;
 }
 
+// NewWebhook as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewWebhook$Request {
+  name?: string | null;
+  channelId?: number | null;
+}
+
 export interface WorkspaceList {
   workspaces: Array<Workspace> | null;
   canCreate: boolean;
@@ -897,6 +981,7 @@ declare module "borgo-framework" {
     "GET /api/emoji/{key}": { response: unknown };
     "GET /api/gifs": { response: GifResults };
     "GET /api/gifs/{id}/{size}": { response: unknown };
+    "POST /api/hooks/{token}": { response: HookDone; request: HookPost$Request };
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
@@ -932,6 +1017,9 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}": { response: WorkspaceView };
     "PATCH /api/w/{workspace}": { response: Workspace; request: WorkspacePatch$Request };
     "GET /api/w/{workspace}/actions": { response: ActionList };
+    "POST /api/w/{workspace}/bots": { response: Secret; request: NewBot$Request };
+    "DELETE /api/w/{workspace}/bots/{id}": { response: Done };
+    "POST /api/w/{workspace}/bots/{id}/token": { response: Secret };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
     "DELETE /api/w/{workspace}/channels/{channel}": { response: Done };
@@ -971,11 +1059,14 @@ declare module "borgo-framework" {
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
     "PUT /api/w/{workspace}/groups/{id}": { response: UserGroup; request: GroupForm$Request };
     "GET /api/w/{workspace}/inbox": { response: FoundList };
+    "GET /api/w/{workspace}/integrations": { response: Integrations };
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };
     "DELETE /api/w/{workspace}/invites/{token}": { response: Done };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
+    "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
+    "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
     "POST /api/w/{workspace}/presence": { response: Presence };
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
@@ -987,6 +1078,8 @@ declare module "borgo-framework" {
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
     "GET /api/w/{workspace}/usage": { response: Usage };
+    "POST /api/w/{workspace}/webhooks": { response: Secret; request: NewWebhook$Request };
+    "DELETE /api/w/{workspace}/webhooks/{id}": { response: Done };
     "GET /api/workspaces": { response: WorkspaceList };
     "POST /api/workspaces": { response: Workspace; request: NewWorkspace$Request };
   }

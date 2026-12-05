@@ -4051,3 +4051,15 @@ a.me {
     overflow-wrap: anywhere;
   }
 }
+
+.integrations {
+  h3 {
+    margin: 1.2rem 0 0.2rem;
+  }
+
+  .notice {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.6rem 0;
+  }
+}

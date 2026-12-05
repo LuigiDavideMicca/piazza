@@ -66,6 +66,7 @@ services:
       # borgo's own, passed on when .env sets them and left unset when it
       # does not: an empty value is not the same as none
       LINK_PREVIEWS:
+      OUTGOING_HOOKS:
       OIDC_ISSUER:
       OIDC_CLIENT_ID:
       OIDC_CLIENT_SECRET:

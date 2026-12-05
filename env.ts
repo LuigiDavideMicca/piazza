@@ -65,6 +65,10 @@ export const env = defineEnv({
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },
+    // where an outgoing webhook may post: "public" addresses only, "any"
+    // address (for a server that belongs to the organisation whose services
+    // it calls), or "off"
+    OUTGOING_HOOKS: { default: "public" },
     // the card under a link is read by this server from the page linked.
     // false, and the server makes no request a message asked for
     LINK_PREVIEWS: { type: "boolean", default: true },

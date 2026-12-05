@@ -1,7 +1,8 @@
 import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, Integrations as IntegrationList, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
+import { Integrations } from "@/components/Integrations";
 import { useFrame } from "@/components/Shell";
 import { dateTime, fileSize, useHydrated, workspaceName } from "@/lib/format";
 import { fields, frame, refusal } from "@/lib/server";
@@ -16,12 +17,13 @@ export async function loader(context: LoaderContext) {
   if (role !== "owner" && role !== "admin") return redirect(`/w/${context.params.slug}`);
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record] = await Promise.all([
+  const [usage, retention, record, integrations] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
+    context.api("GET /api/w/{workspace}/integrations", where),
   ]);
-  return { usage, retention: retention.days, actions: record.actions ?? [], moreActions: record.hasMore };
+  return { usage, retention: retention.days, actions: record.actions ?? [], moreActions: record.hasMore, integrations };
 }
 
 export async function action(context: ActionContext) {
@@ -76,8 +78,10 @@ export default function WorkspaceSettings({
   retention,
   actions,
   moreActions,
+  integrations,
   actionData,
 }: {
+  integrations: IntegrationList;
   usage: Usage;
   retention: number;
   actions: Action[];
@@ -127,6 +131,8 @@ export default function WorkspaceSettings({
         </section>
 
         <EmojiShelf />
+
+        <Integrations list={integrations} />
 
         <section className="panel">
           <h2>How long things are kept</h2>

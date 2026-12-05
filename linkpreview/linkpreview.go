@@ -91,6 +91,10 @@ func (f *Fetcher) allow(ip net.IP) bool {
 	return Public(ip)
 }
 
+// Client is an http client that connects only where this fetcher is allowed
+// to: for whatever else must call an address somebody typed.
+func (f *Fetcher) Client() *http.Client { return f.client() }
+
 func (f *Fetcher) client() *http.Client {
 	dialer := &net.Dialer{Timeout: 4 * time.Second}
 	transport := &http.Transport{

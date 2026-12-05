@@ -561,6 +561,8 @@ type saying struct {
 	ReplyTo     int64
 	Forward     *Forwarded
 	Poll        *pollDraft
+	// said by an integration: it wakes no outgoing webhook
+	FromBot bool
 }
 
 type sayRefusal struct {
@@ -700,6 +702,9 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	}
 	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named, quiet)
 	previewLinks(c, msg)
+	if !in.FromBot {
+		tellHooks(c, slug, msg)
+	}
 	return msg, nil
 }
 
