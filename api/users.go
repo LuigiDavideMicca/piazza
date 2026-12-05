@@ -78,6 +78,8 @@ func (f SignUp) Validate() error {
 	switch {
 	case !emailRe.MatchString(email) || len(email) > 254:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
+	case !domainAllowed(email):
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are for addresses at " + strings.Join(domainList(), ", "), Field: "email"})
 	case !usernameRe.MatchString(username):
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
 	case display == "" || len(display) > 60:

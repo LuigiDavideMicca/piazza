@@ -56,6 +56,21 @@ type Server struct {
 	// a boolean, default false
 	HOSTED bool
 
+	// a string, optional: nil when unset
+	OIDC_ISSUER *string
+
+	// a string, optional: nil when unset
+	OIDC_CLIENT_ID *string
+
+	// a string, optional: nil when unset
+	OIDC_CLIENT_SECRET *string
+
+	// a string, default "single sign-on"
+	OIDC_NAME string
+
+	// a string, optional: nil when unset
+	SIGNUP_DOMAINS *string
+
 	// a boolean, default true
 	LINK_PREVIEWS bool
 
@@ -105,6 +120,11 @@ var vars = []borgo.EnvVar{
 	{Name: "OPERATOR_EMAIL", Type: "string", Optional: true},
 	{Name: "OPERATOR_COUNTRY", Type: "string", Optional: true},
 	{Name: "HOSTED", Type: "boolean", Default: false},
+	{Name: "OIDC_ISSUER", Type: "string", Optional: true},
+	{Name: "OIDC_CLIENT_ID", Type: "string", Optional: true},
+	{Name: "OIDC_CLIENT_SECRET", Type: "string", Optional: true},
+	{Name: "OIDC_NAME", Type: "string", Default: "single sign-on"},
+	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
@@ -153,6 +173,19 @@ func Load() (Server, error) {
 		s.OPERATOR_COUNTRY = &x
 	}
 	s.HOSTED = v["HOSTED"].(bool)
+	if x, ok := v["OIDC_ISSUER"].(string); ok {
+		s.OIDC_ISSUER = &x
+	}
+	if x, ok := v["OIDC_CLIENT_ID"].(string); ok {
+		s.OIDC_CLIENT_ID = &x
+	}
+	if x, ok := v["OIDC_CLIENT_SECRET"].(string); ok {
+		s.OIDC_CLIENT_SECRET = &x
+	}
+	s.OIDC_NAME = v["OIDC_NAME"].(string)
+	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
+		s.SIGNUP_DOMAINS = &x
+	}
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x

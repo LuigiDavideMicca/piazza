@@ -118,6 +118,14 @@ export default function SignUp({ next, instance, actionData }: { next: string; i
         <button type="submit" className="button">
           Create the account
         </button>
+        {instance.sso && (
+          <p>
+            <a className="button quiet" href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
+              Continue with {instance.sso}
+            </a>
+          </p>
+        )}
+        {(instance.signupDomains ?? []).length > 0 && <p className="fine-print">Accounts here are for addresses at {(instance.signupDomains ?? []).join(", ")}.</p>}
         <p className="fine-print">
           By creating an account you agree to the <a href="/terms">terms</a> of this server and to how it handles what you write,
           which the <a href="/privacy">privacy</a> page sets out.

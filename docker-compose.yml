@@ -66,6 +66,11 @@ services:
       # borgo's own, passed on when .env sets them and left unset when it
       # does not: an empty value is not the same as none
       LINK_PREVIEWS:
+      OIDC_ISSUER:
+      OIDC_CLIENT_ID:
+      OIDC_CLIENT_SECRET:
+      OIDC_NAME:
+      SIGNUP_DOMAINS:
       BORGO_MAX_BODY:
       BORGO_TRUSTED_PROXIES:
       BORGO_CSP:

@@ -54,6 +54,17 @@ export const env = defineEnv({
     // true on an instance open to the public: the landing page then says
     // what the free plan holds and whom to write to for more
     HOSTED: { type: "boolean", default: false },
+    // sign-in through an identity provider that speaks OpenID Connect: on
+    // when the first three are set, with PUBLIC_URL. The provider is told to
+    // send people back to PUBLIC_URL/api/sso/callback
+    OIDC_ISSUER: { optional: true },
+    OIDC_CLIENT_ID: { optional: true },
+    OIDC_CLIENT_SECRET: { optional: true },
+    // what the button says: "Continue with <this>"
+    OIDC_NAME: { default: "single sign-on" },
+    // comma separated: the domains an email address must be at for a new
+    // account, by password or through the provider. Unset, any
+    SIGNUP_DOMAINS: { optional: true },
     // the card under a link is read by this server from the page linked.
     // false, and the server makes no request a message asked for
     LINK_PREVIEWS: { type: "boolean", default: true },

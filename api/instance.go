@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -109,6 +110,10 @@ type Instance struct {
 	MaxWorkspaces   int    `json:"maxWorkspaces"`
 	MaxMembers      int    `json:"maxMembers"`
 	Gifs            bool   `json:"gifs"`
+	// the name of the identity provider people may sign in through, "" for none
+	SSO string `json:"sso"`
+	// where an address must be for a new account, empty for anywhere
+	SignupDomains []string `json:"signupDomains"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -137,6 +142,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		MaxWorkspaces:     instance.maxWorkspaces,
 		MaxMembers:        instance.maxMembers,
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
+		SSO:               ssoName(),
+		SignupDomains:     domainList(),
 	})
 }
 
@@ -171,4 +178,20 @@ func storageUsed(ctx context.Context, workspaceID int64) (int64, error) {
 		`select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id
 		  where c.workspace_id = $1`, workspaceID).Scan(&bytes)
 	return bytes, err
+}
+
+func ssoName() string {
+	if sso == nil {
+		return ""
+	}
+	return strings.TrimSpace(env.Must().OIDC_NAME)
+}
+
+func domainList() []string {
+	out := []string{}
+	for d := range signupDomains {
+		out = append(out, d)
+	}
+	sort.Strings(out)
+	return out
 }

@@ -116,6 +116,8 @@ export interface Instance {
   maxWorkspaces: number;
   maxMembers: number;
   gifs: boolean;
+  sso: string;
+  signupDomains: Array<string> | null;
 }
 
 export interface InviteInfo {
@@ -922,6 +924,8 @@ declare module "borgo-framework" {
     "POST /api/profile/two-step/off": { response: Done; request: TwoStepOff$Request };
     "POST /api/profile/verify": { response: Done };
     "POST /api/signup": { response: Me; request: SignUp$Request };
+    "GET /api/sso/callback": { response: unknown };
+    "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
     "POST /api/verify/{token}": { response: Done };
     "DELETE /api/w/{workspace}": { response: Done; request: WorkspaceDeletion$Request };

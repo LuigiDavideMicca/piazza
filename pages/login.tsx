@@ -1,7 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
 import { safeNext } from "@/lib/format";
-import { said } from "@/lib/server";
+import { instanceOf, said } from "@/lib/server";
 
 export const head = { title: "Log in · piazza" };
 
@@ -10,13 +10,19 @@ const NOTES: Record<string, string> = {
   reset: "Password changed. Log in with the new one.",
   verified: "Address confirmed. Log in to carry on.",
   gone: "Your account and what was only yours are deleted. Arrivederci.",
+  "sso-failed": "That sign-in did not complete. Try it again.",
+  "sso-down": "The sign-in service could not be reached. Try again in a moment, or use your password.",
+  "sso-unverified": "The sign-in service has not confirmed your email address, so it names no account here.",
+  "sso-domain": "Accounts on this server are for other addresses than the one you signed in with.",
+  "sso-no-account": "There is no account here for that address, and this server makes new ones only by invitation.",
 };
 
-export async function loader({ request, session }: LoaderContext) {
+export async function loader(context: LoaderContext) {
+  const { request, session } = context;
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"));
   if (session) return redirect(next);
-  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "" };
+  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "", sso: (await instanceOf(context)).sso };
 }
 
 export async function action({ request, api }: ActionContext) {
@@ -46,7 +52,7 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
-export default function Login({ next, note, actionData }: { next: string; note: string; actionData?: { error?: string; username?: string; needsCode?: boolean } }) {
+export default function Login({ next, note, sso, actionData }: { next: string; note: string; sso: string; actionData?: { error?: string; username?: string; needsCode?: boolean } }) {
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
     <Plaza>
@@ -86,6 +92,14 @@ export default function Login({ next, note, actionData }: { next: string; note: 
           <a href="/forgot">Forgot your password?</a>
         </p>
       </form>
+      {sso && (
+        <p>
+          {/* a full page load on purpose: the address answers with a redirect to another site */}
+          <a className="button quiet" href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
+            Continue with {sso}
+          </a>
+        </p>
+      )}
       <p className="quiet">
         New here? <a href={`/signup${carry}`}>Create an account</a>.
       </p>
