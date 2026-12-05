@@ -400,6 +400,7 @@ func StartClock() {
 			time.Sleep(laterTick)
 			sendDue(context.Background())
 			ringDue(context.Background())
+			sendDigests(context.Background())
 		}
 	}()
 }

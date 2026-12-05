@@ -159,3 +159,18 @@ test("the room is asked a question, and a message is kept for a time ahead", asy
   await page.getByRole("button", { name: "Remind me", exact: true }).click();
   await expect(page.locator("main")).toContainText("call the notary");
 });
+
+test("a word somebody asked to be called by makes a message wait for them", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W, general } = await workspace("e6", "Ensemble", olga, [[marco, "member"]]);
+  const page = marco.page;
+  await page.goto(`/w/${slug}/inbox`);
+  await page.getByText("Words that call you").click();
+  await page.getByRole("textbox").fill("invoice, purchase order");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("textbox")).toHaveValue("invoice, purchase order");
+  await api(olga, "POST", `${W}/channels/${general.id}/messages`, { body: "the invoice is in" });
+  await page.reload();
+  await expect(page.locator(".hits")).toContainText("the invoice is in");
+});

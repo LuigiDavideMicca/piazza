@@ -1,18 +1,35 @@
-import type { HeadContext, LoaderContext } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext } from "borgo-framework";
 import type { Found } from "@/.borgo/api-types";
 import { FoundList } from "@/components/FoundList";
 import { workspaceName } from "@/lib/format";
+import { fields, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Waiting for you · ${workspaceName(context)}` });
 
-// where this person was named, called with a room, or answered in a
-// conversation they follow, and has not read yet: one list for all rooms
+// where this person was named, called with a room or by one of their words,
+// or answered in a conversation they follow, and has not read yet: one list
+// for all rooms
 export async function loader({ api, params }: LoaderContext) {
-  const { items } = await api("GET /api/w/{workspace}/inbox", { params: { workspace: params.slug } });
-  return { items: items ?? [] };
+  const where = { params: { workspace: params.slug } };
+  const [{ items }, { words }] = await Promise.all([api("GET /api/w/{workspace}/inbox", where), api("GET /api/w/{workspace}/keywords", where)]);
+  return { items: items ?? [], words: words ?? [] };
 }
 
-export default function Inbox({ items }: { items: Found[] }) {
+export async function action(context: ActionContext) {
+  const field = await fields(context);
+  try {
+    await context.api("PUT /api/w/{workspace}/keywords", {
+      params: { workspace: context.params.slug },
+      // one to a line, or with commas between
+      body: { words: field("words").split(/[\n,]/) },
+    });
+  } catch (error) {
+    return refusal(error, "could not save your words");
+  }
+  return redirect(`/w/${context.params.slug}/inbox`);
+}
+
+export default function Inbox({ items, words, actionData }: { items: Found[]; words: string[]; actionData?: { error?: string } }) {
   return (
     <main className="page">
       <h1>Waiting for you</h1>
@@ -22,6 +39,24 @@ export default function Inbox({ items }: { items: Found[] }) {
           : "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list."}
       </p>
       <FoundList items={items} />
+      <details className="together" open={words.length > 0 || Boolean(actionData?.error)}>
+        <summary>Words that call you</summary>
+        <form method="post" className="stack">
+          <CsrfField />
+          <label className="field">
+            <span>A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.</span>
+            <textarea name="words" rows={3} defaultValue={words.join(", ")} placeholder="invoice, purchase order, your project's name" />
+          </label>
+          {actionData?.error && (
+            <p className="error" role="alert">
+              {actionData.error}
+            </p>
+          )}
+          <button type="submit" className="button small">
+            Save
+          </button>
+        </form>
+      </details>
     </main>
   );
 }

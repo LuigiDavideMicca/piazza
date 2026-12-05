@@ -38,3 +38,30 @@ func TestWhatIsNotAFilterStaysAmongTheWords(t *testing.T) {
 		}
 	}
 }
+
+func TestAWordIsCalledOnlyAsAWordOfItsOwn(t *testing.T) {
+	for _, c := range []struct {
+		body, word string
+		want       bool
+	}{
+		{"the invoice is late", "invoice", true},
+		{"invoice", "invoice", true},
+		{"invoices are late", "invoice", false},
+		{"reinvoice it", "invoice", false},
+		{"is it c++?", "c++", true},
+		{"(invoice)", "invoice", true},
+		{"the fattura è pronta", "fattura", true},
+		{"fatturato", "fattura", false},
+		{"perché no", "perché", true},
+		{"a purchase order came", "purchase order", true},
+		{"repurchase orders", "purchase order", false},
+		{"inv inv invoice", "invoice", true},
+		{"", "invoice", false},
+		{"über-invoice", "invoice", true},
+		{"invoice2", "invoice", false},
+	} {
+		if got := HasWord(c.body, c.word); got != c.want {
+			t.Errorf("%q in %q: %v, want %v", c.word, c.body, got, c.want)
+		}
+	}
+}

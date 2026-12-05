@@ -198,6 +198,7 @@ export interface Profile {
   statusUntil: string | null;
   quiet: Quiet;
   twoStep: boolean;
+  digest: boolean;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -226,6 +227,18 @@ export interface AvatarForm$Request {
 // is optional and admits null whatever its Go type is.
 export interface AccountDeletion$Request {
   password?: string | null;
+}
+
+// DigestChoice as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DigestChoice$Request {
+  on?: boolean | null;
+}
+
+export interface DigestChoice {
+  on: boolean;
 }
 
 // EmailChange as encoding/json reads it, which is not
@@ -813,6 +826,18 @@ export interface NewInvite$Request {
   email?: string | null;
 }
 
+export interface Keywords {
+  words: Array<string> | null;
+}
+
+// Keywords as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Keywords$Request {
+  words?: Array<string> | null;
+}
+
 // RoleChange as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -996,6 +1021,7 @@ declare module "borgo-framework" {
     "DELETE /api/profile/avatar": { response: Profile };
     "POST /api/profile/avatar": { response: Profile; request: AvatarForm$Request; multipart: true };
     "POST /api/profile/delete": { response: Done; request: AccountDeletion$Request };
+    "PUT /api/profile/digest": { response: DigestChoice; request: DigestChoice$Request };
     "POST /api/profile/email": { response: Profile; request: EmailChange$Request };
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
@@ -1063,6 +1089,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };
     "DELETE /api/w/{workspace}/invites/{token}": { response: Done };
+    "GET /api/w/{workspace}/keywords": { response: Keywords };
+    "PUT /api/w/{workspace}/keywords": { response: Keywords; request: Keywords$Request };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };

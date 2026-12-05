@@ -35,6 +35,9 @@ export async function action(context: ActionContext) {
         });
         return { done: "profile" };
       }
+      case "digest":
+        await api("PUT /api/profile/digest", { body: { on: field("digest") === "on" } });
+        return { done: "digest" };
       case "quiet": {
         const minutes = Number(field("quietFor")) || 0;
         await api("PUT /api/profile/quiet", {
@@ -369,6 +372,25 @@ export default function Settings({
               <input type="hidden" name="intent" value="letters" />
               <input type="hidden" name="email" value={profile.notifyEmail ? "off" : "on"} />
               <button type="submit" className={profile.notifyEmail ? "switch on" : "switch"} role="switch" aria-checked={profile.notifyEmail} aria-label="A letter when you are away" />
+            </form>
+          </div>
+        )}
+        {instance.mail && (
+          <div className="switch-row">
+            <div>
+              <strong>A letter a day about what waits</strong>
+              <p className="quiet">
+                {profile.emailVerified
+                  ? "Once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter."
+                  : "Once a day at most, when something is unread. It needs a confirmed address: confirm yours above."}
+              </p>
+              <Saved when={actionData?.done === "digest"}>Saved.</Saved>
+            </div>
+            <form method="post">
+              <CsrfField />
+              <input type="hidden" name="intent" value="digest" />
+              <input type="hidden" name="digest" value={profile.digest ? "off" : "on"} />
+              <button type="submit" className={profile.digest ? "switch on" : "switch"} role="switch" aria-checked={profile.digest} aria-label="A letter a day about what waits" />
             </form>
           </div>
         )}

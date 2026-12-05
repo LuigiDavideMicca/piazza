@@ -51,6 +51,8 @@ type Profile struct {
 	Quiet Quiet `json:"quiet"`
 	// a code from an authenticator is asked at sign-in
 	TwoStep bool `json:"twoStep"`
+	// a letter a day about what waits
+	Digest bool `json:"digest"`
 }
 
 type ProfilePatch struct {
@@ -78,11 +80,11 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest)
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
 	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {

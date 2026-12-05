@@ -597,6 +597,10 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	for id := range groupMentioned(ctx, c.WorkspaceID, body, readers) {
 		named[id] = true
 	}
+	// and so does a word somebody asked to be called by
+	for id := range keywordCalled(ctx, c.WorkspaceID, body, readers) {
+		named[id] = true
+	}
 	delete(named, me.UserID)
 	who := called(body, readers, role, c.WorkspaceID)
 	for id := range named {

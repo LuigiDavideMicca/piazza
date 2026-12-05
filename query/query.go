@@ -7,6 +7,8 @@ package query
 import (
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Query struct {
@@ -79,4 +81,23 @@ func Parse(raw string) Query {
 	}
 	q.Words = strings.Join(words, " ")
 	return q
+}
+
+// HasWord reports whether body says word as a word of its own: "invoice"
+// is not in "invoices", "c++" is in "is it c++?"
+func HasWord(body, word string) bool {
+	edge := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+	for at := 0; ; {
+		i := strings.Index(body[at:], word)
+		if i < 0 {
+			return false
+		}
+		start, end := at+i, at+i+len(word)
+		before, _ := utf8.DecodeLastRuneInString(body[:start])
+		after, _ := utf8.DecodeRuneInString(body[end:])
+		if (start == 0 || edge(before)) && (end == len(body) || edge(after)) {
+			return true
+		}
+		at = start + 1
+	}
 }
