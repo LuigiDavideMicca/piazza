@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -100,6 +101,11 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := likeQuery(r)
+	before, _, valid := idQuery(r, "before")
+	if !valid {
+		fail(w, http.StatusBadRequest, "before must be an id")
+		return
+	}
 	out := AdminUsers{Users: []AdminUser{}}
 	const where = ` where (lower(u.username) like $1 escape '!' or lower(u.email) like $1 escape '!' or lower(u.display_name) like $1 escape '!')`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from users u`+where, q).Scan(&out.Total); err != nil {
@@ -111,7 +117,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		        u.suspended_at is not null, u.created_at,
 		        (select count(*) from memberships m where m.user_id = u.id),
 		        (select count(*) from messages msg where msg.user_id = u.id and msg.deleted_at is null)
-		   from users u`+where+` order by u.id desc limit $2`, q, adminPage)
+		   from users u`+where+` and ($3 = 0 or u.id < $3) order by u.id desc limit $2`, q, adminPage, before)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")
 		return
@@ -136,6 +142,11 @@ func adminWorkspaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := likeQuery(r)
+	before, _, valid := idQuery(r, "before")
+	if !valid {
+		fail(w, http.StatusBadRequest, "before must be an id")
+		return
+	}
 	out := AdminWorkspaces{Workspaces: []AdminWorkspace{}}
 	const where = ` where (lower(w.slug) like $1 escape '!' or lower(w.name) like $1 escape '!')`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from workspaces w`+where, q).Scan(&out.Total); err != nil {
@@ -151,7 +162,7 @@ func adminWorkspaces(w http.ResponseWriter, r *http.Request) {
 		          where c.workspace_id = w.id and msg.deleted_at is null),
 		        (select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id where c.workspace_id = w.id),
 		        (select max(msg.created_at) from messages msg join channels c on c.id = msg.channel_id where c.workspace_id = w.id)
-		   from workspaces w`+where+` order by w.id desc limit $2`, q, adminPage)
+		   from workspaces w`+where+` and ($3 = 0 or w.id < $3) order by w.id desc limit $2`, q, adminPage, before)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the workspaces")
 		return
@@ -167,6 +178,79 @@ func adminWorkspaces(w http.ResponseWriter, r *http.Request) {
 		out.Workspaces = append(out.Workspaces, ws)
 	}
 	borgo.JSON(w, http.StatusOK, out)
+}
+
+type AdminAction struct {
+	ID        int64     `json:"id"`
+	Admin     string    `json:"admin"`
+	Action    string    `json:"action"`
+	Target    string    `json:"target"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type AdminActions struct {
+	Actions []AdminAction `json:"actions"`
+	// older ones exist: ask again with before=<the last id>
+	HasMore bool `json:"hasMore"`
+}
+
+// What was done from this page, newest first. It records what an admin did
+// to somebody else, not what anybody said: the page counts messages and
+// never shows one, and neither does its log.
+//
+//borgo:route GET /api/admin/actions
+func adminActions(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	before, _, valid := idQuery(r, "before")
+	if !valid {
+		fail(w, http.StatusBadRequest, "before must be an id")
+		return
+	}
+	rows, err := db.DB.QueryContext(r.Context(),
+		`select id, admin_name, action, target, created_at from admin_actions
+		  where $1 = 0 or id < $1 order by id desc limit $2`, before, adminPage+1)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the log")
+		return
+	}
+	defer rows.Close()
+	out := AdminActions{Actions: []AdminAction{}}
+	for rows.Next() {
+		var a AdminAction
+		if err := rows.Scan(&a.ID, &a.Admin, &a.Action, &a.Target, &a.CreatedAt); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the log")
+			return
+		}
+		out.Actions = append(out.Actions, a)
+	}
+	if len(out.Actions) > adminPage {
+		out.Actions, out.HasMore = out.Actions[:adminPage], true
+	}
+	borgo.JSON(w, http.StatusOK, out)
+}
+
+// nameOf is how the log names an account: read before the action, since the
+// action may be its deletion
+func nameOf(ctx context.Context, userID int64) string {
+	var username string
+	if err := db.DB.QueryRowContext(ctx, `select username from users where id = $1`, userID).Scan(&username); err != nil {
+		return "account " + strconv.FormatInt(userID, 10)
+	}
+	return "@" + username
+}
+
+// record writes one line of the log. A line that cannot be written is said
+// in the server's own log and does not undo what was done: the action
+// happened, and failing the request would only hide that.
+func record(r *http.Request, action, target string) {
+	me, _ := borgo.GetSession[Me](r)
+	if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
+		`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, $4)`,
+		me.UserID, "@"+me.Username, action, target); err != nil {
+		log.Printf("admin log: %s %s by @%s was not recorded: %v", action, target, me.Username, err)
+	}
 }
 
 // the account an admin route names, which is never the admin's own: nobody
@@ -218,6 +302,9 @@ func adminSuspend(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Suspended {
 		recheckSockets(id)
+		record(r, "suspended", nameOf(r.Context(), id))
+	} else {
+		record(r, "let back in", nameOf(r.Context(), id))
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -269,6 +356,11 @@ func adminGrant(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
+	if in.Admin {
+		record(r, "made an instance admin of", nameOf(r.Context(), id))
+	} else {
+		record(r, "took the admin flag from", nameOf(r.Context(), id))
+	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -299,6 +391,7 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not write the link")
 		return
 	}
+	record(r, "wrote a password reset link for", nameOf(r.Context(), id))
 	borgo.JSON(w, http.StatusCreated, ResetLink{Path: "/reset/" + token, ExpiresAt: time.Now().Add(24 * time.Hour)})
 }
 
@@ -308,6 +401,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	who := nameOf(r.Context(), id)
 	held, err := deleteAccount(r.Context(), id)
 	if errors.Is(err, errHoldsWorkspaces) {
 		fail(w, http.StatusConflict, "they are the only owner of "+strings.Join(held, ", ")+": delete those workspaces first, or have them hand them over")
@@ -319,6 +413,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	recheckSockets(id)
+	record(r, "deleted the account of", who)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -332,8 +427,8 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "workspace id must be a number")
 		return
 	}
-	var exists bool
-	if err := db.DB.QueryRowContext(r.Context(), `select exists (select 1 from workspaces where id = $1)`, id).Scan(&exists); err != nil || !exists {
+	var slug string
+	if err := db.DB.QueryRowContext(r.Context(), `select slug from workspaces where id = $1`, id).Scan(&slug); err != nil {
 		fail(w, http.StatusNotFound, "no such workspace")
 		return
 	}
@@ -342,5 +437,6 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the workspace")
 		return
 	}
+	record(r, "deleted the workspace", "/w/"+slug)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

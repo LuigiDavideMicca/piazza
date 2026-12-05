@@ -18,6 +18,7 @@ func init() {
 	borgo.Handle("DELETE /api/w/{workspace}/channels/{channel}/messages/{message}", deleteMessage)
 	borgo.Handle("DELETE /api/w/{workspace}/invites/{token}", revokeInvite)
 	borgo.Handle("DELETE /api/w/{workspace}/members/{user}", removeMember)
+	borgo.Handle("GET /api/admin/actions", adminActions)
 	borgo.Handle("GET /api/admin/overview", adminOverview)
 	borgo.Handle("GET /api/admin/users", adminUsers)
 	borgo.Handle("GET /api/admin/workspaces", adminWorkspaces)

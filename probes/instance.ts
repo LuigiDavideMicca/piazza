@@ -352,6 +352,28 @@ try {
   expect((await call(admin, "DELETE", `/api/admin/workspaces/${(await call(ada, "GET", "/api/workspaces")).body.workspaces[0].id}`)).status === 200, "the admin closes a workspace too");
   expect((await call(ada, "POST", "/api/profile/delete", { password: next })).status === 200, "with nothing left to hold, the owner leaves");
   expect((await call(admin, "DELETE", `/api/admin/users/${dan.id}`)).status === 200, "and the admin deletes an account");
+
+  // --- what was done from the admin page is written down -------------------------------
+  expect((await call(ada, "GET", "/api/admin/actions")).status === 404, "the log is the admins' and nobody else's");
+  const log = (await call(admin, "GET", "/api/admin/actions")).body;
+  const lines: string[] = (log.actions ?? []).map((a: any) => `${a.admin} ${a.action} ${a.target}`);
+  const by = `@${admin.username}`;
+  expect(lines[0] === `${by} deleted the account of @${dan.username}`, `newest first, and a deleted account keeps its name there (${lines[0]})`);
+  expect(lines.some((l) => l.startsWith(`${by} deleted the workspace /w/`)), "a deleted workspace is named by its address");
+  expect(
+    lines.includes(`${by} suspended @${cy.username}`) &&
+      lines.includes(`${by} let back in @${cy.username}`) &&
+      lines.includes(`${by} wrote a password reset link for @${cy.username}`),
+    "suspending, letting back in and handing over a reset link are each a line",
+  );
+  expect(!JSON.stringify(log).includes("/reset/"), "the link itself is not in it");
+  const older = (await call(admin, "GET", `/api/admin/actions?before=${log.actions[0].id}`)).body;
+  expect(older.actions.length === log.actions.length - 1 && older.actions[0].id < log.actions[0].id, "and it pages back by id");
+  // the two listings page the same way
+  const firstUsers = (await call(admin, "GET", "/api/admin/users")).body.users;
+  const nextUsers = (await call(admin, "GET", `/api/admin/users?before=${firstUsers[0].id}`)).body.users;
+  expect(nextUsers.every((u: any) => u.id < firstUsers[0].id) && nextUsers[0]?.id === firstUsers[1]?.id, "accounts page back by id too");
+  expect((await call(admin, "GET", "/api/admin/workspaces?before=nope")).status === 400, "and a page that is not an id is refused");
   expect((await call(dan, "GET", "/api/profile")).status === 401, "whose session is gone");
 
   // --- two admins taking the flag from each other at once ---------------------------------

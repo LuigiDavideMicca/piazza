@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminOverview, AdminUser, AdminWorkspace } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWorkspace } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
@@ -14,20 +14,27 @@ export const head = { title: "Admin · piazza" };
 // to whoever is not an instance admin, and so does this page.
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
-  const tab = url.searchParams.get("tab") === "workspaces" ? "workspaces" : "people";
+  const asked = url.searchParams.get("tab");
+  const tab: Tab = asked === "workspaces" || asked === "log" ? asked : "people";
   const q = (url.searchParams.get("q") ?? "").trim();
+  const before = Number(url.searchParams.get("before")) || 0;
+  const page: Record<string, string | number> = before ? { q, before } : { q };
   try {
-    const [overview, people, places] = await Promise.all([
+    const [overview, people, places, log] = await Promise.all([
       api("GET /api/admin/overview"),
-      tab === "people" ? api("GET /api/admin/users", { query: { q } }) : null,
-      tab === "workspaces" ? api("GET /api/admin/workspaces", { query: { q } }) : null,
+      tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
+      tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
+      tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
     ]);
     return {
       overview,
       tab,
       q,
+      before,
       users: people?.users ?? [],
       workspaces: places?.workspaces ?? [],
+      actions: log?.actions ?? [],
+      hasMore: log?.hasMore ?? false,
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
       meId: session?.userId ?? 0,
@@ -69,12 +76,17 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
+type Tab = "people" | "workspaces" | "log";
+
 type Props = {
   overview: AdminOverview;
-  tab: "people" | "workspaces";
+  tab: Tab;
   q: string;
+  before: number;
   users: AdminUser[];
   workspaces: AdminWorkspace[];
+  actions: AdminAction[];
+  hasMore: boolean;
   total: number;
   origin: string;
   meId: number;
@@ -94,7 +106,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, users, workspaces, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, total, origin, meId, actionData }: Props) {
   const local = useHydrated();
   const ledger: [string, string | number][] = [
     ["people", overview.people],
@@ -172,7 +184,41 @@ export default function Admin({ overview, tab, q, users, workspaces, total, orig
         <a href="/admin?tab=workspaces" className={tab === "workspaces" ? "on" : undefined} aria-current={tab === "workspaces" ? "page" : undefined}>
           Workspaces
         </a>
+        <a href="/admin?tab=log" className={tab === "log" ? "on" : undefined} aria-current={tab === "log" ? "page" : undefined}>
+          What was done
+        </a>
       </nav>
+      {tab === "log" && (
+        <>
+          <p className="quiet">
+            {actions.length === 0
+              ? before
+                ? "Nothing earlier."
+                : "Nothing has been done from this page yet."
+              : "What an admin did from this page, newest first. It records actions, never what anybody said."}
+          </p>
+          <ul className="admin-list">
+            {actions.map((a) => (
+              <li key={a.id}>
+                <div className="admin-who">
+                  <strong>{a.admin}</strong> {a.action} <strong>{a.target}</strong>
+                  <br />
+                  <span className="quiet">{dateTime(a.createdAt, local)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {hasMore && (
+            <p>
+              <a className="button quiet" href={`/admin?tab=log&before=${actions[actions.length - 1].id}`}>
+                Earlier
+              </a>
+            </p>
+          )}
+        </>
+      )}
+      {tab !== "log" && (
+      <>
       <form method="get" className="stack inline">
         {tab === "workspaces" && <input type="hidden" name="tab" value="workspaces" />}
         <label className="field grow">
@@ -184,7 +230,15 @@ export default function Admin({ overview, tab, q, users, workspaces, total, orig
         </button>
       </form>
       <p className="quiet">
-        {shown === 0 ? "Nothing by that name." : shown < total ? `The latest ${shown} of ${total}. Search to find the rest.` : `${total} in all.`}
+        {shown === 0
+          ? before
+            ? "Nothing earlier."
+            : "Nothing by that name."
+          : before
+            ? `${shown} earlier ones, of ${total}.`
+            : shown < total
+              ? `The latest ${shown} of ${total}.`
+              : `${total} in all.`}
       </p>
 
       {tab === "people" ? (
@@ -250,6 +304,20 @@ export default function Admin({ overview, tab, q, users, workspaces, total, orig
             </li>
           ))}
         </ul>
+      )}
+      {shown > 0 && shown === 100 && (
+        <p>
+          <a
+            className="button quiet"
+            href={`/admin?${tab === "workspaces" ? "tab=workspaces&" : ""}${q ? `q=${encodeURIComponent(q)}&` : ""}before=${
+              tab === "people" ? users[users.length - 1].id : workspaces[workspaces.length - 1].id
+            }`}
+          >
+            Earlier
+          </a>
+        </p>
+      )}
+      </>
       )}
     </Plaza>
   );
