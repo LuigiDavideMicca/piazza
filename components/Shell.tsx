@@ -1,3 +1,4 @@
+import { Shortcuts } from "@/components/Shortcuts";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch, subscribe, type Session } from "borgo-framework";
@@ -127,6 +128,7 @@ export function Shell({
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState(0);
   const [switching, setSwitching] = useState(false);
+  const [keys, setKeys] = useState(false);
   const activeRef = useRef(active);
   const channelsRef = useRef(channels);
   channelsRef.current = channels;
@@ -149,6 +151,12 @@ export function Shell({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSwitching((now) => !now);
+      }
+      // ? from anywhere that is not a place to type
+      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+      if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setKeys(true);
       }
     };
     document.addEventListener("keydown", key);
@@ -305,6 +313,9 @@ export function Shell({
         <button type="button" className="row jump" onClick={() => setSwitching(true)}>
           <Icon name="arrow" size={16} /> <span className="row-name">Go to…</span> <kbd>Ctrl K</kbd>
         </button>
+        <button type="button" className="row jump" onClick={() => setKeys(true)}>
+          <Icon name="gear" size={16} /> <span className="row-name">Keys</span> <kbd>?</kbd>
+        </button>
 
         <div className="portico-links">
           <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
@@ -429,6 +440,7 @@ export function Shell({
         />
       )}
       {switching && <Switcher slug={slug} channels={channels} onClose={() => setSwitching(false)} />}
+      {keys && <Shortcuts onClose={() => setKeys(false)} />}
     </div>
     </ProfileContext.Provider>
   );

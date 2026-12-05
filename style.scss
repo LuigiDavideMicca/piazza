@@ -4063,3 +4063,57 @@ a.me {
     margin: 0.6rem 0;
   }
 }
+
+.shortcuts {
+  cursor: default;
+  grid-template-rows: auto;
+
+  .panel {
+    width: min(30rem, 100%);
+    max-height: 100%;
+    overflow: auto;
+    cursor: auto;
+  }
+
+  dl {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.8rem 0 1rem;
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr;
+    gap: 0.8rem;
+    align-items: baseline;
+  }
+
+  kbd + kbd {
+    margin-left: 0.25rem;
+  }
+}
+
+// On a narrow screen a message's tools open when it is touched, which a
+// keyboard cannot do: this is the same door for it. It takes no room until
+// the keyboard reaches it, and wider screens reach the tools directly.
+.tools-key {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .tools-key {
+    display: block;
+    position: absolute;
+    right: 0.6rem;
+    top: 0.2rem;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    opacity: 0;
+
+    &:focus-visible {
+      opacity: 1;
+      background: var(--paper-2);
+    }
+  }
+}

@@ -21,7 +21,49 @@ export function usePopover(onClose: () => void) {
       document.removeEventListener("keydown", key);
     };
   }, [onClose]);
+  useHeldFocus(ref);
   return ref;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// What opens over the page holds the keyboard while it is open, and hands it
+// back to whatever had it: Tab goes round inside, and closing puts the focus
+// where it was - not at the top of the document, where a screen reader
+// starts the page again.
+export function useHeldFocus(ref: { current: HTMLElement | null }) {
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const box = ref.current;
+    // something inside may have asked for the focus itself
+    if (box && !box.contains(document.activeElement)) box.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const tab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !box) return;
+      const inside = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (inside.length === 0) return;
+      const first = inside[0];
+      const last = inside[inside.length - 1];
+      const at = document.activeElement;
+      if (!box.contains(at)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && at === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", tab);
+    return () => {
+      document.removeEventListener("keydown", tab);
+      // only if the page did not move on to something else meanwhile
+      if (before && document.contains(before) && (!document.activeElement || document.activeElement === document.body || box?.contains(document.activeElement))) {
+        before.focus();
+      }
+    };
+  }, []);
 }
 
 export function EmojiPicker({

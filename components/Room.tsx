@@ -6,7 +6,7 @@ import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
-import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
+import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker";
 import { useFrame, useProfile } from "@/components/Shell";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
@@ -374,6 +374,17 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         )}
       </div>
       {!editing && !locked && (
+        <button
+          type="button"
+          className="tools-key"
+          aria-label={`Tools for ${message.displayName}'s message`}
+          aria-expanded={shared.touched === message.id}
+          onClick={() => shared.onTouch(shared.touched === message.id ? 0 : message.id)}
+        >
+          <Icon name="more" size={16} />
+        </button>
+      )}
+      {!editing && !locked && (
         <div className={picking || more ? "tools open" : "tools"}>
           {QUICK.slice(0, 3).map((glyph) => (
             <button key={glyph} type="button" className="ghost glyph" onClick={() => react(glyph)} aria-label={`React ${glyph}`}>
@@ -571,13 +582,15 @@ const CALL_PEOPLE: Person[] = [
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back
 function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useHeldFocus(box);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
   return (
-    <div className="lightbox" role="dialog" aria-label={picture.filename} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="lightbox" role="dialog" aria-modal="true" ref={box} aria-label={picture.filename} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {picture.mime === "application/pdf" ? (
         <iframe src={`${picture.url}?preview`} title={picture.filename} />
       ) : (
@@ -1003,7 +1016,8 @@ export function Room({
             )}
           </div>
         )}
-        <ol role="log" aria-live="polite" aria-label={`Messages in ${title}`}>
+        {/* said aloud as it arrives; an older page being read in is not news */}
+        <ol role="log" aria-live={loading ? "off" : "polite"} aria-busy={loading} aria-label={`Messages in ${title}`}>
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt, local) !== dayKey(m.createdAt, local);

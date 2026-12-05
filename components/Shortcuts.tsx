@@ -1,0 +1,52 @@
+import { useEffect, useRef } from "react";
+import { useHeldFocus } from "@/components/EmojiPicker";
+
+const KEYS: Array<[string[], string]> = [
+  [["Ctrl", "K"], "Go to a room or a person"],
+  [["?"], "This list"],
+  [["Enter"], "Send what is written"],
+  [["Shift", "Enter"], "A new line in the message"],
+  [["↑"], "Edit the last thing you said, from an empty message"],
+  [["@"], "Name somebody, a group, or the room"],
+  [[":name:"], "An emoji by its name, like :tada:"],
+  [["Tab"], "Take the suggestion"],
+  [["Esc"], "Close what is open, or stop answering"],
+];
+
+// Every key that does something here, in one place: opened with ? from
+// anywhere that is not a place to type.
+export function Shortcuts({ onClose }: { onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useHeldFocus(box);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div className="lightbox shortcuts" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="panel" ref={box}>
+        <h2>Keys</h2>
+        <dl>
+          {KEYS.map((entry) => {
+            const keys = entry[0];
+            const what = entry[entry.length - 1] as string;
+            return (
+              <div key={what}>
+                <dt>
+                  {keys.map((k) => (
+                    <kbd key={k}>{k}</kbd>
+                  ))}
+                </dt>
+                <dd>{what}</dd>
+              </div>
+            );
+          })}
+        </dl>
+        <button type="button" className="button small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
