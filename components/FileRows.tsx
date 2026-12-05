@@ -1,9 +1,11 @@
 import type { FileEntry } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { dateTime, fileSize } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 // files, each with who said it, where and when, and the way to that message
 export function FileRows({ files, slug, local }: { files: FileEntry[]; slug: string; local: boolean }) {
+  const t = useT();
   return (
     <ul className="file-rows">
       {files.map((f) => (
@@ -15,8 +17,8 @@ export function FileRows({ files, slug, local }: { files: FileEntry[]; slug: str
             </a>{" "}
             <span className="quiet">{fileSize(f.file.bytes)}</span>
             <p className="quiet">
-              {f.by} · {f.channelKind === "dm" ? "a conversation" : `#${f.channelName}`} · {dateTime(f.at, local)} ·{" "}
-              <a href={`/w/${slug}/c/${f.file.channelId}#m-${f.messageId}`}>where it was said</a>
+              {f.by} · {f.channelKind === "dm" ? t("a conversation") : `#${f.channelName}`} · {dateTime(f.at, local)} ·{" "}
+              <a href={`/w/${slug}/c/${f.file.channelId}#m-${f.messageId}`}>{t("where it was said")}</a>
             </p>
           </div>
         </li>

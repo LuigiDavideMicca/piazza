@@ -2,6 +2,7 @@ import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderC
 import type { Reminder, Scheduled } from "@/.borgo/api-types";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated, workspaceName } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Later · ${workspaceName(context)}` });
@@ -43,29 +44,30 @@ export async function action(context: ActionContext) {
 }
 
 export default function Later({ scheduled, reminders, actionData }: { scheduled: Scheduled[]; reminders: Reminder[]; actionData?: { error?: string } }) {
+  const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
   const peers = new Map((view.channels ?? []).map((c) => [c.id, c.peerName]));
   return (
     <main className="page">
-      <h1>Later</h1>
+      <h1>{t("Later")}</h1>
       {actionData?.error && (
         <p className="error" role="alert">
-          {actionData.error}
+          {t(actionData.error)}
         </p>
       )}
       <section className="panel">
-        <h2>Reminders</h2>
+        <h2>{t("Reminders")}</h2>
         {reminders.length === 0 ? (
-          <p className="quiet">None. The three dots on a message remind you of it at a time you choose; a note of your own is set below.</p>
+          <p className="quiet">{t("None. The three dots on a message remind you of it at a time you choose; a note of your own is set below.")}</p>
         ) : (
           <ul className="later-list">
             {reminders.map((r) => (
               <li key={r.id} className={r.rang ? "rang" : undefined}>
                 <div>
                   <p>
-                    <strong>{r.rang ? "It is time" : dateTime(r.remindAt, local)}</strong>
+                    <strong>{r.rang ? t("It is time") : dateTime(r.remindAt, local)}</strong>
                     {r.note && <> · {r.note}</>}
                   </p>
                   {r.messageId > 0 &&
@@ -74,7 +76,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
                         <a href={`/w/${slug}/c/${r.channelId}#m-${r.messageId}`}>{r.excerpt}</a>
                       </p>
                     ) : (
-                      <p className="quiet">about a message you can no longer read</p>
+                      <p className="quiet">{t("about a message you can no longer read")}</p>
                     ))}
                 </div>
                 <form method="post">
@@ -82,7 +84,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
                   <input type="hidden" name="intent" value="put-away" />
                   <input type="hidden" name="id" value={r.id} />
                   <button type="submit" className="ghost">
-                    {r.rang ? "done" : "forget it"}
+                    {r.rang ? t("done") : t("forget it")}
                   </button>
                 </form>
               </li>
@@ -103,35 +105,41 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
           <input type="hidden" name="intent" value="remind" />
           <input type="hidden" name="at" />
           <label className="field grow">
-            <span>Remind me to</span>
-            <input name="note" maxLength={500} required placeholder="call the notary" />
+            <span>{t("Remind me to")}</span>
+            <input name="note" maxLength={500} required placeholder={t("call the notary")} />
           </label>
           <label className="field">
-            <span>At</span>
+            <span>{t("At")}</span>
             <input name="when" type="datetime-local" required />
           </label>
           <button type="submit" className="button">
-            Remind me
+            {t("Remind me")}
           </button>
         </form>
       </section>
       <section className="panel">
-        <h2>Waiting to be said</h2>
+        <h2>{t("Waiting to be said")}</h2>
         {scheduled.length === 0 ? (
-          <p className="quiet">Nothing. The clock beside the composer keeps what you have written for a time you choose.</p>
+          <p className="quiet">{t("Nothing. The clock beside the composer keeps what you have written for a time you choose.")}</p>
         ) : (
           <ul className="later-list">
             {scheduled.map((s) => (
               <li key={s.id} className={s.failed ? "rang" : undefined}>
                 <div>
                   <p>
-                    <strong>{dateTime(s.sendAt, local)}</strong> · in{" "}
-                    <a href={`/w/${slug}/c/${s.channelId}`}>{s.channelKind === "dm" ? `a conversation with ${peers.get(s.channelId) || "someone"}` : `#${s.channelName}`}</a>
+                    {parts(t("{when} · in {room}"), {
+                      when: <strong>{dateTime(s.sendAt, local)}</strong>,
+                      room: (
+                        <a href={`/w/${slug}/c/${s.channelId}`}>
+                          {s.channelKind === "dm" ? t("a conversation with {peer}", { peer: peers.get(s.channelId) || t("someone") }) : `#${s.channelName}`}
+                        </a>
+                      ),
+                    })}
                   </p>
                   <p>{s.body}</p>
                   {s.failed && (
                     <p className="error" role="alert">
-                      It was not said: {s.failed}.
+                      {t("It was not said: {why}.", { why: s.failed })}
                     </p>
                   )}
                 </div>
@@ -140,7 +148,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
                   <input type="hidden" name="intent" value="unschedule" />
                   <input type="hidden" name="id" value={s.id} />
                   <button type="submit" className="ghost">
-                    {s.failed ? "put it away" : "let it go"}
+                    {s.failed ? t("put it away") : t("let it go")}
                   </button>
                 </form>
               </li>

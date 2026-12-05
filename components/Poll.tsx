@@ -1,6 +1,7 @@
 import { apiFetch } from "borgo-framework";
 import { useState } from "react";
 import type { Message } from "@/.borgo/api-types";
+import { useT } from "@/lib/i18n";
 
 // A question with choices under the message that asks it: each choice a
 // button that says how many chose it and whether you did.
@@ -19,6 +20,7 @@ export function PollView({
   locked: boolean;
   mayClose: boolean;
 }) {
+  const t = useT();
   const [said, setSaid] = useState("");
   const poll = message.poll!;
   const options = poll.options ?? [];
@@ -32,13 +34,13 @@ export function PollView({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      setSaid(res.ok ? "" : ((await res.json().catch(() => null))?.error ?? "that did not work"));
+      setSaid(res.ok ? "" : ((await res.json().catch(() => null))?.error ?? t("that did not work")));
     } catch {
-      setSaid("the connection dropped");
+      setSaid(t("the connection dropped"));
     }
   };
   return (
-    <div className="poll" role="group" aria-label="Choices">
+    <div className="poll" role="group" aria-label={t("Choices")}>
       <ul>
         {options.map((o) => {
           const by = o.userIds ?? [];
@@ -51,7 +53,7 @@ export function PollView({
                 aria-pressed={mine}
                 disabled={done}
                 onClick={() => post("vote", { optionId: o.id, on: !mine })}
-                title={by.map((id) => names.get(id) ?? "someone").join(", ")}
+                title={by.map((id) => names.get(id) ?? t("someone")).join(", ")}
               >
                 <span className="bar" style={{ width: `${Math.round((by.length / most) * 100)}%` }} aria-hidden="true" />
                 <span className="label">{o.label}</span>
@@ -62,14 +64,14 @@ export function PollView({
         })}
       </ul>
       <p className="quiet">
-        {voters.size === 1 ? "1 person chose" : `${voters.size} people chose`}
-        {poll.multiple ? " · more than one choice allowed" : ""}
-        {poll.closed ? " · closed" : ""}
+        {voters.size === 1 ? t("1 person chose") : t("{n} people chose", { n: voters.size })}
+        {poll.multiple ? ` · ${t("more than one choice allowed")}` : ""}
+        {poll.closed ? ` · ${t("closed")}` : ""}
         {!done && mayClose && (
           <>
             {" · "}
             <button type="button" className="ghost" onClick={() => post("close", {})}>
-              close it
+              {t("close it")}
             </button>
           </>
         )}

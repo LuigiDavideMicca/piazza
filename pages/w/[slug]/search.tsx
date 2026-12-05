@@ -4,6 +4,7 @@ import { Tile } from "@/components/bits";
 import { FileRows } from "@/components/FileRows";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { frame } from "@/lib/server";
 
 export const head = (props: { q: string }) => ({ title: props.q ? `"${props.q}" · search` : "Search · piazza" });
@@ -57,6 +58,7 @@ export default function Search({
   people: Person[];
   files: FileEntry[];
 }) {
+  const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
@@ -64,37 +66,41 @@ export default function Search({
   return (
     <>
       <main className="page">
-        <h1>Search</h1>
+        <h1>{t("Search")}</h1>
         <form method="get" className="stack inline">
           <label className="field grow">
-            <span>Words to look for</span>
+            <span>{t("Words to look for")}</span>
             <input name="q" type="search" defaultValue={q} minLength={2} required autoFocus />
           </label>
           <button type="submit" className="button">
-            Search
+            {t("Search")}
           </button>
         </form>
         {q && (
           <p className="quiet">
-            {hits.length === 0
-              ? older
-                ? "Nothing earlier matches"
-                : "Nothing in the rooms you can read matches"
-              : older
-                ? "Earlier messages matching"
-                : hasMore
-                  ? `The latest ${hits.length} messages matching`
-                  : `${hits.length} found for`}{" "}
-            <strong>{q}</strong>
+            {parts(
+              hits.length === 0
+                ? older
+                  ? t("Nothing earlier matches {q}")
+                  : t("Nothing in the rooms you can read matches {q}")
+                : older
+                  ? t("Earlier messages matching {q}")
+                  : hasMore
+                    ? t("The latest {n} messages matching {q}", { n: hits.length })
+                    : hits.length === 1
+                      ? t("1 found for {q}")
+                      : t("{n} found for {q}", { n: hits.length }),
+              { q: <strong>{q}</strong> },
+            )}
           </p>
         )}
         <p className="quiet search-hint">
-          Among the words: <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code> <code>after:2026-01-31</code>{" "}
+          {t("Among the words:")} <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code> <code>after:2026-01-31</code>{" "}
           <code>before:2026-03-01</code>
         </p>
         {people.length > 0 && (
           <section className="found-people">
-            <h2>People</h2>
+            <h2>{t("People")}</h2>
             <ul>
               {people.map((p) => (
                 <li key={p.id}>
@@ -106,11 +112,11 @@ export default function Search({
         )}
         {files.length > 0 && (
           <section className="found-files">
-            <h2>Files</h2>
+            <h2>{t("Files")}</h2>
             <FileRows files={files} slug={slug} local={local} />
           </section>
         )}
-        {(people.length > 0 || files.length > 0) && hits.length > 0 && <h2>Messages</h2>}
+        {(people.length > 0 || files.length > 0) && hits.length > 0 && <h2>{t("Messages")}</h2>}
         <ul className="hits">
           {hits.map(({ message, channelName, channelKind }) => (
             <li key={message.id}>
@@ -118,8 +124,13 @@ export default function Search({
                 <Tile id={message.userId} name={message.displayName} src={message.avatar} size="sm" />
                 <div>
                   <p className="hit-meta">
-                    <strong>{message.displayName}</strong> in{" "}
-                    {channelKind === "dm" ? `a conversation with ${peers.get(message.channelId) || "someone"}` : `#${channelName}`} ·{" "}
+                    {parts(
+                      channelKind === "dm"
+                        ? t("{who} in a conversation with {peer}", { peer: peers.get(message.channelId) || t("someone") })
+                        : t("{who} in #{room}", { room: channelName }),
+                      { who: <strong>{message.displayName}</strong> },
+                    )}{" "}
+                    ·{" "}
                     {dateTime(message.createdAt, local)}
                   </p>
                   <p className="hit-body">
@@ -139,13 +150,13 @@ export default function Search({
         {hasMore && (
           <p>
             <a className="button quiet" href={`/w/${slug}/search?q=${encodeURIComponent(q)}&before=${hits[hits.length - 1].message.id}`}>
-              Earlier matches
+              {t("Earlier matches")}
             </a>
           </p>
         )}
         {older && (
           <p className="quiet">
-            <a href={`/w/${slug}/search?q=${encodeURIComponent(q)}`}>Back to the latest</a>
+            <a href={`/w/${slug}/search?q=${encodeURIComponent(q)}`}>{t("Back to the latest")}</a>
           </p>
         )}
       </main>

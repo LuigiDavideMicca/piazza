@@ -1,4 +1,5 @@
 import { Shortcuts } from "@/components/Shortcuts";
+import { parts, useT } from "@/lib/i18n";
 import { subscribePush } from "@/lib/push";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -38,6 +39,7 @@ export const setNotifications = (on: boolean) => {
 
 // Ctrl+K: every room and person, one keystroke away
 function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel[]; onClose: () => void }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [pick, setPick] = useState(0);
   const q = query.trim().toLowerCase();
@@ -50,12 +52,12 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
   };
   return (
     <div className="profile-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="switcher" role="dialog" aria-label="Go to a room or a person">
+      <div className="switcher" role="dialog" aria-label={t("Go to a room or a person")}>
         <input
           value={query}
           autoFocus
-          placeholder="Go to a room or a person…"
-          aria-label="Go to"
+          placeholder={t("Go to a room or a person…")}
+          aria-label={t("Go to")}
           onChange={(e) => {
             setQuery(e.target.value);
             setPick(0);
@@ -77,7 +79,7 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
               </a>
             </li>
           ))}
-          {found.length === 0 && <li className="quiet pad">Nothing by that name.</li>}
+          {found.length === 0 && <li className="quiet pad">{t("Nothing by that name.")}</li>}
         </ul>
       </div>
     </div>
@@ -92,6 +94,7 @@ export async function logout() {
 }
 
 export function PhaseSwitch() {
+  const t = useT();
   const [mode, setMode] = useState("auto");
   useEffect(() => setMode(window.piazzaPhase?.get() ?? "auto"), []);
   const next = () => {
@@ -101,9 +104,9 @@ export function PhaseSwitch() {
     setMode(to);
   };
   return (
-    <button type="button" className="ghost phase-switch" onClick={next} title="The hour the square keeps">
+    <button type="button" className="ghost phase-switch" onClick={next} title={t("The hour the square keeps")}>
       <Icon name="sun" size={16} />
-      <span>{mode === "auto" ? "local hour" : mode}</span>
+      <span>{mode === "auto" ? t("local hour") : mode}</span>
     </button>
   );
 }
@@ -121,6 +124,7 @@ export function Shell({
   active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved" | "later" | "files";
   children: ReactNode;
 }) {
+  const t = useT();
   const slug = view.workspace.slug;
   const [channels, setChannels] = useState(view.channels ?? []);
   const [members, setMembers] = useState(view.members ?? []);
@@ -210,7 +214,7 @@ export function Shell({
         setRung((n) => n + 1);
         if (wantsNotifications()) {
           try {
-            const note = new Notification(data.note || "A reminder", { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-reminder-${data.id}` });
+            const note = new Notification(data.note || t("A reminder"), { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-reminder-${data.id}` });
             note.onclick = () => {
               window.focus();
               location.assign(`/w/${slug}/later`);
@@ -231,7 +235,7 @@ export function Shell({
           // chrome on android has the permission and throws on the constructor:
           // without the catch the count below is never updated either
           try {
-            const note = new Notification(room?.kind === "dm" ? `${room.peerName} wrote to you` : `You were mentioned in #${room?.name ?? "a room"}`, {
+            const note = new Notification(room?.kind === "dm" ? t("{name} wrote to you", { name: room.peerName }) : t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }), {
               body: view.workspace.name,
               icon: "/logo.svg",
               tag: `piazza-${data.channelId}`,
@@ -300,54 +304,54 @@ export function Shell({
         <Sky />
         <Skyline people={villagers} ringing={ringing} />
         <div className="horizon-title">
-          <button type="button" className="ghost nav-toggle" onClick={() => setOpen(!open)} aria-label="Rooms and people" aria-expanded={open}>
+          <button type="button" className="ghost nav-toggle" onClick={() => setOpen(!open)} aria-label={t("Rooms and people")} aria-expanded={open}>
             <Icon name={open ? "close" : "menu"} />
           </button>
           <a href={`/w/${slug}`} className="inscription">
             {view.workspace.name}
           </a>
           <span className="headcount">
-            <span className="lamp lit" /> {villagers.filter((v) => v.online).length} in the square
+            <span className="lamp lit" /> {t("{n} in the square", { n: villagers.filter((v) => v.online).length })}
           </span>
         </div>
       </header>
 
-      <nav className="portico" aria-label="Workspace">
+      <nav className="portico" aria-label={t("Workspace")}>
         <form method="get" action={`/w/${slug}/search`} className="search" role="search">
           <Icon name="search" size={16} />
-          <input name="q" type="search" placeholder="Search the square" aria-label="Search messages" minLength={2} required />
+          <input name="q" type="search" placeholder={t("Search the square")} aria-label={t("Search messages")} minLength={2} required />
         </form>
         <button type="button" className="row jump" onClick={() => setSwitching(true)}>
-          <Icon name="arrow" size={16} /> <span className="row-name">Go to…</span> <kbd>Ctrl K</kbd>
+          <Icon name="arrow" size={16} /> <span className="row-name">{t("Go to…")}</span> <kbd>Ctrl K</kbd>
         </button>
         <button type="button" className="row jump" onClick={() => setKeys(true)}>
-          <Icon name="gear" size={16} /> <span className="row-name">Keys</span> <kbd>?</kbd>
+          <Icon name="gear" size={16} /> <span className="row-name">{t("Keys")}</span> <kbd>?</kbd>
         </button>
 
         <div className="portico-links">
           <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
-            <Icon name="door" size={16} /> All rooms
+            <Icon name="door" size={16} /> {t("All rooms")}
           </a>
           <a href={`/w/${slug}/inbox`} className={active === "inbox" ? "row current" : "row"}>
-            <Icon name="bell" size={16} /> Waiting for you
+            <Icon name="bell" size={16} /> {t("Waiting for you")}
             {named > 0 && <span className="badge mention">{named}</span>}
           </a>
           <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
-            <Icon name="bookmark" size={16} /> Kept for later
+            <Icon name="bookmark" size={16} /> {t("Kept for later")}
           </a>
           <a href={`/w/${slug}/later`} className={active === "later" ? "row current" : "row"}>
-            <Icon name="clock" size={16} /> Later
+            <Icon name="clock" size={16} /> {t("Later")}
             {rung > 0 && <span className="badge mention">{rung}</span>}
           </a>
           <a href={`/w/${slug}/files`} className={active === "files" ? "row current" : "row"}>
-            <Icon name="file" size={16} /> Files
+            <Icon name="file" size={16} /> {t("Files")}
           </a>
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
-            <Icon name="people" size={16} /> People
+            <Icon name="people" size={16} /> {t("People")}
           </a>
           {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
             <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
-              <Icon name="gear" size={16} /> Workspace settings
+              <Icon name="gear" size={16} /> {t("Workspace settings")}
             </a>
           )}
         </div>
@@ -355,7 +359,7 @@ export function Shell({
         {groups.map(([label, list]) =>
           list.length === 0 ? null : (
             <section key={label}>
-              <h2>{label}</h2>
+              <h2>{t(label)}</h2>
               <ul>
                 {list.map((c) => (
                   <li key={c.id}>
@@ -368,7 +372,7 @@ export function Shell({
                       {c.mentions > 0 ? (
                         <span className="badge mention">@{c.mentions}</span>
                       ) : c.muted ? (
-                        <span className="row-mark" title={c.notify === "nothing" ? "Never rings" : "Rings only when you are named"}>
+                        <span className="row-mark" title={c.notify === "nothing" ? t("Never rings") : t("Rings only when you are named")}>
                           <Icon name="mute" size={14} />
                         </span>
                       ) : c.unread > 0 ? (
@@ -381,10 +385,10 @@ export function Shell({
             </section>
           ),
         )}
-        {live.length === 0 && <p className="quiet pad">No room is open to you yet. An admin can add you to one.</p>}
+        {live.length === 0 && <p className="quiet pad">{t("No room is open to you yet. An admin can add you to one.")}</p>}
 
         <section>
-          <h2>In the square</h2>
+          <h2>{t("In the square")}</h2>
           <ul>
             {members
               .filter((m) => m.id !== me.userId)
@@ -397,37 +401,37 @@ export function Shell({
                       {m.displayName}
                       {m.statusEmoji && <span className="status-glyph" title={m.statusText}> {m.statusEmoji}</span>}
                     </span>
-                    {m.role !== "member" && <span className={`role role-${m.role}`}>{m.role}</span>}
+                    {m.role !== "member" && <span className={`role role-${m.role}`}>{t(m.role)}</span>}
                   </button>
                 </li>
               ))}
           </ul>
           {members.length < 2 && (
             <p className="quiet pad">
-              Nobody else yet. <a href={`/w/${slug}/people`}>Invite someone</a>.
+              {parts(t("Nobody else yet. {link}."), { link: <a href={`/w/${slug}/people`}>{t("Invite someone")}</a> })}
             </p>
           )}
         </section>
 
         <footer className="portico-foot">
-          <a className="me" href="/settings" title="Your profile and settings">
+          <a className="me" href="/settings" title={t("Your profile and settings")}>
             <Tile id={me.userId} name={self?.displayName ?? me.displayName} src={self?.avatar} online />
             <span className="row-name">
               {self?.displayName ?? me.displayName}
               <small>
-                {self?.statusEmoji} {self?.statusText || view.workspace.role}
+                {self?.statusEmoji} {self?.statusText || t(view.workspace.role)}
               </small>
             </span>
             <Icon name="gear" size={16} />
           </a>
           <div className="foot-actions">
             <PhaseSwitch />
-            <a href="/app" className="ghost" title="All your workspaces">
+            <a href="/app" className="ghost" title={t("All your workspaces")}>
               <Icon name="arrow" size={16} />
-              <span>workspaces</span>
+              <span>{t("workspaces")}</span>
             </a>
             <button type="button" className="ghost" onClick={logout}>
-              log out
+              {t("log out")}
             </button>
           </div>
         </footer>

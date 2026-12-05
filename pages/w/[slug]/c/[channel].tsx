@@ -4,6 +4,7 @@ import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
 import { useFrame } from "@/components/Shell";
 import { workspaceName } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[] };
@@ -84,6 +85,7 @@ function Hidden({ intent, ...more }: { intent: string } & Record<string, string 
 }
 
 export default function ChannelPage({ detail, messages, hasMore, saved, actionData }: Props & { actionData?: { error?: string } }) {
+  const t = useT();
   const { view, me } = useFrame();
   const { channel, canManage } = detail;
   const inside = detail.members ?? [];
@@ -106,13 +108,13 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
           <div className="room-title">
             {channel.kind === "dm" ? <Tile id={channel.peerId} name={channel.peerName} src={channel.peerAvatar} online={online.has(channel.peerId)} /> : <ChannelMark kind={channel.kind} />}
             <h1>{channel.kind === "dm" ? channel.peerName : channel.name}</h1>
-            {channel.archived && <span className="role role-guest">archived</span>}
-            {channel.posting === "admins" && <span className="role role-guest">announcements</span>}
+            {channel.archived && <span className="role role-guest">{t("archived")}</span>}
+            {channel.posting === "admins" && <span className="role role-guest">{t("announcements")}</span>}
           </div>
           <p className="room-topic">
-            {channel.kind === "dm" ? "face to face" : channel.topic || (canManage ? "no topic yet: give it one from the door" : "")}
-            {channel.kind === "private" && ` · ${inside.length} inside`}
-            {channel.kind === "public" && ` · ${readers.length} ${readers.length === 1 ? "reader" : "readers"}`}
+            {channel.kind === "dm" ? t("face to face") : channel.topic || (canManage ? t("no topic yet: give it one from the door") : "")}
+            {channel.kind === "private" && ` · ${inside.length === 1 ? t("1 inside") : t("{n} inside", { n: inside.length })}`}
+            {channel.kind === "public" && ` · ${readers.length === 1 ? t("1 reader") : t("{n} readers", { n: readers.length })}`}
           </p>
           <div className="room-tools">
           <form method="post" className="mute-form">
@@ -121,8 +123,8 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
               type="submit"
               className={channel.starred ? "ghost starred" : "ghost"}
               aria-pressed={channel.starred}
-              aria-label={channel.starred ? `Take ${title} off the top` : `Keep ${title} at the top`}
-              title={channel.starred ? "Kept at the top of your rooms. Click to let it go back" : "Keep this room at the top of yours"}
+              aria-label={channel.starred ? t("Take {room} off the top", { room: title }) : t("Keep {room} at the top", { room: title })}
+              title={channel.starred ? t("Kept at the top of your rooms. Click to let it go back") : t("Keep this room at the top of yours")}
             >
               <Icon name="star" />
             </button>
@@ -134,50 +136,50 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
               name="level"
               defaultValue={channel.notify}
               key={channel.notify}
-              aria-label={`How ${title} rings for you`}
+              aria-label={t("How {room} rings for you", { room: title })}
               onChange={(e) => e.currentTarget.form?.requestSubmit()}
             >
-              <option value="all">rings for everything</option>
-              <option value="mentions">only when you are named</option>
-              <option value="nothing">never rings</option>
+              <option value="all">{t("rings for everything")}</option>
+              <option value="mentions">{t("only when you are named")}</option>
+              <option value="nothing">{t("never rings")}</option>
             </select>
             <noscript>
               <button type="submit" className="ghost">
-                set
+                {t("set")}
               </button>
             </noscript>
           </form>
           </div>
           {hasDoor && (
             <details className="door" key={channel.id}>
-              <summary aria-label="Room settings">
+              <summary aria-label={t("Room settings")}>
                 <Icon name="gear" />
               </summary>
               <div className="door-panel">
                 {actionData?.error && (
                   <p className="error" role="alert">
-                    {actionData.error}
+                    {t(actionData.error)}
                   </p>
                 )}
                 {canManage && (
                   <form method="post" className="stack">
                     <Hidden intent="describe" />
                     <label className="field">
-                      <span>Name</span>
+                      <span>{t("Name")}</span>
                       <input name="name" defaultValue={channel.name} maxLength={80} required />
                     </label>
                     <label className="field">
-                      <span>Topic</span>
+                      <span>{t("Topic")}</span>
                       <input name="topic" defaultValue={channel.topic} maxLength={200} />
                     </label>
                     <button type="submit" className="button small">
-                      Save
+                      {t("Save")}
                     </button>
                   </form>
                 )}
                 {(channel.kind === "private" || inside.length > 0) && (
                   <>
-                    <h2>{channel.kind === "private" ? "Inside" : "Added by name"}</h2>
+                    <h2>{channel.kind === "private" ? t("Inside") : t("Added by name")}</h2>
                     <ul className="inside">
                       {inside.map((p) => (
                         <li key={p.id}>
@@ -186,7 +188,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                           {(canManage || p.id === me.userId) && (channel.kind === "private" || p.role === "guest") && (
                             <form method="post">
                               <Hidden intent="remove" userId={p.id} />
-                              <ConfirmButton sure={p.id === me.userId ? "yes, leave" : "yes, remove"}>{p.id === me.userId ? "leave" : "remove"}</ConfirmButton>
+                              <ConfirmButton sure={p.id === me.userId ? t("yes, leave") : t("yes, remove")}>{p.id === me.userId ? t("leave") : t("remove")}</ConfirmButton>
                             </form>
                           )}
                         </li>
@@ -198,20 +200,20 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                   <form method="post" className="stack inline">
                     <Hidden intent="add" />
                     <label className="field grow">
-                      <span>{channel.kind === "public" ? "Let a guest in" : "Let somebody in"}</span>
+                      <span>{channel.kind === "public" ? t("Let a guest in") : t("Let somebody in")}</span>
                       <select name="userId" required defaultValue="">
                         <option value="" disabled>
-                          choose…
+                          {t("choose…")}
                         </option>
                         {addable.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.displayName} ({p.role})
+                            {p.displayName} ({t(p.role)})
                           </option>
                         ))}
                       </select>
                     </label>
                     <button type="submit" className="button small">
-                      Add
+                      {t("Add")}
                     </button>
                   </form>
                 )}
@@ -220,7 +222,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                     <Hidden intent="posting" posting={channel.posting === "admins" ? "everyone" : "admins"} />
                     <button type="submit" className="ghost">
                       <Icon name="shield" size={16} />{" "}
-                      {channel.posting === "admins" ? "let everybody write here again" : "make it a room of announcements: only admins write"}
+                      {channel.posting === "admins" ? t("let everybody write here again") : t("make it a room of announcements: only admins write")}
                     </button>
                   </form>
                 )}
@@ -230,12 +232,12 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                   <form method="post" key={channel.kind}>
                     <Hidden intent="kind" kind={channel.kind === "private" ? "public" : "private"} />
                     {channel.kind === "private" ? (
-                      <ConfirmButton sure="yes, open it: every member will read it, its past included">
-                        <Icon name="door" size={16} /> open this room to the workspace
+                      <ConfirmButton sure={t("yes, open it: every member will read it, its past included")}>
+                        <Icon name="door" size={16} /> {t("open this room to the workspace")}
                       </ConfirmButton>
                     ) : (
-                      <ConfirmButton sure="yes, close it: only whoever has been in it stays">
-                        <Icon name="lock" size={16} /> make this room private
+                      <ConfirmButton sure={t("yes, close it: only whoever has been in it stays")}>
+                        <Icon name="lock" size={16} /> {t("make this room private")}
                       </ConfirmButton>
                     )}
                   </form>
@@ -245,11 +247,11 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                     <Hidden intent="archive" archived={channel.archived ? "no" : "yes"} />
                     {channel.archived ? (
                       <button type="submit" className="ghost">
-                        <Icon name="archive" size={16} /> reopen this room
+                        <Icon name="archive" size={16} /> {t("reopen this room")}
                       </button>
                     ) : (
-                      <ConfirmButton sure="yes, archive it: it can be read, and nothing more is said in it">
-                        <Icon name="archive" size={16} /> archive this room
+                      <ConfirmButton sure={t("yes, archive it: it can be read, and nothing more is said in it")}>
+                        <Icon name="archive" size={16} /> {t("archive this room")}
                       </ConfirmButton>
                     )}
                   </form>
@@ -257,8 +259,8 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                 {channel.archived && channel.kind !== "dm" && (view.workspace.role === "owner" || view.workspace.role === "admin") && (
                   <form method="post">
                     <Hidden intent="delete" />
-                    <ConfirmButton sure="yes, delete it: everything said in it and every file will be gone for good">
-                      <Icon name="archive" size={16} /> delete this room
+                    <ConfirmButton sure={t("yes, delete it: everything said in it and every file will be gone for good")}>
+                      <Icon name="archive" size={16} /> {t("delete this room")}
                     </ConfirmButton>
                   </form>
                 )}

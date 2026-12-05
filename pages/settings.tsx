@@ -6,7 +6,7 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
-import { LOCALES } from "@/lib/i18n";
+import { LOCALES, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
@@ -127,6 +127,7 @@ export default function Settings({
   sessions: SessionEntry[];
   actionData?: Data;
 }) {
+  const t = useT();
   const [avatar, setAvatar] = useState(profile.avatar);
   const [emoji, setEmoji] = useState(profile.statusEmoji);
   const [picking, setPicking] = useState(false);
@@ -165,14 +166,14 @@ export default function Settings({
       unsubscribePush();
       return setNotify(false);
     }
-    if (typeof Notification === "undefined") return setNotifyNote("this browser has no notifications");
+    if (typeof Notification === "undefined") return setNotifyNote(t("this browser has no notifications"));
     const answer = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (answer !== "granted") return setNotifyNote("the browser said no: allow notifications for this site to switch them on");
+    if (answer !== "granted") return setNotifyNote(t("the browser said no: allow notifications for this site to switch them on"));
     setNotifications(true);
     setNotify(true);
     // and when no tab is open at all: best effort, said when it cannot be
     const why = await subscribePush();
-    setNotifyNote(why ? `On while a tab is open. With every tab closed: ${why}.` : "");
+    setNotifyNote(why ? t("On while a tab is open. With every tab closed: {why}.", { why: t(why) }) : "");
   }
 
   return (
@@ -180,36 +181,36 @@ export default function Settings({
       wide
       nav={
         <>
-          {profile.instanceAdmin && <a href="/admin">Admin</a>}
-          <a href="/app">Workspaces</a>
+          {profile.instanceAdmin && <a href="/admin">{t("Admin")}</a>}
+          <a href="/app">{t("Workspaces")}</a>
           <button type="button" className="ghost" onClick={logout}>
-            log out
+            {t("log out")}
           </button>
         </>
       }
     >
-      <h1>You</h1>
+      <h1>{t("You")}</h1>
 
       <section className="settings-block first">
-        <h2>Your face</h2>
+        <h2>{t("Your face")}</h2>
         <div className="face-row">
           <Tile id={profile.userId} name={profile.displayName} src={avatar} size="xl" />
           <div>
             <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => (photo(e.target.files?.[0]), (e.target.value = ""))} />
             <div className="cta">
               <button type="button" className="button small" onClick={() => input.current?.click()} disabled={busy}>
-                <Icon name="camera" size={16} /> {busy ? "uploading…" : avatar ? "Change the picture" : "Upload a picture"}
+                <Icon name="camera" size={16} /> {busy ? t("uploading…") : avatar ? t("Change the picture") : t("Upload a picture")}
               </button>
               {avatar && (
                 <button type="button" className="ghost danger" onClick={noPhoto}>
-                  remove it
+                  {t("remove it")}
                 </button>
               )}
             </div>
-            <p className="quiet">A png, jpeg, webp or gif up to 4 MB. Without one you keep your maiolica tile.</p>
+            <p className="quiet">{t("A png, jpeg, webp or gif up to 4 MB. Without one you keep your maiolica tile.")}</p>
             {photoError && (
               <p className="error" role="alert">
-                {photoError}
+                {t(photoError)}
               </p>
             )}
           </div>
@@ -217,235 +218,236 @@ export default function Settings({
       </section>
 
       <section className="settings-block">
-        <h2>How people see you</h2>
+        <h2>{t("How people see you")}</h2>
         <form method="post" className="stack">
           <CsrfField />
           <input type="hidden" name="intent" value="profile" />
           <label className={wrong("profile", "displayName") ? "field bad" : "field"}>
-            <span>Name</span>
+            <span>{t("Name")}</span>
             <input name="displayName" defaultValue={profile.displayName} maxLength={60} required />
           </label>
           <div className="field">
-            <span>Status</span>
+            <span>{t("Status")}</span>
             <div className="status-row">
               <input type="hidden" name="statusEmoji" value={emoji} />
-              <button type="button" className="status-emoji" onClick={() => setPicking(!picking)} aria-label="Pick a status emoji">
+              <button type="button" className="status-emoji" onClick={() => setPicking(!picking)} aria-label={t("Pick a status emoji")}>
                 {emoji || <Icon name="smile" />}
               </button>
-              <input name="statusText" defaultValue={profile.statusText} maxLength={80} placeholder="At lunch, back at three" aria-label="Status text" />
+              <input name="statusText" defaultValue={profile.statusText} maxLength={80} placeholder={t("At lunch, back at three")} aria-label={t("Status text")} />
               {emoji && (
                 <button type="button" className="ghost" onClick={() => setEmoji("")}>
-                  clear
+                  {t("clear")}
                 </button>
               )}
               {picking && <EmojiPicker onPick={(glyph) => (setEmoji(glyph), setPicking(false))} onClose={() => setPicking(false)} />}
             </div>
             <label className="status-for">
-              <span className="quiet">It stays</span>
+              <span className="quiet">{t("It stays")}</span>
               <select name="statusFor" defaultValue="0">
-                <option value="0">until you change it</option>
-                <option value="30">for half an hour</option>
-                <option value="60">for an hour</option>
-                <option value="240">for four hours</option>
-                <option value="1440">for a day</option>
-                <option value="10080">for a week</option>
+                <option value="0">{t("until you change it")}</option>
+                <option value="30">{t("for half an hour")}</option>
+                <option value="60">{t("for an hour")}</option>
+                <option value="240">{t("for four hours")}</option>
+                <option value="1440">{t("for a day")}</option>
+                <option value="10080">{t("for a week")}</option>
               </select>
-              {profile.statusUntil && <span className="quiet"> · this one ends by itself</span>}
+              {profile.statusUntil && <span className="quiet"> · {t("this one ends by itself")}</span>}
             </label>
           </div>
           <label className={wrong("profile", "bio") ? "field bad" : "field"}>
-            <span>About you</span>
-            <textarea name="bio" defaultValue={profile.bio} maxLength={300} rows={3} placeholder="What you do, where you are, what to ask you about" />
+            <span>{t("About you")}</span>
+            <textarea name="bio" defaultValue={profile.bio} maxLength={300} rows={3} placeholder={t("What you do, where you are, what to ask you about")} />
           </label>
-          <p className="quiet">Your username is @{profile.username}. It is how people mention you, and it does not change.</p>
+          <p className="quiet">{t("Your username is @{username}. It is how people mention you, and it does not change.", { username: profile.username })}</p>
           {wrong("profile") && (
             <p className="error" role="alert">
-              {actionData?.error}
+              {t(actionData?.error ?? "")}
             </p>
           )}
-          <Saved when={actionData?.done === "profile"}>Saved. Everyone sees it now.</Saved>
+          <Saved when={actionData?.done === "profile"}>{t("Saved. Everyone sees it now.")}</Saved>
           <button type="submit" className="button">
-            Save
+            {t("Save")}
           </button>
         </form>
       </section>
 
       <section className="settings-block" id="address">
-        <h2>Email address</h2>
+        <h2>{t("Email address")}</h2>
         <p className="address-line">
           <Icon name="mail" size={16} /> <strong>{profile.email}</strong>
           {instance.mail && (
-            <span className={profile.emailVerified ? "role role-admin" : "role role-guest"}>{profile.emailVerified ? "confirmed" : "not confirmed"}</span>
+            <span className={profile.emailVerified ? "role role-admin" : "role role-guest"}>{profile.emailVerified ? t("confirmed") : t("not confirmed")}</span>
           )}
         </p>
         <p className="quiet">
-          Nobody in your workspaces sees it. {instance.mail ? "It is where a password reset goes." : "This server sends no mail: it is how whoever runs it knows the account is yours."}
+          {t("Nobody in your workspaces sees it.")}{" "}
+          {instance.mail ? t("It is where a password reset goes.") : t("This server sends no mail: it is how whoever runs it knows the account is yours.")}
         </p>
         {instance.mail && !profile.emailVerified && (
           <form method="post" className="inline-form">
             <CsrfField />
             <input type="hidden" name="intent" value="verify" />
             <button type="submit" className="button small quiet-button">
-              Send the confirmation again
+              {t("Send the confirmation again")}
             </button>
-            <Saved when={actionData?.done === "verify"}>Sent. Look in the spam folder too.</Saved>
+            <Saved when={actionData?.done === "verify"}>{t("Sent. Look in the spam folder too.")}</Saved>
           </form>
         )}
         {wrong("verify") && (
           <p className="error" role="alert">
-            {actionData?.error}
+            {t(actionData?.error ?? "")}
           </p>
         )}
         <details className="fold" open={Boolean(wrong("email")) || undefined}>
-          <summary>Change it</summary>
+          <summary>{t("Change it")}</summary>
           <form method="post" className="stack">
             <CsrfField />
             <input type="hidden" name="intent" value="email" />
             <label className={wrong("email", "email") ? "field bad" : "field"}>
-              <span>New address</span>
+              <span>{t("New address")}</span>
               <input name="email" type="email" autoComplete="email" maxLength={254} required />
-              {wrong("email", "email") && <small role="alert">{actionData?.error}</small>}
+              {wrong("email", "email") && <small role="alert">{t(actionData?.error ?? "")}</small>}
             </label>
             <label className={wrong("email", "password") ? "field bad" : "field"}>
-              <span>Your password</span>
+              <span>{t("Your password")}</span>
               <input name="password" type="password" autoComplete="current-password" required />
-              {wrong("email", "password") && <small role="alert">{actionData?.error}</small>}
+              {wrong("email", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
             </label>
             {wrong("email") && !actionData?.field && (
               <p className="error" role="alert">
-                {actionData?.error}
+                {t(actionData?.error ?? "")}
               </p>
             )}
             <button type="submit" className="button small">
-              Change the address
+              {t("Change the address")}
             </button>
           </form>
         </details>
-        <Saved when={actionData?.done === "email"}>{instance.mail ? "Changed. A letter went to the new address to confirm it." : "Changed."}</Saved>
+        <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
       </section>
 
       <section className="settings-block">
-        <h2>Password</h2>
+        <h2>{t("Password")}</h2>
         <form method="post" className="stack">
           <CsrfField />
           <input type="hidden" name="intent" value="password" />
           <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
           <label className={wrong("password", "current") ? "field bad" : "field"}>
-            <span>Current password</span>
+            <span>{t("Current password")}</span>
             <input name="current" type="password" autoComplete="current-password" required />
           </label>
           <label className={wrong("password", "next") ? "field bad" : "field"}>
-            <span>New password</span>
+            <span>{t("New password")}</span>
             <input name="next" type="password" autoComplete="new-password" minLength={10} required />
-            <small>at least 10 characters</small>
+            <small>{t("at least 10 characters")}</small>
           </label>
           <label className={wrong("password", "again") ? "field bad" : "field"}>
-            <span>New password, again</span>
+            <span>{t("New password, again")}</span>
             <input name="again" type="password" autoComplete="new-password" minLength={10} required />
           </label>
           {wrong("password") && (
             <p className="error" role="alert">
-              {actionData?.error}
+              {t(actionData?.error ?? "")}
             </p>
           )}
-          <Saved when={actionData?.done === "password"}>Changed. Every other browser was signed out.</Saved>
+          <Saved when={actionData?.done === "password"}>{t("Changed. Every other browser was signed out.")}</Saved>
           <button type="submit" className="button">
-            Change the password
+            {t("Change the password")}
           </button>
         </form>
       </section>
 
       <section className="settings-block">
-        <h2>This browser, and the others</h2>
+        <h2>{t("This browser, and the others")}</h2>
         <div className="switch-row">
           <div>
-            <strong>Notifications</strong>
+            <strong>{t("Notifications")}</strong>
             <p className="quiet">
-              When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab
-              closed, on this device. What is sent is sealed for this browser alone.
+              {t(
+                "When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab closed, on this device. What is sent is sealed for this browser alone.",
+              )}
             </p>
             {notifyNote && <p className="error">{notifyNote}</p>}
           </div>
-          <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label="Notifications" />
+          <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label={t("Notifications")} />
         </div>
         {instance.mail && (
           <div className="switch-row">
             <div>
-              <strong>A letter when you are away</strong>
+              <strong>{t("A letter when you are away")}</strong>
               <p className="quiet">
                 {profile.emailVerified
-                  ? `When somebody mentions you or writes to you and you are not here, an email goes to ${profile.email}. One per room every quarter of an hour, at most.`
-                  : "When somebody mentions you or writes to you and you are not here. It needs a confirmed address: confirm yours above."}
+                  ? t("When somebody mentions you or writes to you and you are not here, an email goes to {email}. One per room every quarter of an hour, at most.", { email: profile.email })
+                  : t("When somebody mentions you or writes to you and you are not here. It needs a confirmed address: confirm yours above.")}
               </p>
-              <Saved when={actionData?.done === "letters"}>Saved.</Saved>
+              <Saved when={actionData?.done === "letters"}>{t("Saved.")}</Saved>
             </div>
             <form method="post">
               <CsrfField />
               <input type="hidden" name="intent" value="letters" />
               <input type="hidden" name="email" value={profile.notifyEmail ? "off" : "on"} />
-              <button type="submit" className={profile.notifyEmail ? "switch on" : "switch"} role="switch" aria-checked={profile.notifyEmail} aria-label="A letter when you are away" />
+              <button type="submit" className={profile.notifyEmail ? "switch on" : "switch"} role="switch" aria-checked={profile.notifyEmail} aria-label={t("A letter when you are away")} />
             </form>
           </div>
         )}
         {instance.mail && (
           <div className="switch-row">
             <div>
-              <strong>A letter a day about what waits</strong>
+              <strong>{t("A letter a day about what waits")}</strong>
               <p className="quiet">
                 {profile.emailVerified
-                  ? "Once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter."
-                  : "Once a day at most, when something is unread. It needs a confirmed address: confirm yours above."}
+                  ? t("Once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter.")
+                  : t("Once a day at most, when something is unread. It needs a confirmed address: confirm yours above.")}
               </p>
-              <Saved when={actionData?.done === "digest"}>Saved.</Saved>
+              <Saved when={actionData?.done === "digest"}>{t("Saved.")}</Saved>
             </div>
             <form method="post">
               <CsrfField />
               <input type="hidden" name="intent" value="digest" />
               <input type="hidden" name="digest" value={profile.digest ? "off" : "on"} />
-              <button type="submit" className={profile.digest ? "switch on" : "switch"} role="switch" aria-checked={profile.digest} aria-label="A letter a day about what waits" />
+              <button type="submit" className={profile.digest ? "switch on" : "switch"} role="switch" aria-checked={profile.digest} aria-label={t("A letter a day about what waits")} />
             </form>
           </div>
         )}
         <form method="post" className="stack quiet-hours">
           <CsrfField />
           <input type="hidden" name="intent" value="quiet" />
-          <strong>Not to be rung</strong>
+          <strong>{t("Not to be rung")}</strong>
           <p className="quiet">
-            Between these hours, every day, nothing rings and no letter is written: what is said is still counted and waits for you. The hours are read on
-            the clock of the place you name.
+            {t("Between these hours, every day, nothing rings and no letter is written: what is said is still counted and waits for you. The hours are read on the clock of the place you name.")}
           </p>
           <div className="stack inline">
             <label className="field">
-              <span>From</span>
+              <span>{t("From")}</span>
               <input type="time" name="from" defaultValue={profile.quiet.from} />
             </label>
             <label className="field">
-              <span>To</span>
+              <span>{t("To")}</span>
               <input type="time" name="to" defaultValue={profile.quiet.to} />
             </label>
             <label className="field grow">
-              <span>Where you are</span>
+              <span>{t("Where you are")}</span>
               <ZoneField value={profile.quiet.timezone} />
             </label>
             <label className="field">
-              <span>And right now</span>
+              <span>{t("And right now")}</span>
               <select name="quietFor" defaultValue="0">
-                <option value="0">{profile.quiet.until ? "ring again" : "ring as usual"}</option>
-                <option value="60">quiet for an hour</option>
-                <option value="120">quiet for two hours</option>
-                <option value="480">quiet for eight hours</option>
-                <option value="1440">quiet for a day</option>
+                <option value="0">{profile.quiet.until ? t("ring again") : t("ring as usual")}</option>
+                <option value="60">{t("quiet for an hour")}</option>
+                <option value="120">{t("quiet for two hours")}</option>
+                <option value="480">{t("quiet for eight hours")}</option>
+                <option value="1440">{t("quiet for a day")}</option>
               </select>
             </label>
             <button type="submit" className="button">
-              Save
+              {t("Save")}
             </button>
           </div>
-          {profile.quiet.until && <p className="quiet">You asked for quiet, and it is on now.</p>}
-          <Saved when={actionData?.done === "quiet"}>Saved.</Saved>
+          {profile.quiet.until && <p className="quiet">{t("You asked for quiet, and it is on now.")}</p>}
+          <Saved when={actionData?.done === "quiet"}>{t("Saved.")}</Saved>
           {wrong("quiet") && (
             <p className="error" role="alert">
-              {actionData?.error}
+              {t(actionData?.error ?? "")}
             </p>
           )}
         </form>
@@ -454,10 +456,10 @@ export default function Settings({
           <input type="hidden" name="intent" value="language" />
           <div>
             <strong>Language · Lingua</strong>
-            <p className="quiet">The language piazza speaks to you in. What people write is theirs, in theirs.</p>
+            <p className="quiet">{t("The language piazza speaks to you in. What people write is theirs, in theirs.")}</p>
           </div>
           <select name="language" defaultValue={profile.language} aria-label="Language" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-            <option value="">as your browser asks</option>
+            <option value="">{t("as your browser asks")}</option>
             {Object.entries(LOCALES).map(([code, name]) => (
               <option key={code} value={code}>
                 {name}
@@ -467,8 +469,8 @@ export default function Settings({
         </form>
         <div className="switch-row">
           <div>
-            <strong>The hour of the square</strong>
-            <p className="quiet">It follows the clock on your wall, unless you would rather it always be one hour.</p>
+            <strong>{t("The hour of the square")}</strong>
+            <p className="quiet">{t("It follows the clock on your wall, unless you would rather it always be one hour.")}</p>
           </div>
           <PhaseSwitch />
         </div>
@@ -476,60 +478,61 @@ export default function Settings({
         <Browsers initial={sessions} />
         <div className="switch-row">
           <div>
-            <strong>Signed in somewhere you should not be?</strong>
-            <p className="quiet">Sign every other browser out. This one stays.</p>
-            <Saved when={actionData?.done === "revoke"}>Done. Only this browser is signed in.</Saved>
+            <strong>{t("Signed in somewhere you should not be?")}</strong>
+            <p className="quiet">{t("Sign every other browser out. This one stays.")}</p>
+            <Saved when={actionData?.done === "revoke"}>{t("Done. Only this browser is signed in.")}</Saved>
           </div>
           <form method="post">
             <CsrfField />
             <input type="hidden" name="intent" value="revoke" />
             <button type="submit" className="button small quiet-button">
-              Sign the others out
+              {t("Sign the others out")}
             </button>
           </form>
         </div>
       </section>
 
       <section className="settings-block" id="data">
-        <h2>Your data</h2>
+        <h2>{t("Your data")}</h2>
         <div className="switch-row">
           <div>
-            <strong>Take a copy</strong>
-            <p className="quiet">Your profile, the workspaces you are in and every message you wrote, as one JSON file.</p>
+            <strong>{t("Take a copy")}</strong>
+            <p className="quiet">{t("Your profile, the workspaces you are in and every message you wrote, as one JSON file.")}</p>
           </div>
           <a className="button small quiet-button" href="/api/profile/export" download>
-            <Icon name="download" size={16} /> Download
+            <Icon name="download" size={16} /> {t("Download")}
           </a>
         </div>
         <div className="switch-row danger-row">
           <div>
-            <strong>Delete your account</strong>
+            <strong>{t("Delete your account")}</strong>
             <p className="quiet">
-              Your account, your profile and your place in every workspace go, and so do the workspaces only you are in. What you
-              said in rooms other people still read stays, signed "deleted user". There is no undo.
+              {t(
+                'Your account, your profile and your place in every workspace go, and so do the workspaces only you are in. What you said in rooms other people still read stays, signed "deleted user". There is no undo.',
+              )}
             </p>
             <details className="fold" open={Boolean(wrong("delete")) || undefined}>
-              <summary>I want to delete it</summary>
+              <summary>{t("I want to delete it")}</summary>
               <form method="post" className="stack">
                 <CsrfField />
                 <input type="hidden" name="intent" value="delete" />
                 <label className={wrong("delete", "password") ? "field bad" : "field"}>
-                  <span>Your password</span>
+                  <span>{t("Your password")}</span>
                   <input name="password" type="password" autoComplete="current-password" required />
-                  {wrong("delete", "password") && <small role="alert">{actionData?.error}</small>}
+                  {wrong("delete", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
                 </label>
                 <label className={wrong("delete", "sure") ? "field bad" : "field"}>
-                  <span>Type "delete" to confirm</span>
+                  <span>{t('Type "delete" to confirm')}</span>
                   <input name="sure" autoComplete="off" autoCapitalize="none" required />
-                  {wrong("delete", "sure") && <small role="alert">{actionData?.error}</small>}
+                  {wrong("delete", "sure") && <small role="alert">{t(actionData?.error ?? "")}</small>}
                 </label>
                 {wrong("delete") && !actionData?.field && (
                   <p className="error" role="alert">
-                    {actionData?.error}
+                    {t(actionData?.error ?? "")}
                   </p>
                 )}
                 <button type="submit" className="button small danger-button">
-                  Delete my account for good
+                  {t("Delete my account for good")}
                 </button>
               </form>
             </details>

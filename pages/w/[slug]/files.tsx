@@ -3,6 +3,7 @@ import type { FileEntry } from "@/.borgo/api-types";
 import { FileRows } from "@/components/FileRows";
 import { useFrame } from "@/components/Shell";
 import { useHydrated, workspaceName } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Files · ${workspaceName(context)}` });
 
@@ -20,6 +21,7 @@ export async function loader({ api, params, request }: LoaderContext) {
 }
 
 export default function Files({ files, hasMore, room, older }: { files: FileEntry[]; hasMore: boolean; room: number; older: boolean }) {
+  const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
@@ -27,12 +29,12 @@ export default function Files({ files, hasMore, room, older }: { files: FileEntr
   const here = `/w/${slug}/files${room ? `?room=${room}` : ""}`;
   return (
     <main className="page">
-      <h1>Files</h1>
+      <h1>{t("Files")}</h1>
       <form method="get" className="stack inline">
         <label className="field">
-          <span>Of</span>
+          <span>{t("Of")}</span>
           <select name="room" defaultValue={room || ""} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-            <option value="">every room you can read</option>
+            <option value="">{t("every room you can read")}</option>
             {rooms.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.kind === "dm" ? c.peerName : `#${c.name}`}
@@ -42,21 +44,21 @@ export default function Files({ files, hasMore, room, older }: { files: FileEntr
         </label>
         <noscript>
           <button type="submit" className="button">
-            Show
+            {t("Show")}
           </button>
         </noscript>
       </form>
-      {files.length === 0 ? <p className="quiet">{older ? "Nothing earlier." : "No file has been said here yet."}</p> : <FileRows files={files} slug={slug} local={local} />}
+      {files.length === 0 ? <p className="quiet">{older ? t("Nothing earlier.") : t("No file has been said here yet.")}</p> : <FileRows files={files} slug={slug} local={local} />}
       {hasMore && (
         <p>
           <a className="button quiet" href={`${here}${room ? "&" : "?"}before=${encodeURIComponent(files[files.length - 1].at)}`}>
-            Earlier files
+            {t("Earlier files")}
           </a>
         </p>
       )}
       {older && (
         <p className="quiet">
-          <a href={here}>Back to the latest</a>
+          <a href={here}>{t("Back to the latest")}</a>
         </p>
       )}
     </main>

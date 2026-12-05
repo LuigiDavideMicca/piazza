@@ -1,5 +1,6 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
+import { parts, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
@@ -53,55 +54,56 @@ export async function action({ request, api }: ActionContext) {
 }
 
 export default function Login({ next, note, sso, actionData }: { next: string; note: string; sso: string; actionData?: { error?: string; username?: string; needsCode?: boolean } }) {
+  const t = useT();
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
     <Plaza>
-      <h1>Welcome back</h1>
+      <h1>{t("Welcome back")}</h1>
       {note && !actionData && (
         <p className="notice" role="status">
-          {note}
+          {t(note)}
         </p>
       )}
       <form method="post" className="stack">
         <CsrfField />
         <input type="hidden" name="next" value={next} />
         <label className="field">
-          <span>Username or email</span>
+          <span>{t("Username or email")}</span>
           <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus required />
         </label>
         <label className="field">
-          <span>Password</span>
+          <span>{t("Password")}</span>
           <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
         </label>
         {actionData?.needsCode && (
           <label className="field">
-            <span>The code your authenticator shows</span>
+            <span>{t("The code your authenticator shows")}</span>
             <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required />
-            <small className="quiet">Six digits, or one of the codes you kept for a lost phone. Type your password again with it.</small>
+            <small className="quiet">{t("Six digits, or one of the codes you kept for a lost phone. Type your password again with it.")}</small>
           </label>
         )}
         {actionData?.error && (
           <p className="error" role="alert">
-            {actionData.error}
+            {t(actionData.error)}
           </p>
         )}
         <button type="submit" className="button">
-          Log in
+          {t("Log in")}
         </button>
         <p className="fine-print">
-          <a href="/forgot">Forgot your password?</a>
+          <a href="/forgot">{t("Forgot your password?")}</a>
         </p>
       </form>
       {sso && (
         <p>
           {/* a full page load on purpose: the address answers with a redirect to another site */}
           <a className="button quiet" href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
-            Continue with {sso}
+            {t("Continue with {sso}", { sso })}
           </a>
         </p>
       )}
       <p className="quiet">
-        New here? <a href={`/signup${carry}`}>Create an account</a>.
+        {parts(t("New here? {link}."), { link: <a href={`/signup${carry}`}>{t("Create an account")}</a> })}
       </p>
     </Plaza>
   );

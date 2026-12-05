@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { RecoveryCodes, SessionEntry, TwoStepBegin } from "@/.borgo/api-types";
 import { ConfirmButton } from "@/components/bits";
 import { dateTime, useHydrated } from "@/lib/format";
+import { parts, useT, type Translate } from "@/lib/i18n";
 
 const post = async (path: string, body?: unknown, method = "POST") => {
   const res = await apiFetch(path, {
@@ -17,6 +18,7 @@ const post = async (path: string, body?: unknown, method = "POST") => {
 // A code from an authenticator app, asked after the password: turned on by
 // showing the app's digits once, turned off with the password.
 export function TwoStep({ on }: { on: boolean }) {
+  const t = useT();
   const [enabled, setEnabled] = useState(on);
   const [setup, setSetup] = useState<TwoStepBegin | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -49,66 +51,66 @@ export function TwoStep({ on }: { on: boolean }) {
   };
   return (
     <div className="two-step">
-      <strong>A second step at sign-in</strong>
+      <strong>{t("A second step at sign-in")}</strong>
       {codes ? (
         <>
           <p>
-            It is on. These ten codes are for the day the phone is not with you: each signs you in once, in place of the app's digits. Keep them
-            somewhere that is not this computer. They are shown now and never again.
+            {t(
+              "It is on. These ten codes are for the day the phone is not with you: each signs you in once, in place of the app's digits. Keep them somewhere that is not this computer. They are shown now and never again.",
+            )}
           </p>
-          <pre className="recovery" aria-label="Recovery codes">
+          <pre className="recovery" aria-label={t("Recovery codes")}>
             {codes.join("\n")}
           </pre>
           <button type="button" className="ghost" onClick={() => setCodes(null)}>
-            I have kept them
+            {t("I have kept them")}
           </button>
         </>
       ) : enabled ? (
         <>
-          <p className="quiet">On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.</p>
+          <p className="quiet">{t("On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.")}</p>
           <div className="stack inline">
             <label className="field">
-              <span>Your password</span>
+              <span>{t("Your password")}</span>
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </label>
             <button type="button" className="button small quiet-button" onClick={off} disabled={!password}>
-              Turn it off
+              {t("Turn it off")}
             </button>
           </div>
         </>
       ) : setup ? (
         <>
           <p>
-            In your authenticator app, add an account by <a href={setup.uri}>this link</a>, or by typing this key:
+            {parts(t("In your authenticator app, add an account by {link}, or by typing this key:"), { link: <a href={setup.uri}>{t("this link")}</a> })}
           </p>
           <p>
             <code className="secret">{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
           </p>
           <div className="stack inline">
             <label className="field">
-              <span>The six digits it shows now</span>
+              <span>{t("The six digits it shows now")}</span>
               <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} />
             </label>
             <button type="button" className="button small" onClick={confirm} disabled={code.trim().length < 6}>
-              Turn it on
+              {t("Turn it on")}
             </button>
           </div>
-          <p className="quiet">Other browsers you are signed in with will be signed out.</p>
+          <p className="quiet">{t("Other browsers you are signed in with will be signed out.")}</p>
         </>
       ) : (
         <>
           <p className="quiet">
-            Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any
-            authenticator app.
+            {t("Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.")}
           </p>
           <button type="button" className="button small" onClick={begin}>
-            Set it up
+            {t("Set it up")}
           </button>
         </>
       )}
       {said && (
         <p className="error" role="alert">
-          {said}
+          {t(said)}
         </p>
       )}
     </div>
@@ -116,14 +118,15 @@ export function TwoStep({ on }: { on: boolean }) {
 }
 
 // what a browser says it is, in fewer words
-function browserOf(agent: string) {
+function browserOf(agent: string, t: Translate) {
   const name = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : "";
   const on = /Windows/.test(agent) ? "Windows" : /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Mac OS X/.test(agent) ? "macOS" : /Linux/.test(agent) ? "Linux" : "";
-  return name && on ? `${name} on ${on}` : name || on || agent.slice(0, 60) || "a browser that does not say";
+  return name && on ? t("{browser} on {system}", { browser: name, system: on }) : name || on || agent.slice(0, 60) || t("a browser that does not say");
 }
 
 // each browser this person is signed in with, and a way to close one
 export function Browsers({ initial }: { initial: SessionEntry[] }) {
+  const t = useT();
   const local = useHydrated();
   const [list, setList] = useState(initial);
   const [said, setSaid] = useState("");
@@ -134,15 +137,15 @@ export function Browsers({ initial }: { initial: SessionEntry[] }) {
   };
   return (
     <div className="browsers">
-      <strong>Where you are signed in</strong>
+      <strong>{t("Where you are signed in")}</strong>
       <ul>
         {list.map((s) => (
           <li key={s.id}>
             <div>
-              {browserOf(s.userAgent)}
-              {s.current && <span className="role role-member">this one</span>}
+              {browserOf(s.userAgent, t)}
+              {s.current && <span className="role role-member">{t("this one")}</span>}
               <p className="quiet">
-                {s.ip} · signed in {dateTime(s.createdAt, local)} · last here {dateTime(s.lastSeen, local)}
+                {s.ip} · {t("signed in {when}", { when: dateTime(s.createdAt, local) })} · {t("last here {when}", { when: dateTime(s.lastSeen, local) })}
               </p>
             </div>
             {!s.current && (
@@ -152,7 +155,7 @@ export function Browsers({ initial }: { initial: SessionEntry[] }) {
                   close(s.id);
                 }}
               >
-                <ConfirmButton sure="yes, sign it out">sign it out</ConfirmButton>
+                <ConfirmButton sure={t("yes, sign it out")}>{t("sign it out")}</ConfirmButton>
               </form>
             )}
           </li>
@@ -160,7 +163,7 @@ export function Browsers({ initial }: { initial: SessionEntry[] }) {
       </ul>
       {said && (
         <p className="error" role="alert">
-          {said}
+          {t(said)}
         </p>
       )}
     </div>

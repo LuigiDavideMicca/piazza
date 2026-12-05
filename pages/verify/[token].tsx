@@ -1,5 +1,6 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
+import { useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
 export const head = { title: "Confirm your address · piazza" };
@@ -23,14 +24,15 @@ export async function action({ params, api, session }: ActionContext) {
 }
 
 export default function Verify({ signedIn, actionData }: { signedIn: boolean; actionData?: { error?: string } }) {
+  const t = useT();
   if (actionData?.error) {
     return (
       <Plaza>
-        <h1>This link is spent</h1>
-        <p className="lead">It was used already, or it has expired. A new one is a click away, from your workspaces page.</p>
+        <h1>{t("This link is spent")}</h1>
+        <p className="lead">{t("It was used already, or it has expired. A new one is a click away, from your workspaces page.")}</p>
         <p>
           <a className="button quiet-button" href={signedIn ? "/app" : "/login"}>
-            {signedIn ? "Your workspaces" : "Log in"}
+            {signedIn ? t("Your workspaces") : t("Log in")}
           </a>
         </p>
       </Plaza>
@@ -38,13 +40,13 @@ export default function Verify({ signedIn, actionData }: { signedIn: boolean; ac
   }
   return (
     <Plaza>
-      <p className="eyebrow">one more step</p>
-      <h1>Is this address yours?</h1>
-      <p className="lead">Confirm it, and this server knows where to reach you if the password is ever lost.</p>
+      <p className="eyebrow">{t("one more step")}</p>
+      <h1>{t("Is this address yours?")}</h1>
+      <p className="lead">{t("Confirm it, and this server knows where to reach you if the password is ever lost.")}</p>
       <form method="post" className="stack">
         <CsrfField />
         <button type="submit" className="button" autoFocus>
-          Yes, confirm it
+          {t("Yes, confirm it")}
         </button>
       </form>
     </Plaza>

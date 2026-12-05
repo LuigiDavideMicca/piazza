@@ -3,6 +3,7 @@ import type { Invite, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { ROLES, dateTime, useHydrated, workspaceName } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `People · ${workspaceName(context)}` });
@@ -95,6 +96,7 @@ export default function People({
   origin: string;
   actionData?: Data;
 }) {
+  const t = useT();
   const local = useHydrated();
   const { view, me } = useFrame();
   const mine = view.workspace.role;
@@ -109,20 +111,20 @@ export default function People({
   return (
     <>
       <main className="page">
-        <h1>People</h1>
+        <h1>{t("People")}</h1>
         {actionData?.error && (
           <p className="error" role="alert">
-            {actionData.error}
+            {t(actionData.error)}
           </p>
         )}
         {members.length > 2 && mine !== "guest" && (
           <details className="together">
-            <summary>Write to several people at once</summary>
+            <summary>{t("Write to several people at once")}</summary>
             <form method="post">
               <CsrfField />
               <input type="hidden" name="intent" value="group" />
               <fieldset>
-                <legend>A conversation between you and up to eight others. The same people always find the same one.</legend>
+                <legend>{t("A conversation between you and up to eight others. The same people always find the same one.")}</legend>
                 {members
                   .filter((m) => m.id !== me.userId)
                   .map((m) => (
@@ -131,7 +133,7 @@ export default function People({
                     </label>
                   ))}
               </fieldset>
-              <button type="submit">Open the conversation</button>
+              <button type="submit">{t("Open the conversation")}</button>
             </form>
           </details>
         )}
@@ -145,7 +147,7 @@ export default function People({
                 <div className="who">
                   <strong>
                     {m.displayName}
-                    {self && <span className="quiet"> (you)</span>}
+                    {self && <span className="quiet"> {t("(you)")}</span>}
                   </strong>
                   <span className="quiet">
                     @{m.username}
@@ -157,26 +159,26 @@ export default function People({
                     <CsrfField />
                     <input type="hidden" name="intent" value="role" />
                     <input type="hidden" name="username" value={m.username} />
-                    <select name="role" defaultValue={m.role} aria-label={`Role of ${m.displayName}`}>
+                    <select name="role" defaultValue={m.role} aria-label={t("Role of {name}", { name: m.displayName })}>
                       {grantable.map((r) => (
                         <option key={r} value={r}>
-                          {r}
+                          {t(r)}
                         </option>
                       ))}
                     </select>
                     <button type="submit" className="ghost">
-                      set
+                      {t("set")}
                     </button>
                   </form>
                 ) : (
-                  <span className={`role role-${m.role}`}>{m.role}</span>
+                  <span className={`role role-${m.role}`}>{t(m.role)}</span>
                 )}
                 {(mayChange || self) && (
                   <form method="post">
                     <CsrfField />
                     <input type="hidden" name="intent" value="remove" />
                     <input type="hidden" name="userId" value={m.id} />
-                    <ConfirmButton sure={self ? "yes, leave the workspace" : `yes, remove ${m.displayName}`}>{self ? "leave" : "remove"}</ConfirmButton>
+                    <ConfirmButton sure={self ? t("yes, leave the workspace") : t("yes, remove {name}", { name: m.displayName })}>{self ? t("leave") : t("remove")}</ConfirmButton>
                   </form>
                 )}
               </li>
@@ -185,8 +187,8 @@ export default function People({
         </ul>
         {((view.groups ?? []).length > 0 || admin) && (
           <section className="panel teams">
-            <h2>Groups</h2>
-            <p className="quiet">A name for several people: <code>@handle</code> in a message names each of them who reads that room.</p>
+            <h2>{t("Groups")}</h2>
+            <p className="quiet">{parts(t("A name for several people: {handle} in a message names each of them who reads that room."), { handle: <code>@handle</code> })}</p>
             <ul className="teams-list">
               {(view.groups ?? []).map((g) => {
                 const inside = new Set(g.userIds ?? []);
@@ -202,11 +204,11 @@ export default function People({
                           <input type="hidden" name="intent" value="team-people" />
                           <input type="hidden" name="id" value={g.id} />
                           <label className="field">
-                            <span>Name</span>
+                            <span>{t("Name")}</span>
                             <input name="name" defaultValue={g.name} maxLength={60} required />
                           </label>
                           <fieldset>
-                            <legend>Who is in it</legend>
+                            <legend>{t("Who is in it")}</legend>
                             {members.map((m) => (
                               <label key={m.id} className="tick">
                                 <input type="checkbox" name="userIds" value={m.id} defaultChecked={inside.has(m.id)} /> {m.displayName}
@@ -214,7 +216,7 @@ export default function People({
                             ))}
                           </fieldset>
                           <button type="submit" className="button small">
-                            Save
+                            {t("Save")}
                           </button>
                         </form>
                       ) : (
@@ -222,7 +224,7 @@ export default function People({
                           {members
                             .filter((m) => inside.has(m.id))
                             .map((m) => m.displayName)
-                            .join(", ") || "nobody yet"}
+                            .join(", ") || t("nobody yet")}
                         </p>
                       )}
                       {admin && (
@@ -230,7 +232,7 @@ export default function People({
                           <CsrfField />
                           <input type="hidden" name="intent" value="team-remove" />
                           <input type="hidden" name="id" value={g.id} />
-                          <ConfirmButton sure={`yes, remove @${g.handle}`}>remove this group</ConfirmButton>
+                          <ConfirmButton sure={t("yes, remove {name}", { name: `@${g.handle}` })}>{t("remove this group")}</ConfirmButton>
                         </form>
                       )}
                     </details>
@@ -240,20 +242,20 @@ export default function People({
             </ul>
             {admin && (
               <details className="together">
-                <summary>Make a group</summary>
+                <summary>{t("Make a group")}</summary>
                 <form method="post" className="stack">
                   <CsrfField />
                   <input type="hidden" name="intent" value="team" />
                   <label className="field">
-                    <span>Handle, as it is typed after @</span>
-                    <input name="handle" placeholder="strings" maxLength={31} pattern="[a-z0-9][a-z0-9._-]{1,30}" required />
+                    <span>{t("Handle, as it is typed after @")}</span>
+                    <input name="handle" placeholder={t("strings")} maxLength={31} pattern="[a-z0-9][a-z0-9._-]{1,30}" required />
                   </label>
                   <label className="field">
-                    <span>Name</span>
-                    <input name="name" placeholder="The strings" maxLength={60} required />
+                    <span>{t("Name")}</span>
+                    <input name="name" placeholder={t("The strings")} maxLength={60} required />
                   </label>
                   <fieldset>
-                    <legend>Who is in it</legend>
+                    <legend>{t("Who is in it")}</legend>
                     {members.map((m) => (
                       <label key={m.id} className="tick">
                         <input type="checkbox" name="userIds" value={m.id} /> {m.displayName}
@@ -261,7 +263,7 @@ export default function People({
                     ))}
                   </fieldset>
                   <button type="submit" className="button small">
-                    Make the group
+                    {t("Make the group")}
                   </button>
                 </form>
               </details>
@@ -269,56 +271,56 @@ export default function People({
           </section>
         )}
         <details className="legend">
-          <summary>What each role may do</summary>
+          <summary>{t("What each role may do")}</summary>
           <dl>
             <dt>
-              <span className="role role-owner">owner</span>
+              <span className="role role-owner">{t("owner")}</span>
             </dt>
-            <dd>Does everything an admin does, and also names owners and admins, changes or removes them, invites admins, renames, exports and closes the workspace.</dd>
+            <dd>{t("Does everything an admin does, and also names owners and admins, changes or removes them, invites admins, renames, exports and closes the workspace.")}</dd>
             <dt>
-              <span className="role role-admin">admin</span>
+              <span className="role role-admin">{t("admin")}</span>
             </dt>
-            <dd>Invites members and guests, changes their roles and removes them, opens private rooms, adds people to rooms and removes them, archives rooms, deletes any message in a room.</dd>
+            <dd>{t("Invites members and guests, changes their roles and removes them, opens private rooms, adds people to rooms and removes them, archives rooms, deletes any message in a room.")}</dd>
             <dt>
-              <span className="role">member</span>
+              <span className="role">{t("member")}</span>
             </dt>
-            <dd>Reads and writes in every public room, opens public rooms, pins messages, talks to anybody face to face.</dd>
+            <dd>{t("Reads and writes in every public room, opens public rooms, pins messages, talks to anybody face to face.")}</dd>
             <dt>
-              <span className="role role-guest">guest</span>
+              <span className="role role-guest">{t("guest")}</span>
             </dt>
-            <dd>Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.</dd>
+            <dd>{t("Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.")}</dd>
           </dl>
         </details>
 
         {admin && (
           <section className="panel">
-            <h2>Invite somebody</h2>
+            <h2>{t("Invite somebody")}</h2>
             <p className="quiet">
-              A link opens the door once, for a week. {mail ? "Write an address and it is sent there; leave it empty and send the link yourself." : "Send it however you like."}
+              {t("A link opens the door once, for a week.")} {mail ? t("Write an address and it is sent there; leave it empty and send the link yourself.") : t("Send it however you like.")}
             </p>
             <form method="post" className="stack inline">
               <CsrfField />
               <input type="hidden" name="intent" value="invite" />
               {mail && (
                 <label className={actionData?.field === "email" ? "field bad grow" : "field grow"}>
-                  <span>Their email (optional)</span>
+                  <span>{t("Their email (optional)")}</span>
                   <input name="email" type="email" placeholder="ada@example.com" maxLength={254} />
                 </label>
               )}
               <label className="field narrow">
-                <span>They join as</span>
+                <span>{t("They join as")}</span>
                 <select name="role" defaultValue="member">
                   {grantable
                     .filter((r) => r !== "owner")
                     .map((r) => (
                       <option key={r} value={r}>
-                        {r}
+                        {t(r)}
                       </option>
                     ))}
                 </select>
               </label>
               <button type="submit" className="button">
-                {mail ? "Invite" : "Write an invite"}
+                {mail ? t("Invite") : t("Write an invite")}
               </button>
             </form>
             {actionData?.fresh && (
@@ -326,32 +328,34 @@ export default function People({
                 <span>
                   {actionData.sentTo ? (
                     <>
-                      <Icon name="check" size={16} /> Sent to {actionData.sentTo}. The same link, if you want to pass it on yourself:
+                      <Icon name="check" size={16} /> {t("Sent to {email}. The same link, if you want to pass it on yourself:", { email: actionData.sentTo })}
                     </>
                   ) : (
-                    "Copy this link and send it:"
+                    t("Copy this link and send it:")
                   )}
                 </span>
-                <CopyField value={link(actionData.fresh)} label="Invite link" />
+                <CopyField value={link(actionData.fresh)} label={t("Invite link")} />
               </div>
             )}
             {invites.length > 0 && (
               <>
-                <h3>Waiting to be used</h3>
+                <h3>{t("Waiting to be used")}</h3>
                 <ul className="invites">
                   {invites.map((i) => (
                     <li key={i.token}>
-                      <span className={`role role-${i.role}`}>{i.role}</span>
-                      <CopyField value={link(i.token)} label="Invite link" />
+                      <span className={`role role-${i.role}`}>{t(i.role)}</span>
+                      <CopyField value={link(i.token)} label={t("Invite link")} />
                       <span className="quiet">
-                        {i.email ? `for ${i.email}, ` : ""}by {i.createdBy}, until {dateTime(i.expiresAt, local)}
+                        {i.email
+                          ? t("for {email}, by {name}, until {date}", { email: i.email, name: i.createdBy, date: dateTime(i.expiresAt, local) })
+                          : t("by {name}, until {date}", { name: i.createdBy, date: dateTime(i.expiresAt, local) })}
                       </span>
                       <form method="post">
                         <CsrfField />
                         <input type="hidden" name="intent" value="revoke" />
                         <input type="hidden" name="token" value={i.token} />
                         <button type="submit" className="ghost danger">
-                          revoke
+                          {t("revoke")}
                         </button>
                       </form>
                     </li>

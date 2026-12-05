@@ -6,6 +6,7 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
 import { GifPicker } from "@/components/GifPicker";
 import { fileSize, plain } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 
 const TYPING_EVERY = 3000;
@@ -35,6 +36,7 @@ export function Composer({
   onCancelReply: () => void;
   onSent: (message: Message) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -98,11 +100,11 @@ export function Composer({
 
   async function upload(list: File[]) {
     const room = MAX_FILES - files.length;
-    if (list.length > room) setError(`up to ${MAX_FILES} files on a message`);
+    if (list.length > room) setError(t("up to {n} files on a message", { n: MAX_FILES }));
     for (const file of list.slice(0, Math.max(0, room))) {
       // refused here, before the bytes travel only to be turned away
       if (file.size > maxUploadMb * 1024 * 1024) {
-        setError(`${file.name} is over the ${maxUploadMb} MB a file may weigh`);
+        setError(t("{file} is over the {mb} MB a file may weigh", { file: file.name, mb: maxUploadMb }));
         continue;
       }
       setUploading((n) => n + 1);
@@ -115,12 +117,12 @@ export function Composer({
           setFiles((now) => [...now, stored]);
           setError("");
         } else if (res.status === 413) {
-          setError(`${file.name} is over the ${maxUploadMb} MB a file may weigh`);
+          setError(t("{file} is over the {mb} MB a file may weigh", { file: file.name, mb: maxUploadMb }));
         } else {
-          setError((await res.json().catch(() => null))?.error ?? `${file.name} could not be uploaded`);
+          setError((await res.json().catch(() => null))?.error ?? t("{file} could not be uploaded", { file: file.name }));
         }
       } catch {
-        setError(`${file.name} could not be uploaded: the connection dropped`);
+        setError(t("{file} could not be uploaded: the connection dropped", { file: file.name }));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -138,7 +140,7 @@ export function Composer({
       const name = `${(gif.title || "gif").replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "gif"}.gif`;
       await upload([new File([await res.blob()], name, { type: "image/gif" })]);
     } catch {
-      setError("that gif could not be fetched");
+      setError(t("that gif could not be fetched"));
     } finally {
       setUploading((n) => n - 1);
     }
@@ -169,10 +171,10 @@ export function Composer({
         setError("");
         onCancelReply();
       } else {
-        setError((await res.json().catch(() => null))?.error ?? "that could not be sent");
+        setError((await res.json().catch(() => null))?.error ?? t("that could not be sent"));
       }
     } catch {
-      setError("that could not be sent: the connection dropped");
+      setError(t("that could not be sent: the connection dropped"));
     } finally {
       setSending(false);
       area.current?.focus();
@@ -253,7 +255,7 @@ export function Composer({
         />
       )}
       {suggest && matches.length > 0 && (
-        <ul className="popover suggest" role="listbox" aria-label="People to mention">
+        <ul className="popover suggest" role="listbox" aria-label={t("People to mention")}>
           {matches.map((p, i) => (
             <li key={p.id} role="option" aria-selected={i === suggest.pick}>
               <button type="button" className={i === suggest.pick ? "picked" : undefined} onMouseDown={(e) => (e.preventDefault(), complete(p))}>
@@ -269,9 +271,9 @@ export function Composer({
         <div className="replying">
           <Icon name="reply" size={16} />
           <span>
-            Answering <strong>{replyingTo.displayName}</strong>: {plain(replyingTo.body).slice(0, 90) || "a file"}
+            {parts(t("Answering {name}:"), { name: <strong>{replyingTo.displayName}</strong> })} {plain(replyingTo.body).slice(0, 90) || t("a file")}
           </span>
-          <button type="button" className="ghost" onClick={onCancelReply} aria-label="Stop answering">
+          <button type="button" className="ghost" onClick={onCancelReply} aria-label={t("Stop answering")}>
             <Icon name="close" size={14} />
           </button>
         </div>
@@ -283,12 +285,12 @@ export function Composer({
               {f.mime.startsWith("image/") ? <img src={f.url} alt="" /> : <Icon name="file" />}
               <span className="file-name">{f.filename}</span>
               <span className="quiet">{fileSize(f.bytes)}</span>
-              <button type="button" className="ghost" onClick={() => discard(f)} aria-label={`Remove ${f.filename}`}>
+              <button type="button" className="ghost" onClick={() => discard(f)} aria-label={t("Remove {file}", { file: f.filename })}>
                 <Icon name="close" size={14} />
               </button>
             </li>
           ))}
-          {uploading > 0 && <li className="quiet">uploading…</li>}
+          {uploading > 0 && <li className="quiet">{t("uploading…")}</li>}
         </ul>
       )}
       <textarea
@@ -296,7 +298,7 @@ export function Composer({
         rows={1}
         value={draft}
         placeholder={placeholder}
-        aria-label="Message"
+        aria-label={t("Message")}
         maxLength={8000}
         onChange={onChange}
         onKeyDown={onKeyDown}
@@ -320,19 +322,19 @@ export function Composer({
             e.target.value = "";
           }}
         />
-        <button type="button" className="ghost tool" onClick={() => picker.current?.click()} aria-label="Attach files" title="Attach files, or paste or drop them">
+        <button type="button" className="ghost tool" onClick={() => picker.current?.click()} aria-label={t("Attach files")} title={t("Attach files, or paste or drop them")}>
           <Icon name="clip" />
         </button>
-        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "emoji" ? "" : "emoji")} aria-label="Emoji" aria-expanded={panel === "emoji"}>
+        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "emoji" ? "" : "emoji")} aria-label={t("Emoji")} aria-expanded={panel === "emoji"}>
           <Icon name="smile" />
         </button>
-        <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label="Gif" aria-expanded={panel === "gif"}>
+        <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label={t("Gif")} aria-expanded={panel === "gif"}>
           GIF
         </button>
-        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label="Ask the room" title="Ask the room a question with choices" aria-expanded={panel === "ask"}>
+        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label={t("Ask the room")} title={t("Ask the room a question with choices")} aria-expanded={panel === "ask"}>
           <Icon name="poll" />
         </button>
-        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "later" ? "" : "later")} aria-label="Send later" title="Send what is written at a time you choose" aria-expanded={panel === "later"}>
+        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "later" ? "" : "later")} aria-label={t("Send later")} title={t("Send what is written at a time you choose")} aria-expanded={panel === "later"}>
           <Icon name="clock" />
         </button>
         {error ? (
@@ -341,11 +343,17 @@ export function Composer({
           </p>
         ) : (
           <p className="hint">
-            <kbd>Enter</kbd> sends · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>↑</kbd> edits your last · <code>**bold**</code> <code>*italic*</code>{" "}
-            <code>`code`</code>
+            {parts(t("{enter} sends · {shift}+{enter} new line · {up} edits your last · {bold} {italic} {code}"), {
+              enter: <kbd>Enter</kbd>,
+              shift: <kbd>Shift</kbd>,
+              up: <kbd>↑</kbd>,
+              bold: <code>**bold**</code>,
+              italic: <code>*italic*</code>,
+              code: <code>`code`</code>,
+            })}
           </p>
         )}
-        <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label="Send">
+        <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label={t("Send")}>
           <Icon name="send" />
         </button>
       </div>

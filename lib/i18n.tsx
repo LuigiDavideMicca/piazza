@@ -1,14 +1,42 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { it } from "@/locales/it";
 
 // piazza in more than one language. The words in the code are English and
 // are their own key: a sentence nobody has translated yet is shown as it is
 // written, never as a code. A language is a table from those sentences to
 // its own.
-export const LOCALES = { en: "English", it: "Italiano" } as const;
+export const LOCALES = {
+  en: "English",
+  it: "Italiano",
+  es: "Español",
+  pt: "Português",
+  ru: "Русский",
+  zh: "中文",
+  ja: "日本語",
+  ko: "한국어",
+  af: "Afrikaans",
+} as const;
 export type Locale = keyof typeof LOCALES;
 
-const TABLES: Record<Locale, Record<string, string>> = { en: {}, it };
+// Where the words are. The server holds every language, handed over by
+// the root layout's loader - server-only code, so the tables stay out of
+// what a browser downloads. A browser holds one: the file its page loaded
+// before anything else ran, public/locales/<code>.js.
+let server: Record<string, Record<string, string>> = {};
+export function provideTables(tables: Record<string, Record<string, string>>) {
+  server = tables;
+}
+
+declare global {
+  interface Window {
+    __piazzaLocale?: string;
+    __piazzaWords?: Record<string, string>;
+  }
+}
+
+const tableOf = (locale: Locale): Record<string, string> => {
+  if (typeof window === "undefined") return server[locale] ?? {};
+  return window.__piazzaLocale === locale ? (window.__piazzaWords ?? {}) : {};
+};
 
 export const isLocale = (value: unknown): value is Locale => typeof value === "string" && value in LOCALES;
 
@@ -31,7 +59,7 @@ const fill = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (
 export type Translate = (text: string, vars?: Vars) => string;
 
 export const translator = (locale: Locale): Translate => {
-  const table = TABLES[locale] ?? {};
+  const table = tableOf(locale);
   return (text, vars) => fill(table[text] ?? text, vars);
 };
 

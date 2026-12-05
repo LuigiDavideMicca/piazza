@@ -102,3 +102,61 @@ test("piazza speaks the language somebody chooses, and the one their browser ask
   await page.goto("/about");
   await expect(page.locator("body")).not.toContainText("Chiudi");
 });
+
+// every page, in Italian: rendered on the server and taken over by the browser without a
+// word of difference between the two, with no mark left unfilled in a sentence
+test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfilled", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W, general, room } = await workspace("k4", "Chiavi", olga, [[marco, "member"]]);
+  const G = `${W}/channels/${general.id}`;
+  const asked = await api(marco, "POST", `${G}/messages`, { body: `@${olga.username} ci sei?\n- uno\n- due` });
+  await api(olga, "POST", `${G}/messages`, { body: "eccomi", replyTo: asked.id });
+  await api(olga, "POST", `${G}/polls`, { question: "Quale sera?", options: ["martedì", "giovedì"], multiple: false });
+  await api(olga, "POST", `${W}/groups`, { handle: "archi", name: "Gli archi", userIds: [marco.id] });
+  await api(olga, "POST", `${W}/reminders`, { note: "chiamare il notaio", remindAt: new Date(Date.now() + 3600_000).toISOString(), messageId: 0, channelId: 0 });
+  await olga.context.request.put("http://localhost:5100/api/profile/language", { data: { language: "it" }, headers: { origin: "http://localhost:5100", "x-csrf-token": (await olga.context.cookies("http://localhost:5100")).find((c) => c.name === "borgo_csrf")?.value ?? "" } });
+
+  const page = olga.page;
+  const wrong: string[] = [];
+  page.on("pageerror", (e) => wrong.push(String(e).slice(0, 200)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
+  });
+  const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/saved`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=eccomi`, "/settings", "/app", "/admin"];
+  for (const path of pages) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const text = await page.locator("body").innerText();
+    expect(text, path).not.toMatch(/\{[a-z]\w*\}/);
+    expect(await page.evaluate(() => document.documentElement.lang), path).toBe("it");
+  }
+  expect(wrong).toEqual([]);
+
+  // a few of the words, where they are
+  await page.goto(room);
+  await expect(page.locator("nav.portico")).toContainText("Ti aspetta");
+  await expect(page.locator("nav.portico")).toContainText("Più tardi");
+  const message = page.locator(`#m-${asked.id}`);
+  await message.hover();
+  await message.getByRole("button", { name: "Altro" }).click();
+  await expect(page.getByRole("menuitem", { name: "Tieni per dopo" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".poll")).toContainText(/ha scelto|hanno scelto|nessun/i);
+
+  // signed out, in a browser that asks for Italian: the door is in Italian too
+  const italian = await browser.newContext({ locale: "it-IT" });
+  const door = await italian.newPage();
+  const doorWrong: string[] = [];
+  door.on("pageerror", (e) => doorWrong.push(String(e).slice(0, 200)));
+  door.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && doorWrong.push(m.text().slice(0, 200)));
+  for (const path of ["/login", "/signup", "/forgot"]) {
+    await door.goto(path);
+    await door.waitForLoadState("networkidle");
+    expect(await door.locator("body").innerText(), path).not.toMatch(/\{[a-z]\w*\}/);
+  }
+  await door.goto("/login");
+  await expect(door.getByRole("button", { name: "Accedi" })).toBeVisible();
+  expect(doorWrong).toEqual([]);
+  await italian.close();
+});

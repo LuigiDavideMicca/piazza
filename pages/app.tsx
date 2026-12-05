@@ -3,6 +3,7 @@ import type { Instance, Profile, Workspace } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
+import { useT } from "@/lib/i18n";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = { title: "Your workspaces · piazza" };
@@ -63,16 +64,17 @@ export default function AppHome({
   verified: boolean;
   actionData?: Data;
 }) {
+  const t = useT();
   const unconfirmed = instance.mail && !profile.emailVerified;
   return (
     <Plaza
       wide
       nav={
         <>
-          {profile.instanceAdmin && <a href="/admin">Admin</a>}
-          <a href="/settings">You</a>
+          {profile.instanceAdmin && <a href="/admin">{t("Admin")}</a>}
+          <a href="/settings">{t("You")}</a>
           <button type="button" className="ghost" onClick={logout}>
-            log out
+            {t("log out")}
           </button>
         </>
       }
@@ -81,25 +83,27 @@ export default function AppHome({
 
       {verified && (
         <p className="notice" role="status">
-          <Icon name="check" size={16} /> Address confirmed.
+          <Icon name="check" size={16} /> {t("Address confirmed.")}
         </p>
       )}
       {unconfirmed && (
         <div className="notice warn" role="status">
           <div>
-            <strong>Confirm your address.</strong> A letter went to {profile.email} with a link: it is how you get back in if the
-            password is lost{instance.workspaceCreation === "anyone" ? ", and it is asked before you open a workspace" : ""}.
-            {actionData?.resent && <span className="saved"> Sent again: look in the spam folder too.</span>}
+            <strong>{t("Confirm your address.")}</strong>{" "}
+            {instance.workspaceCreation === "anyone"
+              ? t("A letter went to {email} with a link: it is how you get back in if the password is lost, and it is asked before you open a workspace.", { email: profile.email })
+              : t("A letter went to {email} with a link: it is how you get back in if the password is lost.", { email: profile.email })}
+            {actionData?.resent && <span className="saved"> {t("Sent again: look in the spam folder too.")}</span>}
           </div>
           <form method="post">
             <CsrfField />
             <input type="hidden" name="intent" value="resend" />
             <button type="submit" className="button small quiet-button">
-              Send it again
+              {t("Send it again")}
             </button>
           </form>
           <a href="/settings#address" className="ghost">
-            wrong address?
+            {t("wrong address?")}
           </a>
         </div>
       )}
@@ -111,7 +115,7 @@ export default function AppHome({
               <a href={`/w/${w.slug}`}>
                 <strong>{w.name}</strong>
                 <span className="address">/w/{w.slug}</span>
-                <span className={`role role-${w.role}`}>{w.role}</span>
+                <span className={`role role-${w.role}`}>{t(w.role)}</span>
                 <Icon name="arrow" />
               </a>
             </li>
@@ -119,47 +123,47 @@ export default function AppHome({
         </ul>
       ) : (
         <p className="lead">
-          You are not in a workspace yet. {canCreate ? "Open one below, or follow" : "Follow"} an invite link somebody sent you.
+          {t("You are not in a workspace yet.")} {canCreate ? t("Open one below, or follow an invite link somebody sent you.") : t("Follow an invite link somebody sent you.")}
         </p>
       )}
 
       {canCreate ? (
         <>
-          <h2>Open a new one</h2>
-          <p className="quiet">A workspace is a square of your own: you own it, you invite who walks in, and you can take it with you or close it.</p>
+          <h2>{t("Open a new one")}</h2>
+          <p className="quiet">{t("A workspace is a square of your own: you own it, you invite who walks in, and you can take it with you or close it.")}</p>
           <form method="post" className="stack inline">
             <CsrfField />
             <label className="field">
-              <span>Name</span>
+              <span>{t("Name")}</span>
               <input name="name" placeholder="Acme" defaultValue={actionData?.values?.name} maxLength={80} required />
             </label>
             <label className={actionData?.field === "slug" ? "field bad" : "field"}>
-              <span>Address</span>
+              <span>{t("Address")}</span>
               <input
                 name="slug"
                 placeholder="acme"
                 defaultValue={actionData?.values?.slug}
                 pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{1,38}"
-                title="2 to 39 characters: letters, digits and dashes"
+                title={t("2 to 39 characters: letters, digits and dashes")}
                 autoCapitalize="none"
                 required
               />
             </label>
             <button type="submit" className="button">
-              Open
+              {t("Open")}
             </button>
           </form>
         </>
       ) : (
         why && (
           <p className="quiet">
-            <Icon name="lock" size={15} /> Opening a workspace: {why}.
+            <Icon name="lock" size={15} /> {t("Opening a workspace: {why}.", { why: t(why) })}
           </p>
         )
       )}
       {actionData?.error && (
         <p className="error" role="alert">
-          {actionData.error}
+          {t(actionData.error)}
         </p>
       )}
     </Plaza>

@@ -3,6 +3,7 @@ import type { WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { workspaceName } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Rooms · ${workspaceName(context)}` });
@@ -27,6 +28,7 @@ export async function action(context: ActionContext) {
 type Data = { error?: string; values?: { name: string; topic: string; kind: string } };
 
 export default function Rooms({ actionData }: { actionData?: Data }) {
+  const t = useT();
   const { view } = useFrame();
   const slug = view.workspace.slug;
   const rooms = (view.channels ?? []).filter((c) => c.kind !== "dm");
@@ -34,9 +36,9 @@ export default function Rooms({ actionData }: { actionData?: Data }) {
   return (
     <>
       <main className="page">
-        <h1>Rooms</h1>
+        <h1>{t("Rooms")}</h1>
         {rooms.length === 0 ? (
-          <p className="lead">No room is open to you yet. An admin can add you to one.</p>
+          <p className="lead">{t("No room is open to you yet. An admin can add you to one.")}</p>
         ) : (
           <ul className="room-list">
             {rooms.map((c) => (
@@ -45,7 +47,7 @@ export default function Rooms({ actionData }: { actionData?: Data }) {
                   <span className="room-name">
                     <ChannelMark kind={c.kind} /> {c.name}
                   </span>
-                  <span className="room-topic">{c.archived ? "archived" : c.topic || "no topic yet"}</span>
+                  <span className="room-topic">{c.archived ? t("archived") : c.topic || t("no topic yet")}</span>
                   {c.unread > 0 && <span className="badge">{c.unread}</span>}
                 </a>
               </li>
@@ -55,37 +57,35 @@ export default function Rooms({ actionData }: { actionData?: Data }) {
 
         {role !== "guest" && (
           <section className="panel">
-            <h2>Open a room</h2>
+            <h2>{t("Open a room")}</h2>
             <form method="post" className="stack">
               <CsrfField />
               <label className="field">
-                <span>Name</span>
-                <input name="name" placeholder="design review" defaultValue={actionData?.values?.name} maxLength={39} required />
+                <span>{t("Name")}</span>
+                <input name="name" placeholder={t("design review")} defaultValue={actionData?.values?.name} maxLength={39} required />
               </label>
               <label className="field">
-                <span>Topic</span>
-                <input name="topic" placeholder="what gets talked about here" defaultValue={actionData?.values?.topic} maxLength={200} />
+                <span>{t("Topic")}</span>
+                <input name="topic" placeholder={t("what gets talked about here")} defaultValue={actionData?.values?.topic} maxLength={200} />
               </label>
               <fieldset className="choice">
-                <legend>Who walks in</legend>
+                <legend>{t("Who walks in")}</legend>
                 <label>
-                  <input type="radio" name="kind" value="public" defaultChecked={actionData?.values?.kind !== "private"} /> everyone in the
-                  workspace
+                  <input type="radio" name="kind" value="public" defaultChecked={actionData?.values?.kind !== "private"} /> {t("everyone in the workspace")}
                 </label>
                 {(role === "owner" || role === "admin") && (
                   <label>
-                    <input type="radio" name="kind" value="private" defaultChecked={actionData?.values?.kind === "private"} /> only the people
-                    you add
+                    <input type="radio" name="kind" value="private" defaultChecked={actionData?.values?.kind === "private"} /> {t("only the people you add")}
                   </label>
                 )}
               </fieldset>
               {actionData?.error && (
                 <p className="error" role="alert">
-                  {actionData.error}
+                  {t(actionData.error)}
                 </p>
               )}
               <button type="submit" className="button">
-                Open the room
+                {t("Open the room")}
               </button>
             </form>
           </section>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EMOJI, findEmoji, recentEmoji, rememberEmoji } from "@/lib/emoji";
+import { useT } from "@/lib/i18n";
 
 // closes on Escape and on a click anywhere else: a popover that has to be
 // dismissed by its own button is a dialog pretending
@@ -78,6 +79,7 @@ export function EmojiPicker({
   // the workspace's own, where text is being written: picked, one is its :name:
   ours?: { name: string; url: string }[];
 }) {
+  const t = useT();
   const ref = usePopover(onClose);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState(0);
@@ -98,26 +100,26 @@ export function EmojiPicker({
     </div>
   );
   return (
-    <div className={`popover emoji-picker align-${align}`} ref={ref} role="dialog" aria-label="Pick an emoji">
-      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: wine, party, thanks…" aria-label="Search emoji" autoFocus />
+    <div className={`popover emoji-picker align-${align}`} ref={ref} role="dialog" aria-label={t("Pick an emoji")}>
+      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search: wine, party, thanks…")} aria-label={t("Search emoji")} autoFocus />
       {query.trim() ? (
         found.length ? (
           grid(found.map((item) => item.glyph))
         ) : (
-          <p className="quiet pad">Nothing by that name.</p>
+          <p className="quiet pad">{t("Nothing by that name.")}</p>
         )
       ) : (
         <>
           <div className="emoji-tabs" role="tablist">
             {EMOJI.map((set, i) => (
-              <button key={set.name} type="button" role="tab" aria-selected={i === tab} className={i === tab ? "on" : undefined} onClick={() => setTab(i)} title={set.name}>
+              <button key={set.name} type="button" role="tab" aria-selected={i === tab} className={i === tab ? "on" : undefined} onClick={() => setTab(i)} title={t(set.name)}>
                 {set.icon}
               </button>
             ))}
           </div>
           {ours && ours.length > 0 && tab === 0 && (
             <>
-              <h3>This workspace's</h3>
+              <h3>{t("This workspace's")}</h3>
               <div className="emoji-grid">
                 {ours.map((e) => (
                   <button key={e.name} type="button" onClick={() => onPick(`:${e.name}: `)} aria-label={`:${e.name}:`} title={`:${e.name}:`}>
@@ -129,9 +131,9 @@ export function EmojiPicker({
           )}
           {recent.length > 0 && tab === 0 && (
             <>
-              <h3>Lately</h3>
+              <h3>{t("Lately")}</h3>
               {grid(recent)}
-              <h3>{EMOJI[0].name}</h3>
+              <h3>{t(EMOJI[0].name)}</h3>
             </>
           )}
           {grid(EMOJI[tab].items.map((item) => item.glyph))}

@@ -2,6 +2,7 @@ import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderC
 import type { Found } from "@/.borgo/api-types";
 import { FoundList } from "@/components/FoundList";
 import { workspaceName } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Waiting for you · ${workspaceName(context)}` });
@@ -30,30 +31,31 @@ export async function action(context: ActionContext) {
 }
 
 export default function Inbox({ items, words, actionData }: { items: Found[]; words: string[]; actionData?: { error?: string } }) {
+  const t = useT();
   return (
     <main className="page">
-      <h1>Waiting for you</h1>
+      <h1>{t("Waiting for you")}</h1>
       <p className="quiet">
         {items.length === 0
-          ? "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room."
-          : "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list."}
+          ? t("Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.")
+          : t("Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.")}
       </p>
       <FoundList items={items} />
       <details className="together" open={words.length > 0 || Boolean(actionData?.error)}>
-        <summary>Words that call you</summary>
+        <summary>{t("Words that call you")}</summary>
         <form method="post" className="stack">
           <CsrfField />
           <label className="field">
-            <span>A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.</span>
-            <textarea name="words" rows={3} defaultValue={words.join(", ")} placeholder="invoice, purchase order, your project's name" />
+            <span>{t("A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.")}</span>
+            <textarea name="words" rows={3} defaultValue={words.join(", ")} placeholder={t("invoice, purchase order, your project's name")} />
           </label>
           {actionData?.error && (
             <p className="error" role="alert">
-              {actionData.error}
+              {t(actionData.error)}
             </p>
           )}
           <button type="submit" className="button small">
-            Save
+            {t("Save")}
           </button>
         </form>
       </details>

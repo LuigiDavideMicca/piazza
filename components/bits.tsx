@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { initials } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 const PATHS: Record<string, string> = {
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M3 15h16",
@@ -96,6 +97,7 @@ export function ConfirmButton({
   name?: string;
   value?: string;
 }) {
+  const t = useT();
   const [live, setLive] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => setLive(true), []);
@@ -114,12 +116,12 @@ export function ConfirmButton({
     );
   }
   return (
-    <span className="confirm" role="group" aria-label="Are you sure?">
+    <span className="confirm" role="group" aria-label={t("Are you sure?")}>
       <button type="submit" className="ghost danger sure" name={name} value={value} autoFocus>
         {sure}
       </button>
       <button type="button" className="ghost" onClick={() => setAsking(false)}>
-        no
+        {t("no")}
       </button>
     </span>
   );
@@ -127,6 +129,7 @@ export function ConfirmButton({
 
 // a link somebody has to send by hand deserves better than select-and-copy
 export function CopyField({ value, label }: { value: string; label: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -139,7 +142,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
     <span className="copy-field">
       <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
       <button type="button" className="button small quiet-button" onClick={copy}>
-        <Icon name={copied ? "check" : "copy"} size={15} /> {copied ? "copied" : "copy"}
+        <Icon name={copied ? "check" : "copy"} size={15} /> {copied ? t("copied") : t("copy")}
       </button>
     </span>
   );

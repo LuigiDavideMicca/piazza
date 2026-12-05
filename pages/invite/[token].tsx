@@ -1,6 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { InviteInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { parts, useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
 export const head = { title: "You are invited · piazza" };
@@ -49,15 +50,16 @@ export default function InvitePage({
   token: string;
   actionData?: { error?: string; full?: string };
 }) {
+  const t = useT();
   const next = encodeURIComponent(`/invite/${token}`);
   if (invite && actionData?.full) {
     return (
       <Plaza>
-        <h1>No room yet</h1>
-        <p className="lead">{invite.workspace} is full. Your invite still stands: ask {invite.invitedBy} to make room, then open this link again.</p>
+        <h1>{t("No room yet")}</h1>
+        <p className="lead">{t("{workspace} is full. Your invite still stands: ask {person} to make room, then open this link again.", { workspace: invite.workspace, person: invite.invitedBy })}</p>
         <p>
           <a className="button quiet-button" href="/app">
-            Your workspaces
+            {t("Your workspaces")}
           </a>
         </p>
       </Plaza>
@@ -66,11 +68,11 @@ export default function InvitePage({
   if (!invite || actionData?.error) {
     return (
       <Plaza>
-        <h1>This door is closed</h1>
-        <p className="lead">The invite was used, revoked, or has expired. Ask whoever sent it for a new one.</p>
+        <h1>{t("This door is closed")}</h1>
+        <p className="lead">{t("The invite was used, revoked, or has expired. Ask whoever sent it for a new one.")}</p>
         <p>
           <a className="button quiet-button" href="/app">
-            Your workspaces
+            {t("Your workspaces")}
           </a>
         </p>
       </Plaza>
@@ -78,26 +80,27 @@ export default function InvitePage({
   }
   return (
     <Plaza>
-      <p className="eyebrow">{invite.invitedBy} invites you to</p>
+      <p className="eyebrow">{t("{person} invites you to", { person: invite.invitedBy })}</p>
       <h1>{invite.workspace}</h1>
       <p className="lead">
-        You would join as <span className={`role role-${invite.role}`}>{invite.role}</span>
-        {invite.role === "guest" ? ", and see the rooms you are let into." : "."}
+        {parts(invite.role === "guest" ? t("You would join as {role}, and see the rooms you are let into.") : t("You would join as {role}."), {
+          role: <span className={`role role-${invite.role}`}>{t(invite.role)}</span>,
+        })}
       </p>
       {signedIn ? (
         <form method="post" className="stack">
           <CsrfField />
           <button type="submit" className="button">
-            Walk in as {signedIn}
+            {t("Walk in as {name}", { name: signedIn })}
           </button>
         </form>
       ) : (
         <div className="cta">
           <a className="button" href={`/signup?next=${next}`}>
-            Create an account
+            {t("Create an account")}
           </a>
           <a className="button quiet-button" href={`/login?next=${next}`}>
-            I have one
+            {t("I have one")}
           </a>
         </div>
       )}

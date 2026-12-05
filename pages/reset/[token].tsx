@@ -1,6 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { ResetInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { useT } from "@/lib/i18n";
 import { refusal } from "@/lib/server";
 
 export const head = { title: "Choose a new password · piazza" };
@@ -29,14 +30,15 @@ export async function action({ request, params, api }: ActionContext) {
 type Data = { error?: string; field?: string };
 
 export default function Reset({ who, actionData }: { who: ResetInfo | null; actionData?: Data }) {
+  const t = useT();
   if (!who) {
     return (
       <Plaza>
-        <h1>This link is spent</h1>
-        <p className="lead">A reset link works once, and for a limited time. This one was used already, or has expired.</p>
+        <h1>{t("This link is spent")}</h1>
+        <p className="lead">{t("A reset link works once, and for a limited time. This one was used already, or has expired.")}</p>
         <p>
           <a className="button quiet-button" href="/forgot">
-            Ask for a new one
+            {t("Ask for a new one")}
           </a>
         </p>
       </Plaza>
@@ -46,29 +48,29 @@ export default function Reset({ who, actionData }: { who: ResetInfo | null; acti
   return (
     <Plaza>
       <p className="eyebrow">@{who.username}</p>
-      <h1>Choose a new password</h1>
-      <p className="lead">Ciao {who.displayName}. Every browser signed in with the old one will be signed out.</p>
+      <h1>{t("Choose a new password")}</h1>
+      <p className="lead">{t("Ciao {name}. Every browser signed in with the old one will be signed out.", { name: who.displayName })}</p>
       <form method="post" className="stack">
         <CsrfField />
         {/* a password manager files the new password under the right name */}
         <input type="text" name="username" value={who.username} autoComplete="username" readOnly hidden />
         <label className={bad("password") ? "field bad" : "field"}>
-          <span>New password</span>
+          <span>{t("New password")}</span>
           <input name="password" type="password" autoComplete="new-password" minLength={10} autoFocus required />
-          <small>{bad("password") ? actionData?.error : "at least 10 characters"}</small>
+          <small>{bad("password") ? t(actionData?.error ?? "") : t("at least 10 characters")}</small>
         </label>
         <label className={bad("again") ? "field bad" : "field"}>
-          <span>And again</span>
+          <span>{t("And again")}</span>
           <input name="again" type="password" autoComplete="new-password" minLength={10} required />
-          {bad("again") && <small role="alert">{actionData?.error}</small>}
+          {bad("again") && <small role="alert">{t(actionData?.error ?? "")}</small>}
         </label>
         {actionData?.error && !actionData.field && (
           <p className="error" role="alert">
-            {actionData.error}
+            {t(actionData.error)}
           </p>
         )}
         <button type="submit" className="button">
-          Change the password
+          {t("Change the password")}
         </button>
       </form>
     </Plaza>

@@ -1,6 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { parts, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
@@ -49,6 +50,7 @@ export async function action({ request, api }: ActionContext) {
 type Data = { error?: string; field?: string; values?: Record<string, string> };
 
 export default function SignUp({ next, instance, actionData }: { next: string; instance: Instance; actionData?: Data }) {
+  const t = useT();
   const v = actionData?.values ?? {};
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   const invited = inviteIn(next) !== "";
@@ -57,19 +59,19 @@ export default function SignUp({ next, instance, actionData }: { next: string; i
   if (shut) {
     return (
       <Plaza>
-        <h1>{instance.signups === "invite" ? "By invitation" : "The square is full"}</h1>
+        <h1>{instance.signups === "invite" ? t("By invitation") : t("The square is full")}</h1>
         <p className="lead">
           {instance.signups === "invite"
-            ? "Accounts on this server start from an invite link. Ask somebody who is already inside to write you one, and open it."
-            : "This server is not taking new accounts."}
+            ? t("Accounts on this server start from an invite link. Ask somebody who is already inside to write you one, and open it.")
+            : t("This server is not taking new accounts.")}
         </p>
         {instance.operatorEmail && (
           <p>
-            Whoever runs it answers at <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a>.
+            {parts(t("Whoever runs it answers at {link}."), { link: <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a> })}
           </p>
         )}
         <p className="quiet">
-          Already have an account? <a href={`/login${carry}`}>Log in</a>.
+          {parts(t("Already have an account? {link}."), { link: <a href={`/login${carry}`}>{t("Log in")}</a> })}
         </p>
       </Plaza>
     );
@@ -81,58 +83,60 @@ export default function SignUp({ next, instance, actionData }: { next: string; i
       <label className={bad ? "field bad" : "field"}>
         <span>{label}</span>
         <input name={name} aria-invalid={bad || undefined} required {...props} />
-        {bad ? <small role="alert">{actionData?.error}</small> : hint ? <small>{hint}</small> : null}
+        {bad ? <small role="alert">{t(actionData?.error ?? "")}</small> : hint ? <small>{hint}</small> : null}
       </label>
     );
   };
   return (
     <Plaza>
-      <h1>Take a house on the square</h1>
+      <h1>{t("Take a house on the square")}</h1>
       {instance.empty && (
         <p className="notice" role="status">
-          This is the first account of this server: it will be its admin.
+          {t("This is the first account of this server: it will be its admin.")}
         </p>
       )}
       <form method="post" className="stack">
         <CsrfField />
         <input type="hidden" name="next" value={next} />
-        {field("displayName", "Your name", { defaultValue: v.displayName, autoComplete: "name", autoFocus: true, maxLength: 60 })}
+        {field("displayName", t("Your name"), { defaultValue: v.displayName, autoComplete: "name", autoFocus: true, maxLength: 60 })}
         {field(
           "email",
-          "Email",
+          t("Email"),
           { defaultValue: v.email, type: "email", autoComplete: "email", maxLength: 254 },
-          instance.mail ? "a letter goes there to confirm it is yours" : "how you get back in if the password is lost",
+          instance.mail ? t("a letter goes there to confirm it is yours") : t("how you get back in if the password is lost"),
         )}
         {field(
           "username",
-          "Username",
+          t("Username"),
           { defaultValue: v.username, autoComplete: "username", autoCapitalize: "none", maxLength: 31, pattern: "[a-zA-Z0-9][a-zA-Z0-9._\\-]{1,30}" },
-          "what people type after @ to call you",
+          t("what people type after @ to call you"),
         )}
-        {field("password", "Password", { type: "password", autoComplete: "new-password", minLength: 10 }, "at least 10 characters")}
+        {field("password", t("Password"), { type: "password", autoComplete: "new-password", minLength: 10 }, t("at least 10 characters"))}
         {actionData?.error && !actionData.field && (
           <p className="error" role="alert">
-            {actionData.error}
+            {t(actionData.error)}
           </p>
         )}
         <button type="submit" className="button">
-          Create the account
+          {t("Create the account")}
         </button>
         {instance.sso && (
           <p>
             <a className="button quiet" href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
-              Continue with {instance.sso}
+              {t("Continue with {sso}", { sso: instance.sso })}
             </a>
           </p>
         )}
-        {(instance.signupDomains ?? []).length > 0 && <p className="fine-print">Accounts here are for addresses at {(instance.signupDomains ?? []).join(", ")}.</p>}
+        {(instance.signupDomains ?? []).length > 0 && <p className="fine-print">{t("Accounts here are for addresses at {domains}.", { domains: (instance.signupDomains ?? []).join(", ") })}</p>}
         <p className="fine-print">
-          By creating an account you agree to the <a href="/terms">terms</a> of this server and to how it handles what you write,
-          which the <a href="/privacy">privacy</a> page sets out.
+          {parts(t("By creating an account you agree to the {terms} of this server and to how it handles what you write, which the {privacy} page sets out."), {
+            terms: <a href="/terms">{t("terms")}</a>,
+            privacy: <a href="/privacy">{t("privacy")}</a>,
+          })}
         </p>
       </form>
       <p className="quiet">
-        Already have one? <a href={`/login${carry}`}>Log in</a>.
+        {parts(t("Already have one? {link}."), { link: <a href={`/login${carry}`}>{t("Log in")}</a> })}
       </p>
     </Plaza>
   );

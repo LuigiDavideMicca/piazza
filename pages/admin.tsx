@@ -5,6 +5,7 @@ import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = { title: "Admin · piazza" };
@@ -110,6 +111,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
 }
 
 export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, total, origin, meId, actionData }: Props) {
+  const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
     ["people", overview.people],
@@ -123,72 +125,76 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
       wide="full"
       nav={
         <>
-          <a href="/app">Workspaces</a>
-          <a href="/settings">You</a>
+          <a href="/app">{t("Workspaces")}</a>
+          <a href="/settings">{t("You")}</a>
           <button type="button" className="ghost" onClick={logout}>
-            log out
+            {t("log out")}
           </button>
         </>
       }
     >
       <p className="eyebrow">
-        <Icon name="shield" size={14} /> this instance · piazza {overview.version}
+        <Icon name="shield" size={14} /> {t("this instance")} · piazza {overview.version}
       </p>
-      <h1>Admin</h1>
+      <h1>{t("Admin")}</h1>
       <dl className="ledger">
         {ledger.map(([label, value]) => (
           <div key={label}>
             <dd>{value}</dd>
-            <dt>{label}</dt>
+            <dt>{t(label)}</dt>
           </div>
         ))}
       </dl>
       <ul className="facts">
         <li>
-          Accounts: <strong>{overview.signups === "open" ? "anybody may create one" : overview.signups === "invite" ? "by invite link only" : "closed"}</strong>
+          {parts(t("Accounts: {state}"), {
+            state: <strong>{overview.signups === "open" ? t("anybody may create one") : overview.signups === "invite" ? t("by invite link only") : t("closed")}</strong>,
+          })}
         </li>
         <li>
-          Mail: <strong>{overview.mail ? "on" : "off - resets are handed over as links, from this page"}</strong>
+          {parts(t("Mail: {state}"), { state: <strong>{overview.mail ? t("on") : t("off - resets are handed over as links, from this page")}</strong> })}
         </li>
         <li>
-          Attempt limits: <strong>{overview.rateLimits ? "on" : "off - switch RATE_LIMITS back on before anybody else can reach this server"}</strong>
+          {parts(t("Attempt limits: {state}"), {
+            state: <strong>{overview.rateLimits ? t("on") : t("off - switch RATE_LIMITS back on before anybody else can reach this server")}</strong>,
+          })}
         </li>
         {overview.suspended > 0 && (
           <li>
-            Suspended accounts: <strong>{overview.suspended}</strong>
+            {parts(t("Suspended accounts: {n}"), { n: <strong>{overview.suspended}</strong> })}
           </li>
         )}
       </ul>
 
       {actionData?.error && (
         <p className="error" role="alert">
-          {actionData.error}
+          {t(actionData.error)}
         </p>
       )}
       {actionData?.done && (
         <p className="saved" role="status">
-          <Icon name="check" size={16} /> {actionData.done}
+          <Icon name="check" size={16} /> {t(actionData.done)}
         </p>
       )}
       {actionData?.link && (
         <div className="notice" role="status">
           <div>
-            <strong>A reset link for @{actionData.linkFor}.</strong> Hand it over yourself: it works once, for a day, and whoever
-            holds it sets the password.
-            <CopyField value={`${origin}${actionData.link}`} label="Reset link" />
+            <strong>{t("A reset link for @{username}.", { username: actionData.linkFor ?? "" })}</strong>{" "}
+            {t("Hand it over yourself: it works once, for a day, and whoever holds it sets the password.")}
+            <CopyField value={`${origin}${actionData.link}`} label={t("Reset link")} />
           </div>
         </div>
       )}
 
-      <nav className="tabs" aria-label="What to look at">
+      <nav className="tabs" aria-label={t("What to look at")}>
         <a href="/admin" className={tab === "people" ? "on" : undefined} aria-current={tab === "people" ? "page" : undefined}>
-          People
+          {t("People")}
         </a>
         <a href="/admin?tab=workspaces" className={tab === "workspaces" ? "on" : undefined} aria-current={tab === "workspaces" ? "page" : undefined}>
-          Workspaces
+          {t("Workspaces")}
         </a>
         <a href="/admin?tab=log" className={tab === "log" ? "on" : undefined} aria-current={tab === "log" ? "page" : undefined}>
-          What was done
+          {t("What was done")}
         </a>
       </nav>
       {tab === "log" && (
@@ -196,9 +202,9 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           <p className="quiet">
             {actions.length === 0
               ? before
-                ? "Nothing earlier."
-                : "Nothing has been done from this page yet."
-              : "What admins did from this page, newest first. Actions are recorded, never what anybody said."}
+                ? t("Nothing earlier.")
+                : t("Nothing has been done from this page yet.")
+              : t("What admins did from this page, newest first. Actions are recorded, never what anybody said.")}
           </p>
           <ul className="admin-list">
             {actions.map((a) => (
@@ -214,7 +220,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           {hasMore && (
             <p>
               <a className="button quiet" href={`/admin?tab=log&before=${actions[actions.length - 1].id}`}>
-                Earlier
+                {t("Earlier")}
               </a>
             </p>
           )}
@@ -225,23 +231,23 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
       <form method="get" className="stack inline">
         {tab === "workspaces" && <input type="hidden" name="tab" value="workspaces" />}
         <label className="field grow">
-          <span>{tab === "people" ? "A name, a username or an address" : "A name or an address"}</span>
+          <span>{tab === "people" ? t("A name, a username or an address") : t("A name or an address")}</span>
           <input name="q" type="search" defaultValue={q} />
         </label>
         <button type="submit" className="button">
-          Find
+          {t("Find")}
         </button>
       </form>
       <p className="quiet">
         {shown === 0
           ? before
-            ? "Nothing earlier."
-            : "Nothing by that name."
+            ? t("Nothing earlier.")
+            : t("Nothing by that name.")
           : before
-            ? `${shown} earlier, of ${total}.`
+            ? t("{shown} earlier, of {total}.", { shown, total })
             : shown < total
-              ? `The latest ${shown} of ${total}.`
-              : `${total} in all.`}
+              ? t("The latest {shown} of {total}.", { shown, total })
+              : t("{total} in all.", { total })}
       </p>
 
       {tab === "people" ? (
@@ -249,44 +255,44 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           {users.map((u) => (
             <li key={u.id} className={u.suspended ? "off" : undefined}>
               <div className="admin-who">
-                <strong>{u.displayName}</strong> <span className="quiet">@{u.username}{u.id === meId && " (you)"}</span>
-                {u.admin && <span className="role role-owner">admin</span>}
-                {u.suspended && <span className="role role-guest">suspended</span>}
+                <strong>{u.displayName}</strong> <span className="quiet">@{u.username}{u.id === meId && ` ${t("(you)")}`}</span>
+                {u.admin && <span className="role role-owner">{t("admin")}</span>}
+                {u.suspended && <span className="role role-guest">{t("suspended")}</span>}
                 {u.bot && <span className="role role-guest">bot</span>}
                 <br />
                 <span className="quiet">
                   {u.email}
-                  {overview.mail && !u.emailVerified && " (not confirmed)"} · since {dateTime(u.createdAt, local)} · {u.workspaces}{" "}
-                  workspace{u.workspaces === 1 ? "" : "s"} · {u.messages} message{u.messages === 1 ? "" : "s"}
+                  {overview.mail && !u.emailVerified && ` ${t("(not confirmed)")}`} · {t("since {when}", { when: dateTime(u.createdAt, local) })} ·{" "}
+                  {u.workspaces === 1 ? t("1 workspace") : t("{n} workspaces", { n: u.workspaces })} · {u.messages === 1 ? t("1 message") : t("{n} messages", { n: u.messages })}
                 </span>
               </div>
               <div className="admin-acts" hidden={u.id === meId}>
                 <Act intent="reset" user={u.id} username={u.username}>
                   <button type="submit" className="ghost">
-                    <Icon name="link" size={15} /> reset link
+                    <Icon name="link" size={15} /> {t("reset link")}
                   </button>
                 </Act>
                 <Act intent="grant" user={u.id} admin={u.admin ? "no" : "yes"}>
-                  <ConfirmButton className="ghost" sure={u.admin ? "yes, remove admin" : "yes, make admin"}>
-                    {u.admin ? "remove admin" : "make admin"}
+                  <ConfirmButton className="ghost" sure={u.admin ? t("yes, remove admin") : t("yes, make admin")}>
+                    {u.admin ? t("remove admin") : t("make admin")}
                   </ConfirmButton>
                 </Act>
                 <Act intent="suspend" user={u.id} suspended={u.suspended ? "no" : "yes"}>
                   {u.suspended ? (
                     <button type="submit" className="ghost">
-                      let back in
+                      {t("let back in")}
                     </button>
                   ) : (
-                    <ConfirmButton sure="yes, suspend">suspend</ConfirmButton>
+                    <ConfirmButton sure={t("yes, suspend")}>{t("suspend")}</ConfirmButton>
                   )}
                 </Act>
                 {u.twoStep && (
                   <Act intent="two-step-off" user={u.id}>
-                    <ConfirmButton className="ghost" sure="yes: they lost the phone and the codes">second step off</ConfirmButton>
+                    <ConfirmButton className="ghost" sure={t("yes: they lost the phone and the codes")}>{t("second step off")}</ConfirmButton>
                   </Act>
                 )}
                 <Act intent="delete-user" user={u.id}>
-                  <ConfirmButton sure="yes, delete the account">delete</ConfirmButton>
+                  <ConfirmButton sure={t("yes, delete the account")}>{t("delete")}</ConfirmButton>
                 </Act>
               </div>
             </li>
@@ -300,14 +306,14 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
                 <strong>{w.name}</strong> <span className="quiet">/w/{w.slug}</span>
                 <br />
                 <span className="quiet">
-                  owned by {w.owners ? w.owners.split(", ").map((o) => `@${o}`).join(", ") : "nobody"} · {w.members} people · {w.messages}{" "}
-                  message{w.messages === 1 ? "" : "s"} · {fileSize(w.storageBytes)} of files ·{" "}
-                  {w.lastMessage ? `last word ${dateTime(w.lastMessage, local)}` : "silent so far"}
+                  {w.owners ? t("owned by {owners}", { owners: w.owners.split(", ").map((o) => `@${o}`).join(", ") }) : t("owned by nobody")} · {t("{n} people", { n: w.members })} ·{" "}
+                  {w.messages === 1 ? t("1 message") : t("{n} messages", { n: w.messages })} · {t("{size} of files", { size: fileSize(w.storageBytes) })} ·{" "}
+                  {w.lastMessage ? t("last word {when}", { when: dateTime(w.lastMessage, local) }) : t("silent so far")}
                 </span>
               </div>
               <div className="admin-acts">
                 <Act intent="delete-workspace" workspace={w.id}>
-                  <ConfirmButton sure="yes, delete it and its files">delete</ConfirmButton>
+                  <ConfirmButton sure={t("yes, delete it and its files")}>{t("delete")}</ConfirmButton>
                 </Act>
               </div>
             </li>
@@ -322,7 +328,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
               tab === "people" ? users[users.length - 1].id : workspaces[workspaces.length - 1].id
             }`}
           >
-            Earlier
+            {t("Earlier")}
           </a>
         </p>
       )}

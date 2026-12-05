@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Sky, Skyline, type Villager } from "@/components/Skyline";
+import { parts, useT } from "@/lib/i18n";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
 
 // a village that is always a little awake, for the pages nobody is signed in on
@@ -10,6 +11,7 @@ export const TOWNSFOLK: Villager[] = Array.from({ length: 22 }, (_, i) => ({
 }));
 
 export function SiteHeader({ children }: { children?: ReactNode }) {
+  const t = useT();
   return (
     <header className="site-head">
       <a href="/" className="brand">
@@ -20,11 +22,11 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
         {children ?? (
           <>
             <a href="/about" className="wide-only">
-              About
+              {t("About")}
             </a>
-            <a href="/login">Log in</a>
+            <a href="/login">{t("Log in")}</a>
             <a href="/signup" className="button small">
-              Open a workspace
+              {t("Open a workspace")}
             </a>
           </>
         )}
@@ -36,13 +38,14 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
 // the same on every page outside a workspace: what this is, whose it is, and
 // the two pages a visitor is owed before they hand over an address
 export function SiteFooter() {
+  const t = useT();
   return (
     <footer className="site-foot">
       <p>
-        <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href={REPO}>Source</a> · <a href={SPONSOR_URL}>Support it</a>
+        <a href="/about">{t("About")}</a> · <a href="/privacy">{t("Privacy")}</a> · <a href="/terms">{t("Terms")}</a> · <a href={REPO}>{t("Source")}</a> · <a href={SPONSOR_URL}>{t("Support it")}</a>
       </p>
       <p>
-        piazza is free software, built on <a href={BORGO}>borgo</a> by <a href={AUTHOR_URL}>{AUTHOR}</a>.
+        {parts(t("piazza is free software, built on {borgo} by {author}."), { borgo: <a href={BORGO}>borgo</a>, author: <a href={AUTHOR_URL}>{AUTHOR}</a> })}
       </p>
     </footer>
   );

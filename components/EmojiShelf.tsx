@@ -2,10 +2,12 @@ import { apiFetch, revalidate } from "borgo-framework";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
+import { parts, useT } from "@/lib/i18n";
 
 // The workspace's own emoji, kept by its admins: a small picture and the
 // name it is typed by.
 export function EmojiShelf() {
+  const t = useT();
   const { view } = useFrame();
   const [name, setName] = useState("");
   const [said, setSaid] = useState("");
@@ -39,9 +41,9 @@ export function EmojiShelf() {
 
   return (
     <section className="panel">
-      <h2>Its own emoji</h2>
+      <h2>{t("Its own emoji")}</h2>
       <p className="quiet">
-        Small pictures this workspace types as <code>:name:</code> in a message. Up to 200, each a png, jpeg, webp or gif under 256 KB.
+        {parts(t("Small pictures this workspace types as {name} in a message. Up to 200, each a png, jpeg, webp or gif under 256 KB."), { name: <code>:name:</code> })}
       </p>
       {pictures.length > 0 && (
         <ul className="emoji-shelf">
@@ -54,7 +56,7 @@ export function EmojiShelf() {
                   remove(e.name);
                 }}
               >
-                <ConfirmButton sure={`yes, remove :${e.name}:`}>remove</ConfirmButton>
+                <ConfirmButton sure={t("yes, remove {name}", { name: `:${e.name}:` })}>{t("remove")}</ConfirmButton>
               </form>
             </li>
           ))}
@@ -62,11 +64,11 @@ export function EmojiShelf() {
       )}
       <div className="stack inline">
         <label className="field">
-          <span>Name</span>
+          <span>{t("Name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="shipit" maxLength={30} pattern="[a-z0-9][a-z0-9_+-]{1,29}" />
         </label>
         <label className={`button${name.trim().length < 2 || busy ? " disabled" : ""}`}>
-          {busy ? "adding…" : "Choose its picture"}
+          {busy ? t("adding…") : t("Choose its picture")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
@@ -81,7 +83,7 @@ export function EmojiShelf() {
       </div>
       {said && (
         <p className="error" role="alert">
-          {said}
+          {t(said)}
         </p>
       )}
     </section>

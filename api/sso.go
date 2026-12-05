@@ -173,16 +173,19 @@ var notUsername = regexp.MustCompile(`[^a-z0-9._-]+`)
 func ssoAccount(ctx context.Context, claims oidc.Claims) (Me, string) {
 	var me Me
 	var suspended bool
-	scan := func(row *sql.Row) error { return row.Scan(&me.UserID, &me.Username, &me.DisplayName, &suspended) }
+	// the language they chose rides in the session, as it does after a password
+	scan := func(row *sql.Row) error {
+		return row.Scan(&me.UserID, &me.Username, &me.DisplayName, &suspended, &me.Lang)
+	}
 	err := scan(db.DB.QueryRowContext(ctx,
-		`select u.id, u.username, u.display_name, u.suspended_at is not null
+		`select u.id, u.username, u.display_name, u.suspended_at is not null, u.language
 		   from user_identities i join users u on u.id = i.user_id where i.issuer = $1 and i.subject = $2`, sso.Issuer, claims.Subject))
 	if errors.Is(err, sql.ErrNoRows) {
 		if !domainAllowed(claims.Email) {
 			return Me{}, "sso-domain"
 		}
 		err = scan(db.DB.QueryRowContext(ctx,
-			`select id, username, display_name, suspended_at is not null from users where email = $1`, claims.Email))
+			`select id, username, display_name, suspended_at is not null, language from users where email = $1`, claims.Email))
 		if errors.Is(err, sql.ErrNoRows) {
 			if instance.signups != "open" && !instanceEmpty(ctx) {
 				return Me{}, "sso-no-account"

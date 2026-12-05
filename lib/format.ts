@@ -46,8 +46,27 @@ export function useHydrated() {
 
 const zone = (local: boolean) => (local ? undefined : "UTC");
 
+// The language dates are written in follows the same rule as their time
+// zone: the server and the first render in the browser print one thing -
+// English, UTC - and once the page is the browser's, they are in the
+// language the page says it is in. Asked of the document, not of a
+// variable: on the server several pages in several languages are being
+// rendered at once.
+const DATES: Record<string, string> = { it: "it-IT", es: "es-ES", pt: "pt-BR", ru: "ru-RU", zh: "zh-CN", ja: "ja-JP", ko: "ko-KR", af: "af-ZA" };
+const tongue = (local: boolean) => (local && typeof document !== "undefined" && DATES[document.documentElement.lang]) || "en-GB";
+const DAYS: Record<string, [string, string]> = {
+  "it-IT": ["Oggi", "Ieri"],
+  "es-ES": ["Hoy", "Ayer"],
+  "pt-BR": ["Hoje", "Ontem"],
+  "ru-RU": ["Сегодня", "Вчера"],
+  "zh-CN": ["今天", "昨天"],
+  "ja-JP": ["今日", "昨日"],
+  "ko-KR": ["오늘", "어제"],
+  "af-ZA": ["Vandag", "Gister"],
+};
+
 export function clockTime(iso: string, local: boolean) {
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone(local) }).format(new Date(iso));
+  return new Intl.DateTimeFormat(tongue(local), { hour: "2-digit", minute: "2-digit", timeZone: zone(local) }).format(new Date(iso));
 }
 
 export function dayKey(iso: string, local: boolean) {
@@ -58,14 +77,14 @@ export function dayLabel(iso: string, local: boolean) {
   const key = dayKey(iso, local);
   if (local) {
     const now = Date.now();
-    if (key === dayKey(new Date(now).toISOString(), true)) return "Today";
-    if (key === dayKey(new Date(now - 86_400_000).toISOString(), true)) return "Yesterday";
+    if (key === dayKey(new Date(now).toISOString(), true)) return DAYS[tongue(local)]?.[0] ?? "Today";
+    if (key === dayKey(new Date(now - 86_400_000).toISOString(), true)) return DAYS[tongue(local)]?.[1] ?? "Yesterday";
   }
-  return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: zone(local) }).format(new Date(iso));
+  return new Intl.DateTimeFormat(tongue(local), { weekday: "long", day: "numeric", month: "long", timeZone: zone(local) }).format(new Date(iso));
 }
 
 export function dateTime(iso: string, local: boolean) {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(tongue(local), {
     day: "numeric",
     month: "short",
     hour: "2-digit",

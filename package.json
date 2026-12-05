@@ -6,8 +6,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "borgo dev",
-    "build": "borgo build",
+    "dev": "bun scripts/locales.ts && borgo dev",
+    "build": "bun scripts/locales.ts && borgo build",
     "start": "borgo start",
     "export": "borgo export",
     "doctor": "borgo doctor"

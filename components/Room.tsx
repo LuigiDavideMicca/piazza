@@ -10,6 +10,7 @@ import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker"
 import { useFrame, useProfile } from "@/components/Shell";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -62,6 +63,7 @@ function Spans({ parts }: { parts: Inline[] }) {
 }
 
 function Body({ message, usernames, me }: { message: Message; usernames: Set<string>; me: string }) {
+  const t = useT();
   const { view } = useFrame();
   const pictures = useMemo(() => new Map((view.emoji ?? []).map((e) => [e.name, e.url])), [view.emoji]);
   const blocks = rich(message.body, usernames, me, pictures);
@@ -109,7 +111,7 @@ function Body({ message, usernames, me }: { message: Message; usernames: Set<str
         ) : (
           <p key={i}>
             <Spans parts={block.inline} />
-            {i === blocks.length - 1 && message.editedAt && <span className="edited"> (edited)</span>}
+            {i === blocks.length - 1 && message.editedAt && <span className="edited"> {t("(edited)")}</span>}
           </p>
         ),
       )}
@@ -143,6 +145,7 @@ type Shared = {
 };
 
 function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
+  const t = useT();
   const { base, local, meId, locked } = shared;
   const mine = message.userId === meId;
   const [editing, setEditing] = useState(false);
@@ -167,11 +170,11 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         headers: body === undefined ? undefined : { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (!res.ok) setError((await res.json().catch(() => null))?.error ?? "that did not work");
+      if (!res.ok) setError((await res.json().catch(() => null))?.error ?? t("that did not work"));
       else setError("");
       return res.ok;
     } catch {
-      setError("the connection dropped");
+      setError(t("the connection dropped"));
       return false;
     }
   };
@@ -199,7 +202,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         {compact ? (
           <time dateTime={message.createdAt}>{clockTime(message.createdAt, local)}</time>
         ) : (
-          <button type="button" className="face" onClick={who} aria-label={`${message.displayName}'s profile`}>
+          <button type="button" className="face" onClick={who} aria-label={t("{name}'s profile", { name: message.displayName })}>
             <Tile id={message.userId} name={message.displayName} src={message.avatar} />
           </button>
         )}
@@ -207,19 +210,19 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
       <div className="said">
         {message.pinned && (
           <p className="pin-note">
-            <Icon name="pin" size={13} /> pinned
+            <Icon name="pin" size={13} /> {t("pinned")}
           </p>
         )}
         {kept && (
           <p className="pin-note">
-            <Icon name="bookmark" size={13} /> kept for later
+            <Icon name="bookmark" size={13} /> {t("kept for later")}
           </p>
         )}
         {message.replyTo && (
           <button type="button" className="quote" onClick={() => shared.onJump(message.replyTo!.id)}>
             <Icon name="reply" size={14} />
             <strong>{message.replyTo.displayName}</strong>
-            <span>{plain(message.replyTo.body) || "a file"}</span>
+            <span>{plain(message.replyTo.body) || t("a file")}</span>
           </button>
         )}
         {!compact && (
@@ -245,7 +248,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
               autoFocus
               rows={Math.min(8, text.split("\n").length + 1)}
               maxLength={8000}
-              aria-label="Edit message"
+              aria-label={t("Edit message")}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setEditing(false);
@@ -256,10 +259,10 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
               }}
             />
             <button type="submit" className="button small">
-              Save
+              {t("Save")}
             </button>
             <button type="button" className="ghost" onClick={() => setEditing(false)}>
-              cancel
+              {t("cancel")}
             </button>
           </form>
         ) : (
@@ -276,7 +279,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         {message.forward && (
           <blockquote className="carried">
             <p className="quiet">
-              <Icon name="arrow" size={13} /> {message.forward.author}, in {message.forward.room}
+              <Icon name="arrow" size={13} /> {t("{author}, in {room}", { author: message.forward.author, room: message.forward.room })}
             </p>
             <p>{message.forward.body}</p>
           </blockquote>
@@ -319,7 +322,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                     <span className="quiet">{fileSize(a.bytes)}</span>
                   </a>
                   <button type="button" className="ghost" onClick={() => shared.onZoom(a)}>
-                    read here
+                    {t("read here")}
                   </button>
                 </li>
               ) : (
@@ -336,7 +339,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         )}
         {message.answers > 0 && (
           <button type="button" className="answers" onClick={() => shared.onThread(message.id)}>
-            <Icon name="reply" size={14} /> {message.answers} {message.answers === 1 ? "answer" : "answers"}
+            <Icon name="reply" size={14} /> {message.answers === 1 ? t("1 answer") : t("{n} answers", { n: message.answers })}
           </button>
         )}
         {(message.reactions ?? []).length > 0 && (
@@ -350,7 +353,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                     className={by.includes(meId) ? "reaction mine" : "reaction"}
                     onClick={() => react(r.emoji)}
                     disabled={locked}
-                    title={by.map((id) => shared.names.get(id) ?? "someone").join(", ")}
+                    title={by.map((id) => shared.names.get(id) ?? t("someone")).join(", ")}
                     aria-label={`${r.emoji}, ${by.length}`}
                   >
                     <span className="glyph">{r.emoji}</span> {by.length}
@@ -360,7 +363,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             })}
             {!locked && (
               <li>
-                <button type="button" className="reaction add" onClick={() => setPicking(true)} aria-label="Add a reaction">
+                <button type="button" className="reaction add" onClick={() => setPicking(true)} aria-label={t("Add a reaction")}>
                   <Icon name="smile" size={15} />
                 </button>
               </li>
@@ -377,7 +380,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         <button
           type="button"
           className="tools-key"
-          aria-label={`Tools for ${message.displayName}'s message`}
+          aria-label={t("Tools for {name}'s message", { name: message.displayName })}
           aria-expanded={shared.touched === message.id}
           onClick={() => shared.onTouch(shared.touched === message.id ? 0 : message.id)}
         >
@@ -387,18 +390,18 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
       {!editing && !locked && (
         <div className={picking || more ? "tools open" : "tools"}>
           {QUICK.slice(0, 3).map((glyph) => (
-            <button key={glyph} type="button" className="ghost glyph" onClick={() => react(glyph)} aria-label={`React ${glyph}`}>
+            <button key={glyph} type="button" className="ghost glyph" onClick={() => react(glyph)} aria-label={t("React {emoji}", { emoji: glyph })}>
               {glyph}
             </button>
           ))}
-          <button type="button" className="ghost" onClick={() => setPicking(!picking)} aria-label="React" title="More reactions">
+          <button type="button" className="ghost" onClick={() => setPicking(!picking)} aria-label={t("React")} title={t("More reactions")}>
             <Icon name="smile" />
           </button>
-          <button type="button" className="ghost" onClick={() => shared.onReply(message)} aria-label="Answer" title="Answer">
+          <button type="button" className="ghost" onClick={() => shared.onReply(message)} aria-label={t("Answer")} title={t("Answer")}>
             <Icon name="reply" />
           </button>
           {shared.canPin && (
-            <button type="button" className="ghost" onClick={() => call(`${at}/pin`, "POST", { pinned: !message.pinned })} aria-label={message.pinned ? "Unpin" : "Pin"} title={message.pinned ? "Unpin" : "Pin"}>
+            <button type="button" className="ghost" onClick={() => call(`${at}/pin`, "POST", { pinned: !message.pinned })} aria-label={message.pinned ? t("Unpin") : t("Pin")} title={message.pinned ? t("Unpin") : t("Pin")}>
               <Icon name="pin" />
             </button>
           )}
@@ -410,8 +413,8 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                 setText(message.body);
                 setEditing(true);
               }}
-              aria-label="Edit"
-              title="Edit"
+              aria-label={t("Edit")}
+              title={t("Edit")}
             >
               <Icon name="pencil" />
             </button>
@@ -419,14 +422,14 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
           {(mine || shared.canManage) &&
             (sure ? (
               <button type="button" className="ghost danger" onClick={() => call(at, "DELETE")} onBlur={() => setSure(false)}>
-                delete it
+                {t("delete it")}
               </button>
             ) : (
-              <button type="button" className="ghost" onClick={() => setSure(true)} aria-label="Delete" title="Delete">
+              <button type="button" className="ghost" onClick={() => setSure(true)} aria-label={t("Delete")} title={t("Delete")}>
                 <Icon name="trash" />
               </button>
             ))}
-          <button type="button" className="ghost" onClick={() => setMore(!more)} aria-label="More" title="More" aria-expanded={more}>
+          <button type="button" className="ghost" onClick={() => setMore(!more)} aria-label={t("More")} title={t("More")} aria-expanded={more}>
             <Icon name="more" />
           </button>
           {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} />}
@@ -438,6 +441,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
 }
 
 function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void }) {
+  const t = useT();
   const ref = usePopover(onClose);
   const [pins, setPins] = useState<Message[] | null>(null);
   useEffect(() => {
@@ -447,12 +451,12 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
       .catch(() => setPins([]));
   }, [base]);
   return (
-    <div className="popover pins" ref={ref} role="dialog" aria-label="Pinned messages">
-      <h2>Pinned</h2>
+    <div className="popover pins" ref={ref} role="dialog" aria-label={t("Pinned messages")}>
+      <h2>{t("Pinned")}</h2>
       {pins === null ? (
-        <p className="quiet">looking…</p>
+        <p className="quiet">{t("looking…")}</p>
       ) : pins.length === 0 ? (
-        <p className="quiet">Nothing is pinned here yet. Pin a message to keep it at hand for everybody.</p>
+        <p className="quiet">{t("Nothing is pinned here yet. Pin a message to keep it at hand for everybody.")}</p>
       ) : (
         <ul>
           {pins.map((m) => (
@@ -462,7 +466,7 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
                 <span>
                   <strong>{m.displayName}</strong> <small>{dateTime(m.createdAt, local)}</small>
                   <br />
-                  {plain(m.body).slice(0, 140) || "a file"}
+                  {plain(m.body).slice(0, 140) || t("a file")}
                 </span>
               </button>
             </li>
@@ -508,6 +512,7 @@ function ThreadPanel({
   onAnswer: (message: Message) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const ref = usePopover(onClose);
   const [thread, setThread] = useState<Thread | null>(null);
   const [gone, setGone] = useState(false);
@@ -534,35 +539,35 @@ function ThreadPanel({
         <span>
           <strong>{m.displayName}</strong> <small>{dateTime(m.createdAt, local)}</small>
           <br />
-          {plain(m.body).slice(0, 280) || "a file"}
+          {plain(m.body).slice(0, 280) || t("a file")}
         </span>
       </button>
     </li>
   );
   return (
-    <div className="popover pins thread" ref={ref} role="dialog" aria-label="Thread">
-      <h2>Thread</h2>
+    <div className="popover pins thread" ref={ref} role="dialog" aria-label={t("Thread")}>
+      <h2>{t("Thread")}</h2>
       {gone ? (
-        <p className="quiet">This conversation is no longer here.</p>
+        <p className="quiet">{t("This conversation is no longer here.")}</p>
       ) : thread === null ? (
-        <p className="quiet">looking…</p>
+        <p className="quiet">{t("looking…")}</p>
       ) : (
         <>
           <ul>
             {line(thread.root, true)}
             {(thread.answers ?? []).map((m) => line(m, false))}
           </ul>
-          {thread.hasMore && <p className="quiet">The thread goes on: the rest is in the room.</p>}
+          {thread.hasMore && <p className="quiet">{t("The thread goes on: the rest is in the room.")}</p>}
           <p className="quiet">
-            {thread.following ? "You hear of new answers here. " : "New answers here do not reach you. "}
+            {thread.following ? t("You hear of new answers here.") : t("New answers here do not reach you.")}{" "}
             <button type="button" className="ghost" onClick={() => follow(!thread.following)}>
-              {thread.following ? "stop following" : "follow it"}
+              {thread.following ? t("stop following") : t("follow it")}
             </button>
           </p>
           {!locked && (
             <p>
               <button type="button" className="button small" onClick={() => (onAnswer(thread.root), onClose())}>
-                Answer in this thread
+                {t("Answer in this thread")}
               </button>
             </p>
           )}
@@ -582,6 +587,7 @@ const CALL_PEOPLE: Person[] = [
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back
 function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   useHeldFocus(box);
   useEffect(() => {
@@ -599,10 +605,10 @@ function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => vo
       <p>
         <span className="file-name">{picture.filename}</span> <span>{fileSize(picture.bytes)}</span>
         <a href={picture.url} download={picture.filename} className="ghost">
-          <Icon name="download" size={16} /> download
+          <Icon name="download" size={16} /> {t("download")}
         </a>
         <button type="button" className="ghost" onClick={onClose} autoFocus>
-          <Icon name="close" size={16} /> close
+          <Icon name="close" size={16} /> {t("close")}
         </button>
       </p>
     </div>
@@ -638,6 +644,7 @@ export function Room({
   // set when the reader is alone here and may invite: the room says how
   inviteHref?: string;
 }) {
+  const t = useT();
   const onProfile = useProfile();
   const { channel } = detail;
   const base = `/api/w/${slug}/channels/${channel.id}`;
@@ -969,12 +976,12 @@ export function Room({
     <>
       {offline && (
         <p className="offline" role="status">
-          No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.
+          {t("No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.")}
         </p>
       )}
       <div className="room-tools">
-        <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label="Pinned messages">
-          <Icon name="pin" size={16} /> <span className="wide-only">Pinned</span>
+        <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label={t("Pinned messages")}>
+          <Icon name="pin" size={16} /> <span className="wide-only">{t("Pinned")}</span>
         </button>
         {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
         {thread > 0 && (
@@ -994,30 +1001,30 @@ export function Room({
       >
         {hasMore ? (
           <button type="button" className="ghost earlier" onClick={earlier} disabled={loading}>
-            <Icon name="up" size={15} /> {loading ? "fetching…" : "earlier messages"}
+            <Icon name="up" size={15} /> {loading ? t("fetching…") : t("earlier messages")}
           </button>
         ) : (
           <div className="beginning">
-            <h2>{channel.kind === "dm" ? `You and ${title}` : `#${title}`}</h2>
+            <h2>{channel.kind === "dm" ? t("You and {name}", { name: title }) : `#${title}`}</h2>
             <p>
               {channel.kind === "dm"
-                ? "This is where the two of you talk. Nobody else reads it."
+                ? t("This is where the two of you talk. Nobody else reads it.")
                 : channel.kind === "private"
-                  ? "A room with a door: only the people added to it read what is said here."
-                  : "The room begins here."}
+                  ? t("A room with a door: only the people added to it read what is said here.")
+                  : t("The room begins here.")}
             </p>
             {inviteHref && (
               <p className="first-steps">
-                It is quiet because nobody else is here yet.{" "}
+                {t("It is quiet because nobody else is here yet.")}{" "}
                 <a className="button small" href={inviteHref}>
-                  Invite somebody
+                  {t("Invite somebody")}
                 </a>
               </p>
             )}
           </div>
         )}
         {/* said aloud as it arrives; an older page being read in is not news */}
-        <ol role="log" aria-live={loading ? "off" : "polite"} aria-busy={loading} aria-label={`Messages in ${title}`}>
+        <ol role="log" aria-live={loading ? "off" : "polite"} aria-busy={loading} aria-label={t("Messages in {room}", { room: title })}>
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt, local) !== dayKey(m.createdAt, local);
@@ -1036,7 +1043,7 @@ export function Room({
               ),
               fresh && (
                 <li key="new-line" id="new-line" className="day new-line" role="separator">
-                  <span>new since you were here</span>
+                  <span>{t("new since you were here")}</span>
                 </li>
               ),
               <MessageItem key={m.id} message={m} compact={compact} flash={flash === m.id} shared={shared} />,
@@ -1045,41 +1052,41 @@ export function Room({
         </ol>
         {hasNewer && (
           <button type="button" className="ghost earlier" onClick={later} disabled={loading}>
-            <Icon name="down" size={15} /> {loading ? "fetching…" : "later messages"}
+            <Icon name="down" size={15} /> {loading ? t("fetching…") : t("later messages")}
           </button>
         )}
       </div>
       {(away || below > 0 || hasNewer) && (
         <button type="button" className="to-latest" onClick={toLatest}>
-          <Icon name="down" size={16} /> {below > 0 ? `${below} new` : "latest"}
+          <Icon name="down" size={16} /> {below > 0 ? t("{n} new", { n: below }) : t("latest")}
         </button>
       )}
       <p className="typing" aria-live="polite">
         {writers.length === 0
           ? " "
           : writers.length === 1
-            ? `${writers[0]} is writing…`
+            ? t("{name} is writing…", { name: writers[0] })
             : writers.length === 2
-              ? `${writers[0]} and ${writers[1]} are writing…`
-              : "several people are writing…"}
+              ? t("{first} and {second} are writing…", { first: writers[0], second: writers[1] })
+              : t("several people are writing…")}
       </p>
       {zoom && <Lightbox picture={zoom} onClose={() => setZoom(null)} />}
       {channel.archived ? (
         <p className="archived-note">
-          <Icon name="archive" size={16} /> This room is archived: it can be read, and nothing more is said in it.
+          <Icon name="archive" size={16} /> {t("This room is archived: it can be read, and nothing more is said in it.")}
         </p>
       ) : !canWrite ? (
         <p className="archived-note">
-          <Icon name="shield" size={16} /> A room of announcements: its admins write here, and everybody reads and reacts.
+          <Icon name="shield" size={16} /> {t("A room of announcements: its admins write here, and everybody reads and reacts.")}
         </p>
       ) : (
         <Composer
           base={base}
           draftKey={`piazza-draft-${channel.id}`}
-          placeholder={channel.kind === "dm" ? `Write to ${title}` : `Say something in #${title}`}
+          placeholder={channel.kind === "dm" ? t("Write to {name}", { name: title }) : t("Say something in #{room}", { room: title })}
           people={[
             ...readers.filter((p) => p.id !== me.userId),
-            ...(channel.kind === "dm" ? [] : CALL_PEOPLE),
+            ...(channel.kind === "dm" ? [] : CALL_PEOPLE.map((p) => ({ ...p, displayName: t(p.displayName) }))),
             ...(channel.kind === "dm"
               ? []
               : (view.groups ?? []).map((g) => ({ ...CALL_PEOPLE[0], id: -100 - g.id, username: g.handle, displayName: `${g.name} (${(g.userIds ?? []).length})` }))),

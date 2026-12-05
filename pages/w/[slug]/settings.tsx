@@ -5,6 +5,7 @@ import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
 import { useFrame } from "@/components/Shell";
 import { dateTime, fileSize, useHydrated, workspaceName } from "@/lib/format";
+import { parts, useT } from "@/lib/i18n";
 import { fields, frame, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Settings · ${workspaceName(context)}` });
@@ -88,13 +89,14 @@ export default function WorkspaceSettings({
   moreActions: boolean;
   actionData?: Data;
 }) {
+  const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
   const owner = view.workspace.role === "owner";
   const slug = view.workspace.slug;
   const wrong = (intent: string) => actionData?.intent === intent && actionData.error;
   const facts: [string, string][] = [
-    ["people", usage.maxMembers > 0 ? `${usage.members} of ${usage.maxMembers}` : String(usage.members)],
+    ["people", usage.maxMembers > 0 ? t("{n} of {max}", { n: usage.members, max: usage.maxMembers }) : String(usage.members)],
     ["rooms", String(usage.rooms)],
     ["messages", String(usage.messages)],
     ["files", String(usage.files)],
@@ -102,30 +104,31 @@ export default function WorkspaceSettings({
   return (
     <>
       <main className="page">
-        <h1>Workspace settings</h1>
+        <h1>{t("Workspace settings")}</h1>
 
         <dl className="ledger">
           {facts.map(([label, value]) => (
             <div key={label}>
               <dd>{value}</dd>
-              <dt>{label}</dt>
+              <dt>{t(label)}</dt>
             </div>
           ))}
         </dl>
         <section className="panel">
-          <h2>What it weighs</h2>
+          <h2>{t("What it weighs")}</h2>
           {usage.storageMax > 0 ? (
             <>
-              <Meter used={usage.storageBytes} max={usage.storageMax} label={`${fileSize(usage.storageBytes)} of ${fileSize(usage.storageMax)} used`} />
+              <Meter used={usage.storageBytes} max={usage.storageMax} label={t("{used} of {max} used", { used: fileSize(usage.storageBytes), max: fileSize(usage.storageMax) })} />
               <p>
-                <strong>{fileSize(usage.storageBytes)}</strong> of files, of the {fileSize(usage.storageMax)} a workspace may keep on this
-                server.
+                {parts(t("{size} of files, of the {max} a workspace may keep on this server.", { max: fileSize(usage.storageMax) }), {
+                  size: <strong>{fileSize(usage.storageBytes)}</strong>,
+                })}
               </p>
-              <p className="quiet">When it is full no more files are taken. Deleting a message deletes its files and makes room.</p>
+              <p className="quiet">{t("When it is full no more files are taken. Deleting a message deletes its files and makes room.")}</p>
             </>
           ) : (
             <p>
-              <strong>{fileSize(usage.storageBytes)}</strong> of files. This server sets no limit.
+              {parts(t("{size} of files. This server sets no limit."), { size: <strong>{fileSize(usage.storageBytes)}</strong> })}
             </p>
           )}
         </section>
@@ -135,49 +138,48 @@ export default function WorkspaceSettings({
         <Integrations list={integrations} />
 
         <section className="panel">
-          <h2>How long things are kept</h2>
+          <h2>{t("How long things are kept")}</h2>
           {owner ? (
             <form method="post" className="stack inline">
               <CsrfField />
               <input type="hidden" name="intent" value="retention" />
               <label className="field">
-                <span>Messages are kept</span>
+                <span>{t("Messages are kept")}</span>
                 <select name="days" defaultValue={retention} key={retention}>
-                  <option value={0}>for good</option>
+                  <option value={0}>{t("for good")}</option>
                   {[7, 30, 90, 180, 365, 730].map((d) => (
                     <option key={d} value={d}>
-                      {d < 365 ? `${d} days` : d === 365 ? "a year" : "two years"}
+                      {d < 365 ? t("{n} days", { n: d }) : d === 365 ? t("a year") : t("two years")}
                     </option>
                   ))}
-                  {retention > 0 && ![7, 30, 90, 180, 365, 730].includes(retention) && <option value={retention}>{retention} days</option>}
+                  {retention > 0 && ![7, 30, 90, 180, 365, 730].includes(retention) && <option value={retention}>{t("{n} days", { n: retention })}</option>}
                 </select>
               </label>
-              <ConfirmButton sure="yes: what is older goes now, with its files, and does not come back">Save</ConfirmButton>
+              <ConfirmButton sure={t("yes: what is older goes now, with its files, and does not come back")}>{t("Save")}</ConfirmButton>
             </form>
           ) : (
-            <p>{retention > 0 ? `Messages are kept ${retention} days.` : "Everything is kept."} Its owner decides.</p>
+            <p>{retention > 0 ? t("Messages are kept {n} days.", { n: retention }) : t("Everything is kept.")} {t("Its owner decides.")}</p>
           )}
           <p className="quiet">
-            Past that time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to
-            matter past its day.
+            {t("Past that time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to matter past its day.")}
           </p>
-          {actionData?.done === "retention" && <p role="status">Saved.</p>}
+          {actionData?.done === "retention" && <p role="status">{t("Saved.")}</p>}
           {wrong("retention") && (
             <p className="error" role="alert">
-              {actionData?.error}
+              {t(actionData?.error ?? "")}
             </p>
           )}
         </section>
 
         <section className="panel" id="record">
-          <h2>What was done here</h2>
-          <p className="quiet">Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.</p>
+          <h2>{t("What was done here")}</h2>
+          <p className="quiet">{t("Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.")}</p>
           <ul className="record">
             {actions.map((a) => (
               <li key={a.id}>
                 <time dateTime={a.at}>{dateTime(a.at, local)}</time>
                 <span>
-                  <strong>{a.actor}</strong> {DID[a.action] ?? a.action} {a.target}
+                  <strong>{a.actor}</strong> {t(DID[a.action] ?? a.action)} {a.target}
                 </span>
               </li>
             ))}
@@ -185,7 +187,7 @@ export default function WorkspaceSettings({
           {moreActions && (
             <p>
               <a className="button quiet" href={`/w/${slug}/settings?before=${actions[actions.length - 1].id}#record`}>
-                Earlier
+                {t("Earlier")}
               </a>
             </p>
           )}
@@ -193,27 +195,27 @@ export default function WorkspaceSettings({
 
         {owner && (
           <section className="panel">
-            <h2>The name on the square</h2>
+            <h2>{t("The name on the square")}</h2>
             <form method="post" className="stack inline">
               <CsrfField />
               <input type="hidden" name="intent" value="rename" />
               <label className="field">
-                <span>Workspace name</span>
+                <span>{t("Workspace name")}</span>
                 <input name="name" defaultValue={view.workspace.name} maxLength={80} required />
               </label>
               <button type="submit" className="button">
-                Rename
+                {t("Rename")}
               </button>
             </form>
-            <p className="quiet">Its address, /w/{slug}, stays as it is: links people saved keep working.</p>
+            <p className="quiet">{t("Its address, /w/{slug}, stays as it is: links people saved keep working.", { slug })}</p>
             {wrong("rename") && (
               <p className="error" role="alert">
-                {actionData?.error}
+                {t(actionData?.error ?? "")}
               </p>
             )}
             {actionData?.done === "rename" && (
               <p className="saved" role="status">
-                <Icon name="check" size={16} /> Renamed.
+                <Icon name="check" size={16} /> {t("Renamed.")}
               </p>
             )}
           </section>
@@ -221,39 +223,41 @@ export default function WorkspaceSettings({
 
         {owner && (
           <section className="panel">
-            <h2>Take it with you</h2>
+            <h2>{t("Take it with you")}</h2>
             <p>
-              Every public room, and the private rooms you are in, with their messages and the names of their files, as one JSON
-              file. Conversations face to face are not in it: they belong to the two people in them.
+              {t("Every public room, and the private rooms you are in, with their messages and the names of their files, as one JSON file. Conversations face to face are not in it: they belong to the two people in them.")}
             </p>
             <a className="button small quiet-button" href={`/api/w/${slug}/export`} download>
-              <Icon name="download" size={16} /> Download the export
+              <Icon name="download" size={16} /> {t("Download the export")}
             </a>
           </section>
         )}
 
         {owner && (
           <section className="panel danger-panel">
-            <h2>Close the workspace</h2>
+            <h2>{t("Close the workspace")}</h2>
             <p>
-              Every room, every message and every file in <strong>{view.workspace.name}</strong> is deleted
-              {usage.members === 1 ? "" : ` for all ${usage.members} people in it`}. There is no undo: take the export first if anything here is worth
-              keeping.
+              {parts(
+                usage.members === 1
+                  ? t("Every room, every message and every file in {name} is deleted. There is no undo: take the export first if anything here is worth keeping.")
+                  : t("Every room, every message and every file in {name} is deleted for all {n} people in it. There is no undo: take the export first if anything here is worth keeping.", { n: usage.members }),
+                { name: <strong>{view.workspace.name}</strong> },
+              )}
             </p>
             <details className="fold" open={Boolean(wrong("delete")) || undefined}>
-              <summary>I want to close it</summary>
+              <summary>{t("I want to close it")}</summary>
               <form method="post" className="stack">
                 <CsrfField />
                 <input type="hidden" name="intent" value="delete" />
                 <label className={wrong("delete") ? "field bad" : "field"}>
                   <span>
-                    Type its address, <code>{slug}</code>, to confirm
+                    {parts(t("Type its address, {slug}, to confirm"), { slug: <code>{slug}</code> })}
                   </span>
                   <input name="confirm" autoComplete="off" autoCapitalize="none" required />
-                  {wrong("delete") && <small role="alert">{actionData?.error}</small>}
+                  {wrong("delete") && <small role="alert">{t(actionData?.error ?? "")}</small>}
                 </label>
                 <button type="submit" className="button small danger-button">
-                  Delete this workspace for good
+                  {t("Delete this workspace for good")}
                 </button>
               </form>
             </details>

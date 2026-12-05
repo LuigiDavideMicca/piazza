@@ -1,6 +1,7 @@
 import { apiFetch } from "borgo-framework";
 import { useState } from "react";
 import { usePopover } from "@/components/EmojiPicker";
+import { useT } from "@/lib/i18n";
 
 // the time as a datetime-local field writes it, in the reader's own zone
 const localStamp = (at: Date) => {
@@ -27,17 +28,18 @@ export function laterChoices(now = new Date()): Array<[string, Date]> {
 }
 
 export function WhenField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
   return (
     <>
       <div className="when-quick">
         {laterChoices().map(([label, at]) => (
           <button key={label} type="button" className="ghost" onClick={() => onChange(localStamp(at))}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
       <label>
-        or at
+        {t("or at")}
         <input type="datetime-local" value={value} min={localStamp(new Date())} onChange={(e) => onChange(e.target.value)} />
       </label>
     </>
@@ -46,12 +48,13 @@ export function WhenField({ value, onChange }: { value: string; onChange: (value
 
 // "Send later": what is in the composer, said at a time of its author's choosing
 export function LaterPanel({ base, draft, onSent, onClose }: { base: string; draft: string; onSent: () => void; onClose: () => void }) {
+  const t = useT();
   const ref = usePopover(onClose);
   const [when, setWhen] = useState("");
   const [said, setSaid] = useState("");
   const send = async () => {
-    if (!draft.trim()) return setSaid("write the message first");
-    if (!when) return setSaid("choose a time");
+    if (!draft.trim()) return setSaid(t("write the message first"));
+    if (!when) return setSaid(t("choose a time"));
     try {
       const res = await apiFetch(`${base}/scheduled`, {
         method: "POST",
@@ -59,18 +62,18 @@ export function LaterPanel({ base, draft, onSent, onClose }: { base: string; dra
         body: JSON.stringify({ body: draft, sendAt: new Date(when).toISOString() }),
       });
       if (res.ok) return onSent();
-      setSaid((await res.json().catch(() => null))?.error ?? "that did not work");
+      setSaid((await res.json().catch(() => null))?.error ?? t("that did not work"));
     } catch {
-      setSaid("the connection dropped");
+      setSaid(t("the connection dropped"));
     }
   };
   return (
-    <div className="popover panel-form" ref={ref} role="dialog" aria-label="Send later">
-      <h2>Send later</h2>
-      <p className="quiet">What is written below is said at the time you choose, in your name. Until then it waits under Later, where it can be let go.</p>
+    <div className="popover panel-form" ref={ref} role="dialog" aria-label={t("Send later")}>
+      <h2>{t("Send later")}</h2>
+      <p className="quiet">{t("What is written below is said at the time you choose, in your name. Until then it waits under Later, where it can be let go.")}</p>
       <WhenField value={when} onChange={setWhen} />
       <button type="button" className="button small" onClick={send}>
-        Keep it for then
+        {t("Keep it for then")}
       </button>
       {said && (
         <p className="error" role="alert">
@@ -83,6 +86,7 @@ export function LaterPanel({ base, draft, onSent, onClose }: { base: string; dra
 
 // "Ask the room": a question with two to ten choices
 export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: () => void; onClose: () => void }) {
+  const t = useT();
   const ref = usePopover(onClose);
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", "", ""]);
@@ -96,9 +100,9 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
         body: JSON.stringify({ question, options, multiple }),
       });
       if (res.ok) return onAsked();
-      setSaid((await res.json().catch(() => null))?.error ?? "that did not work");
+      setSaid((await res.json().catch(() => null))?.error ?? t("that did not work"));
     } catch {
-      setSaid("the connection dropped");
+      setSaid(t("the connection dropped"));
     }
   };
   return (
@@ -108,7 +112,7 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
       className="popover panel-form"
       ref={ref}
       role="dialog"
-      aria-label="Ask the room"
+      aria-label={t("Ask the room")}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -116,14 +120,14 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
         }
       }}
     >
-      <h2>Ask the room</h2>
+      <h2>{t("Ask the room")}</h2>
       <label>
-        The question
+        {t("The question")}
         <input type="text" value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} autoFocus />
       </label>
       {options.map((value, i) => (
         <label key={i}>
-          Choice {i + 1}
+          {t("Choice {n}", { n: i + 1 })}
           <input
             type="text"
             value={value}
@@ -137,10 +141,10 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
         </label>
       ))}
       <label className="tick">
-        <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> more than one choice may be made
+        <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t("more than one choice may be made")}
       </label>
       <button type="button" className="button small" onClick={ask}>
-        Ask
+        {t("Ask")}
       </button>
       {said && (
         <p className="error" role="alert">
