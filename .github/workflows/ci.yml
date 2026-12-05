@@ -133,5 +133,22 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/readyz > /dev/null && break; sleep 1; done
           curl -fsS http://localhost:3000/readyz
           kill "$(cat app.pid)"
+      # Everything above runs from the checkout. What people run is the image, and the image
+      # holds only what the Dockerfile copies into it: 0.4 was nearly tagged with an image that
+      # answered 500 to every page, because the translations were not among the things copied.
+      # The image is built as the release builds it, started on the same database, and asked
+      # for a page in English and in another language.
+      - name: the image serves its pages
+        run: |
+          docker build -t piazza:ci --build-arg VERSION=ci .
+          docker run -d --name piazza-ci --network host -e PORT=3900 -e API_PORT=3901 -e DATABASE_URL -e SESSION_SECRET piazza:ci
+          for i in $(seq 1 60); do curl -fs http://localhost:3900/readyz > /dev/null && break; sleep 1; done
+          curl -fsS http://localhost:3900/readyz
+          for page in / /login /about /privacy /terms; do curl -fsS -o /dev/null "http://localhost:3900$page"; done
+          curl -fsS -H 'Accept-Language: it' http://localhost:3900/login > login.it.html
+          grep -q 'locales/it.js' login.it.html
+          grep -q 'Accedi' login.it.html
+      - if: failure()
+        run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
         run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log || true
