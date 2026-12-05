@@ -377,6 +377,12 @@ export interface Reaction {
   userIds: Array<number> | null;
 }
 
+export interface Forwarded {
+  author: string;
+  body: string;
+  room: string;
+}
+
 export interface Message {
   id: number;
   channelId: number;
@@ -392,12 +398,14 @@ export interface Message {
   answers: number;
   attachments: Array<Attachment> | null;
   reactions: Array<Reaction> | null;
+  forward: Forwarded | null;
 }
 
 export interface MessageList {
   messages: Array<Message> | null;
   hasMore: boolean;
   hasNewer: boolean;
+  saved: Array<number> | null;
 }
 
 // NewMessage as encoding/json reads it, which is not
@@ -415,6 +423,36 @@ export interface NewMessage$Request {
 // error, and neither is one that arrives null, so every property below
 // is optional and admits null whatever its Go type is.
 export interface MessageEdit$Request {
+  body?: string | null;
+}
+
+export interface PastBody {
+  body: string;
+  replacedAt: string;
+}
+
+export interface EditHistory {
+  edits: Array<PastBody> | null;
+}
+
+// FollowToggle as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface FollowToggle$Request {
+  following?: boolean | null;
+}
+
+export interface FollowToggle {
+  following: boolean;
+}
+
+// ForwardTo as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ForwardTo$Request {
+  channelId?: number | null;
   body?: string | null;
 }
 
@@ -439,10 +477,24 @@ export interface ReactionUpdate {
   reactions: Array<Reaction> | null;
 }
 
+// SaveToggle as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SaveToggle$Request {
+  saved?: boolean | null;
+}
+
+export interface SaveToggle {
+  saved: boolean;
+}
+
 export interface Thread {
   root: Message;
   answers: Array<Message> | null;
   hasMore: boolean;
+  following: boolean;
+  saved: Array<number> | null;
 }
 
 // MuteToggle as encoding/json reads it, which is not
@@ -460,6 +512,16 @@ export interface MuteToggle$Request {
 export interface NewDM$Request {
   userId?: number | null;
   userIds?: Array<number> | null;
+}
+
+export interface Found {
+  message: Message;
+  channelName: string;
+  channelKind: string;
+}
+
+export interface FoundList {
+  items: Array<Found> | null;
 }
 
 export interface Invite {
@@ -618,21 +680,28 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Done };
     "PATCH /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Message; request: MessageEdit$Request };
+    "GET /api/w/{workspace}/channels/{channel}/messages/{message}/edits": { response: EditHistory };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/follow": { response: FollowToggle; request: FollowToggle$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/forward": { response: Message; request: ForwardTo$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin": { response: Message; request: PinToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/save": { response: SaveToggle; request: SaveToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/unread": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "GET /api/w/{workspace}/export": { response: unknown };
+    "GET /api/w/{workspace}/inbox": { response: FoundList };
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };
     "DELETE /api/w/{workspace}/invites/{token}": { response: Done };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
     "POST /api/w/{workspace}/presence": { response: Presence };
+    "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/search": { response: SearchResults };
     "GET /api/w/{workspace}/usage": { response: Usage };
     "GET /api/workspaces": { response: WorkspaceList };

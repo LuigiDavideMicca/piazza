@@ -6,7 +6,7 @@ import { useFrame } from "@/components/Shell";
 import { workspaceName } from "@/lib/format";
 import { fields, refusal } from "@/lib/server";
 
-type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean };
+type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[] };
 
 export const head = ({ detail }: Props, context: HeadContext) => ({
   title: `${detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`} · ${workspaceName(context)}`,
@@ -20,7 +20,7 @@ export async function loader(context: LoaderContext) {
       api("GET /api/w/{workspace}/channels/{channel}", { params: where }),
       api("GET /api/w/{workspace}/channels/{channel}/messages", { params: where }),
     ]);
-    return { detail, messages: page.messages ?? [], hasMore: page.hasMore };
+    return { detail, messages: page.messages ?? [], hasMore: page.hasMore, saved: page.saved ?? [] };
   } catch (error) {
     // a room that closed, or never was one of theirs
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return redirect(`/w/${params.slug}/rooms`);
@@ -74,7 +74,7 @@ function Hidden({ intent, ...more }: { intent: string } & Record<string, string 
   );
 }
 
-export default function ChannelPage({ detail, messages, hasMore, actionData }: Props & { actionData?: { error?: string } }) {
+export default function ChannelPage({ detail, messages, hasMore, saved, actionData }: Props & { actionData?: { error?: string } }) {
   const { view, me } = useFrame();
   const { channel, canManage } = detail;
   const inside = detail.members ?? [];
@@ -215,6 +215,7 @@ export default function ChannelPage({ detail, messages, hasMore, actionData }: P
           detail={detail}
           initial={messages}
           initialHasMore={hasMore}
+          initialSaved={saved}
           unread={unread}
           role={view.workspace.role}
           readers={readers}

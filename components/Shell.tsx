@@ -116,7 +116,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved";
   children: ReactNode;
 }) {
   const slug = view.workspace.slug;
@@ -158,6 +158,8 @@ export function Shell({
   // the tab says how much is waiting; the runtime owns the title, so the
   // count is put in front of whatever it last wrote
   // a muted room waits in silence: only a mention there is worth the tab's attention
+  // where this person was named, called or answered and has not read yet
+  const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0);
   const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0);
   useEffect(() => {
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
@@ -284,6 +286,13 @@ export function Shell({
         <div className="portico-links">
           <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
             <Icon name="door" size={16} /> All rooms
+          </a>
+          <a href={`/w/${slug}/inbox`} className={active === "inbox" ? "row current" : "row"}>
+            <Icon name="bell" size={16} /> Waiting for you
+            {named > 0 && <span className="badge mention">{named}</span>}
+          </a>
+          <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
+            <Icon name="bookmark" size={16} /> Kept for later
           </a>
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> People

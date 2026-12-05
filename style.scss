@@ -3594,3 +3594,69 @@ a.me {
     gap: 0.4rem;
   }
 }
+
+// what is done with a message besides answering it
+.popover.more {
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(19rem, 86vw);
+  padding: 0.4rem;
+
+  ul {
+    display: grid;
+    gap: 2px;
+  }
+
+  [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--paper-2);
+    }
+  }
+
+  form,
+  .past {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.3rem;
+  }
+
+  label {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+  }
+
+  .past ol {
+    display: grid;
+    gap: 0.5rem;
+    max-height: 16rem;
+    overflow: auto;
+  }
+
+  .past p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.carried {
+  margin: 0.3rem 0;
+  padding: 0.4rem 0.7rem;
+  border-left: 3px solid var(--line);
+  border-radius: 0 8px 8px 0;
+  background: var(--paper-2);
+
+  p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

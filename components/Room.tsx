@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
+import { MessageMore } from "@/components/MessageMore";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
@@ -100,6 +101,9 @@ type Shared = {
   // on a phone there is no hover: the message last touched shows its tools
   touched: number;
   onTouch: (id: number) => void;
+  // what the reader kept for later, among the messages on the page
+  saved: Set<number>;
+  onSaved: (id: number, saved: boolean) => void;
 };
 
 function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
@@ -109,8 +113,10 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
   const [text, setText] = useState(message.body);
   const [picking, setPicking] = useState(false);
   const [sure, setSure] = useState(false);
+  const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const at = `${base}/messages/${message.id}`;
+  const kept = shared.saved.has(message.id);
   useEffect(() => {
     if (shared.edit.id === message.id && shared.edit.tick > 0) {
       setText(message.body);
@@ -168,6 +174,11 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             <Icon name="pin" size={13} /> pinned
           </p>
         )}
+        {kept && (
+          <p className="pin-note">
+            <Icon name="bookmark" size={13} /> kept for later
+          </p>
+        )}
         {message.replyTo && (
           <button type="button" className="quote" onClick={() => shared.onJump(message.replyTo!.id)}>
             <Icon name="reply" size={14} />
@@ -217,6 +228,14 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
           </form>
         ) : (
           message.body && <Body message={message} usernames={shared.usernames} me={shared.meName} />
+        )}
+        {message.forward && (
+          <blockquote className="carried">
+            <p className="quiet">
+              <Icon name="arrow" size={13} /> {message.forward.author}, in {message.forward.room}
+            </p>
+            <p>{message.forward.body}</p>
+          </blockquote>
         )}
         {(message.attachments ?? []).length > 0 && (
           <ul className="files">
@@ -311,7 +330,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         )}
       </div>
       {!editing && !locked && (
-        <div className={picking ? "tools open" : "tools"}>
+        <div className={picking || more ? "tools open" : "tools"}>
           {QUICK.slice(0, 3).map((glyph) => (
             <button key={glyph} type="button" className="ghost glyph" onClick={() => react(glyph)} aria-label={`React ${glyph}`}>
               {glyph}
@@ -352,7 +371,11 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                 <Icon name="trash" />
               </button>
             ))}
+          <button type="button" className="ghost" onClick={() => setMore(!more)} aria-label="More" title="More" aria-expanded={more}>
+            <Icon name="more" />
+          </button>
           {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} />}
+          {more && <MessageMore base={base} message={message} saved={kept} local={local} onSaved={shared.onSaved} onClose={() => setMore(false)} />}
         </div>
       )}
     </li>
@@ -433,6 +456,14 @@ function ThreadPanel({
   const ref = usePopover(onClose);
   const [thread, setThread] = useState<Thread | null>(null);
   const [gone, setGone] = useState(false);
+  const follow = async (following: boolean) => {
+    const res = await apiFetch(`${base}/messages/${id}/follow`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ following }),
+    }).catch(() => null);
+    if (res?.ok) setThread((t) => (t ? { ...t, following } : t));
+  };
   useEffect(() => {
     setThread(null);
     setGone(false);
@@ -467,6 +498,12 @@ function ThreadPanel({
             {(thread.answers ?? []).map((m) => line(m, false))}
           </ul>
           {thread.hasMore && <p className="quiet">The thread goes on: the rest is in the room.</p>}
+          <p className="quiet">
+            {thread.following ? "You hear of new answers here. " : "New answers here do not reach you. "}
+            <button type="button" className="ghost" onClick={() => follow(!thread.following)}>
+              {thread.following ? "stop following" : "follow it"}
+            </button>
+          </p>
           {!locked && (
             <p>
               <button type="button" className="button small" onClick={() => (onAnswer(thread.root), onClose())}>
@@ -520,6 +557,7 @@ export function Room({
   detail,
   initial,
   initialHasMore,
+  initialSaved,
   unread,
   readers,
   role,
@@ -531,6 +569,7 @@ export function Room({
   detail: ChannelDetail;
   initial: Message[];
   initialHasMore: boolean;
+  initialSaved: number[];
   unread: number;
   readers: Person[];
   role: string;
@@ -558,6 +597,7 @@ export function Room({
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const [zoom, setZoom] = useState<Attachment | null>(null);
+  const [saved, setSaved] = useState(() => new Set(initialSaved));
   const [edit, setEdit] = useState({ id: 0, tick: 0 });
   const [touched, setTouched] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -843,6 +883,14 @@ export function Room({
     edit,
     touched,
     onTouch: setTouched,
+    saved,
+    onSaved: (id, on) =>
+      setSaved((kept) => {
+        const next = new Set(kept);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
   };
   // the up arrow in an empty composer reaches for the last thing you said
   const editLast = () => {

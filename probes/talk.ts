@@ -1,6 +1,6 @@
 // what 0.4 added to talking, checked against a running piazza:
 //   bun probes/talk.ts http://localhost:5100
-import { call, done, expect, user, workspace } from "./kit";
+import { call, done, expect, settle, socket, user, workspace } from "./kit";
 
 const olga = await user("olga");
 const marco = await user("marco");
@@ -8,7 +8,7 @@ const nina = await user("nina");
 const piero = await user("piero");
 const gina = await user("gina");
 const sam = await user("sam"); // never joins
-const { W } = await workspace("tk", "Talk", olga, [[marco, "member"], [nina, "member"], [piero, "member"], [gina, "guest"]]);
+const { W, general } = await workspace("tk", "Talk", olga, [[marco, "member"], [nina, "member"], [piero, "member"], [gina, "guest"]]);
 
 // --- a conversation of several ----------------------------------------------
 let r = await call(olga, "POST", `${W}/dms`, { userId: 0, userIds: [marco.id, nina.id] });
@@ -35,5 +35,112 @@ r = await call(olga, "POST", `${W}/dms`, { userId: 0, userIds: Array.from({ leng
 expect(r.status === 400 && r.body.field === "userIds", `nine others is one too many (${r.status})`);
 r = await call(gina, "POST", `${W}/dms`, { userId: 0, userIds: [marco.id, nina.id] });
 expect(r.status === 403, `a guest opens none (${r.status})`);
+
+// --- kept for later -----------------------------------------------------------
+const G = `${W}/channels/${general.id}`;
+const first = (await call(olga, "POST", `${G}/messages`, { body: "the plan for friday" })).body;
+const second = (await call(marco, "POST", `${G}/messages`, { body: "the numbers, attached later" })).body;
+r = await call(nina, "POST", `${G}/messages/${first.id}/save`, { saved: true });
+expect(r.status === 200 && r.body.saved === true, `a message is kept for later (${r.status})`);
+await call(nina, "POST", `${G}/messages/${first.id}/save`, { saved: true });
+r = await call(nina, "GET", `${G}/messages`);
+expect(JSON.stringify(r.body.saved) === JSON.stringify([first.id]), `the room says which of its messages she kept, once (${JSON.stringify(r.body.saved)})`);
+r = await call(marco, "GET", `${G}/messages`);
+expect(r.body.saved.length === 0, `and to somebody else, none (${r.body.saved.length})`);
+r = await call(nina, "GET", `${W}/saved`);
+expect(r.status === 200 && r.body.items.length === 1 && r.body.items[0].message.id === first.id && r.body.items[0].channelName === "general", `what she kept is listed with its room (${r.body.items?.length})`);
+const privateRoom = (await call(olga, "POST", `${W}/channels`, { slug: "board", name: "board", kind: "private", topic: "" })).body;
+const P = `${W}/channels/${privateRoom.id}`;
+await call(olga, "POST", `${P}/members`, { userId: nina.id });
+const secret = (await call(olga, "POST", `${P}/messages`, { body: "the offer is 40" })).body;
+await call(nina, "POST", `${P}/messages/${secret.id}/save`, { saved: true });
+await call(olga, "DELETE", `${P}/members/${nina.id}`);
+r = await call(nina, "GET", `${W}/saved`);
+expect(r.body.items.length === 1 && r.body.items[0].message.id === first.id, `what was kept in a room she is no longer in is not shown to her (${r.body.items.length})`);
+r = await call(piero, "POST", `${P}/messages/${secret.id}/save`, { saved: true });
+expect(r.status === 404, `nobody keeps a message of a room they cannot read (${r.status})`);
+r = await call(nina, "POST", `${G}/messages/${first.id}/save`, { saved: false });
+r = await call(nina, "GET", `${W}/saved`);
+expect(r.body.items.length === 0, `and let go, it is gone from the list (${r.body.items.length})`);
+
+// --- back among the unread ----------------------------------------------------
+await call(nina, "POST", `${G}/read`);
+const ninaFrame = socket(nina, `user:${nina.id}`);
+await ninaFrame.opened;
+r = await call(nina, "POST", `${G}/messages/${first.id}/unread`);
+expect(r.status === 200, `a room is put back among the unread from a message on (${r.status})`);
+await settle();
+r = await call(nina, "GET", W);
+const again = (r.body.channels as any[]).find((c) => c.id === general.id);
+expect(again.unread === 2, `that message and what came after it count again (${again.unread})`);
+expect(ninaFrame.heard("changed").length > 0, "her other tabs are told the frame changed");
+ninaFrame.ws.close();
+
+// --- what waits, in one place ---------------------------------------------------
+await call(nina, "POST", `${G}/read`);
+r = await call(nina, "GET", `${W}/inbox`);
+expect(r.status === 200 && r.body.items.length === 0, `with everything read, nothing waits (${r.body.items?.length})`);
+const naming = (await call(marco, "POST", `${G}/messages`, { body: `@${nina.username} can you look?` })).body;
+await call(marco, "POST", `${W}/channels/${trio}/messages`, { body: `@${nina.username} and here too` });
+await call(marco, "POST", `${G}/messages`, { body: "nothing to do with her" });
+r = await call(nina, "GET", `${W}/inbox`);
+expect(r.body.items.length === 2 && r.body.items.every((i: any) => i.message.body.includes(nina.username)), `where she was named waits for her, across rooms, and nothing else (${r.body.items.length})`);
+await call(nina, "POST", `${G}/read`);
+r = await call(nina, "GET", `${W}/inbox`);
+expect(r.body.items.length === 1 && r.body.items[0].channelKind === "dm", `a room read takes its own out of the list (${r.body.items.length})`);
+r = await call(sam, "GET", `${W}/inbox`);
+expect(r.status === 404, `a stranger has no inbox here (${r.status})`);
+
+// --- carried to another room ---------------------------------------------------
+r = await call(olga, "POST", `${P}/messages/${secret.id}/forward`, { channelId: general.id, body: "for everyone, then" });
+expect(r.status === 201 && r.body.channelId === general.id && r.body.forward?.body === "the offer is 40" && r.body.forward.author === "olga" && r.body.forward.room === "#board" && r.body.body === "for everyone, then", `a message is carried into another room with who said it and where (${r.status})`);
+const carried = r.body;
+await call(olga, "PATCH", `${P}/messages/${secret.id}`, { body: "the offer is 45" });
+r = await call(marco, "GET", `${G}/messages`);
+expect((r.body.messages as any[]).find((x) => x.id === carried.id)?.forward.body === "the offer is 40", "it is a copy: an edit where it came from does not reach it");
+r = await call(marco, "POST", `${G}/messages/${carried.id}/forward`, { channelId: privateRoom.id, body: "" });
+expect(r.status === 404, `nothing is carried into a room one cannot read (${r.status})`);
+r = await call(piero, "POST", `${P}/messages/${secret.id}/forward`, { channelId: general.id, body: "" });
+expect(r.status === 404, `nor out of one (${r.status})`);
+r = await call(marco, "POST", `${G}/messages/${carried.id}/forward`, { channelId: trio, body: "" });
+expect(r.status === 201 && r.body.forward.body === "for everyone, then" && r.body.forward.author === "olga" && r.body.forward.room === "#general", `carried on, it is what was said there (${r.status})`);
+r = await call(marco, "POST", `${G}/messages/${first.id}/forward`, { channelId: trio, body: "" });
+expect(r.status === 201 && r.body.body === "" && r.body.forward.body === "the plan for friday", `a message may be carried with nothing added (${r.status})`);
+
+// --- what it said before ---------------------------------------------------------
+r = await call(nina, "GET", `${G}/messages/${second.id}/edits`);
+expect(r.status === 200 && r.body.edits.length === 0, `a message never edited has no past (${r.body.edits?.length})`);
+await call(marco, "PATCH", `${G}/messages/${second.id}`, { body: "the numbers: 12, 14" });
+await call(marco, "PATCH", `${G}/messages/${second.id}`, { body: "the numbers: 12, 15" });
+r = await call(nina, "GET", `${G}/messages/${second.id}/edits`);
+expect(r.body.edits.length === 2 && r.body.edits[0].body === "the numbers, attached later" && r.body.edits[1].body === "the numbers: 12, 14", `each edit keeps what it replaced, oldest first (${r.body.edits.length})`);
+r = await call(gina, "GET", `${G}/messages/${second.id}/edits`);
+expect(r.status === 404, `whoever cannot read the room cannot read its past (${r.status})`);
+
+// --- hearing of the answers ------------------------------------------------------
+await call(olga, "POST", `${G}/read`);
+await call(nina, "POST", `${G}/read`);
+await call(piero, "POST", `${G}/read`);
+const topic = (await call(olga, "POST", `${G}/messages`, { body: "where do we eat?" })).body;
+await call(nina, "POST", `${G}/messages`, { body: "the usual place", replyTo: topic.id });
+const waiting = async (who: typeof olga) => ((await call(who, "GET", `${W}/inbox`)).body.items as any[]).map((i) => i.message.body);
+expect((await waiting(olga)).includes("the usual place"), "whoever started a conversation hears of its first answer");
+expect(!(await waiting(piero)).includes("the usual place"), "and whoever only read it does not");
+await call(olga, "POST", `${G}/read`);
+const reply = (await call(marco, "POST", `${G}/messages`, { body: "too far", replyTo: topic.id })).body;
+expect((await waiting(nina)).includes("too far") && (await waiting(olga)).includes("too far"), "whoever answered hears of the next answer, and so does whoever started it");
+r = await call(piero, "POST", `${G}/messages/${reply.id}/follow`, { following: true });
+expect(r.status === 200 && r.body.following === true, `a reader asks to follow, from any message of it (${r.status})`);
+r = await call(nina, "POST", `${G}/messages/${topic.id}/follow`, { following: false });
+await call(nina, "POST", `${G}/read`);
+await call(olga, "POST", `${G}/messages`, { body: "the new one then", replyTo: reply.id });
+expect((await waiting(piero)).includes("the new one then"), "and then hears, of an answer to an answer too");
+expect(!(await waiting(nina)).includes("the new one then"), "whoever stopped following hears no more, even having answered");
+r = await call(piero, "GET", `${G}/messages/${topic.id}/thread`);
+expect(r.body.following === true && r.body.answers.length === 3, `the conversation says whether one follows it (${r.body.following})`);
+r = await call(nina, "GET", `${G}/messages/${topic.id}/thread`);
+expect(r.body.following === false, `to each their own answer (${r.body.following})`);
+r = await call(gina, "POST", `${G}/messages/${topic.id}/follow`, { following: true });
+expect(r.status === 404, `nobody follows a conversation in a room they cannot read (${r.status})`);
 
 done();

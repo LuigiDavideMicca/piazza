@@ -36,6 +36,8 @@ const PATHS: Record<string, string> = {
   mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   warn: "M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
+  more: "M6 12h.01M12 12h.01M18 12h.01",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

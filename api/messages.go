@@ -44,6 +44,15 @@ type Message struct {
 	Answers     int          `json:"answers"`
 	Attachments []Attachment `json:"attachments"`
 	Reactions   []Reaction   `json:"reactions"`
+	// set on a message carried here from another room
+	Forward *Forwarded `json:"forward"`
+}
+
+// what a carried message said where it was said, as it was then
+type Forwarded struct {
+	Author string `json:"author"`
+	Body   string `json:"body"`
+	Room   string `json:"room"`
 }
 
 type MessageList struct {
@@ -53,6 +62,8 @@ type MessageList struct {
 	// newer ones exist after the last: the page is a window into the room's
 	// past, not its end
 	HasNewer bool `json:"hasNewer"`
+	// which of these the reader has kept for later
+	Saved []int64 `json:"saved"`
 }
 
 type NewMessage struct {
@@ -124,7 +135,8 @@ func isEmoji(s string) bool {
 
 const messageColumns = `m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
        coalesce(u.display_name, 'deleted user'), coalesce(u.avatar, ''), m.body, m.created_at, m.edited_at,
-       m.pinned_at is not null, coalesce(p.id, 0), coalesce(pu.display_name, 'deleted user'), coalesce(left(p.body, 160), '')`
+       m.pinned_at is not null, coalesce(p.id, 0), coalesce(pu.display_name, 'deleted user'), coalesce(left(p.body, 160), ''),
+       m.fwd_author, m.fwd_body, m.fwd_room`
 
 const messageJoins = `
   from messages m
@@ -136,9 +148,13 @@ const messageSelect = `select ` + messageColumns + messageJoins
 
 func scanMessage(row interface{ Scan(...any) error }, m *Message, more ...any) error {
 	var q Quote
+	var f Forwarded
 	if err := row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Avatar, &m.Body,
-		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body}, more...)...); err != nil {
+		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body, &f.Author, &f.Body, &f.Room}, more...)...); err != nil {
 		return err
+	}
+	if f.Author != "" {
+		m.Forward = &f
 	}
 	m.Avatar = avatarURL(m.Avatar)
 	if q.ID != 0 {
@@ -267,7 +283,7 @@ func idQuery(r *http.Request, name string) (int64, bool, bool) {
 //
 //borgo:route GET /api/w/{workspace}/channels/{channel}/messages
 func listMessages(w http.ResponseWriter, r *http.Request) {
-	_, _, c, ok := channelScope(w, r)
+	me, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
@@ -305,6 +321,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusInternalServerError, "could not read the messages")
 			return
 		}
+		out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
 		borgo.JSON(w, http.StatusOK, out)
 		return
 	}
@@ -358,6 +375,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the messages")
 		return
 	}
+	out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
 	borgo.JSON(w, http.StatusOK, out)
 }
 
@@ -508,80 +526,116 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	body := strings.TrimSpace(in.Body)
-	if utf8.RuneCountInString(body) > maxBody || (body == "" && len(in.Attachments) == 0) {
-		failField(w, http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
+	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo})
+	if no != nil {
+		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
+	}
+	borgo.JSON(w, http.StatusCreated, msg)
+}
+
+// what is said, by whichever road it came: typed, carried from another
+// room, sent at a time set earlier, or written by a webhook
+type saying struct {
+	Body        string
+	Attachments []string
+	ReplyTo     int64
+	Forward     *Forwarded
+}
+
+type sayRefusal struct {
+	status  int
+	field   string
+	message string
+}
+
+// say writes a message into a room in somebody's name and tells everyone
+// who should hear of it. The caller has already decided that this person
+// may write here; say decides only what a message may be.
+func say(ctx context.Context, c Channel, slug string, me Me, role Role, in saying) (Message, *sayRefusal) {
+	const broke = "could not post the message"
+	no := func(status int, field, message string) (Message, *sayRefusal) {
+		return Message{}, &sayRefusal{status: status, field: field, message: message}
+	}
+	body := strings.TrimSpace(in.Body)
+	if utf8.RuneCountInString(body) > maxBody || (body == "" && len(in.Attachments) == 0 && in.Forward == nil) {
+		return no(http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
 	}
 	if len(in.Attachments) > maxAttachments {
-		failField(w, http.StatusBadRequest, "attachments", "up to 10 files on a message")
-		return
+		return no(http.StatusBadRequest, "attachments", "up to 10 files on a message")
 	}
-	readers, err := audience(r.Context(), c)
+	readers, err := audience(ctx, c)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not post the message")
-		return
+		return no(http.StatusInternalServerError, "", broke)
 	}
 	// by name: these are the people a letter may go to. A call to the whole
 	// room rings in the room and writes to nobody
 	named := mentioned(body, readers)
 	delete(named, me.UserID)
-	who := called(body, readers, m.Role, c.WorkspaceID)
+	who := called(body, readers, role, c.WorkspaceID)
 	for id := range named {
 		who[id] = true
 	}
-	delete(who, me.UserID)
 
-	const broke = "could not post the message"
-	tx, err := db.DB.BeginTx(r.Context(), nil)
+	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
+		return no(http.StatusInternalServerError, "", broke)
 	}
 	defer tx.Rollback()
 	var replyTo *int64
 	if in.ReplyTo != 0 {
 		// an answer is to something said in this room
-		if _, err := loadMessage(r.Context(), c.ID, in.ReplyTo); err != nil {
-			failField(w, http.StatusBadRequest, "replyTo", "the message answered is not in this room")
-			return
+		if _, err := loadMessage(ctx, c.ID, in.ReplyTo); err != nil {
+			return no(http.StatusBadRequest, "replyTo", "the message answered is not in this room")
 		}
 		replyTo = &in.ReplyTo
+		// whoever follows what is being answered hears of it as if named
+		followers, err := threadFollowers(ctx, tx, c.ID, in.ReplyTo, me.UserID)
+		if err != nil {
+			return no(http.StatusInternalServerError, "", broke)
+		}
+		for id := range followers {
+			if _, reads := readers[id]; reads {
+				who[id], named[id] = true, true
+			}
+		}
+	}
+	delete(who, me.UserID)
+	delete(named, me.UserID)
+	fwd := Forwarded{}
+	if in.Forward != nil {
+		fwd = *in.Forward
 	}
 	var id int64
-	if err := tx.QueryRowContext(r.Context(),
-		`insert into messages (channel_id, user_id, body, reply_to) values ($1, $2, $3, $4) returning id`,
-		c.ID, me.UserID, body, replyTo).Scan(&id); err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
+	if err := tx.QueryRowContext(ctx,
+		`insert into messages (channel_id, user_id, body, reply_to, fwd_author, fwd_body, fwd_room)
+		 values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+		c.ID, me.UserID, body, replyTo, fwd.Author, fwd.Body, fwd.Room).Scan(&id); err != nil {
+		return no(http.StatusInternalServerError, "", broke)
 	}
 	if len(in.Attachments) > 0 {
 		// only files this person uploaded to this channel and has not sent
 		// yet: an id is not a claim on somebody else's upload
-		res, err := tx.ExecContext(r.Context(),
+		res, err := tx.ExecContext(ctx,
 			`update attachments set message_id = $1
 			  where id = any($2) and channel_id = $3 and user_id = $4 and message_id is null`,
 			id, in.Attachments, c.ID, me.UserID)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, broke)
-			return
+			return no(http.StatusInternalServerError, "", broke)
 		}
 		if n, _ := res.RowsAffected(); int(n) != len(in.Attachments) {
-			failField(w, http.StatusBadRequest, "attachments", "one of those files is not yours to attach")
-			return
+			return no(http.StatusBadRequest, "attachments", "one of those files is not yours to attach")
 		}
 	}
-	if err := saveMentions(r.Context(), tx, id, who); err != nil || tx.Commit() != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
+	if err := saveMentions(ctx, tx, id, who); err != nil || tx.Commit() != nil {
+		return no(http.StatusInternalServerError, "", broke)
 	}
-	if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {
+	if err := touchRead(ctx, c.ID, me.UserID); err != nil {
 		log.Printf("touch read: %v", err)
 	}
-	msg, err := loadMessage(r.Context(), c.ID, id)
+	msg, err := loadMessage(ctx, c.ID, id)
 	if err != nil {
-		fail(w, http.StatusInternalServerError, "posted, but could not be read back")
-		return
+		return no(http.StatusInternalServerError, "", "posted, but could not be read back")
 	}
 	revalidateStats()
 
@@ -591,7 +645,6 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
 		log.Printf("push message: %v", err)
 	}
-	slug := r.PathValue("workspace")
 	for reader := range readers {
 		if reader == me.UserID {
 			continue
@@ -602,7 +655,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named)
-	borgo.JSON(w, http.StatusCreated, msg)
+	return msg, nil
 }
 
 //borgo:route PATCH /api/w/{workspace}/channels/{channel}/messages/{message}
@@ -653,6 +706,12 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	// what it said until now is kept: an edit changes a message, not the record
+	if _, err := tx.ExecContext(r.Context(),
+		`insert into message_edits (message_id, body) values ($1, $2)`, msg.ID, msg.Body); err != nil {
+		fail(w, http.StatusInternalServerError, "could not edit the message")
+		return
+	}
 	if _, err := tx.ExecContext(r.Context(),
 		`update messages set body = $1, edited_at = now() where id = $2`, body, msg.ID); err == nil {
 		err = saveMentions(r.Context(), tx, msg.ID, who)
@@ -857,6 +916,9 @@ type Thread struct {
 	Answers []Message `json:"answers"`
 	// the thread is longer than what is returned
 	HasMore bool `json:"hasMore"`
+	// whether the reader hears of new answers here
+	Following bool    `json:"following"`
+	Saved     []int64 `json:"saved"`
 }
 
 const threadPage = 200
@@ -867,7 +929,7 @@ const threadPage = 200
 //
 //borgo:route GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread
 func viewThread(w http.ResponseWriter, r *http.Request) {
-	_, _, c, ok := channelScope(w, r)
+	me, _, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
@@ -923,6 +985,8 @@ func viewThread(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the thread")
 		return
 	}
+	out.Following = follows(r.Context(), rootID, out.Root.UserID, me.UserID)
+	out.Saved = savedAmong(r.Context(), me.UserID, append([]Message{out.Root}, out.Answers...))
 	borgo.JSON(w, http.StatusOK, out)
 }
 
