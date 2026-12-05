@@ -531,6 +531,7 @@ export function Room({
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [showPins, setShowPins] = useState(false);
   const [thread, setThread] = useState(0);
+  const [offline, setOffline] = useState(false);
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const [zoom, setZoom] = useState<Attachment | null>(null);
@@ -619,7 +620,28 @@ export function Room({
         // the relay's own count: it arrives each time the socket (re)joins
         catchUp();
       }
+    }, {
+      // While the socket was down, messages on the page may have been
+      // edited, deleted or reacted to, and no event will say so now: the
+      // page it shows is read again and laid over what is here. What was
+      // said meanwhile is catchUp's, which runs beside this.
+      onOpen: ({ reconnected }) => {
+        if (reconnected) reread();
+      },
     });
+    const reread = async () => {
+      if (gone || past.current) return;
+      const res = await fetch(`${base}/messages`).catch(() => null);
+      if (!res?.ok || gone || past.current) return;
+      const fresh = ((await res.json()) as MessageList).messages ?? [];
+      if (fresh.length === 0) return;
+      // older than this page: untouched. Within it: as the server has it now
+      setMessages((list) => merge(list.filter((m) => m.id < fresh[0].id), fresh));
+    };
+    const wire = () => setOffline(!navigator.onLine);
+    wire();
+    window.addEventListener("online", wire);
+    window.addEventListener("offline", wire);
     const awake = () => {
       if (document.visibilityState === "visible") {
         catchUp();
@@ -642,6 +664,8 @@ export function Room({
       room.close();
       document.removeEventListener("visibilitychange", awake);
       window.removeEventListener("online", catchUp);
+      window.removeEventListener("online", wire);
+      window.removeEventListener("offline", wire);
     };
   }, [base, channel.id, me.userId]);
 
@@ -807,6 +831,11 @@ export function Room({
 
   return (
     <>
+      {offline && (
+        <p className="offline" role="status">
+          No connection. What is said here will not reach you, and what you write will not be sent, until it is back.
+        </p>
+      )}
       <div className="room-tools">
         <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label="Pinned messages">
           <Icon name="pin" size={16} /> <span className="wide-only">Pinned</span>

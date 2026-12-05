@@ -3541,3 +3541,13 @@ a.me {
     font-size: 0.85rem;
   }
 }
+
+// the room says when it is not hearing anything
+.offline {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 0.85rem;
+  text-align: center;
+}

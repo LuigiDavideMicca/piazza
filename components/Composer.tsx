@@ -149,6 +149,7 @@ export function Composer({
   async function send() {
     const body = draft.trim();
     if ((!body && files.length === 0) || sending || uploading > 0) return;
+    const sent = draft;
     setSending(true);
     try {
       const res = await apiFetch(`${base}/messages`, {
@@ -158,7 +159,9 @@ export function Composer({
       });
       if (res.ok) {
         onSent(await res.json());
-        setDraft("");
+        // what was typed while this one was on its way is the start of the
+        // next message, not something to clear with the one that was sent
+        setDraft((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
         setFiles([]);
         setError("");
         onCancelReply();
