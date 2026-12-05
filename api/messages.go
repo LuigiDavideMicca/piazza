@@ -828,6 +828,18 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	// somebody else's words go only by a role that still stands: read again
+	// where a demotion on its way cannot slip in between
+	if msg.UserID != me.UserID {
+		role, err := Role(""), lockRoles(r.Context(), tx, m.WorkspaceID)
+		if err == nil {
+			role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, me.UserID)
+		}
+		if err != nil || !role.atLeast(RoleAdmin) {
+			fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+			return
+		}
+	}
 	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
 	for _, table := range []string{"attachments", "reactions", "mentions"} {
 		if err == nil {

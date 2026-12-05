@@ -29,7 +29,11 @@ export async function action({ params, api, session }: ActionContext) {
       // person to ask for a new one that will not work either
       if (detail.error) return { full: detail.error };
     }
-    if (error instanceof ApiError && error.status < 500) return { error: "this invite was used, revoked, or has expired" };
+    // gone is gone; anything else is said as the server said it - an
+    // address not confirmed yet, too many tries - because "expired" sends
+    // somebody to ask for a new link that will be refused the same way
+    if (error instanceof ApiError && error.status === 404) return { error: "this invite was used, revoked, or has expired" };
+    if (error instanceof ApiError && error.status < 500) return { error: said(error).error ?? "the invite could not be used just now" };
     throw error;
   }
 }

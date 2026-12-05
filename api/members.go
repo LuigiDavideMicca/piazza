@@ -233,13 +233,15 @@ type NewInvite struct {
 
 const inviteLife = 7 * 24 * time.Hour
 
-// An invite that makes an admin carries its writer's ownership, and is worth
-// what that is worth today: an owner demoted, removed or gone leaves no
-// admins behind them. For "invites i".
+// An invite carries its writer's standing, and is worth what that is worth
+// today: one that makes an admin needs its writer still an owner, any other
+// needs them still an admin. Demoted, removed or gone, they leave no doors
+// open behind them. For "invites i".
 const inviteAlive = `i.used_at is null and i.expires_at > now()
-	and (i.role <> 'admin' or exists (
+	and exists (
 		select 1 from memberships o
-		 where o.workspace_id = i.workspace_id and o.user_id = i.created_by and o.role = 'owner'))`
+		 where o.workspace_id = i.workspace_id and o.user_id = i.created_by
+		   and (o.role = 'owner' or (o.role = 'admin' and i.role <> 'admin')))`
 
 // MAX_MEMBERS, asked where a person is about to be let in
 func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {

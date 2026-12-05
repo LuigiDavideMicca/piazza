@@ -897,7 +897,25 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusNotFound, "userId", "no such member")
 		return
 	}
-	if err := joinChannel(r.Context(), c.ID, person.ID); err != nil {
+	// let in by a role that still stands when the door opens
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not add them")
+		return
+	}
+	defer tx.Rollback()
+	if err := lockRoles(r.Context(), tx, m.WorkspaceID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not add them")
+		return
+	}
+	if role, err := roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil || !role.atLeast(RoleAdmin) {
+		fail(w, http.StatusForbidden, "only an admin can add people to a channel")
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(),
+		`insert into channel_members (channel_id, user_id, last_read_at)
+		 select $1, $2, now() where exists (select 1 from memberships where workspace_id = $3 and user_id = $2)
+		 on conflict do nothing`, c.ID, person.ID, m.WorkspaceID); err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, "could not add them")
 		return
 	}

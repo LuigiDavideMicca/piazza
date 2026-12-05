@@ -164,4 +164,39 @@ expect(bell.heard("activity").at(-1)?.data.quiet === false, `hours that do not h
 r = await call(nina, "GET", "/api/profile");
 expect(r.body.quiet.timezone === "Europe/Rome" && /^\d\d:\d\d$/.test(r.body.quiet.from), `her profile says what she set (${r.body.quiet.from})`);
 bell.ws.close();
+
+// --- an invite is worth what its writer is worth today ---------------------------------------
+const writer = await user("writer");
+await call(writer, "POST", `/api/invites/${(await call(olga, "POST", `${W}/invites`, { role: "admin" })).body.token}/accept`);
+const theirs = (await call(writer, "POST", `${W}/invites`, { role: "member" })).body.token;
+r = await call(sam, "GET", `/api/invites/${theirs}`);
+expect(r.status === 200, `an admin's invite for a member stands while they are an admin (${r.status})`);
+await call(olga, "POST", `${W}/members/role`, { username: writer.username, role: "member" });
+r = await call(sam, "GET", `/api/invites/${theirs}`);
+expect(r.status === 404, `demoted, the doors they left open are shut (${r.status})`);
+r = await call(sam, "POST", `/api/invites/${theirs}/accept`);
+expect(r.status === 404, `and nobody walks through one (${r.status})`);
+await call(olga, "POST", `${W}/members/role`, { username: writer.username, role: "admin" });
+r = await call(sam, "GET", `/api/invites/${theirs}`);
+expect(r.status === 200, `an admin again, the invite stands again (${r.status})`);
+await call(olga, "DELETE", `${W}/members/${writer.id}`);
+r = await call(sam, "GET", `/api/invites/${theirs}`);
+expect(r.status === 404, `removed, it is gone (${r.status})`);
+
+// --- a role taken away while its last act is on the way ------------------------------------------
+// an admin deletes somebody else's message at the moment an owner makes them a member: the
+// deletion goes through only if it was decided while they were still an admin
+let wrongly = 0;
+for (let i = 0; i < 10; i++) {
+  const racer = await user(`racer${i}`);
+  await call(racer, "POST", `/api/invites/${(await call(olga, "POST", `${W}/invites`, { role: "admin" })).body.token}/accept`);
+  const target = (await call(olga, "POST", `${G}/messages`, { body: `not theirs to delete ${i}` })).body;
+  const [demoted] = await Promise.all([
+    call(olga, "POST", `${W}/members/role`, { username: racer.username, role: "member" }),
+    call(racer, "DELETE", `${G}/messages/${target.id}`),
+  ]);
+  const after = await call(racer, "DELETE", `${G}/messages/${(await call(olga, "POST", `${G}/messages`, { body: `afterwards ${i}` })).body.id}`);
+  if (demoted.status !== 200 || after.status !== 403) wrongly++;
+}
+expect(wrongly === 0, `ten times over, an admin demoted mid-request deletes nothing afterwards (${wrongly} wrong)`);
 done();
