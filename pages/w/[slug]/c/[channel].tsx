@@ -116,7 +116,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
             {channel.kind === "private" && ` · ${inside.length === 1 ? t("1 inside") : t("{n} inside", { n: inside.length })}`}
             {channel.kind === "public" && ` · ${readers.length === 1 ? t("1 reader") : t("{n} readers", { n: readers.length })}`}
           </p>
-          <div className="room-tools">
+          <div className="room-rings">
           <form method="post" className="mute-form">
             <Hidden intent="star" starred={channel.starred ? "no" : "yes"} />
             <button

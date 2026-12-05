@@ -3207,10 +3207,6 @@ a.me {
   grid-column: 3;
 }
 
-// the pins sit left of the bell and the door
-.room-tools {
-  right: clamp(6.8rem, 9vw, 8.4rem);
-}
 
 .row.muted:not(.current) {
   opacity: 0.62;
@@ -3613,8 +3609,13 @@ a.me {
     gap: 0.5rem;
     width: 100%;
     padding: 0.45rem 0.6rem;
+    border: 0;
     border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
     text-align: left;
+    cursor: pointer;
 
     &:hover,
     &:focus-visible {
@@ -3777,8 +3778,11 @@ a.me {
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--paper);
+    color: inherit;
+    font: inherit;
     text-align: left;
     overflow: hidden;
+    cursor: pointer;
 
     &.mine {
       border-color: var(--accent);
@@ -3892,7 +3896,7 @@ a.me {
   gap: 0.3rem;
 
   select {
-    max-width: 11.5rem;
+    max-width: 15rem;
     padding: 0.2rem 0.4rem;
     font-size: 0.85rem;
   }
@@ -3933,13 +3937,16 @@ a.me {
 }
 
 // the two things a reader sets on a room, side by side in its head
-.room-tools {
+// the star, the bell and how the room rings: in the head, left of the
+// pins, which belong to the room below and are laid over its corner
+.room-rings {
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: center;
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  margin-right: 5.8rem;
 
   .mute-form {
     grid-column: auto;
@@ -3947,9 +3954,39 @@ a.me {
   }
 }
 
+.room-tools {
+  top: 1.5rem;
+}
+
 @media (max-width: 820px) {
+  // on a phone the name has the first line to itself, and the tools the second
+  .room-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .room-head .door {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .room-head .room-topic {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .room-rings {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0.2rem 2.6rem 0.2rem -0.4rem;
+  }
+
   .ring-form select {
-    max-width: 7.5rem;
+    max-width: 13rem;
+  }
+
+  .room-tools {
+    top: 3.6rem;
+    right: 0.8rem;
   }
 }
 

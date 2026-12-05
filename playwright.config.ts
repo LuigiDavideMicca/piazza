@@ -7,7 +7,8 @@ const port = 5100;
 
 export default defineConfig({
   testDir: "e2e",
-  testMatch: "*.e2e.ts",
+  // SHOTS=1 takes the README's pictures instead of running the suite
+  testMatch: process.env.SHOTS ? "*.shots.ts" : "*.e2e.ts",
   fullyParallel: false,
   workers: 1,
   timeout: 45_000,
