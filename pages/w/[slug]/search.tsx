@@ -57,7 +57,7 @@ export default function Search({ q, hits, hasMore, older }: { q: string; hits: S
             {hits.length === 0
               ? older
                 ? "Nothing earlier matches"
-                : "Nothing said in a room you can read matches"
+                : "Nothing in the rooms you can read matches"
               : older
                 ? "Earlier messages matching"
                 : hasMore

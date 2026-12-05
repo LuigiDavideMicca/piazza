@@ -12,7 +12,12 @@
 # run again to update: an existing .env is kept as it is.
 set -eu
 
-REPO="${PIAZZA_REPO:-https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main}"
+# The compose file and the Caddyfile come from the release this script
+# belongs to, not from main: the image it starts is :latest, which follows
+# the tags, and files from a main that has moved on can name what that image
+# does not have yet. Changed with each release.
+REF="${PIAZZA_REF:-v0.3.0}"
+REPO="${PIAZZA_REPO:-https://raw.githubusercontent.com/LuigiDavideMicca/piazza/$REF}"
 DIR="${PIAZZA_DIR:-piazza}"
 DOMAIN="${PIAZZA_DOMAIN:-}"
 

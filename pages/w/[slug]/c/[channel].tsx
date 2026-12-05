@@ -200,7 +200,7 @@ export default function ChannelPage({ detail, messages, hasMore, actionData }: P
                 {channel.archived && channel.kind !== "dm" && (view.workspace.role === "owner" || view.workspace.role === "admin") && (
                   <form method="post">
                     <Hidden intent="delete" />
-                    <ConfirmButton sure="yes, delete it: everything said in it and every file is gone for good">
+                    <ConfirmButton sure="yes, delete it: everything said in it and every file will be gone for good">
                       <Icon name="archive" size={16} /> delete this room
                     </ConfirmButton>
                   </form>

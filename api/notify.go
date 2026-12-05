@@ -165,7 +165,7 @@ func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author
 			sendMail(email, subject+" · "+workspace,
 				author.DisplayName+", in "+where+":\n\n    "+said+"\n\n"+
 					"Read it and answer:\n"+link("/w/"+slug+"/c/"+itoa(c.ID)+"#m-"+itoa(msg.ID))+"\n\n"+
-					"You get this because you were not around when it was said. One letter per room every quarter of an hour, at most.\n"+
+					"You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.\n"+
 					"To stop them: "+link("/settings"))
 		}
 	}()

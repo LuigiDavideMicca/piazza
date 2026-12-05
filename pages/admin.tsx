@@ -195,7 +195,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
               ? before
                 ? "Nothing earlier."
                 : "Nothing has been done from this page yet."
-              : "What an admin did from this page, newest first. It records actions, never what anybody said."}
+              : "What admins did from this page, newest first. Actions are recorded, never what anybody said."}
           </p>
           <ul className="admin-list">
             {actions.map((a) => (
@@ -235,7 +235,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
             ? "Nothing earlier."
             : "Nothing by that name."
           : before
-            ? `${shown} earlier ones, of ${total}.`
+            ? `${shown} earlier, of ${total}.`
             : shown < total
               ? `The latest ${shown} of ${total}.`
               : `${total} in all.`}

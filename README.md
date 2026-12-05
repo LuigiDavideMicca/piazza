@@ -25,17 +25,20 @@ piazza is built on [borgo](https://github.com/LuigiDavideMicca/borgo), a framewo
 - **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face. Topics, archiving, a directory, and a mute for the rooms that can wait.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
 - **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks and `>` quotes; answers that quote what they answer; edits (`↑` reaches for your last one); deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
-- **Files**: paste, drop or pick up to ten per message. Pictures show inline and open closer in place, gifs move, everything else downloads. A file is as private as the room it was sent in.
+- **Files**: paste, drop or pick up to ten per message. Pictures show inline and open closer in place, gifs move, audio and video play where they were posted, everything else downloads. A file is as private as the room it was sent in.
 - **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
 - **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
-- **Search** over exactly the rooms the searcher may read.
+- **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place.
+- **Search** over exactly the rooms the searcher may read, a page at a time.
 - **Accounts**: sign in by username or address; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
 - **Yours to leave**: an account exports everything it wrote and deletes itself; an owner exports a workspace's rooms and closes it. No form, nobody to ask.
-- **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, a count in the tab's title, a layout that fits a phone and installs to its home screen.
+- **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, an email for the ones you missed, a count in the tab's title, a layout that fits a phone and installs to its home screen.
 
 | At night | On a phone |
 | --- | --- |
 | ![The same room after dark: the square keeps the visitor's hour](docs/screenshots/room-night.png) | <img src="docs/screenshots/phone.png" alt="piazza on a phone" width="280"> |
+
+How to write, mention somebody, follow a thread and get around with the keyboard: [using piazza](docs/using-piazza.md).
 
 ## What whoever runs it decides
 

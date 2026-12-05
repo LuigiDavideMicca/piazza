@@ -1,6 +1,6 @@
 {
   "name": "piazza",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Workspace chat you host yourself, built on borgo.",
   "license": "AGPL-3.0-only",
   "private": true,

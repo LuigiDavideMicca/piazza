@@ -833,7 +833,7 @@ export function Room({
     <>
       {offline && (
         <p className="offline" role="status">
-          No connection. What is said here will not reach you, and what you write will not be sent, until it is back.
+          No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.
         </p>
       )}
       <div className="room-tools">

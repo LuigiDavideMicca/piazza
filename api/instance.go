@@ -14,7 +14,7 @@ import (
 
 // Version is what this build calls itself: the admin page and /api/instance
 // say it, and a release moves it together with the tag
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 // What whoever runs this instance decided, read once. The same image serves
 // a closed family server and a public one: the difference is all here

@@ -703,7 +703,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !c.Archived {
-		fail(w, http.StatusConflict, "archive the room first: a room is deleted only once it is closed")
+		fail(w, http.StatusConflict, "archive the room first: a room can be deleted only once it is archived")
 		return
 	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -732,7 +732,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		fail(w, http.StatusConflict, "archive the room first: a room is deleted only once it is closed")
+		fail(w, http.StatusConflict, "archive the room first: a room can be deleted only once it is archived")
 		return
 	}
 	if tx.Commit() != nil {

@@ -292,7 +292,7 @@ export default function Settings({ profile, instance, actionData }: { profile: P
               <strong>A letter when you are away</strong>
               <p className="quiet">
                 {profile.emailVerified
-                  ? `When somebody mentions you or writes to you and you are not here, a mail to ${profile.email}. One per room every quarter of an hour, at most.`
+                  ? `When somebody mentions you or writes to you and you are not here, an email goes to ${profile.email}. One per room every quarter of an hour, at most.`
                   : "When somebody mentions you or writes to you and you are not here. It needs a confirmed address: confirm yours above."}
               </p>
               <Saved when={actionData?.done === "letters"}>Saved.</Saved>

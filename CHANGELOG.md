@@ -2,9 +2,9 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
-## Unreleased
+## 0.3.0
 
-**Updating from 0.2:** the migrations `0006_claims.sql` and `0007_indexes.sql` run by themselves. `:latest` is the latest release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.
+**Updating from 0.2:** the migrations `0006` to `0010` run by themselves. `0008` creates the `pg_trgm` extension, which ships with Postgres and which the owner of the database is allowed to create: with the compose file piazza's user is the owner, and in a database set up by hand it has to be. `:latest` is the latest release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.
 
 ### Fixed, and worth updating for
 
@@ -19,6 +19,10 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever runs it
 
+- **A room can be deleted**, once it is archived, by an admin or an owner: everything said in it and every file goes with it.
+- **The admin page keeps a record** of what was done from it, and its lists of accounts and workspaces go back past the first hundred.
+- Search uses a trigram index: it no longer reads every message of a workspace.
+- The installer takes the compose file and the Caddyfile from the release it belongs to, not from `main`.
 - Built on borgo 1.0. Nothing to configure: the server now caps open connections (`BORGO_MAX_SOCKETS`, `BORGO_MAX_STREAMS`, 10,000 each) and sends `Strict-Transport-Security` when `SESSION_SECURE=1`.
 - An older image refuses to start on a database a newer one has migrated, and names what it does not know. Two containers started together no longer run the same migration twice.
 - `BORGO_MAX_BODY`, `BORGO_TRUSTED_PROXIES`, `BORGO_CSP` and `BORGO_METRICS` in `.env` now reach the app; they did not before. `PIAZZA_MAX_BODY` raises the proxy's limit, for a `MAX_UPLOAD_MB` above 30.
@@ -28,6 +32,12 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever uses it
 
+- **Threads.** A message says how many answers it has, and the count opens the conversation: what started it and everything that answered, in one place, with a way to answer there.
+- **`@channel` and `@here`** call everybody in a room, or those of them who are around. From a guest they call nobody.
+- **A letter when you are away.** A mention or a direct message you missed arrives by email, at most once per room in a quarter of an hour, to a confirmed address. A switch in your settings turns it off.
+- **Recordings play in the room.** An audio or video file the browser can play shows as a player, not a download.
+- **Search comes a page at a time**, forty matches and a link to the earlier ones.
+- A room says when it has lost its connection, and on coming back shows what was edited or deleted meanwhile. What you type while a message is being sent is no longer cleared with it.
 - Moving between a room, the people list, the room list and the settings no longer rebuilds the sidebar: it keeps its scroll position, presence does not blink, and the connection stays open.
 - A search hit, a pin or a quoted answer takes you to its message however old it is: the room opens around it, with "later messages" below and a way back to the latest. Before, one that pointed at a message older than the last fifty did nothing.
 - On a phone, a mention that could not be shown as a notification is still counted.
