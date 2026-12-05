@@ -54,6 +54,9 @@ export const env = defineEnv({
     // true on an instance open to the public: the landing page then says
     // what the free plan holds and whom to write to for more
     HOSTED: { type: "boolean", default: false },
+    // the card under a link is read by this server from the page linked.
+    // false, and the server makes no request a message asked for
+    LINK_PREVIEWS: { type: "boolean", default: true },
 
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by

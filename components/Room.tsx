@@ -266,6 +266,13 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
           message.body && <Body message={message} usernames={shared.usernames} me={shared.meName} />
         )}
         {message.poll && <PollView base={base} message={message} meId={meId} names={shared.names} locked={locked} mayClose={mine || shared.canManage} />}
+        {(message.previews ?? []).map((p) => (
+          <a key={p.url} className="preview" href={p.url} target="_blank" rel="noopener noreferrer nofollow">
+            <span className="quiet">{p.site}</span>
+            <strong>{p.title}</strong>
+            {p.description && <span>{p.description}</span>}
+          </a>
+        ))}
         {message.forward && (
           <blockquote className="carried">
             <p className="quiet">

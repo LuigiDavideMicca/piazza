@@ -39,6 +39,7 @@ Everything piazza can be told is an environment variable. With Docker they live 
 | `OPERATOR_EMAIL` | Where people write: shown on those pages, on About, and where signing up is closed. |
 | `OPERATOR_COUNTRY` | Shown beside the name. |
 | `HOSTED` | `1` on an instance open to the public: the landing page says what an account gets (from the limits below) and whom to write to for more. |
+| `LINK_PREVIEWS` | `false` and the server reads no page a message links to. On by default: under a link, piazza shows the title and description the linked page declares, fetched once by the server and never by a reader's browser. Addresses that are not on the public internet - this machine, a private network, a cloud's metadata service - are never fetched, whatever name they hide behind. |
 
 ## Mail
 

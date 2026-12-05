@@ -401,6 +401,13 @@ export interface Poll {
   options: Array<PollOption> | null;
 }
 
+export interface Preview {
+  url: string;
+  title: string;
+  description: string;
+  site: string;
+}
+
 export interface Message {
   id: number;
   channelId: number;
@@ -418,6 +425,7 @@ export interface Message {
   reactions: Array<Reaction> | null;
   forward: Forwarded | null;
   poll: Poll | null;
+  previews: Array<Preview> | null;
 }
 
 export interface MessageList {

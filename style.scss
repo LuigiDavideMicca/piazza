@@ -3861,3 +3861,26 @@ a.me {
     overflow-wrap: anywhere;
   }
 }
+
+// what a linked page says of itself
+.preview {
+  display: grid;
+  gap: 0.1rem;
+  max-width: 34rem;
+  margin: 0.3rem 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover strong {
+    text-decoration: underline;
+  }
+
+  .quiet {
+    font-size: 0.82rem;
+  }
+}

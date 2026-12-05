@@ -65,6 +65,7 @@ services:
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       # borgo's own, passed on when .env sets them and left unset when it
       # does not: an empty value is not the same as none
+      LINK_PREVIEWS:
       BORGO_MAX_BODY:
       BORGO_TRUSTED_PROXIES:
       BORGO_CSP:

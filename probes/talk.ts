@@ -1,6 +1,6 @@
 // what 0.4 added to talking, checked against a running piazza:
 //   bun probes/talk.ts http://localhost:5100
-import { call, done, expect, settle, socket, user, workspace } from "./kit";
+import { base, call, done, expect, settle, socket, user, workspace } from "./kit";
 
 const olga = await user("olga");
 const marco = await user("marco");
@@ -179,5 +179,24 @@ r = await call(olga, "DELETE", `${W}/emoji/shipit`);
 expect(r.status === 200, `an owner does (${r.status})`);
 r = await call(marco, "GET", shipit);
 expect(r.status === 404, `and the picture is gone with its name (${r.status})`);
+
+// --- the card under a link ---------------------------------------------------------
+// this server is asked to read addresses a member typed: the ones that name
+// this machine or a private network are never read, so no card comes of them
+const inside = [
+  `${new URL(base).origin}/login`,
+  "http://127.0.0.1:5101/api/instance",
+  "http://localhost:5101/api/stats",
+  "http://[::1]:5101/",
+  "http://169.254.169.254/latest/meta-data/",
+  "http://10.0.0.1/",
+];
+const knocks: number[] = [];
+for (const address of inside) knocks.push((await call(olga, "POST", `${G}/messages`, { body: `look at ${address}` })).body.id);
+await Bun.sleep(4000);
+r = await call(olga, "GET", `${G}/messages`);
+const carded = (r.body.messages as any[]).filter((m) => knocks.includes(m.id) && (m.previews ?? []).length > 0);
+expect(carded.length === 0, `a link to this machine or a private network gets no card (${carded.map((m) => m.body).join(" | ")})`);
+expect((r.body.messages as any[]).every((m) => Array.isArray(m.previews)), "every message says what cards it has, none included");
 
 done();

@@ -56,6 +56,9 @@ type Server struct {
 	// a boolean, default false
 	HOSTED bool
 
+	// a boolean, default true
+	LINK_PREVIEWS bool
+
 	// a string, optional: nil when unset
 	SMTP_HOST *string
 
@@ -102,6 +105,7 @@ var vars = []borgo.EnvVar{
 	{Name: "OPERATOR_EMAIL", Type: "string", Optional: true},
 	{Name: "OPERATOR_COUNTRY", Type: "string", Optional: true},
 	{Name: "HOSTED", Type: "boolean", Default: false},
+	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
 	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
@@ -149,6 +153,7 @@ func Load() (Server, error) {
 		s.OPERATOR_COUNTRY = &x
 	}
 	s.HOSTED = v["HOSTED"].(bool)
+	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x
 	}

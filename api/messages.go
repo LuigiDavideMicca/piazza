@@ -14,6 +14,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/linkpreview"
 )
 
 type Reaction struct {
@@ -48,6 +49,8 @@ type Message struct {
 	Forward *Forwarded `json:"forward"`
 	// set on a message that asks a question with choices
 	Poll *Poll `json:"poll"`
+	// what the pages it links to say of themselves
+	Previews []linkpreview.Preview `json:"previews"`
 }
 
 // what a carried message said where it was said, as it was then
@@ -175,6 +178,7 @@ func decorate(ctx context.Context, messages []Message) error {
 	ids := make([]int64, 0, len(messages))
 	for i := range messages {
 		messages[i].Attachments, messages[i].Reactions = []Attachment{}, []Reaction{}
+		messages[i].Previews = []linkpreview.Preview{}
 		at[messages[i].ID] = &messages[i]
 		ids = append(ids, messages[i].ID)
 	}
@@ -243,7 +247,10 @@ func decorate(ctx context.Context, messages []Message) error {
 	if err := reacts.Err(); err != nil {
 		return err
 	}
-	return pollsFor(ctx, at, ids)
+	if err := pollsFor(ctx, at, ids); err != nil {
+		return err
+	}
+	return pagePreviews(ctx, at, ids)
 }
 
 func loadMessage(ctx context.Context, channelID, id int64) (Message, error) {
@@ -672,6 +679,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 	}
 	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named)
+	previewLinks(c, msg)
 	return msg, nil
 }
 
@@ -746,6 +754,7 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", edited); err != nil {
 		log.Printf("push edit: %v", err)
 	}
+	previewLinks(c, edited)
 	borgo.JSON(w, http.StatusOK, edited)
 }
 
