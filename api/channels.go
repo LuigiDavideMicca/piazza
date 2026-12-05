@@ -745,6 +745,7 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(target, r.PathValue("workspace"))
+	recheckSockets(target)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

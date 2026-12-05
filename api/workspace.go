@@ -56,6 +56,8 @@ func deleteWorkspace(ctx context.Context, workspaceID int64) error {
 		return err
 	}
 	swept()
+	// whoever was in it is still holding its topics
+	recheckTopic(topicOf("workspace:", workspaceID))
 	return nil
 }
 

@@ -216,6 +216,9 @@ func adminSuspend(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not change the account")
 		return
 	}
+	if in.Suspended {
+		recheckSockets(id)
+	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -315,6 +318,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
+	recheckSockets(id)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

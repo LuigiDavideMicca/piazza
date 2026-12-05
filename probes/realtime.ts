@@ -6,7 +6,7 @@ const base = process.argv[2] ?? "http://localhost:3000";
 const origin = new URL(base).origin;
 const run = Date.now().toString(36);
 
-type Client = { cookies: Map<string, string>; name: string };
+type Client = { cookies: Map<string, string>; name: string; id?: number };
 
 function cookieHeader(c: Client) {
   return [...c.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
@@ -42,6 +42,7 @@ async function user(name: string): Promise<Client> {
     password: "correct horse battery staple",
   });
   if (res.status >= 300) throw new Error(`signup ${name}: ${res.status} ${JSON.stringify(res.body)}`);
+  c.id = res.body.userId;
   return c;
 }
 
@@ -86,6 +87,46 @@ expect(JSON.stringify(mine.events).includes('"hello"'), "the owner's socket hear
 mine.ws.send(JSON.stringify({ topic, event: "message", data: { id: -1, body: "forged" } }));
 await Bun.sleep(500);
 expect(!JSON.stringify(mine.events).includes("forged"), "a browser's publish to the topic goes nowhere");
+
+// --- a socket outlives the right to hold it --------------------------------
+// The topic is granted at the handshake. Whoever is let into the room, opens
+// a socket and is then removed must stop hearing it: the socket is sent back
+// to ask again, and is refused.
+const W = `/api/w/${slug}`;
+const room = created.body.id;
+const invite = await call(owner, "POST", `${W}/invites`, { role: "member" });
+expect((await call(stranger, "POST", `/api/invites/${invite.body.token}/accept`)).status === 200, "the stranger is invited in as a member");
+expect((await call(owner, "POST", `${W}/channels/${room}/members`, { userId: stranger.id })).status < 300, "and let into the private room");
+
+const inside = socket(stranger, topic);
+expect(await inside.opened, "now their socket opens on the private topic");
+await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "for the room" });
+await Bun.sleep(400);
+expect(JSON.stringify(inside.events).includes("for the room"), "and hears the room");
+
+expect((await call(owner, "DELETE", `${W}/channels/${room}/members/${stranger.id}`)).status === 200, "they are put out of the room");
+const putOut = await Promise.race([inside.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(putOut !== 0, `their open socket is closed, not left listening (code ${putOut})`);
+await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "after they left" });
+await Bun.sleep(400);
+expect(!JSON.stringify(inside.events).includes("after they left"), "what is said afterwards does not reach them");
+const again = socket(stranger, topic);
+const againCode = await Promise.race([again.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(againCode === 4403, `and dialling again is refused (got ${againCode})`);
+
+// the owner's socket was not theirs to lose: it is still hearing the room
+expect(JSON.stringify(mine.events).includes("after they left"), "the owner's socket was left alone");
+
+// removed from the workspace altogether: the workspace topic goes too
+const wsTopic = `workspace:${(await call(owner, "GET", W)).body.workspace.id}`;
+const around = socket(stranger, wsTopic);
+expect(await around.opened, "a member holds the workspace's topic");
+expect((await call(owner, "DELETE", `${W}/members/${stranger.id}`)).status === 200, "they are removed from the workspace");
+const removed = await Promise.race([around.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(removed !== 0, `and that socket is closed too (code ${removed})`);
+const back = socket(stranger, wsTopic);
+const backCode = await Promise.race([back.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(backCode === 4403, `a removed member cannot take the topic back (got ${backCode})`);
 
 mine.ws.close();
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");

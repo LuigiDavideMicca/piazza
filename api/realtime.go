@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -50,4 +51,26 @@ func init() {
 	// everything said on a topic is said by Go, after the api checked the
 	// role and stored it; a browser writing to the topic would skip both
 	borgo.CanPublish(func(r *http.Request, topic string) bool { return false })
+}
+
+// Who may hold a topic is decided at the handshake, and a socket lives long
+// after it: somebody removed from a workspace, put out of a private room or
+// suspended went on receiving what was said there until their tab closed.
+// After a change that takes access away, the sockets of whoever it touched
+// are sent back to dial again - the same question is asked, and answered by
+// what is true now. One whose access stands is back within a second.
+func recheckSockets(users ...int64) {
+	if len(users) == 0 {
+		return
+	}
+	touched := make(map[int64]bool, len(users))
+	for _, id := range users {
+		touched[id] = true
+	}
+	borgo.Disconnect(func(me Me, _ []string) bool { return touched[me.UserID] })
+}
+
+// the same for everybody holding one topic: a workspace that closed
+func recheckTopic(topic string) {
+	borgo.Disconnect(func(_ Me, topics []string) bool { return slices.Contains(topics, topic) })
 }

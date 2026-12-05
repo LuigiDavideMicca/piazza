@@ -474,6 +474,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
+	recheckSockets(me.UserID)
 	borgo.ClearSession(w)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

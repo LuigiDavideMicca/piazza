@@ -132,6 +132,8 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 	target.Role = in.Role
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(target.UserID, r.PathValue("workspace"))
+	// a guest holds only the rooms they were let into
+	recheckSockets(target.UserID)
 	borgo.JSON(w, http.StatusOK, target)
 }
 
@@ -199,6 +201,7 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	presence.leave(m.WorkspaceID, id)
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(id, r.PathValue("workspace"))
+	recheckSockets(id)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
