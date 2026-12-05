@@ -8,3 +8,5 @@ jar.txt
 mallory.txt
 uploads/
 backups/
+test-results/
+playwright-report/
