@@ -3,6 +3,7 @@ import { apiFetch } from "borgo-framework";
 import type { Attachment, Gif, Message, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
+import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
 import { GifPicker } from "@/components/GifPicker";
 import { fileSize, plain } from "@/lib/format";
 import { useFrame } from "@/components/Shell";
@@ -42,7 +43,7 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const { view } = useFrame();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
-  const [panel, setPanel] = useState<"" | "emoji" | "gif">("");
+  const [panel, setPanel] = useState<"" | "emoji" | "gif" | "ask" | "later">("");
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
@@ -239,6 +240,18 @@ export function Composer({
     >
       {panel === "emoji" && <EmojiPicker onPick={(glyph) => insert(glyph)} onClose={() => setPanel("")} ours={view.emoji ?? []} />}
       {panel === "gif" && <GifPicker onPick={attachGif} onClose={() => setPanel("")} />}
+      {panel === "ask" && <AskPanel base={base} onAsked={() => setPanel("")} onClose={() => setPanel("")} />}
+      {panel === "later" && (
+        <LaterPanel
+          base={base}
+          draft={draft}
+          onClose={() => setPanel("")}
+          onSent={() => {
+            setPanel("");
+            setDraft("");
+          }}
+        />
+      )}
       {suggest && matches.length > 0 && (
         <ul className="popover suggest" role="listbox" aria-label="People to mention">
           {matches.map((p, i) => (
@@ -315,6 +328,12 @@ export function Composer({
         </button>
         <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label="Gif" aria-expanded={panel === "gif"}>
           GIF
+        </button>
+        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label="Ask the room" title="Ask the room a question with choices" aria-expanded={panel === "ask"}>
+          <Icon name="poll" />
+        </button>
+        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "later" ? "" : "later")} aria-label="Send later" title="Send what is written at a time you choose" aria-expanded={panel === "later"}>
+          <Icon name="clock" />
         </button>
         {error ? (
           <p className="error" role="alert">

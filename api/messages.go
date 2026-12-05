@@ -46,6 +46,8 @@ type Message struct {
 	Reactions   []Reaction   `json:"reactions"`
 	// set on a message carried here from another room
 	Forward *Forwarded `json:"forward"`
+	// set on a message that asks a question with choices
+	Poll *Poll `json:"poll"`
 }
 
 // what a carried message said where it was said, as it was then
@@ -238,7 +240,10 @@ func decorate(ctx context.Context, messages []Message) error {
 			m.Reactions = append(m.Reactions, Reaction{Emoji: emoji, UserIDs: []int64{uid}})
 		}
 	}
-	return reacts.Err()
+	if err := reacts.Err(); err != nil {
+		return err
+	}
+	return pollsFor(ctx, at, ids)
 }
 
 func loadMessage(ctx context.Context, channelID, id int64) (Message, error) {
@@ -541,6 +546,7 @@ type saying struct {
 	Attachments []string
 	ReplyTo     int64
 	Forward     *Forwarded
+	Poll        *pollDraft
 }
 
 type sayRefusal struct {
@@ -625,6 +631,17 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 		if n, _ := res.RowsAffected(); int(n) != len(in.Attachments) {
 			return no(http.StatusBadRequest, "attachments", "one of those files is not yours to attach")
+		}
+	}
+	if in.Poll != nil {
+		if _, err := tx.ExecContext(ctx, `insert into polls (message_id, multiple) values ($1, $2)`, id, in.Poll.multiple); err != nil {
+			return no(http.StatusInternalServerError, "", broke)
+		}
+		for i, label := range in.Poll.options {
+			if _, err := tx.ExecContext(ctx,
+				`insert into poll_options (message_id, position, label) values ($1, $2, $3)`, id, i, label); err != nil {
+				return no(http.StatusInternalServerError, "", broke)
+			}
 		}
 	}
 	if err := saveMentions(ctx, tx, id, who); err != nil || tx.Commit() != nil {

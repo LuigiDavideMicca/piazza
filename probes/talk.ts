@@ -149,7 +149,7 @@ const pixel = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC
 const picture = (name: string, bytes: Uint8Array = pixel, type = "image/png") => {
   const form = new FormData();
   form.set("name", name);
-  form.set("file", new File([bytes], "p.png", { type }));
+  form.set("file", new File([bytes as BlobPart], "p.png", { type }));
   return form;
 };
 r = await call(olga, "POST", `${W}/emoji`, picture("shipit"));

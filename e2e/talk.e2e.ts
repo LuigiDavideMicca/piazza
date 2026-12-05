@@ -83,6 +83,8 @@ test("where one is named waits in one place, and a conversation can be followed"
   await thread.getByRole("button", { name: "follow it" }).click();
   await expect(thread).toContainText("You hear of new answers here.");
   await page.keyboard.press("Escape");
+  // away from the room: an answer that arrives while it is being read is read
+  await page.goto(`/w/${slug}/saved`);
   await api(olga, "POST", `${G}/messages`, { body: "and a third from the hall", replyTo: question.id });
   await page.goto(`/w/${slug}/inbox`);
   await expect(page.locator(".hits")).toContainText("and a third from the hall");
@@ -107,4 +109,53 @@ test("a message's grammar: lists, headings, coloured code and :shortcodes:", asy
   await expect(body).toContainText("done 🎉");
   // the code itself is what was written
   expect(await body.locator("pre code").textContent()).toBe("// count\nreturn 12");
+});
+
+test("the room is asked a question, and a message is kept for a time ahead", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, room } = await workspace("e5", "Ensemble", olga, [[marco, "member"]]);
+  const page = olga.page;
+  await page.goto(room);
+
+  // a question with choices
+  await page.getByRole("button", { name: "Ask the room" }).click();
+  const ask = page.getByRole("dialog", { name: "Ask the room" });
+  await ask.getByLabel("The question").fill("Which evening?");
+  await ask.getByLabel("Choice 1").fill("Tuesday");
+  await ask.getByLabel("Choice 2").fill("Thursday");
+  await ask.getByRole("button", { name: "Ask" }).click();
+  const poll = page.locator(".message .poll").last();
+  await expect(poll.getByRole("button", { name: /Tuesday/ })).toBeVisible();
+
+  // somebody else chooses; this page sees the count move without a reload
+  await marco.page.goto(room);
+  await marco.page.locator(".poll").getByRole("button", { name: /Thursday/ }).click();
+  await expect(marco.page.locator(".poll").getByRole("button", { name: /Thursday/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(poll.getByRole("button", { name: /Thursday/ }).locator(".count")).toHaveText("1");
+  await expect(poll).toContainText("1 person chose");
+  await poll.getByRole("button", { name: "close it" }).click();
+  await expect(poll).toContainText("closed");
+  await expect(marco.page.locator(".poll").getByRole("button", { name: /Tuesday/ })).toBeDisabled();
+
+  // kept for later from the composer, listed under Later, and let go there
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("the hall is booked");
+  await page.getByRole("button", { name: "Send later" }).click();
+  const later = page.getByRole("dialog", { name: "Send later" });
+  await later.getByRole("button", { name: "in an hour" }).click();
+  await later.getByRole("button", { name: "Keep it for then" }).click();
+  await expect(later).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("");
+  await page.goto(`/w/${slug}/later`);
+  await expect(page.locator(".later-list")).toContainText("the hall is booked");
+  await page.getByRole("button", { name: "let it go" }).click();
+  await expect(page.locator("main")).toContainText("Nothing. The clock beside the composer");
+
+  // a reminder of one's own
+  await page.getByLabel("Remind me to").fill("call the notary");
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  await page.getByLabel("At").fill(`${tomorrow.getFullYear()}-${two(tomorrow.getMonth() + 1)}-${two(tomorrow.getDate())}T09:00`);
+  await page.getByRole("button", { name: "Remind me", exact: true }).click();
+  await expect(page.locator("main")).toContainText("call the notary");
 });

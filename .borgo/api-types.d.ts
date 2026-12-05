@@ -389,6 +389,18 @@ export interface Forwarded {
   room: string;
 }
 
+export interface PollOption {
+  id: number;
+  label: string;
+  userIds: Array<number> | null;
+}
+
+export interface Poll {
+  multiple: boolean;
+  closed: boolean;
+  options: Array<PollOption> | null;
+}
+
 export interface Message {
   id: number;
   channelId: number;
@@ -405,6 +417,7 @@ export interface Message {
   attachments: Array<Attachment> | null;
   reactions: Array<Reaction> | null;
   forward: Forwarded | null;
+  poll: Poll | null;
 }
 
 export interface MessageList {
@@ -503,12 +516,50 @@ export interface Thread {
   saved: Array<number> | null;
 }
 
+// Vote as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Vote$Request {
+  optionId?: number | null;
+  on?: boolean | null;
+}
+
 // MuteToggle as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
 // is optional and admits null whatever its Go type is.
 export interface MuteToggle$Request {
   muted?: boolean | null;
+}
+
+// NewPoll as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewPoll$Request {
+  question?: string | null;
+  options?: Array<string> | null;
+  multiple?: boolean | null;
+}
+
+// NewScheduled as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewScheduled$Request {
+  body?: string | null;
+  sendAt?: string | null;
+}
+
+export interface Scheduled {
+  id: number;
+  channelId: number;
+  channelName: string;
+  channelKind: string;
+  body: string;
+  sendAt: string;
+  failed: string;
 }
 
 // NewDM as encoding/json reads it, which is not
@@ -580,6 +631,35 @@ export interface Presence {
   online: Array<number> | null;
 }
 
+export interface Reminder {
+  id: number;
+  note: string;
+  remindAt: string;
+  rang: boolean;
+  messageId: number;
+  channelId: number;
+  excerpt: string;
+}
+
+export interface ReminderList {
+  items: Array<Reminder> | null;
+}
+
+// NewReminder as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewReminder$Request {
+  note?: string | null;
+  remindAt?: string | null;
+  messageId?: number | null;
+  channelId?: number | null;
+}
+
+export interface ScheduledList {
+  items: Array<Scheduled> | null;
+}
+
 export interface SearchHit {
   message: Message;
   channelName: string;
@@ -618,6 +698,12 @@ export interface NewWorkspace$Request {
 
 export interface Changed {
   workspace: string;
+}
+
+export interface Rang {
+  workspace: string;
+  id: number;
+  note: string;
 }
 
 export interface Activity {
@@ -696,6 +782,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages": { response: Message; request: NewMessage$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Done };
     "PATCH /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Message; request: MessageEdit$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/close": { response: Message };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/edits": { response: EditHistory };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/follow": { response: FollowToggle; request: FollowToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/forward": { response: Message; request: ForwardTo$Request };
@@ -704,9 +791,12 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/save": { response: SaveToggle; request: SaveToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/unread": { response: Done };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/vote": { response: Message; request: Vote$Request };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
+    "POST /api/w/{workspace}/channels/{channel}/polls": { response: Message; request: NewPoll$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
+    "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
@@ -719,7 +809,12 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
     "POST /api/w/{workspace}/presence": { response: Presence };
+    "GET /api/w/{workspace}/reminders": { response: ReminderList };
+    "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
+    "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
     "GET /api/w/{workspace}/saved": { response: FoundList };
+    "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
+    "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
     "GET /api/w/{workspace}/usage": { response: Usage };
     "GET /api/workspaces": { response: WorkspaceList };
@@ -734,6 +829,7 @@ declare module "borgo-framework" {
     [k: `user:${string}/activity`]: Activity;
     [k: `user:${string}/changed`]: Changed;
     [k: `user:${string}/read`]: ReadMark;
+    [k: `user:${string}/reminder`]: Rang;
     [k: `workspace:${string}/changed`]: Changed;
     [k: `workspace:${string}/presence`]: Presence;
   }

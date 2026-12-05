@@ -2,6 +2,7 @@ import { apiFetch } from "borgo-framework";
 import { useEffect, useState } from "react";
 import type { EditHistory, Message } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
+import { WhenField } from "@/components/ComposerPanels";
 import { usePopover } from "@/components/EmojiPicker";
 import { useFrame } from "@/components/Shell";
 import { dateTime } from "@/lib/format";
@@ -26,7 +27,8 @@ export function MessageMore({
 }) {
   const ref = usePopover(onClose);
   const { view } = useFrame();
-  const [panel, setPanel] = useState<"" | "carry" | "past">("");
+  const [panel, setPanel] = useState<"" | "carry" | "past" | "remind">("");
+  const [when, setWhen] = useState("");
   const [said, setSaid] = useState("");
   const [note, setNote] = useState("");
   const [to, setTo] = useState(0);
@@ -70,6 +72,19 @@ export function MessageMore({
       setSaid(address);
     }
   };
+  const remind = async () => {
+    if (!when) return setSaid("choose a time");
+    const ok = await post(`/api/w/${view.workspace.slug}/reminders`, {
+      note: "",
+      remindAt: new Date(when).toISOString(),
+      messageId: message.id,
+      channelId: message.channelId,
+    });
+    if (ok) {
+      setSaid("you will be reminded");
+      setPanel("");
+    }
+  };
   const carry = async () => {
     if (!to) return setSaid("choose a room");
     if (await post(`${at}/forward`, { channelId: to, body: note })) {
@@ -100,6 +115,11 @@ export function MessageMore({
           <li role="none">
             <button type="button" role="menuitem" onClick={() => setPanel("carry")}>
               <Icon name="arrow" size={16} /> Carry to another room
+            </button>
+          </li>
+          <li role="none">
+            <button type="button" role="menuitem" onClick={() => setPanel("remind")}>
+              <Icon name="clock" size={16} /> Remind me of it
             </button>
           </li>
           {message.editedAt && (
@@ -135,6 +155,22 @@ export function MessageMore({
           </label>
           <button type="submit" className="button small">
             Carry it there
+          </button>
+          <button type="button" className="ghost" onClick={() => setPanel("")}>
+            back
+          </button>
+        </form>
+      )}
+      {panel === "remind" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            remind();
+          }}
+        >
+          <WhenField value={when} onChange={setWhen} />
+          <button type="submit" className="button small">
+            Remind me then
           </button>
           <button type="button" className="ghost" onClick={() => setPanel("")}>
             back

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
+import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
@@ -264,6 +265,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         ) : (
           message.body && <Body message={message} usernames={shared.usernames} me={shared.meName} />
         )}
+        {message.poll && <PollView base={base} message={message} meId={meId} names={shared.names} locked={locked} mayClose={mine || shared.canManage} />}
         {message.forward && (
           <blockquote className="carried">
             <p className="quiet">

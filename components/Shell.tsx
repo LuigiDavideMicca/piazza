@@ -116,7 +116,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved" | "later";
   children: ReactNode;
 }) {
   const slug = view.workspace.slug;
@@ -158,6 +158,11 @@ export function Shell({
   // the tab says how much is waiting; the runtime owns the title, so the
   // count is put in front of whatever it last wrote
   // a muted room waits in silence: only a mention there is worth the tab's attention
+  // reminders that rang while this frame was open
+  const [rung, setRung] = useState(0);
+  useEffect(() => {
+    if (active === "later") setRung(0);
+  }, [active]);
   // where this person was named, called or answered and has not read yet
   const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0);
   const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0);
@@ -185,6 +190,19 @@ export function Shell({
     };
     const mine = subscribe(`user:${me.userId}`, (event, data) => {
       if (event === "changed" && data.workspace === slug) refresh();
+      if (event === "reminder" && data.workspace === slug) {
+        ring();
+        setRung((n) => n + 1);
+        if (wantsNotifications()) {
+          try {
+            const note = new Notification(data.note || "A reminder", { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-reminder-${data.id}` });
+            note.onclick = () => {
+              window.focus();
+              location.assign(`/w/${slug}/later`);
+            };
+          } catch {}
+        }
+      }
       if (event === "read") setChannels((list) => list.map((c) => (c.id === data.channelId ? { ...c, unread: 0, mentions: 0 } : c)));
       if (event === "activity" && data.workspace === slug) {
         const reading = activeRef.current === data.channelId && document.visibilityState === "visible";
@@ -293,6 +311,10 @@ export function Shell({
           </a>
           <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
             <Icon name="bookmark" size={16} /> Kept for later
+          </a>
+          <a href={`/w/${slug}/later`} className={active === "later" ? "row current" : "row"}>
+            <Icon name="clock" size={16} /> Later
+            {rung > 0 && <span className="badge mention">{rung}</span>}
           </a>
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> People
