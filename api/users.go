@@ -35,6 +35,9 @@ type Me struct {
 	SID string `json:"sid,omitempty"`
 	// the language chosen in settings, for the pages to be rendered in; "" follows the browser
 	Lang string `json:"lang,omitempty"`
+	// a script speaking with a token, not a person in a browser. Set by the
+	// token middleware alone: nothing that signs a cookie sets it
+	Script bool `json:"script,omitempty"`
 }
 
 var auth = borgo.Auth[User]{

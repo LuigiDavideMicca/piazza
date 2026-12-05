@@ -56,7 +56,8 @@ r = await call(olga, "POST", `${W}/bots/${bot}/token`);
 expect(r.status === 200 && r.body.secret !== token, `a new token is cut for it (${r.status})`);
 t = await asToken(token, "GET", "/api/me");
 expect(t.status === 401, `and the old one opens nothing (${t.status})`);
-t = await asToken(r.body.secret, "GET", "/api/me");
+const cut = r.body.secret as string;
+t = await asToken(cut, "GET", "/api/me");
 expect(t.status === 200, `the new one does (${t.status})`);
 const other = await workspace("bt2", "Other", sam);
 t = await asToken(r.body.secret, "GET", other.W);
@@ -144,6 +145,11 @@ if (mode === "any") {
   await settle(1800);
   const after = got.slice(mark);
   expect(after.length === 1 && after[0].body.text === "loop", `a hook's own answer wakes no hook (${after.length} calls)`);
+  // nor does what a bot says with its token, whatever word it begins with
+  const quiet = got.length;
+  t = await asToken(cut, "POST", `${G}/messages`, { body: "/weather Oslo" });
+  await settle(1500);
+  expect(t.status === 201 && got.length === quiet, `what a bot says with its token wakes no hook (${got.length - quiet} calls)`);
   r = await call(marco, "GET", `${G}/messages`);
   expect((r.body.messages as any[]).some((m) => m.body === "/weather Rome" && m.displayName === "Everything") && !(r.body.messages as any[]).some((m) => m.body === "sunny in Rome"), "the answer is said, and goes no further");
   r = await call(olga, "GET", `${W}/integrations`);

@@ -545,7 +545,9 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo})
+	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo,
+		// what a script says wakes no hook, or two of them answer each other for ever
+		FromBot: me.Script})
 	if no != nil {
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return

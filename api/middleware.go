@@ -68,6 +68,7 @@ func withToken(next http.Handler) http.Handler {
 		if seen == nil || time.Since(*seen) > 5*time.Minute {
 			db.DB.ExecContext(r.Context(), `update api_tokens set last_used_at = now() where id = $1`, id)
 		}
+		me.Script = true
 		next.ServeHTTP(w, borgo.WithSession(r, me))
 	})
 }
