@@ -3246,6 +3246,15 @@ a.me {
   background: rgba(15, 12, 10, 0.88);
   cursor: zoom-out;
 
+  iframe {
+    width: min(100%, 62rem);
+    height: 100%;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    cursor: auto;
+  }
+
   img {
     max-width: 100%;
     max-height: 100%;
@@ -3550,4 +3559,10 @@ a.me {
   background: color-mix(in srgb, currentColor 8%, transparent);
   font-size: 0.85rem;
   text-align: center;
+}
+
+.files .document {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }

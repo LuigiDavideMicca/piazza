@@ -248,6 +248,17 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                     <Icon name="file" size={15} /> {a.filename} <span className="quiet">{fileSize(a.bytes)}</span>
                   </a>
                 </li>
+              ) : a.mime === "application/pdf" ? (
+                <li key={a.id} className="document">
+                  <a href={a.url} className="file" download={a.filename}>
+                    <Icon name="file" size={22} />
+                    <span className="file-name">{a.filename}</span>
+                    <span className="quiet">{fileSize(a.bytes)}</span>
+                  </a>
+                  <button type="button" className="ghost" onClick={() => shared.onZoom(a)}>
+                    read here
+                  </button>
+                </li>
               ) : (
                 <li key={a.id}>
                   <a href={a.url} className="file" download={a.filename}>
@@ -469,7 +480,15 @@ function ThreadPanel({
   );
 }
 
-// a picture, closer: Escape or a click anywhere around it puts it back
+// the two words that call a whole room, offered beside its people: the api
+// reads them in a message as it always has. Ids below zero, so they are
+// nobody's
+const CALL_PEOPLE: Person[] = [
+  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "" },
+  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "" },
+];
+
+// a picture, or a pdf, closer: Escape or a click anywhere around it puts it back
 function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -478,7 +497,11 @@ function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => vo
   }, [onClose]);
   return (
     <div className="lightbox" role="dialog" aria-label={picture.filename} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <img src={picture.url} alt={picture.filename} />
+      {picture.mime === "application/pdf" ? (
+        <iframe src={`${picture.url}?preview`} title={picture.filename} />
+      ) : (
+        <img src={picture.url} alt={picture.filename} />
+      )}
       <p>
         <span className="file-name">{picture.filename}</span> <span>{fileSize(picture.bytes)}</span>
         <a href={picture.url} download={picture.filename} className="ghost">
@@ -936,7 +959,7 @@ export function Room({
           base={base}
           draftKey={`piazza-draft-${channel.id}`}
           placeholder={channel.kind === "dm" ? `Write to ${title}` : `Say something in #${title}`}
-          people={readers.filter((p) => p.id !== me.userId)}
+          people={[...readers.filter((p) => p.id !== me.userId), ...(channel.kind === "dm" ? [] : CALL_PEOPLE)]}
           maxUploadMb={maxUploadMb}
           onEditLast={editLast}
           replyingTo={replyingTo}

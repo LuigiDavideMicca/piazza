@@ -127,6 +127,13 @@ func downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such attachment")
 		return
 	}
+	// ?preview: a pdf shown in a frame of this page, and anything else as
+	// the download it always was - which of the two is borgo's to decide,
+	// by the stored type, never the request's
+	if r.URL.Query().Has("preview") {
+		uploads.ServePreview(w, r, s)
+		return
+	}
 	uploads.Serve(w, r, s)
 }
 
