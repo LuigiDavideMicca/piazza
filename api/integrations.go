@@ -449,14 +449,19 @@ const (
 // nowhere else, which is the safe answer for a server its admins do not
 // run; "any" also at private addresses, for a server that belongs to the
 // organisation whose services it calls; "off" at nothing
-func outgoingTo() string {
+func outgoingTo() string { return outgoingMode }
+
+// read once, and a value nobody recognises is refused by name at boot: a
+// typo must not read as the open answer, nor as the closed one
+var outgoingMode = func() string {
 	switch v := strings.ToLower(strings.TrimSpace(env.Must().OUTGOING_HOOKS)); v {
-	case "any", "off":
+	case "public", "any", "off":
 		return v
 	default:
-		return "public"
+		log.Fatalf(`piazza: OUTGOING_HOOKS: expected "public", "any" or "off", got %q`, env.Must().OUTGOING_HOOKS)
+		return ""
 	}
-}
+}()
 
 var outgoingClient = func() *http.Client {
 	f := &linkpreview.Fetcher{Timeout: outgoingTimeout}

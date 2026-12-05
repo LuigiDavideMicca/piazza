@@ -94,12 +94,23 @@ install() {
 # an update, not a first install: what the database holds is put aside
 # before anything is replaced, so that a release that goes wrong can be
 # walked back to the minute before it
-if [ -f .env ] && [ -f docker-compose.yml ] && [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
+if [ -f .env ] && [ -f docker-compose.yml ] && [ -z "$(docker compose ps -q db 2>/dev/null)" ]; then
+  say "piazza: the database is not running, so nothing was put aside before this update"
+elif [ -f .env ] && [ -f docker-compose.yml ]; then
   mkdir -p backups
   STAMP="before-$REF-$(date +%Y%m%d-%H%M%S)"
   if docker compose exec -T db pg_dump -U piazza -d piazza --format=custom > "backups/piazza-$STAMP.dump.part" 2>/dev/null; then
     mv "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.dump"
     say "piazza: the database as it is now is in backups/piazza-$STAMP.dump"
+    # and the files, when the app is there to read them: a release that goes
+    # wrong is walked back with both or with neither
+    if docker compose exec -T app tar -czf - -C /data uploads > "backups/piazza-$STAMP.files.tar.gz.part" 2>/dev/null; then
+      mv "backups/piazza-$STAMP.files.tar.gz.part" "backups/piazza-$STAMP.files.tar.gz"
+      say "piazza: and the files in backups/piazza-$STAMP.files.tar.gz"
+    else
+      rm -f "backups/piazza-$STAMP.files.tar.gz.part"
+      say "piazza: the files could not be copied (the app is not running): only the database was put aside"
+    fi
   else
     rm -f "backups/piazza-$STAMP.dump.part"
     [ "${PIAZZA_NO_BACKUP:-}" = "1" ] || die "the database could not be dumped before the update, and nothing was changed. To update without a backup: PIAZZA_NO_BACKUP=1"

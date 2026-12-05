@@ -43,6 +43,10 @@ type AdminUser struct {
 	CreatedAt     time.Time `json:"createdAt"`
 	Workspaces    int       `json:"workspaces"`
 	Messages      int       `json:"messages"`
+	// a second step is asked at sign-in: an admin can take it off for whoever lost the phone
+	TwoStep bool `json:"twoStep"`
+	// an integration's account, of one workspace
+	Bot bool `json:"bot"`
 }
 
 type AdminUsers struct {
@@ -116,7 +120,8 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		`select u.id, u.username, u.display_name, u.email, u.email_verified_at is not null, u.instance_admin,
 		        u.suspended_at is not null, u.created_at,
 		        (select count(*) from memberships m where m.user_id = u.id),
-		        (select count(*) from messages msg where msg.user_id = u.id and msg.deleted_at is null)
+		        (select count(*) from messages msg where msg.user_id = u.id and msg.deleted_at is null),
+		        u.totp_enabled_at is not null, u.bot_of is not null
 		   from users u`+where+` and ($3 = 0 or u.id < $3) order by u.id desc limit $2`, q, adminPage, before)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")
@@ -126,7 +131,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var u AdminUser
 		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.EmailVerified, &u.Admin, &u.Suspended,
-			&u.CreatedAt, &u.Workspaces, &u.Messages); err != nil {
+			&u.CreatedAt, &u.Workspaces, &u.Messages, &u.TwoStep, &u.Bot); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read the accounts")
 			return
 		}

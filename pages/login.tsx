@@ -14,7 +14,7 @@ const NOTES: Record<string, string> = {
   "sso-down": "The sign-in service could not be reached. Try again in a moment, or use your password.",
   "sso-unverified": "The sign-in service has not confirmed your email address, so it names no account here.",
   "sso-domain": "Accounts on this server are for other addresses than the one you signed in with.",
-  "sso-no-account": "There is no account here for that address, and this server makes new ones only by invitation.",
+  "sso-no-account": "There is no account here for that address. This server makes new ones from an invite link: follow yours and create the account there, then sign in this way.",
 };
 
 export async function loader(context: LoaderContext) {

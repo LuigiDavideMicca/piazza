@@ -1,4 +1,5 @@
 import { Shortcuts } from "@/components/Shortcuts";
+import { subscribePush } from "@/lib/push";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch, subscribe, type Session } from "borgo-framework";
@@ -166,6 +167,12 @@ export function Shell({
   // the tab says how much is waiting; the runtime owns the title, so the
   // count is put in front of whatever it last wrote
   // a muted room waits in silence: only a mention there is worth the tab's attention
+  // a browser that asked to be reached when closed keeps being reachable: if
+  // the server's key changed, or the browser dropped the subscription, it is
+  // made again here, once a visit, without asking anything
+  useEffect(() => {
+    if (wantsNotifications() && typeof Notification !== "undefined" && Notification.permission === "granted") subscribePush().catch(() => {});
+  }, []);
   // reminders that rang while this frame was open
   const [rung, setRung] = useState(0);
   useEffect(() => {

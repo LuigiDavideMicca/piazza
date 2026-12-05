@@ -61,6 +61,9 @@ export async function action(context: ActionContext) {
         const link = await api("POST /api/admin/users/{user}/reset-link", { params: { user } });
         return { link: link.path, linkFor: field("username") };
       }
+      case "two-step-off":
+        await api("POST /api/admin/users/{user}/two-step-off", { params: { user } });
+        return { done: "Their second step is off: the password alone signs them in, until they set it up again." };
       case "delete-user":
         await api("DELETE /api/admin/users/{user}", { params: { user } });
         return { done: "Account deleted." };
@@ -249,6 +252,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
                 <strong>{u.displayName}</strong> <span className="quiet">@{u.username}{u.id === meId && " (you)"}</span>
                 {u.admin && <span className="role role-owner">admin</span>}
                 {u.suspended && <span className="role role-guest">suspended</span>}
+                {u.bot && <span className="role role-guest">bot</span>}
                 <br />
                 <span className="quiet">
                   {u.email}
@@ -276,6 +280,11 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
                     <ConfirmButton sure="yes, suspend">suspend</ConfirmButton>
                   )}
                 </Act>
+                {u.twoStep && (
+                  <Act intent="two-step-off" user={u.id}>
+                    <ConfirmButton className="ghost" sure="yes: they lost the phone and the codes">second step off</ConfirmButton>
+                  </Act>
+                )}
                 <Act intent="delete-user" user={u.id}>
                   <ConfirmButton sure="yes, delete the account">delete</ConfirmButton>
                 </Act>

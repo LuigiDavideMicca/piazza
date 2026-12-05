@@ -52,6 +52,22 @@ export default function Privacy({ instance }: { instance: Instance }) {
             have read in each.
           </li>
           <li>
+            <strong>What a message said before it was edited</strong> is kept with it, and can be read by whoever can read the room.
+          </li>
+          <li>
+            <strong>The browsers you are signed in with</strong>: for each, what it says it is, the address it last came from, when it signed in
+            and when it was last here. You see the list in your settings and can sign any of them out.
+          </li>
+          <li>
+            <strong>What you set for yourself</strong>: messages kept for later, reminders, words that call you, the hours you asked not to be
+            rung and the place you said you are in, a second step at sign-in if you turned it on (its secret, and your recovery codes as
+            hashes).
+          </li>
+          <li>
+            <strong>A way to reach your browser when it is closed</strong>, if you turned notifications on: the address your browser's maker
+            gave it, and the keys to seal what is sent there. It is forgotten when you turn them off.
+          </li>
+          <li>
             <strong>Who is around</strong> is held in memory while your tab is open and is never written down.
           </li>
           <li>
@@ -80,7 +96,24 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <ul>
           {instance.mail && <li>A mail relay delivers the letters this server sends you: confirmations, password resets, invites. It sees your address and the letter.</li>}
           {instance.gifs && <li>Gif search is answered by GIPHY. The search goes from this server, not from your browser: GIPHY sees the words searched and not who searched them.</li>}
-          {!instance.mail && !instance.gifs && <li>None of them is switched on here: nothing you write is sent to anyone else.</li>}
+          {instance.sso && (
+            <li>
+              Signing in with {instance.sso} is answered by that provider: it tells this server who you are and your email address, and learns
+              that you signed in here.
+            </li>
+          )}
+          <li>
+            If you turned notifications on, your browser's maker (Google, Mozilla, Apple, Microsoft) carries them to you when no tab is open. What
+            it carries is sealed for your browser: it sees that something was sent and when, not what.
+          </li>
+          <li>
+            A page somebody links to in a message may be read by this server, once, to show its title under the link. The site linked sees a
+            request from this server, not from you or from whoever wrote the message.
+          </li>
+          <li>
+            A workspace's admins can connect services of their own to a room. What is said in that room is then sent to the address they chose.
+            Ask them which rooms.
+          </li>
         </ul>
 
         <h2>How long</h2>

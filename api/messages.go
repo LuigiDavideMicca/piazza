@@ -766,6 +766,9 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 	for id := range groupMentioned(r.Context(), c.WorkspaceID, body, readers) {
 		who[id] = true
 	}
+	for id := range keywordCalled(r.Context(), c.WorkspaceID, body, readers) {
+		who[id] = true
+	}
 	for id := range called(body, readers, m.Role, c.WorkspaceID) {
 		who[id] = true
 	}

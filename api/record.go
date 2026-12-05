@@ -132,7 +132,10 @@ func setRetention(w http.ResponseWriter, r *http.Request) {
 }
 
 // sweepOld takes away what is older than its workspace keeps: the message,
-// what answered or reacted to it, and its files from the disk. A pinned
+// the reactions to it, and its files from the disk. What answered it stays,
+// as an answer to something that is gone. Up to 25,000 messages a pass: a
+// workspace that sets a short time on a long history is emptied over a few
+// hours, not in one. A pinned
 // message stays: pinning is how something is said to matter past its day.
 // A batch at a time, so a workspace that just set a short time does not
 // hold the database for the length of its history.

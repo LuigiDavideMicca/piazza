@@ -37,6 +37,8 @@ export interface AdminUser {
   createdAt: string;
   workspaces: number;
   messages: number;
+  twoStep: boolean;
+  bot: boolean;
 }
 
 export interface AdminUsers {
