@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { api, person, workspace } from "./kit";
 
 test("the keyboard reaches everything: the list of keys, what opens over the page, and a message's tools on a narrow screen", async ({ browser }) => {
@@ -73,12 +73,16 @@ test("no page asks the browser for something its content security policy refuses
   expect(refused).toEqual([]);
 });
 
+// the language the document says it is in. Choosing a language loads the page again, and a
+// question put to a page while it is being replaced throws: asked again, it is answered
+const langOf = (page: Page) => page.evaluate(() => document.documentElement.lang).catch(() => "");
+
 test("piazza speaks the language somebody chooses, and the one their browser asks for until they do", async ({ browser }) => {
   // a browser that asks for Italian, before anybody chose anything
   const italian = await browser.newContext({ locale: "it-IT" });
   const visitor = await italian.newPage();
   await visitor.goto("/login");
-  await expect.poll(() => visitor.evaluate(() => document.documentElement.lang)).toBe("it");
+  await expect.poll(() => langOf(visitor)).toBe("it");
   await italian.close();
 
   const olga = await person(browser, "olga");
@@ -92,7 +96,7 @@ test("piazza speaks the language somebody chooses, and the one their browser ask
 
   await page.goto("/settings");
   await page.getByLabel("Language").selectOption("it");
-  await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("it");
+  await expect.poll(() => langOf(page)).toBe("it");
   await page.goto(room);
   await page.locator("body").press("?");
   const keys = page.getByRole("dialog", { name: "Scorciatoie da tastiera" });
