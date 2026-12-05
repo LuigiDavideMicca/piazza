@@ -29,25 +29,33 @@ type Me struct {
 	UserID      int64  `json:"userId"`
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
+	// which browser this is, among the ones its person is signed in with:
+	// random, minted at sign-in, and the key of its row in sessions
+	SID string `json:"sid,omitempty"`
 }
 
 var auth = borgo.Auth[User]{
 	Lookup: func(ctx context.Context, username string) (User, string, error) {
 		var u User
+		var secret string
+		var twoStep bool
+		var last int64
 		err := db.DB.QueryRowContext(ctx,
 			// by the name or by the address, whichever the person remembers. A
 			// suspended account has no row here, so it reads as a wrong password
-			`select id, email, username, display_name, hash from users
+			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last from users
 			  where (username = $1 or email = $1) and suspended_at is null`,
 			strings.ToLower(strings.TrimSpace(username)),
-		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash)
+		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last)
 		if err != nil {
 			return User{}, "", err
 		}
+		// for the sign-in that is asking: whether a code will be wanted
+		noteTwoStep(ctx, u.ID, secret, twoStep, last)
 		return u, u.Hash, nil
 	},
 	Principal: func(u User) any {
-		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName}
+		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, SID: randomHex(16)}
 	},
 	MaxAge: 14 * 24 * time.Hour,
 }
@@ -168,7 +176,7 @@ func currentUser(w http.ResponseWriter, r *http.Request) {
 
 func init() {
 	borgo.Handle("POST /api/signup", borgo.Signup(&auth, register))
-	borgo.Handle("POST /api/login", auth.LoginHandler)
+	borgo.Handle("POST /api/login", login)
 	borgo.Handle("POST /api/logout", auth.LogoutHandler)
 }
 

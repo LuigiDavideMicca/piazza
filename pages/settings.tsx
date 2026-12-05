@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { Instance, Profile } from "@/.borgo/api-types";
+import type { Instance, Profile, SessionEntry } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
+import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = { title: "You · piazza" };
 
 export async function loader(context: LoaderContext) {
-  const [profile, instance] = await Promise.all([context.api("GET /api/profile"), instanceOf(context)]);
-  return { profile, instance };
+  const [profile, instance, signedIn] = await Promise.all([context.api("GET /api/profile"), instanceOf(context), context.api("GET /api/profile/sessions")]);
+  return { profile, instance, sessions: signedIn.sessions ?? [] };
 }
 
 export async function action(context: ActionContext) {
@@ -106,7 +107,17 @@ function ZoneField({ value }: { value: string }) {
   );
 }
 
-export default function Settings({ profile, instance, actionData }: { profile: Profile; instance: Instance; actionData?: Data }) {
+export default function Settings({
+  profile,
+  instance,
+  sessions,
+  actionData,
+}: {
+  profile: Profile;
+  instance: Instance;
+  sessions: SessionEntry[];
+  actionData?: Data;
+}) {
   const [avatar, setAvatar] = useState(profile.avatar);
   const [emoji, setEmoji] = useState(profile.statusEmoji);
   const [picking, setPicking] = useState(false);
@@ -411,6 +422,8 @@ export default function Settings({ profile, instance, actionData }: { profile: P
           </div>
           <PhaseSwitch />
         </div>
+        <TwoStep on={profile.twoStep} />
+        <Browsers initial={sessions} />
         <div className="switch-row">
           <div>
             <strong>Signed in somewhere you should not be?</strong>

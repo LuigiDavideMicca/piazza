@@ -23,9 +23,15 @@ export async function action({ request, api }: ActionContext) {
   const form = await request.formData();
   const username = String(form.get("username") ?? "").trim();
   const password = String(form.get("password") ?? "");
+  const code = String(form.get("code") ?? "").trim();
   try {
-    await api("POST /api/login", { body: { username, password } });
+    await api("POST /api/login", { body: { username, password, code } });
   } catch (error) {
+    // the password was right and the account asks for a second step: the
+    // form comes back with a place for the code
+    if (error instanceof ApiError && error.status === 401 && said(error).field === "code") {
+      return { error: code ? said(error).error : "", username, needsCode: true };
+    }
     if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
       return { error: "wrong name or password", username };
     }
@@ -40,7 +46,7 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
-export default function Login({ next, note, actionData }: { next: string; note: string; actionData?: { error?: string; username?: string } }) {
+export default function Login({ next, note, actionData }: { next: string; note: string; actionData?: { error?: string; username?: string; needsCode?: boolean } }) {
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
     <Plaza>
@@ -59,8 +65,15 @@ export default function Login({ next, note, actionData }: { next: string; note: 
         </label>
         <label className="field">
           <span>Password</span>
-          <input name="password" type="password" autoComplete="current-password" required />
+          <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
         </label>
+        {actionData?.needsCode && (
+          <label className="field">
+            <span>The code your authenticator shows</span>
+            <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required />
+            <small className="quiet">Six digits, or one of the codes you kept for a lost phone. Type your password again with it.</small>
+          </label>
+        )}
         {actionData?.error && (
           <p className="error" role="alert">
             {actionData.error}

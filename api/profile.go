@@ -2,7 +2,6 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -50,6 +49,8 @@ type Profile struct {
 	StatusUntil *time.Time `json:"statusUntil"`
 	// the hours this person is not rung, and the zone they are read in
 	Quiet Quiet `json:"quiet"`
+	// a code from an authenticator is asked at sign-in
+	TwoStep bool `json:"twoStep"`
 }
 
 type ProfilePatch struct {
@@ -77,11 +78,11 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep)
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
 	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {
@@ -286,6 +287,11 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	if err != nil {
 		return err
 	}
+	// the rows of the browsers left behind say so too
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update sessions set revoked_at = now() where user_id = $1 and id <> $2 and revoked_at is null`, me.UserID, me.SID); err != nil {
+		log.Printf("revoke: session rows: %v", err)
+	}
 	if wait := time.Until(line); wait > 0 {
 		time.Sleep(wait)
 	}
@@ -355,24 +361,4 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
-}
-
-func init() {
-	// asked once per request, before anything reads the session: a cookie
-	// issued before its user's line is nobody's
-	borgo.CheckSession(func(r *http.Request, s borgo.SessionInfo) bool {
-		var me Me
-		if err := json.Unmarshal(s.Data, &me); err != nil || me.UserID == 0 {
-			return false
-		}
-		var line time.Time
-		var suspended bool
-		// no row is a deleted account, and a suspended one is nobody's
-		// either: both stop on their next request, not at the cookie's expiry
-		if err := db.DB.QueryRowContext(r.Context(),
-			`select sessions_valid_from, suspended_at is not null from users where id = $1`, me.UserID).Scan(&line, &suspended); err != nil {
-			return false
-		}
-		return !suspended && !s.IssuedAt.Before(line)
-	})
 }

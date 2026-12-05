@@ -136,15 +136,7 @@ export interface Me {
   userId: number;
   username: string;
   displayName: string;
-}
-
-// Credentials as encoding/json reads it, which is not
-// the response it writes: a field the decoder never receives is not an
-// error, and neither is one that arrives null, so every property below
-// is optional and admits null whatever its Go type is.
-export interface Credentials$Request {
-  username?: string | null;
-  password?: string | null;
+  sid?: string;
 }
 
 // ForgotPassword as encoding/json reads it, which is not
@@ -189,6 +181,7 @@ export interface Profile {
   notifyEmail: boolean;
   statusUntil: string | null;
   quiet: Quiet;
+  twoStep: boolean;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -258,6 +251,44 @@ export interface Quiet$Request {
   from?: string | null;
   to?: string | null;
   until?: string | null;
+}
+
+export interface SessionEntry {
+  id: string;
+  current: boolean;
+  createdAt: string;
+  lastSeen: string;
+  userAgent: string;
+  ip: string;
+}
+
+export interface SessionList {
+  sessions: Array<SessionEntry> | null;
+}
+
+export interface TwoStepBegin {
+  secret: string;
+  uri: string;
+}
+
+// TwoStepCode as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface TwoStepCode$Request {
+  code?: string | null;
+}
+
+export interface RecoveryCodes {
+  codes: Array<string> | null;
+}
+
+// TwoStepOff as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface TwoStepOff$Request {
+  password?: string | null;
 }
 
 // SignUp as encoding/json reads it, which is not
@@ -830,6 +861,7 @@ declare module "borgo-framework" {
     "POST /api/admin/users/{user}/admin": { response: Done; request: AdminGrant$Request };
     "POST /api/admin/users/{user}/reset-link": { response: ResetLink };
     "POST /api/admin/users/{user}/suspend": { response: Done; request: Suspension$Request };
+    "POST /api/admin/users/{user}/two-step-off": { response: Done };
     "GET /api/admin/workspaces": { response: AdminWorkspaces };
     "DELETE /api/admin/workspaces/{id}": { response: Done };
     "DELETE /api/attachments/{id}": { response: Done };
@@ -841,7 +873,7 @@ declare module "borgo-framework" {
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
-    "POST /api/login": { response: Me; request: Credentials$Request };
+    "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
@@ -857,7 +889,12 @@ declare module "borgo-framework" {
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };
+    "GET /api/profile/sessions": { response: SessionList };
     "POST /api/profile/sessions/revoke": { response: Done };
+    "DELETE /api/profile/sessions/{id}": { response: Done };
+    "POST /api/profile/two-step/begin": { response: TwoStepBegin };
+    "POST /api/profile/two-step/confirm": { response: RecoveryCodes; request: TwoStepCode$Request };
+    "POST /api/profile/two-step/off": { response: Done; request: TwoStepOff$Request };
     "POST /api/profile/verify": { response: Done };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/stats": { response: Stats };
