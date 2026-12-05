@@ -1,12 +1,11 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type HeadContext, type Session } from "borgo-framework";
 import type { WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { fields, frame, refusal } from "@/lib/server";
+import { workspaceName } from "@/lib/format";
+import { fields, refusal } from "@/lib/server";
 
-export const head = (props: { workspace: string }) => ({ title: `Rooms · ${props.workspace}` });
-
-export const loader = async (context: LoaderContext) => ({ workspace: (await frame(context)).view.workspace.name });
+export const head = (_: unknown, context: HeadContext) => ({ title: `Rooms · ${workspaceName(context)}` });
 
 export async function action(context: ActionContext) {
   const { api, params } = context;

@@ -1,11 +1,11 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Invite, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { ROLES, dateTime, useHydrated } from "@/lib/format";
+import { ROLES, dateTime, useHydrated, workspaceName } from "@/lib/format";
 import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
-export const head = (props: { workspace: string }) => ({ title: `People · ${props.workspace}` });
+export const head = (_: unknown, context: HeadContext) => ({ title: `People · ${workspaceName(context)}` });
 
 const rank = (role: string) => ROLES.length - ROLES.indexOf(role as (typeof ROLES)[number]);
 
@@ -21,7 +21,7 @@ export async function loader(context: LoaderContext) {
     invites = list.invites ?? [];
     mail = instance.mail;
   }
-  return { workspace: view.workspace.name, invites, mail, origin: new URL(context.request.url).origin };
+  return { invites, mail, origin: new URL(context.request.url).origin };
 }
 
 export async function action(context: ActionContext) {

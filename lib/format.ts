@@ -1,4 +1,15 @@
 import { useEffect, useState } from "react";
+import type { HeadContext } from "borgo-framework";
+
+// The name of the workspace a page is shown in, for its title: what the
+// frame's layout loaded, read from there instead of asked for again
+export function workspaceName({ layouts }: HeadContext): string {
+  for (const data of layouts) {
+    const view = data?.view as { workspace?: { name?: unknown } } | undefined;
+    if (typeof view?.workspace?.name === "string") return view.workspace.name;
+  }
+  return "piazza";
+}
 
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
 

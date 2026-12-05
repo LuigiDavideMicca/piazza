@@ -1,11 +1,11 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Usage, WorkspaceView } from "@/.borgo/api-types";
 import { Icon, Meter } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { fileSize } from "@/lib/format";
+import { fileSize, workspaceName } from "@/lib/format";
 import { fields, frame, refusal } from "@/lib/server";
 
-export const head = (props: { workspace: string }) => ({ title: `Settings · ${props.workspace}` });
+export const head = (_: unknown, context: HeadContext) => ({ title: `Settings · ${workspaceName(context)}` });
 
 // the workspace as its keepers see it: what it holds, what it is called,
 // how to take it away and how to close it
@@ -14,7 +14,7 @@ export async function loader(context: LoaderContext) {
   const role = view.workspace.role;
   if (role !== "owner" && role !== "admin") return redirect(`/w/${context.params.slug}`);
   const usage = await context.api("GET /api/w/{workspace}/usage", { params: { workspace: context.params.slug } });
-  return { workspace: view.workspace.name, usage };
+  return { usage };
 }
 
 export async function action(context: ActionContext) {
