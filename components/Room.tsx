@@ -11,6 +11,11 @@ import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, us
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
 const INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+// What a browser plays by itself. The type is the one the server read from
+// the file's own bytes, not the one its name claims. A recording is listened
+// to where it was posted; the file is still there to take away.
+const VIDEO = new Set(["video/mp4", "video/webm"]);
+const AUDIO = new Set(["audio/mpeg", "audio/wave", "audio/wav", "audio/x-wav", "audio/aiff", "audio/midi", "application/ogg"]);
 
 const merge = (list: Message[], more: Message[]) => {
   const known = new Set(list.map((m) => m.id));
@@ -230,6 +235,17 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
                     }}
                   >
                     <img src={a.url} alt={a.filename} loading="lazy" />
+                  </a>
+                </li>
+              ) : VIDEO.has(a.mime) || AUDIO.has(a.mime) ? (
+                <li key={a.id} className="media">
+                  {VIDEO.has(a.mime) ? (
+                    <video src={a.url} controls preload="metadata" aria-label={a.filename} />
+                  ) : (
+                    <audio src={a.url} controls preload="metadata" aria-label={a.filename} />
+                  )}
+                  <a href={a.url} className="media-name" download={a.filename}>
+                    <Icon name="file" size={15} /> {a.filename} <span className="quiet">{fileSize(a.bytes)}</span>
                   </a>
                 </li>
               ) : (
