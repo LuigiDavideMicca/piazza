@@ -214,6 +214,8 @@ export const workspace: Record<string, string> = {
 
   // bots and webhooks
   "Bots and webhooks": "봇 및 웹훅",
+  "{name} is made. {what} is shown now and never again.":
+    "{name} 생성 완료. {what}: 지금 한 번만 표시되고 다시는 볼 수 없어요.",
   "{name} is made. {what} is shown now and never again: only a fingerprint of it is kept.":
     "{name} 생성 완료. {what}: 지금 한 번만 표시되고 다시는 볼 수 없어요. 서버에는 지문만 보관돼요.",
   "Its new token": "새 토큰",

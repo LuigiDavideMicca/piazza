@@ -211,6 +211,8 @@ export const workspace: Record<string, string> = {
 
   // bots and webhooks
   "Bots and webhooks": "机器人和 Webhook",
+  "{name} is made. {what} is shown now and never again.":
+    "{name} 已创建。{what}只在此刻显示一次。",
   "{name} is made. {what} is shown now and never again: only a fingerprint of it is kept.":
     "{name} 已创建。{what}只在此刻显示一次：系统只保存它的指纹。",
   "Its new token": "它的新令牌",

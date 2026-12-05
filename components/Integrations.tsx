@@ -65,7 +65,12 @@ export function Integrations({ list }: { list: List }) {
       {made && (
         <div className="notice" role="status">
           <p>
-            {parts(t("{name} is made. {what} is shown now and never again: only a fingerprint of it is kept.", { what: t(made.what) }), {
+            {/* a webhook's secret signs every post, so it is kept as it is: only a token and an address are kept as a fingerprint */}
+            {parts(
+              made.what === "Its secret"
+                ? t("{name} is made. {what} is shown now and never again.", { what: t(made.what) })
+                : t("{name} is made. {what} is shown now and never again: only a fingerprint of it is kept.", { what: t(made.what) }),
+              {
               name: <strong>{made.name}</strong>,
             })}
           </p>
