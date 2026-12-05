@@ -67,7 +67,7 @@ A **bot** is an account of one workspace that a script speaks as, with a token, 
 ## For whoever runs a server
 
 - `/readyz` answers 503 and names postgres when the database does not answer. Point the uptime monitor there; `/healthz` still says only that the processes are up.
-- The version the app reports is the tag its image was built from, and an image is built only from a commit the checks passed on.
+- The version the app reports is the tag its image was built from, and an image is built only from a commit the checks passed on. One of those checks builds the image, starts it and asks it for its pages, so what is pushed has been run.
 - The server now makes requests of its own: to the pages messages link to (`LINK_PREVIEWS=false` stops it), to browsers' push services, and to the addresses of outgoing webhooks. None of them reaches an address that is not on the public internet unless you say `OUTGOING_HOOKS=any`.
 - An instance admin can take a second step off the account of somebody who lost the phone and the codes, with a button on the admin page.
 - The privacy page says what 0.4 keeps and who else is involved: the browsers signed in, what a message said before an edit, the second step, push subscriptions and the push service, the identity provider, and the pages the server reads for a link.

@@ -80,7 +80,7 @@ What behaves differently for the people already there:
 
 - **`/readyz`** answers 503 naming postgres when the database does not answer: point the uptime monitor there. `/healthz` still says only that the processes are up.
 - **The installer** backs up the database and the files before an update and keeps files edited by hand, as above.
-- **The version the app reports** is the tag its image was built from. An image is built only from a commit the checks passed on.
+- **The version the app reports** is the tag its image was built from. An image is built only from a commit the checks passed on. One of those checks builds the image, starts it and asks it for its pages.
 - `LINK_PREVIEWS`, `OUTGOING_HOOKS`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME`, `SIGNUP_DOMAINS`: [configuration](docs/configuration.md) has each, and `.env.example` lists them. The compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS`.
 - Web push needs no setting: the server makes its key once and keeps it in the database. A browser subscribed under a key the server no longer has subscribes again by itself on its next visit.
 - An instance admin can take a second step off the account of somebody who lost the phone and the codes, with a button on the admin page. The page also says which accounts are bots.
