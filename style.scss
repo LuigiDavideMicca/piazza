@@ -3482,3 +3482,37 @@ a.me {
     transition: none !important;
   }
 }
+
+// "3 answers" under a message, and the thread it opens
+.answers {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft, inherit);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: currentColor;
+  }
+}
+
+.thread {
+  .thread-root {
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  ul {
+    max-height: min(60vh, 28rem);
+    overflow-y: auto;
+  }
+}

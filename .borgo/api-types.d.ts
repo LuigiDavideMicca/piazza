@@ -362,6 +362,7 @@ export interface Message {
   editedAt: string | null;
   pinned: boolean;
   replyTo: Quote | null;
+  answers: number;
   attachments: Array<Attachment> | null;
   reactions: Array<Reaction> | null;
 }
@@ -409,6 +410,12 @@ export interface ReactionToggle$Request {
 export interface ReactionUpdate {
   id: number;
   reactions: Array<Reaction> | null;
+}
+
+export interface Thread {
+  root: Message;
+  answers: Array<Message> | null;
+  hasMore: boolean;
 }
 
 // MuteToggle as encoding/json reads it, which is not
@@ -582,6 +589,7 @@ declare module "borgo-framework" {
     "PATCH /api/w/{workspace}/channels/{channel}/messages/{message}": { response: Message; request: MessageEdit$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin": { response: Message; request: PinToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
+    "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };

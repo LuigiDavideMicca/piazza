@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
-import type { Attachment, ChannelDetail, Message, MessageList, Person } from "@/.borgo/api-types";
+import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
@@ -88,6 +88,7 @@ type Shared = {
   onReply: (message: Message) => void;
   onProfile: (userId: number) => void;
   onJump: (id: number) => void;
+  onThread: (id: number) => void;
   onZoom: (picture: Attachment) => void;
   // the message the composer asked to edit with the up arrow, and when
   edit: { id: number; tick: number };
@@ -243,6 +244,11 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             )}
           </ul>
         )}
+        {message.answers > 0 && (
+          <button type="button" className="answers" onClick={() => shared.onThread(message.id)}>
+            <Icon name="reply" size={14} /> {message.answers} {message.answers === 1 ? "answer" : "answers"}
+          </button>
+        )}
         {(message.reactions ?? []).length > 0 && (
           <ul className="reactions">
             {(message.reactions ?? []).map((r) => {
@@ -362,6 +368,91 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
   );
 }
 
+// Messages said since the page was read: merged in, and each one that
+// answers a message on the page is counted under it. Only for what is new -
+// an older page, or a window into the past, brings answers the counts
+// already include. A message that arrives twice (its own post's answer and
+// the socket's word of it) is counted once.
+function arrive(list: Message[], incoming: Message[]): Message[] {
+  const known = new Set(list.map((m) => m.id));
+  const more = new Map<number, number>();
+  for (const m of incoming) {
+    if (m.replyTo && !known.has(m.id)) more.set(m.replyTo.id, (more.get(m.replyTo.id) ?? 0) + 1);
+  }
+  const merged = merge(list, incoming);
+  return more.size === 0 ? merged : merged.map((m) => (more.has(m.id) && known.has(m.id) ? { ...m, answers: m.answers + more.get(m.id)! } : m));
+}
+
+// A thread: the message a conversation started from and everything that
+// answered it, gathered from the room where it was all said. Reading it here
+// does not move the room; a line taken from it does.
+function ThreadPanel({
+  base,
+  id,
+  local,
+  locked,
+  onJump,
+  onAnswer,
+  onClose,
+}: {
+  base: string;
+  id: number;
+  local: boolean;
+  locked: boolean;
+  onJump: (id: number) => void;
+  onAnswer: (message: Message) => void;
+  onClose: () => void;
+}) {
+  const ref = usePopover(onClose);
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    setThread(null);
+    setGone(false);
+    fetch(`${base}/messages/${id}/thread`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((found: Thread) => setThread(found))
+      .catch(() => setGone(true));
+  }, [base, id]);
+  const line = (m: Message, first: boolean) => (
+    <li key={m.id} className={first ? "thread-root" : undefined}>
+      <button type="button" onClick={() => (onJump(m.id), onClose())}>
+        <Tile id={m.userId} name={m.displayName} src={m.avatar} size="sm" />
+        <span>
+          <strong>{m.displayName}</strong> <small>{dateTime(m.createdAt, local)}</small>
+          <br />
+          {plain(m.body).slice(0, 280) || "a file"}
+        </span>
+      </button>
+    </li>
+  );
+  return (
+    <div className="popover pins thread" ref={ref} role="dialog" aria-label="Thread">
+      <h2>Thread</h2>
+      {gone ? (
+        <p className="quiet">This conversation is no longer here.</p>
+      ) : thread === null ? (
+        <p className="quiet">looking…</p>
+      ) : (
+        <>
+          <ul>
+            {line(thread.root, true)}
+            {(thread.answers ?? []).map((m) => line(m, false))}
+          </ul>
+          {thread.hasMore && <p className="quiet">The thread goes on: the rest is in the room.</p>}
+          {!locked && (
+            <p>
+              <button type="button" className="button small" onClick={() => (onAnswer(thread.root), onClose())}>
+                Answer in this thread
+              </button>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // a picture, closer: Escape or a click anywhere around it puts it back
 function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
   useEffect(() => {
@@ -423,6 +514,7 @@ export function Room({
   const [flash, setFlash] = useState(0);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [showPins, setShowPins] = useState(false);
+  const [thread, setThread] = useState(0);
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
   const [zoom, setZoom] = useState<Attachment | null>(null);
@@ -472,7 +564,7 @@ export function Room({
           const more = page.messages ?? [];
           if (more.length === 0) break;
           latest.current = more[more.length - 1].id;
-          setMessages((list) => merge(list, more));
+          setMessages((list) => arrive(list, more));
           markRead();
           if (more.length < 200) break;
         }
@@ -490,14 +582,18 @@ export function Room({
           else setBelow((n) => n + 1);
           return;
         }
-        setMessages((list) => merge(list, [data]));
+        setMessages((list) => arrive(list, [data]));
         setTyping(({ [data.userId]: _, ...rest }) => rest);
         if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
         markRead();
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
       } else if (event === "message-deleted") {
-        setMessages((list) => list.filter((m) => m.id !== data.id));
+        setMessages((list) => {
+          const answered = list.find((m) => m.id === data.id)?.replyTo?.id;
+          const rest = list.filter((m) => m.id !== data.id);
+          return answered ? rest.map((m) => (m.id === answered ? { ...m, answers: Math.max(0, m.answers - 1) } : m)) : rest;
+        });
       } else if (event === "message-reactions") {
         setMessages((list) => list.map((m) => (m.id === data.id ? { ...m, reactions: data.reactions } : m)));
       } else if (event === "typing") {
@@ -678,6 +774,7 @@ export function Room({
     onReply: setReplyingTo,
     onProfile,
     onJump: jump,
+    onThread: setThread,
     onZoom: setZoom,
     edit,
     touched,
@@ -698,6 +795,9 @@ export function Room({
           <Icon name="pin" size={16} /> <span className="wide-only">Pinned</span>
         </button>
         {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
+        {thread > 0 && (
+          <ThreadPanel base={base} id={thread} local={local} locked={channel.archived} onJump={jump} onAnswer={setReplyingTo} onClose={() => setThread(0)} />
+        )}
       </div>
       <div
         className="messages"
@@ -798,7 +898,7 @@ export function Room({
           onSent={(message) => {
             pinned.current = true;
             setBelow(0);
-            setMessages((list) => merge(list, [message]));
+            setMessages((list) => arrive(list, [message]));
           }}
         />
       )}

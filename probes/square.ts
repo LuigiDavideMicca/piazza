@@ -275,6 +275,31 @@ expect(r.body.hits.length === 0, `paging does not walk past what the searcher ma
 r = await call(owner, "GET", `${W}/search?q=risotto&before=soon`);
 expect(r.status === 400, `a page that is not an id is refused (${r.status})`);
 
+// --- a thread is a message, what it answers and what answers it ---------------------------
+const say = async (body: string, replyTo?: number) => (await call(owner, "POST", `${W}/channels/${board.id}/messages`, { body, replyTo })).body.id as number;
+const root = await say("where do we eat");
+const a1 = await say("the usual place", root);
+const a2 = await say("it is closed on mondays", a1);
+const b1 = await say("or mine", root);
+await say("unrelated, about the budget");
+const T = (id: number) => `${W}/channels/${board.id}/messages/${id}/thread`;
+const ids = (list: { id: number }[]) => JSON.stringify(list.map((m) => m.id));
+r = await call(owner, "GET", T(a2));
+expect(r.status === 200 && r.body.root.id === root, "asked of an answer to an answer, the thread starts where the talk started");
+expect(ids(r.body.answers) === JSON.stringify([a1, a2, b1]), "and holds every answer, in the order they were said");
+expect(r.body.root.answers === 2 && r.body.answers[0].answers === 1 && r.body.answers[1].answers === 0, "each message counts what answers it directly");
+r = await call(owner, "GET", `${W}/channels/${board.id}/messages`);
+expect(r.body.messages.find((m: { id: number }) => m.id === root)?.answers === 2, "the room's page carries the count too");
+r = await call(member, "GET", T(root));
+expect(r.status === 404 || r.status === 403, "a room somebody cannot read has no threads for them");
+r = await call(owner, "GET", `${W}/channels/${general.id}/messages/${root}/thread`);
+expect(r.status === 404, "and a message is not found through another room");
+await call(owner, "DELETE", `${W}/channels/${board.id}/messages/${a1}`);
+r = await call(owner, "GET", T(a2));
+expect(r.body.root.id === a2 && r.body.answers.length === 0, "a deleted message ends the walk: what answered it stands alone");
+r = await call(owner, "GET", T(root));
+expect(r.body.root.answers === 1 && r.body.answers.length === 1 && r.body.answers[0].id === b1, "and is no longer counted, or listed, under what it answered");
+
 // --- presence --------------------------------------------------------------------------------
 r = await call(owner, "POST", `${W}/presence`);
 expect(r.status === 200 && r.body.online.includes(owner.id), "a heartbeat puts the owner in the square");

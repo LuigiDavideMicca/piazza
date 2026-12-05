@@ -29,17 +29,19 @@ type Quote struct {
 }
 
 type Message struct {
-	ID          int64        `json:"id"`
-	ChannelID   int64        `json:"channelId"`
-	UserID      int64        `json:"userId"`
-	Username    string       `json:"username"`
-	DisplayName string       `json:"displayName"`
-	Avatar      string       `json:"avatar"`
-	Body        string       `json:"body"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	EditedAt    *time.Time   `json:"editedAt"`
-	Pinned      bool         `json:"pinned"`
-	ReplyTo     *Quote       `json:"replyTo"`
+	ID          int64      `json:"id"`
+	ChannelID   int64      `json:"channelId"`
+	UserID      int64      `json:"userId"`
+	Username    string     `json:"username"`
+	DisplayName string     `json:"displayName"`
+	Avatar      string     `json:"avatar"`
+	Body        string     `json:"body"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	EditedAt    *time.Time `json:"editedAt"`
+	Pinned      bool       `json:"pinned"`
+	ReplyTo     *Quote     `json:"replyTo"`
+	// how many messages answer this one directly: what "3 answers" under it counts
+	Answers     int          `json:"answers"`
 	Attachments []Attachment `json:"attachments"`
 	Reactions   []Reaction   `json:"reactions"`
 }
@@ -175,6 +177,24 @@ func decorate(ctx context.Context, messages []Message) error {
 		at[mid].Attachments = append(at[mid].Attachments, a)
 	}
 	if err := rows.Err(); err != nil {
+		return err
+	}
+	answers, err := db.DB.QueryContext(ctx,
+		`select reply_to, count(*) from messages
+		  where reply_to = any($1) and deleted_at is null group by reply_to`, ids)
+	if err != nil {
+		return err
+	}
+	defer answers.Close()
+	for answers.Next() {
+		var mid int64
+		var n int
+		if err := answers.Scan(&mid, &n); err != nil {
+			return err
+		}
+		at[mid].Answers = n
+	}
+	if err := answers.Err(); err != nil {
 		return err
 	}
 	reacts, err := db.DB.QueryContext(ctx,
@@ -774,6 +794,84 @@ func listPins(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decorate(r.Context(), out.Messages); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the pins")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, out)
+}
+
+// A thread is a message, what it answers, and everything that answers it:
+// the conversation an answer belongs to, read in one place. The answers stay
+// in the room where they were said; this is the same messages, gathered.
+type Thread struct {
+	// the message the conversation started from
+	Root    Message   `json:"root"`
+	Answers []Message `json:"answers"`
+	// the thread is longer than what is returned
+	HasMore bool `json:"hasMore"`
+}
+
+const threadPage = 200
+
+// Asked of any message in it: the thread is found by walking up to what
+// started it and down from there. A deleted message ends the walk - what
+// answered it starts a thread of its own.
+//
+//borgo:route GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread
+func viewThread(w http.ResponseWriter, r *http.Request) {
+	_, _, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	asked, ok := messageParam(w, r, c)
+	if !ok {
+		return
+	}
+	var rootID int64
+	if err := db.DB.QueryRowContext(r.Context(),
+		`with recursive up as (
+		     select id, reply_to, 0 as depth from messages where id = $1 and channel_id = $2
+		   union all
+		     select p.id, p.reply_to, up.depth + 1 from messages p join up on p.id = up.reply_to
+		      where p.channel_id = $2 and p.deleted_at is null and up.depth < 64)
+		 select id from up order by depth desc limit 1`, asked.ID, c.ID).Scan(&rootID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the thread")
+		return
+	}
+	out := Thread{Root: asked, Answers: []Message{}}
+	if rootID != asked.ID {
+		root, err := loadMessage(r.Context(), c.ID, rootID)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the thread")
+			return
+		}
+		out.Root = root
+	}
+	rows, err := db.DB.QueryContext(r.Context(),
+		`with recursive down as (
+		     select id, 1 as depth from messages where reply_to = $1 and channel_id = $2 and deleted_at is null
+		   union all
+		     select a.id, down.depth + 1 from messages a join down on a.reply_to = down.id
+		      where a.channel_id = $2 and a.deleted_at is null and down.depth < 64)
+		 `+messageSelect+` where m.id in (select id from down) order by m.id limit $3`,
+		rootID, c.ID, threadPage+1)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the thread")
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var msg Message
+		if err := scanMessage(rows, &msg); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the thread")
+			return
+		}
+		out.Answers = append(out.Answers, msg)
+	}
+	if len(out.Answers) > threadPage {
+		out.Answers, out.HasMore = out.Answers[:threadPage], true
+	}
+	if err := decorate(r.Context(), out.Answers); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the thread")
 		return
 	}
 	borgo.JSON(w, http.StatusOK, out)
