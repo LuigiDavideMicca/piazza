@@ -556,6 +556,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 			log.Printf("push activity: %v", err)
 		}
 	}
+	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, who)
 	borgo.JSON(w, http.StatusCreated, msg)
 }
 

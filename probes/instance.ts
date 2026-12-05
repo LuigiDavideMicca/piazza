@@ -253,6 +253,56 @@ try {
   expect((await call(bob, "POST", `${room}/mute`, { muted: false })).body?.muted === false, "and is taken off again");
   expect((await call(dan, "POST", `${room}/mute`, { muted: true })).status === 404, "an outsider mutes nothing");
 
+  // --- a letter for whoever was not there ------------------------------------------------
+  // a mention or a direct message, to a confirmed address, when its owner is
+  // not around: once per room for a while, and not at all if they said no
+  const W = `/api/w/${slug}`;
+  const lettersTo = (c: Client, after: number) => letters.slice(after).filter((l) => l.to === c.email);
+  const settle = () => Bun.sleep(1200);
+  const open = async (name: string) => (await call(ada, "POST", `${W}/channels`, { slug: name, name, kind: "public" })).body.id as number;
+  const mention = (channel: number, who: Client, words: string) => call(ada, "POST", `${W}/channels/${channel}/messages`, { body: `@${who.username} ${words}` });
+  expect((await confirm(bob)).status === 200, "bob confirms his address");
+
+  let mark = letters.length;
+  const told = await mention(general, bob, "are you there? the invoice is due");
+  const letter = await letterTo(bob.email, mark);
+  expect(Boolean(letter) && /mentioned[ _]you[ _]in[ _]#general/.test(letter!.subject), `a mention reaches somebody who is away as a letter (${letter?.subject})`);
+  expect((letter?.body ?? "").includes("the invoice is due") && (letter?.body ?? "").includes(`${base}/w/${slug}/c/${general}#m-${told.body.id}`), "with what was said and where to answer it");
+  await mention(general, bob, "hello?");
+  await mention(general, bob, "hello??");
+  await settle();
+  expect(lettersTo(bob, mark).length === 1, `a conversation is one letter, not one for each line (${lettersTo(bob, mark).length})`);
+
+  mark = letters.length;
+  await mention(general, cy, "and you?");
+  await settle();
+  expect(lettersTo(cy, mark).length === 0, "an address nobody confirmed gets none");
+
+  const side = await open(`side-${run}`);
+  expect((await call(bob, "PUT", "/api/profile/notifications", { email: false })).body?.email === false, "bob says he would rather not");
+  mark = letters.length;
+  await mention(side, bob, "in another room");
+  await settle();
+  expect(lettersTo(bob, mark).length === 0, "and gets none");
+  expect((await call(bob, "GET", "/api/profile")).body?.notifyEmail === false, "his profile remembers");
+  await call(bob, "PUT", "/api/profile/notifications", { email: true });
+  await mention(side, bob, "in another room, again");
+  expect(Boolean(await letterTo(bob.email, mark)), "said yes again, the next mention writes to him");
+
+  mark = letters.length;
+  const dm = (await call(ada, "POST", `${W}/dms`, { userId: bob.id })).body.id;
+  await call(ada, "POST", `${W}/channels/${dm}/messages`, { body: "between the two of us" });
+  const direct = await letterTo(bob.email, mark);
+  expect(Boolean(direct) && /wrote[ _]to[ _]you/.test(direct!.subject) && direct!.body.includes("between the two of us"), `a direct message does too, without a mention (${direct?.subject})`);
+  expect(lettersTo(ada, mark).length === 0, "and nobody is written to about what they said themselves");
+
+  const later = await open(`later-${run}`);
+  expect((await call(bob, "POST", `${W}/presence`)).status === 200, "bob comes back");
+  mark = letters.length;
+  await mention(later, bob, "now that you are here");
+  await settle();
+  expect(lettersTo(bob, mark).length === 0, "somebody who is here is told by the page, not by mail");
+
   // --- taking data away -----------------------------------------------------------------
   await call(bob, "POST", `${room}/messages`, { body: "bob was here" });
   const mine = await call(bob, "GET", "/api/profile/export");

@@ -166,6 +166,7 @@ export interface Profile {
   bio: string;
   emailVerified: boolean;
   instanceAdmin: boolean;
+  notifyEmail: boolean;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -202,6 +203,18 @@ export interface AccountDeletion$Request {
 export interface EmailChange$Request {
   email?: string | null;
   password?: string | null;
+}
+
+// NotificationChoice as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NotificationChoice$Request {
+  email?: boolean | null;
+}
+
+export interface NotificationChoice {
+  email: boolean;
 }
 
 // PasswordChange as encoding/json reads it, which is not
@@ -567,6 +580,7 @@ declare module "borgo-framework" {
     "POST /api/profile/delete": { response: Done; request: AccountDeletion$Request };
     "POST /api/profile/email": { response: Profile; request: EmailChange$Request };
     "GET /api/profile/export": { response: unknown };
+    "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "POST /api/profile/sessions/revoke": { response: Done };
     "POST /api/profile/verify": { response: Done };

@@ -43,6 +43,8 @@ type Profile struct {
 	// the reader's own standing on this instance: nobody else's is ever sent
 	EmailVerified bool `json:"emailVerified"`
 	InstanceAdmin bool `json:"instanceAdmin"`
+	// a letter about a mention or a direct message missed: see notify.go
+	NotifyEmail bool `json:"notifyEmail"`
 }
 
 type ProfilePatch struct {
@@ -66,10 +68,10 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	var avatar, hash string
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
-		        email_verified_at is not null, instance_admin
+		        email_verified_at is not null, instance_admin, notify_email
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
-		&p.EmailVerified, &p.InstanceAdmin)
+		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail)
 	p.Avatar = avatarURL(avatar)
 	p.InstanceAdmin = p.InstanceAdmin || instance.admins[p.Username]
 	return p, hash, err

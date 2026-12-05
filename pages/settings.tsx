@@ -38,6 +38,9 @@ export async function action(context: ActionContext) {
       case "revoke":
         await api("POST /api/profile/sessions/revoke");
         return { done: "revoke" };
+      case "letters":
+        await api("PUT /api/profile/notifications", { body: { email: field("email") === "on" } });
+        return { done: "letters" };
       case "delete":
         if (field("sure") !== "delete") return { intent, field: "sure", error: 'type "delete" to confirm' };
         await api("POST /api/profile/delete", { body: { password: field("password") } });
@@ -283,6 +286,25 @@ export default function Settings({ profile, instance, actionData }: { profile: P
           </div>
           <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label="Notifications" />
         </div>
+        {instance.mail && (
+          <div className="switch-row">
+            <div>
+              <strong>A letter when you are away</strong>
+              <p className="quiet">
+                {profile.emailVerified
+                  ? `When somebody mentions you or writes to you and you are not here, a mail to ${profile.email}. One per room every quarter of an hour, at most.`
+                  : "When somebody mentions you or writes to you and you are not here. It needs a confirmed address: confirm yours above."}
+              </p>
+              <Saved when={actionData?.done === "letters"}>Saved.</Saved>
+            </div>
+            <form method="post">
+              <CsrfField />
+              <input type="hidden" name="intent" value="letters" />
+              <input type="hidden" name="email" value={profile.notifyEmail ? "off" : "on"} />
+              <button type="submit" className={profile.notifyEmail ? "switch on" : "switch"} role="switch" aria-checked={profile.notifyEmail} aria-label="A letter when you are away" />
+            </form>
+          </div>
+        )}
         <div className="switch-row">
           <div>
             <strong>The hour of the square</strong>

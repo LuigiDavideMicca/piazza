@@ -73,6 +73,7 @@ func init() {
 	borgo.Handle("POST /api/w/{workspace}/members/role", changeRole)
 	borgo.Handle("POST /api/w/{workspace}/presence", heartbeat)
 	borgo.Handle("POST /api/workspaces", createWorkspace)
+	borgo.Handle("PUT /api/profile/notifications", setNotifications)
 	borgo.UseMiddleware(Middleware, Matcher)
 	borgo.Export("WorkspaceRole", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
 		if len(borgoArgs) != 2 {
