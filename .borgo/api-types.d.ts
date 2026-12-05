@@ -294,12 +294,18 @@ export interface Person {
   bio: string;
 }
 
+export interface CustomEmoji {
+  name: string;
+  url: string;
+}
+
 export interface WorkspaceView {
   workspace: Workspace;
   channels: Array<Channel> | null;
   members: Array<Person> | null;
   online: Array<number> | null;
   maxUploadMb: number;
+  emoji: Array<CustomEmoji> | null;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -514,6 +520,15 @@ export interface NewDM$Request {
   userIds?: Array<number> | null;
 }
 
+// EmojiForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface EmojiForm$Request {
+  name?: string | null;
+  file?: globalThis.Blob | null;
+}
+
 export interface Found {
   message: Message;
   channelName: string;
@@ -640,6 +655,7 @@ declare module "borgo-framework" {
     "DELETE /api/attachments/{id}": { response: Done };
     "GET /api/attachments/{id}": { response: unknown };
     "GET /api/avatars/{key}": { response: unknown };
+    "GET /api/emoji/{key}": { response: unknown };
     "GET /api/gifs": { response: GifResults };
     "GET /api/gifs/{id}/{size}": { response: unknown };
     "GET /api/instance": { response: Instance };
@@ -693,6 +709,8 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
+    "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
+    "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
     "GET /api/w/{workspace}/export": { response: unknown };
     "GET /api/w/{workspace}/inbox": { response: FoundList };
     "GET /api/w/{workspace}/invites": { response: InviteList };

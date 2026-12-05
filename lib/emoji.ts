@@ -85,3 +85,19 @@ export function rememberEmoji(glyph: string) {
     localStorage.setItem(RECENT, JSON.stringify([glyph, ...recentEmoji().filter((g) => g !== glyph)].slice(0, 16)));
   } catch {}
 }
+
+// :name: for every glyph: each word it can be found by, and all of them
+// joined - :thumbs_up: and :yes: are the same hand. The first glyph to
+// claim a word keeps it.
+let codes: Map<string, string> | null = null;
+export function shortcodes(): Map<string, string> {
+  if (codes) return codes;
+  codes = new Map();
+  for (const set of EMOJI) {
+    for (const item of set.items) {
+      const words = item.words.split(" ").filter(Boolean);
+      for (const name of [words.join("_"), words.slice(0, 2).join("_"), ...words]) if (!codes.has(name)) codes.set(name, item.glyph);
+    }
+  }
+  return codes;
+}

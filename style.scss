@@ -3660,3 +3660,99 @@ a.me {
     overflow-wrap: anywhere;
   }
 }
+
+// what 0.4 added to a message's grammar
+.body {
+  ul,
+  ol {
+    margin: 0.2rem 0 0.2rem 1.4rem;
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li + li {
+    margin-top: 0.1rem;
+  }
+
+  .heading {
+    margin: 0.3rem 0 0.1rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .h1 {
+    font-size: 1.3em;
+  }
+
+  .h2 {
+    font-size: 1.15em;
+  }
+
+  img.emoji {
+    display: inline-block;
+    width: 1.35em;
+    height: 1.35em;
+    vertical-align: -0.3em;
+    object-fit: contain;
+  }
+
+  pre[data-lang] {
+    position: relative;
+
+    &::after {
+      content: attr(data-lang);
+      position: absolute;
+      top: 0.25rem;
+      right: 0.5rem;
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+    }
+  }
+
+  .tok-comment {
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+
+  .tok-string {
+    color: color-mix(in srgb, #3f8f46 75%, currentColor);
+  }
+
+  .tok-number {
+    color: var(--accent);
+  }
+
+  .tok-keyword {
+    color: color-mix(in srgb, #3277b3 78%, currentColor);
+    font-weight: 600;
+  }
+}
+
+.emoji-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.4rem 1rem;
+  margin: 0.6rem 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  form {
+    margin-left: auto;
+  }
+
+  img {
+    object-fit: contain;
+  }
+}
+
+.emoji-grid img {
+  display: block;
+  object-fit: contain;
+}

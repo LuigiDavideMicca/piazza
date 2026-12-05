@@ -1,6 +1,7 @@
 import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Usage, WorkspaceView } from "@/.borgo/api-types";
 import { Icon, Meter } from "@/components/bits";
+import { EmojiShelf } from "@/components/EmojiShelf";
 import { useFrame } from "@/components/Shell";
 import { fileSize, workspaceName } from "@/lib/format";
 import { fields, frame, refusal } from "@/lib/server";
@@ -80,6 +81,8 @@ export default function WorkspaceSettings({ usage, actionData }: { usage: Usage;
             </p>
           )}
         </section>
+
+        <EmojiShelf />
 
         {owner && (
           <section className="panel">

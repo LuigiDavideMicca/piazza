@@ -143,4 +143,41 @@ expect(r.body.following === false, `to each their own answer (${r.body.following
 r = await call(gina, "POST", `${G}/messages/${topic.id}/follow`, { following: true });
 expect(r.status === 404, `nobody follows a conversation in a room they cannot read (${r.status})`);
 
+// --- the workspace's own emoji ---------------------------------------------------
+// the smallest png there is: one transparent pixel
+const pixel = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="), (c) => c.charCodeAt(0));
+const picture = (name: string, bytes: Uint8Array = pixel, type = "image/png") => {
+  const form = new FormData();
+  form.set("name", name);
+  form.set("file", new File([bytes], "p.png", { type }));
+  return form;
+};
+r = await call(olga, "POST", `${W}/emoji`, picture("shipit"));
+expect(r.status === 201 && r.body.name === "shipit" && r.body.url.startsWith("/api/emoji/"), `an owner adds a picture under a name (${r.status})`);
+const shipit = r.body.url;
+r = await call(marco, "POST", `${W}/emoji`, picture("mine"));
+expect(r.status === 403, `a member does not (${r.status})`);
+r = await call(olga, "POST", `${W}/emoji`, picture("shipit"));
+expect(r.status === 409 && r.body.field === "name", `a name is taken once (${r.status})`);
+for (const bad of ["a", "Ship It", "ship:it", "x".repeat(31), "-lead"]) {
+  r = await call(olga, "POST", `${W}/emoji`, picture(bad));
+  expect(r.status === 400 && r.body.field === "name", `"${bad.slice(0, 12)}" is not a name (${r.status})`);
+}
+r = await call(olga, "POST", `${W}/emoji`, picture("script", new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"), "image/png"));
+expect(r.status === 415, `what is not a picture is not taken, whatever it calls itself (${r.status})`);
+r = await call(olga, "POST", `${W}/emoji`, picture("heavy", new Uint8Array(300 * 1024)));
+expect(r.status === 413, `nor one over the weight (${r.status})`);
+r = await call(marco, "GET", W);
+expect(r.body.emoji.length === 1 && r.body.emoji[0].name === "shipit" && r.body.emoji[0].url === shipit, `the workspace's view carries them (${r.body.emoji?.length})`);
+r = await call(gina, "GET", shipit);
+expect(r.status === 200 && r.headers.get("content-type") === "image/png", `whoever is in the workspace is served the picture, a guest too (${r.status})`);
+r = await call(sam, "GET", shipit);
+expect(r.status === 404, `and nobody outside it (${r.status})`);
+r = await call(marco, "DELETE", `${W}/emoji/shipit`);
+expect(r.status === 403, `a member removes none (${r.status})`);
+r = await call(olga, "DELETE", `${W}/emoji/shipit`);
+expect(r.status === 200, `an owner does (${r.status})`);
+r = await call(marco, "GET", shipit);
+expect(r.status === 404, `and the picture is gone with its name (${r.status})`);
+
 done();

@@ -24,7 +24,18 @@ export function usePopover(onClose: () => void) {
   return ref;
 }
 
-export function EmojiPicker({ onPick, onClose, align = "left" }: { onPick: (glyph: string) => void; onClose: () => void; align?: "left" | "right" }) {
+export function EmojiPicker({
+  onPick,
+  onClose,
+  align = "left",
+  ours,
+}: {
+  onPick: (glyph: string) => void;
+  onClose: () => void;
+  align?: "left" | "right";
+  // the workspace's own, where text is being written: picked, one is its :name:
+  ours?: { name: string; url: string }[];
+}) {
   const ref = usePopover(onClose);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState(0);
@@ -62,6 +73,18 @@ export function EmojiPicker({ onPick, onClose, align = "left" }: { onPick: (glyp
               </button>
             ))}
           </div>
+          {ours && ours.length > 0 && tab === 0 && (
+            <>
+              <h3>This workspace's</h3>
+              <div className="emoji-grid">
+                {ours.map((e) => (
+                  <button key={e.name} type="button" onClick={() => onPick(`:${e.name}: `)} aria-label={`:${e.name}:`} title={`:${e.name}:`}>
+                    <img src={e.url} alt="" width={22} height={22} loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {recent.length > 0 && tab === 0 && (
             <>
               <h3>Lately</h3>

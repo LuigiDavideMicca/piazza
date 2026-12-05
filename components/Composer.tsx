@@ -5,6 +5,7 @@ import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { GifPicker } from "@/components/GifPicker";
 import { fileSize, plain } from "@/lib/format";
+import { useFrame } from "@/components/Shell";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -39,6 +40,7 @@ export function Composer({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const { view } = useFrame();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [panel, setPanel] = useState<"" | "emoji" | "gif">("");
   const area = useRef<HTMLTextAreaElement>(null);
@@ -235,7 +237,7 @@ export function Composer({
         upload([...e.dataTransfer.files]);
       }}
     >
-      {panel === "emoji" && <EmojiPicker onPick={(glyph) => insert(glyph)} onClose={() => setPanel("")} />}
+      {panel === "emoji" && <EmojiPicker onPick={(glyph) => insert(glyph)} onClose={() => setPanel("")} ours={view.emoji ?? []} />}
       {panel === "gif" && <GifPicker onPick={attachGif} onClose={() => setPanel("")} />}
       {suggest && matches.length > 0 && (
         <ul className="popover suggest" role="listbox" aria-label="People to mention">

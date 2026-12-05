@@ -53,6 +53,8 @@ test("a message is kept, carried, put back among the unread, and shows what it s
   await page.locator(`#m-${said.id}`).hover();
   await page.locator(`#m-${said.id}`).getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Unread from here" }).click();
+  // the menu closes when the room has been put back
+  await expect(page.locator(".popover.more")).toHaveCount(0);
   await page.goto(`/w/${slug}/people`);
   await expect(page.locator(`a.row[href$="/c/${general.id}"]`)).toHaveClass(/unread/);
 });
@@ -84,4 +86,25 @@ test("where one is named waits in one place, and a conversation can be followed"
   await api(olga, "POST", `${G}/messages`, { body: "and a third from the hall", replyTo: question.id });
   await page.goto(`/w/${slug}/inbox`);
   await expect(page.locator(".hits")).toContainText("and a third from the hall");
+});
+
+test("a message's grammar: lists, headings, coloured code and :shortcodes:", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const { W, general, room } = await workspace("e4", "Ensemble", olga);
+  const said = await api(olga, "POST", `${W}/channels/${general.id}/messages`, {
+    body: "## Friday\n- tune\n- **play**\n\n1. first\n2. second\n\n```go\n// count\nreturn 12\n```\ndone :tada:",
+  });
+  const page = olga.page;
+  await page.goto(room);
+  const body = page.locator(`#m-${said.id} .body`);
+  await expect(body.getByRole("heading", { name: "Friday" })).toBeVisible();
+  await expect(body.locator("ul > li")).toHaveText(["tune", "play"]);
+  await expect(body.locator("ol > li")).toHaveText(["first", "second"]);
+  await expect(body.locator("pre")).toHaveAttribute("data-lang", "go");
+  await expect(body.locator("pre .tok-comment")).toHaveText("// count");
+  await expect(body.locator("pre .tok-keyword")).toHaveText("return");
+  await expect(body.locator("pre .tok-number")).toHaveText("12");
+  await expect(body).toContainText("done 🎉");
+  // the code itself is what was written
+  expect(await body.locator("pre code").textContent()).toBe("// count\nreturn 12");
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { HeadContext } from "borgo-framework";
+import { shortcodes } from "@/lib/emoji";
 
 // The name of the workspace a page is shown in, for its title: what the
 // frame's layout loaded, read from there instead of asked for again
@@ -77,16 +78,27 @@ export function dateTime(iso: string, local: boolean) {
 // of them is around
 export const CALLS = new Set(["channel", "here"]);
 
-export type Inline = { kind: "text" | "bold" | "italic" | "strike" | "code" | "link" | "mention"; text: string; me?: boolean };
-export type Block = { kind: "p" | "quote" | "code"; text: string; inline: Inline[] };
+export type Inline = { kind: "text" | "bold" | "italic" | "strike" | "code" | "link" | "mention" | "emoji"; text: string; me?: boolean; label?: string };
+export type Block = {
+  kind: "p" | "quote" | "code" | "list" | "heading";
+  text: string;
+  inline: Inline[];
+  // code: the language named after the fence, "" for none
+  lang?: string;
+  // list: one line each, and whether they are numbered
+  items?: Inline[][];
+  ordered?: boolean;
+  // heading: 1 to 3
+  level?: number;
+};
 
 const inlineToken =
-  /(?<code>`[^`\n]+`)|(?<bold>\*\*[^*\n]+\*\*)|(?<strike>~~[^~\n]+~~)|(?<italic>(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_])_[^_\s][^_\n]*_(?![\w_]))|(?<url>https?:\/\/[^\s<>"]+)|(?<mention>(?<![a-z0-9._@-])@[a-z0-9][a-z0-9._-]{1,30})/gi;
+  /(?<code>`[^`\n]+`)|(?<bold>\*\*[^*\n]+\*\*)|(?<strike>~~[^~\n]+~~)|(?<italic>(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_])_[^_\s][^_\n]*_(?![\w_]))|(?<url>https?:\/\/[^\s<>"]+)|(?<mention>(?<![a-z0-9._@-])@[a-z0-9][a-z0-9._-]{1,30})|(?<short>(?<![a-z0-9:]):[a-z0-9_+-]{2,30}:(?![a-z0-9:]))/gi;
 
 // a line cut into what it says, how it says it, who it names and where it
 // points. A name is a mention only when somebody who reads the room carries
 // it, as on the server
-function inline(line: string, usernames: Set<string>, me: string): Inline[] {
+function inline(line: string, usernames: Set<string>, me: string, pictures?: Pictures): Inline[] {
   const out: Inline[] = [];
   let last = 0;
   const text = (to: number) => {
@@ -113,6 +125,16 @@ function inline(line: string, usernames: Set<string>, me: string): Inline[] {
       text(at);
       out.push({ kind: "link", text: url });
       length = url.length;
+    } else if (g.short) {
+      // :tada: is the glyph somebody would have picked; a name nobody
+      // gave a glyph is left as it was typed
+      const name = g.short.slice(1, -1).toLowerCase();
+      // the workspace's own picture first: it chose the name
+      const picture = pictures?.get(name);
+      const found = shortcodes().get(name);
+      if (!picture && !found) continue;
+      text(at);
+      out.push(picture ? { kind: "emoji", text: picture, label: g.short } : { kind: "text", text: found! });
     } else if (g.mention) {
       let name = g.mention.slice(1).toLowerCase();
       while (name && !usernames.has(name)) {
@@ -131,14 +153,20 @@ function inline(line: string, usernames: Set<string>, me: string): Inline[] {
   return out;
 }
 
-// a message's small grammar: ``` fences a block of code, > quotes a line,
-// and inside a line **bold**, *italic*, ~~struck~~ and `code`
-export function rich(body: string, usernames: Set<string>, me: string): Block[] {
+// a message's small grammar: ``` fences a block of code and may name its
+// language, > quotes a line, - or 1. starts a line of a list, # to ### a
+// heading, and inside a line **bold**, *italic*, ~~struck~~, `code` and
+// :shortcode:
+// a workspace's own emoji: the name typed between two colons, and where its picture is
+export type Pictures = Map<string, string>;
+
+export function rich(body: string, usernames: Set<string>, me: string, pictures?: Pictures): Block[] {
   const blocks: Block[] = [];
   const lines = body.split("\n");
   let para: string[] = [];
   const flush = () => {
-    if (para.length) blocks.push({ kind: "p", text: "", inline: inline(para.join("\n"), usernames, me) });
+    // a blank line between two blocks is a gap, not a paragraph
+    if (para.some((l) => l.trim())) blocks.push({ kind: "p", text: "", inline: inline(para.join("\n"), usernames, me, pictures) });
     para = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -148,7 +176,10 @@ export function rich(body: string, usernames: Set<string>, me: string): Block[] 
       if (end > i) {
         flush();
         const first = line.trimStart().slice(3);
-        blocks.push({ kind: "code", text: [first, ...lines.slice(i + 1, end)].filter((l, j) => j > 0 || l.trim()).join("\n"), inline: [] });
+        // one word after the fence, with code under it, names a language
+        const named = /^[A-Za-z0-9+#-]{1,20}$/.test(first.trim()) && end > i + 1;
+        const code = named ? lines.slice(i + 1, end) : [first, ...lines.slice(i + 1, end)].filter((l, j) => j > 0 || l.trim());
+        blocks.push({ kind: "code", text: code.join("\n"), inline: [], lang: named ? first.trim().toLowerCase() : "" });
         i = end;
         continue;
       }
@@ -157,7 +188,23 @@ export function rich(body: string, usernames: Set<string>, me: string): Block[] 
       flush();
       const quoted = [line.slice(2)];
       while (i + 1 < lines.length && (lines[i + 1].startsWith("> ") || lines[i + 1] === ">")) quoted.push(lines[++i].slice(2));
-      blocks.push({ kind: "quote", text: "", inline: inline(quoted.join("\n"), usernames, me) });
+      blocks.push({ kind: "quote", text: "", inline: inline(quoted.join("\n"), usernames, me, pictures) });
+      continue;
+    }
+    const heading = /^(#{1,3}) +(\S.*)$/.exec(line);
+    if (heading) {
+      flush();
+      blocks.push({ kind: "heading", text: "", inline: inline(heading[2], usernames, me, pictures), level: heading[1].length });
+      continue;
+    }
+    const bullet = /^[-*] +(\S.*)$/;
+    const numbered = /^\d{1,3}[.)] +(\S.*)$/;
+    const mark = bullet.test(line) ? bullet : numbered.test(line) ? numbered : null;
+    if (mark) {
+      flush();
+      const items = [inline(mark.exec(line)![1], usernames, me, pictures)];
+      while (i + 1 < lines.length && mark.test(lines[i + 1])) items.push(inline(mark.exec(lines[++i])![1], usernames, me, pictures));
+      blocks.push({ kind: "list", text: "", inline: [], items, ordered: mark === numbered });
       continue;
     }
     para.push(line);
@@ -168,7 +215,16 @@ export function rich(body: string, usernames: Set<string>, me: string): Block[] 
 
 // the same body with its marks taken off: for a quote, a notification, a title
 export function plain(body: string) {
-  return body.replace(/```/g, "").replace(/(\*\*|~~|`)/g, "").replace(/^> /gm, "").replace(/\s+/g, " ").trim();
+  return body
+    .replace(/```/g, "")
+    .replace(/(\*\*|~~|`)/g, "")
+    .replace(/^(> |#{1,3} +|[-*] +)/gm, "")
+    .replace(/(?<![a-z0-9:]):[a-z0-9_+-]{2,30}:(?![a-z0-9:])/gi, (short) => {
+      const found = shortcodes().get(short.slice(1, -1).toLowerCase());
+      return found ?? short;
+    })
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // only a path of this app, never somebody else's site smuggled in ?next=

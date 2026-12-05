@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
+import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
-import { useProfile } from "@/components/Shell";
+import { useFrame, useProfile } from "@/components/Shell";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 
@@ -43,6 +44,8 @@ function Spans({ parts }: { parts: Inline[] }) {
                 {part.text}
               </a>
             );
+          case "emoji":
+            return <img key={i} className="emoji" src={part.text} alt={part.label ?? ""} title={part.label} loading="lazy" />;
           case "mention":
             return (
               <span key={i} className={part.me ? "mention me" : "mention"}>
@@ -58,14 +61,46 @@ function Spans({ parts }: { parts: Inline[] }) {
 }
 
 function Body({ message, usernames, me }: { message: Message; usernames: Set<string>; me: string }) {
-  const blocks = rich(message.body, usernames, me);
+  const { view } = useFrame();
+  const pictures = useMemo(() => new Map((view.emoji ?? []).map((e) => [e.name, e.url])), [view.emoji]);
+  const blocks = rich(message.body, usernames, me, pictures);
   return (
     <div className="body">
       {blocks.map((block, i) =>
         block.kind === "code" ? (
-          <pre key={i}>
-            <code>{block.text}</code>
+          <pre key={i} data-lang={block.lang || undefined}>
+            <code>
+              {highlight(block.text, block.lang ?? "").map((piece, j) =>
+                piece.kind === "plain" ? piece.text : (
+                  <span key={j} className={`tok-${piece.kind}`}>
+                    {piece.text}
+                  </span>
+                ),
+              )}
+            </code>
           </pre>
+        ) : block.kind === "heading" ? (
+          <p key={i} className={`heading h${block.level}`} role="heading" aria-level={(block.level ?? 1) + 2}>
+            <Spans parts={block.inline} />
+          </p>
+        ) : block.kind === "list" ? (
+          block.ordered ? (
+            <ol key={i}>
+              {(block.items ?? []).map((item, j) => (
+                <li key={j}>
+                  <Spans parts={item} />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ul key={i}>
+              {(block.items ?? []).map((item, j) => (
+                <li key={j}>
+                  <Spans parts={item} />
+                </li>
+              ))}
+            </ul>
+          )
         ) : block.kind === "quote" ? (
           <blockquote key={i}>
             <Spans parts={block.inline} />

@@ -85,6 +85,8 @@ type WorkspaceView struct {
 	Online    []int64   `json:"online"`
 	// megabytes one file may weigh on this instance: the composer says so
 	MaxUploadMB int `json:"maxUploadMb"`
+	// the workspace's own emoji, by the name typed between two colons
+	Emoji []CustomEmoji `json:"emoji"`
 }
 
 type ChannelDetail struct {
@@ -378,6 +380,9 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		view.Members, err = peopleFor(r.Context(), m)
+	}
+	if err == nil {
+		view.Emoji, err = emojiFor(r.Context(), m.WorkspaceID)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)
