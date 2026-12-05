@@ -832,7 +832,11 @@ type SearchHit struct {
 
 type SearchResults struct {
 	Hits []SearchHit `json:"hits"`
+	// there are older matches than these: ask again with before=<the last id>
+	HasMore bool `json:"hasMore"`
 }
+
+const searchPage = 40
 
 var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
 
@@ -854,14 +858,21 @@ func search(w http.ResponseWriter, r *http.Request) {
 		borgo.JSON(w, http.StatusOK, out)
 		return
 	}
+	// newest first, a page at a time: before= is the last id of the page above
+	before, _, valid := idQuery(r, "before")
+	if !valid {
+		fail(w, http.StatusBadRequest, "before must be a message id")
+		return
+	}
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+messageColumns+`, c.name, c.kind`+messageJoins+`
 		   join channels c on c.id = m.channel_id
 		  where c.workspace_id = $1 and m.deleted_at is null and m.body ilike $3 escape '!'
+		    and ($5 = 0 or m.id < $5)
 		    and ((c.kind = 'public' and $4 <> 'guest')
 		      or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2))
-		  order by m.id desc limit 40`,
-		m.WorkspaceID, m.UserID, "%"+likeEscaper.Replace(q)+"%", string(m.Role))
+		  order by m.id desc limit $6`,
+		m.WorkspaceID, m.UserID, "%"+likeEscaper.Replace(q)+"%", string(m.Role), before, searchPage+1)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
@@ -875,6 +886,10 @@ func search(w http.ResponseWriter, r *http.Request) {
 		}
 		hit.Message.Attachments, hit.Message.Reactions = []Attachment{}, []Reaction{}
 		out.Hits = append(out.Hits, hit)
+	}
+	// one more than a page was asked for, to know whether there is another
+	if len(out.Hits) > searchPage {
+		out.Hits, out.HasMore = out.Hits[:searchPage], true
 	}
 	borgo.JSON(w, http.StatusOK, out)
 }

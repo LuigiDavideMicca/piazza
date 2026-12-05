@@ -260,6 +260,21 @@ expect(r.body.hits.length === 1, `a percent sign is a percent sign (${r.body.hit
 r = await call(owner, "GET", `${W}/search?q=${encodeURIComponent("%%")}`);
 expect(r.body.hits.length === 0, `and not a wildcard (${r.body.hits?.length})`);
 
+// --- search comes a page at a time ---------------------------------------------------------
+for (let i = 0; i < 45; i++) await call(owner, "POST", `${W}/channels/${board.id}/messages`, { body: `risotto ${i}` });
+r = await call(owner, "GET", `${W}/search?q=risotto`);
+const firstPage: number[] = r.body.hits.map((h: { message: { id: number } }) => h.message.id);
+expect(firstPage.length === 40 && r.body.hasMore === true, `forty at a time, and it says there are more (${firstPage.length}, ${r.body.hasMore})`);
+expect(r.body.hits[0].message.body === "risotto 44", `newest first (${r.body.hits[0]?.message.body})`);
+r = await call(owner, "GET", `${W}/search?q=risotto&before=${firstPage[39]}`);
+const secondPage: number[] = r.body.hits.map((h: { message: { id: number } }) => h.message.id);
+expect(secondPage.length === 5 && r.body.hasMore === false, `the next page holds the rest and says it is the last (${secondPage.length}, ${r.body.hasMore})`);
+expect(secondPage.every((id) => id < firstPage[39]) && r.body.hits[4].message.body === "risotto 0", "older than the page before, down to the first");
+r = await call(member, "GET", `${W}/search?q=risotto&before=${firstPage[39]}`);
+expect(r.body.hits.length === 0, `paging does not walk past what the searcher may read (${r.body.hits?.length})`);
+r = await call(owner, "GET", `${W}/search?q=risotto&before=soon`);
+expect(r.status === 400, `a page that is not an id is refused (${r.status})`);
+
 // --- presence --------------------------------------------------------------------------------
 r = await call(owner, "POST", `${W}/presence`);
 expect(r.status === 200 && r.body.online.includes(owner.id), "a heartbeat puts the owner in the square");

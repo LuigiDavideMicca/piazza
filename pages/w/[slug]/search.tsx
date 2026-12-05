@@ -8,13 +8,15 @@ import { frame } from "@/lib/server";
 export const head = (props: { q: string }) => ({ title: props.q ? `"${props.q}" · search` : "Search · piazza" });
 
 export async function loader(context: LoaderContext) {
-  const q = (new URL(context.request.url).searchParams.get("q") ?? "").trim();
+  const asked = new URL(context.request.url).searchParams;
+  const q = (asked.get("q") ?? "").trim();
+  const before = Number(asked.get("before")) || 0;
   const found = await (
     q.length >= 2
-      ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: { q } })
-      : Promise.resolve({ hits: [] as SearchHit[] })
+      ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: before ? { q, before } : { q } })
+      : Promise.resolve({ hits: [] as SearchHit[], hasMore: false })
   );
-  return { q, hits: found.hits ?? [] };
+  return { q, hits: found.hits ?? [], hasMore: found.hasMore, older: before > 0 };
 }
 
 function Marked({ text, q }: { text: string; q: string }) {
@@ -32,7 +34,7 @@ function Marked({ text, q }: { text: string; q: string }) {
   );
 }
 
-export default function Search({ q, hits }: { q: string; hits: SearchHit[] }) {
+export default function Search({ q, hits, hasMore, older }: { q: string; hits: SearchHit[]; hasMore: boolean; older: boolean }) {
   const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
@@ -52,7 +54,15 @@ export default function Search({ q, hits }: { q: string; hits: SearchHit[] }) {
         </form>
         {q && (
           <p className="quiet">
-            {hits.length === 0 ? "Nothing said in a room you can read matches" : hits.length === 40 ? "The latest 40 messages matching" : `${hits.length} found for`}{" "}
+            {hits.length === 0
+              ? older
+                ? "Nothing earlier matches"
+                : "Nothing said in a room you can read matches"
+              : older
+                ? "Earlier messages matching"
+                : hasMore
+                  ? `The latest ${hits.length} messages matching`
+                  : `${hits.length} found for`}{" "}
             <strong>{q}</strong>
           </p>
         )}
@@ -75,6 +85,18 @@ export default function Search({ q, hits }: { q: string; hits: SearchHit[] }) {
             </li>
           ))}
         </ul>
+        {hasMore && (
+          <p>
+            <a className="button quiet" href={`/w/${slug}/search?q=${encodeURIComponent(q)}&before=${hits[hits.length - 1].message.id}`}>
+              Earlier matches
+            </a>
+          </p>
+        )}
+        {older && (
+          <p className="quiet">
+            <a href={`/w/${slug}/search?q=${encodeURIComponent(q)}`}>Back to the latest</a>
+          </p>
+        )}
       </main>
     </>
   );

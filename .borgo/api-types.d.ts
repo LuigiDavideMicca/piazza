@@ -476,6 +476,7 @@ export interface SearchHit {
 
 export interface SearchResults {
   hits: Array<SearchHit> | null;
+  hasMore: boolean;
 }
 
 export interface Usage {
