@@ -73,6 +73,8 @@ r = await call(ada, "PATCH", `${W}/channels/${side.id}`, { kind: "private" });
 expect(r.status === 200 && r.body.kind === "private", `an admin closes a room (${r.status})`);
 r = await call(nina, "GET", `${W}/channels/${side.id}/messages`);
 expect(r.status === 200, `whoever had been in it stays in it (${r.status})`);
+r = await call(ada, "GET", `${W}/channels/${side.id}/messages`);
+expect(r.status === 200, `and so does whoever closed it (${r.status})`);
 r = await call(late, "GET", `${W}/channels/${side.id}/messages`);
 expect(r.status === 404, `whoever had not is outside (${r.status})`);
 expect((await mine(late, side.id)) === undefined, "and no longer sees it listed");

@@ -1,9 +1,9 @@
 import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Usage, WorkspaceView } from "@/.borgo/api-types";
-import { Icon, Meter } from "@/components/bits";
+import type { Action, Usage, WorkspaceView } from "@/.borgo/api-types";
+import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { useFrame } from "@/components/Shell";
-import { fileSize, workspaceName } from "@/lib/format";
+import { dateTime, fileSize, useHydrated, workspaceName } from "@/lib/format";
 import { fields, frame, refusal } from "@/lib/server";
 
 export const head = (_: unknown, context: HeadContext) => ({ title: `Settings · ${workspaceName(context)}` });
@@ -14,8 +14,14 @@ export async function loader(context: LoaderContext) {
   const { view } = await frame(context);
   const role = view.workspace.role;
   if (role !== "owner" && role !== "admin") return redirect(`/w/${context.params.slug}`);
-  const usage = await context.api("GET /api/w/{workspace}/usage", { params: { workspace: context.params.slug } });
-  return { usage };
+  const where = { params: { workspace: context.params.slug } };
+  const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
+  const [usage, retention, record] = await Promise.all([
+    context.api("GET /api/w/{workspace}/usage", where),
+    context.api("GET /api/w/{workspace}/retention", where),
+    context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
+  ]);
+  return { usage, retention: retention.days, actions: record.actions ?? [], moreActions: record.hasMore };
 }
 
 export async function action(context: ActionContext) {
@@ -28,6 +34,9 @@ export async function action(context: ActionContext) {
       case "rename":
         await api("PATCH /api/w/{workspace}", { params: { workspace }, body: { name: field("name") } });
         return { done: "rename" };
+      case "retention":
+        await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
+        return { done: "retention" };
       case "delete":
         await api("DELETE /api/w/{workspace}", { params: { workspace }, body: { confirm: field("confirm") } });
         return redirect("/app");
@@ -40,8 +49,43 @@ export async function action(context: ActionContext) {
 
 type Data = { intent?: string; done?: string; error?: string; field?: string };
 
-export default function WorkspaceSettings({ usage, actionData }: { usage: Usage; actionData?: Data }) {
+// what the record says, in words
+const DID: Record<string, string> = {
+  joined: "joined",
+  left: "left",
+  removed: "removed",
+  role: "changed a role:",
+  invited: "wrote an invite",
+  "invite-revoked": "took an invite back",
+  renamed: "renamed the workspace",
+  "room-opened": "opened",
+  "room-changed": "changed",
+  "room-deleted": "deleted",
+  "room-let-in": "let",
+  "room-shown-out": "took",
+  "emoji-added": "added the emoji",
+  "emoji-removed": "removed the emoji",
+  "group-made": "made the group",
+  "group-changed": "changed the group",
+  "group-removed": "removed a group:",
+  retention: "decided that",
+};
+
+export default function WorkspaceSettings({
+  usage,
+  retention,
+  actions,
+  moreActions,
+  actionData,
+}: {
+  usage: Usage;
+  retention: number;
+  actions: Action[];
+  moreActions: boolean;
+  actionData?: Data;
+}) {
   const { view } = useFrame();
+  const local = useHydrated();
   const owner = view.workspace.role === "owner";
   const slug = view.workspace.slug;
   const wrong = (intent: string) => actionData?.intent === intent && actionData.error;
@@ -83,6 +127,63 @@ export default function WorkspaceSettings({ usage, actionData }: { usage: Usage;
         </section>
 
         <EmojiShelf />
+
+        <section className="panel">
+          <h2>How long things are kept</h2>
+          {owner ? (
+            <form method="post" className="stack inline">
+              <CsrfField />
+              <input type="hidden" name="intent" value="retention" />
+              <label className="field">
+                <span>Messages are kept</span>
+                <select name="days" defaultValue={retention} key={retention}>
+                  <option value={0}>for good</option>
+                  {[7, 30, 90, 180, 365, 730].map((d) => (
+                    <option key={d} value={d}>
+                      {d < 365 ? `${d} days` : d === 365 ? "a year" : "two years"}
+                    </option>
+                  ))}
+                  {retention > 0 && ![7, 30, 90, 180, 365, 730].includes(retention) && <option value={retention}>{retention} days</option>}
+                </select>
+              </label>
+              <ConfirmButton sure="yes: what is older goes now, with its files, and does not come back">Save</ConfirmButton>
+            </form>
+          ) : (
+            <p>{retention > 0 ? `Messages are kept ${retention} days.` : "Everything is kept."} Its owner decides.</p>
+          )}
+          <p className="quiet">
+            Past that time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to
+            matter past its day.
+          </p>
+          {actionData?.done === "retention" && <p role="status">Saved.</p>}
+          {wrong("retention") && (
+            <p className="error" role="alert">
+              {actionData?.error}
+            </p>
+          )}
+        </section>
+
+        <section className="panel" id="record">
+          <h2>What was done here</h2>
+          <p className="quiet">Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.</p>
+          <ul className="record">
+            {actions.map((a) => (
+              <li key={a.id}>
+                <time dateTime={a.at}>{dateTime(a.at, local)}</time>
+                <span>
+                  <strong>{a.actor}</strong> {DID[a.action] ?? a.action} {a.target}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {moreActions && (
+            <p>
+              <a className="button quiet" href={`/w/${slug}/settings?before=${actions[actions.length - 1].id}#record`}>
+                Earlier
+              </a>
+            </p>
+          )}
+        </section>
 
         {owner && (
           <section className="panel">

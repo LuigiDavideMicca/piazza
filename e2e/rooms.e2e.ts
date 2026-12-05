@@ -74,3 +74,25 @@ test("a group is made, named in a message, and a status ends by itself", async (
   expect((view.members as any[]).find((m) => m.id === marco.id).timezone).toBe("Europe/Rome");
   expect(general.id).toBeGreaterThan(0);
 });
+
+test("the workspace's record is read by its owner, who also decides how long things are kept", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W } = await workspace("r3", "Rooms", olga, [[marco, "member"]]);
+  await api(olga, "POST", `${W}/channels`, { slug: "minutes", name: "minutes", kind: "private", topic: "" });
+  const page = olga.page;
+  await page.goto(`/w/${slug}/settings`);
+  const record = page.locator("#record");
+  await expect(record).toContainText(`@${marco.username} joined as member`);
+  await expect(record).toContainText(`@${olga.username} opened #minutes (private)`);
+
+  await page.getByLabel("Messages are kept").selectOption("90");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: /yes: what is older goes now/ }).click();
+  await expect(page.getByLabel("Messages are kept")).toHaveValue("90");
+  await expect(record).toContainText("decided that messages are kept 90 days");
+
+  // a member has no such page
+  await marco.page.goto(`/w/${slug}/settings`);
+  await expect(marco.page).not.toHaveURL(/settings/);
+});

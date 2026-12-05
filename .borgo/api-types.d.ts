@@ -380,6 +380,19 @@ export interface WorkspacePatch$Request {
   name?: string | null;
 }
 
+export interface Action {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  at: string;
+}
+
+export interface ActionList {
+  actions: Array<Action> | null;
+  hasMore: boolean;
+}
+
 export interface ChannelList {
   channels: Array<Channel> | null;
 }
@@ -778,6 +791,18 @@ export interface NewReminder$Request {
   channelId?: number | null;
 }
 
+export interface Retention {
+  days: number;
+}
+
+// Retention as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Retention$Request {
+  days?: number | null;
+}
+
 export interface ScheduledList {
   items: Array<Scheduled> | null;
 }
@@ -902,6 +927,7 @@ declare module "borgo-framework" {
     "DELETE /api/w/{workspace}": { response: Done; request: WorkspaceDeletion$Request };
     "GET /api/w/{workspace}": { response: WorkspaceView };
     "PATCH /api/w/{workspace}": { response: Workspace; request: WorkspacePatch$Request };
+    "GET /api/w/{workspace}/actions": { response: ActionList };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
     "DELETE /api/w/{workspace}/channels/{channel}": { response: Done };
@@ -950,6 +976,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
     "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
+    "GET /api/w/{workspace}/retention": { response: Retention };
+    "PUT /api/w/{workspace}/retention": { response: Retention; request: Retention$Request };
     "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };

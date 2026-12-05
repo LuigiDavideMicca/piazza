@@ -443,6 +443,7 @@ func renameWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "renamed", name)
 	borgo.JSON(w, http.StatusOK, Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Name: name, Role: m.Role})
 }
 
@@ -532,6 +533,7 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	revalidateStats()
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "room-opened", "#"+c.Name+" ("+c.Kind+")")
 	borgo.JSON(w, http.StatusCreated, c)
 }
 
@@ -779,6 +781,16 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not change the channel")
 		return
 	}
+	if was != c.Kind && c.Kind == "private" {
+		// whoever closes a room is in it: an admin who had never opened it
+		// would otherwise have locked the door from outside (found by
+		// probes/record.ts)
+		if me, ok := borgo.GetSession[Me](r); ok {
+			if err := joinChannel(r.Context(), c.ID, me.UserID); err != nil {
+				log.Printf("close room: its closer was not let in: %v", err)
+			}
+		}
+	}
 	if was != c.Kind {
 		// closed: whoever was listening and is not among its people is sent
 		// to ask again, and is refused. Opened or closed, every frame of
@@ -787,6 +799,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, c))
 	borgo.JSON(w, http.StatusOK, c)
 }
 
@@ -852,6 +865,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	// whoever had it open is holding the topic of a room that is gone
 	recheckTopic(topicOf("channel:", c.ID))
+	noted(r, m.WorkspaceID, "room-deleted", "#"+c.Name)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -887,6 +901,7 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(person.ID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name)
 	borgo.JSON(w, http.StatusOK, person)
 }
 
@@ -915,6 +930,9 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(target, r.PathValue("workspace"))
 	recheckSockets(target)
+	if target != me.UserID {
+		noted(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name)
+	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -922,4 +940,29 @@ const gonePeer = "someone who left"
 
 type Done struct {
 	OK bool `json:"ok"`
+}
+
+// changed says what a patch did to a room, for the record
+func changed(in ChannelPatch, was string, c Channel) string {
+	var parts []string
+	if in.Name != nil || in.Topic != nil {
+		parts = append(parts, "described")
+	}
+	if in.Archived != nil {
+		if c.Archived {
+			parts = append(parts, "archived")
+		} else {
+			parts = append(parts, "reopened")
+		}
+	}
+	if in.Posting != nil {
+		parts = append(parts, "written in by "+c.Posting)
+	}
+	if was != c.Kind {
+		parts = append(parts, "made "+c.Kind)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return ": " + strings.Join(parts, ", ")
 }

@@ -41,6 +41,7 @@ func init() {
 	borgo.Handle("GET /api/profile/sessions", listSessions)
 	borgo.Handle("GET /api/stats", stats)
 	borgo.Handle("GET /api/w/{workspace}", viewWorkspace)
+	borgo.Handle("GET /api/w/{workspace}/actions", listActions)
 	borgo.Handle("GET /api/w/{workspace}/channels", listChannels)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}", viewChannel)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages", listMessages)
@@ -52,6 +53,7 @@ func init() {
 	borgo.Handle("GET /api/w/{workspace}/inbox", inbox)
 	borgo.Handle("GET /api/w/{workspace}/invites", listInvites)
 	borgo.Handle("GET /api/w/{workspace}/reminders", listReminders)
+	borgo.Handle("GET /api/w/{workspace}/retention", readRetention)
 	borgo.Handle("GET /api/w/{workspace}/saved", listSaved)
 	borgo.Handle("GET /api/w/{workspace}/scheduled", listScheduled)
 	borgo.Handle("GET /api/w/{workspace}/search", search)
@@ -108,6 +110,7 @@ func init() {
 	borgo.Handle("PUT /api/profile/notifications", setNotifications)
 	borgo.Handle("PUT /api/profile/quiet", setQuiet)
 	borgo.Handle("PUT /api/w/{workspace}/groups/{id}", changeGroup)
+	borgo.Handle("PUT /api/w/{workspace}/retention", setRetention)
 	borgo.UseMiddleware(Middleware, Matcher)
 	borgo.Export("WorkspaceRole", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
 		if len(borgoArgs) != 2 {

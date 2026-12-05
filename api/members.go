@@ -134,6 +134,7 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 	userChanged(target.UserID, r.PathValue("workspace"))
 	// a guest holds only the rooms they were let into
 	recheckSockets(target.UserID)
+	noted(r, m.WorkspaceID, "role", nameOf(r.Context(), target.UserID)+" is now "+string(in.Role))
 	borgo.JSON(w, http.StatusOK, target)
 }
 
@@ -202,6 +203,11 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(id, r.PathValue("workspace"))
 	recheckSockets(id)
+	if id == me.UserID {
+		noted(r, m.WorkspaceID, "left", "")
+	} else {
+		noted(r, m.WorkspaceID, "removed", nameOf(r.Context(), id))
+	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -307,6 +313,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 			invite.Sent = true
 		}
 	}
+	noted(r, m.WorkspaceID, "invited", strings.TrimSpace("as "+string(in.Role)+" "+email))
 	borgo.JSON(w, http.StatusCreated, invite)
 }
 
@@ -354,6 +361,7 @@ func revokeInvite(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not revoke the invite")
 		return
 	}
+	noted(r, m.WorkspaceID, "invite-revoked", "")
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -451,5 +459,6 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(ws.ID, ws.Slug)
+	noted(r, ws.ID, "joined", "as "+string(ws.Role))
 	borgo.JSON(w, http.StatusOK, ws)
 }

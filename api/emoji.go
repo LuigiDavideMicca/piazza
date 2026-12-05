@@ -111,6 +111,7 @@ func addEmoji(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "emoji-added", ":"+form.Name+":")
 	borgo.JSON(w, http.StatusCreated, CustomEmoji{Name: form.Name, URL: "/api/emoji/" + stored.Key})
 }
 
@@ -128,6 +129,7 @@ func removeEmoji(w http.ResponseWriter, r *http.Request) {
 	}
 	emojiFiles.Remove(key)
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "emoji-removed", ":"+r.PathValue("name")+":")
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

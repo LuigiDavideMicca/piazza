@@ -370,6 +370,7 @@ func createGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "group-made", "@"+in.Handle+" of "+strconv.Itoa(len(in.UserIDs)))
 	borgo.JSON(w, http.StatusCreated, UserGroup{ID: id, Handle: in.Handle, Name: in.Name, UserIDs: in.UserIDs})
 }
 
@@ -405,6 +406,7 @@ func changeGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "group-changed", "@"+handle+" of "+strconv.Itoa(len(in.UserIDs)))
 	borgo.JSON(w, http.StatusOK, UserGroup{ID: id, Handle: handle, Name: in.Name, UserIDs: in.UserIDs})
 }
 
@@ -425,5 +427,6 @@ func removeGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
+	noted(r, m.WorkspaceID, "group-removed", "group "+r.PathValue("id"))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
