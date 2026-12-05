@@ -1,0 +1,26 @@
+import type { FileEntry } from "@/.borgo/api-types";
+import { Icon } from "@/components/bits";
+import { dateTime, fileSize } from "@/lib/format";
+
+// files, each with who said it, where and when, and the way to that message
+export function FileRows({ files, slug, local }: { files: FileEntry[]; slug: string; local: boolean }) {
+  return (
+    <ul className="file-rows">
+      {files.map((f) => (
+        <li key={f.file.id}>
+          {f.file.mime.startsWith("image/") ? <img src={f.file.url} alt="" loading="lazy" /> : <Icon name="file" size={22} />}
+          <div>
+            <a href={f.file.url} download={f.file.filename} className="file-name">
+              {f.file.filename}
+            </a>{" "}
+            <span className="quiet">{fileSize(f.file.bytes)}</span>
+            <p className="quiet">
+              {f.by} · {f.channelKind === "dm" ? "a conversation" : `#${f.channelName}`} · {dateTime(f.at, local)} ·{" "}
+              <a href={`/w/${slug}/c/${f.file.channelId}#m-${f.messageId}`}>where it was said</a>
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

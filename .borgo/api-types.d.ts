@@ -647,6 +647,20 @@ export interface EmojiForm$Request {
   file?: globalThis.Blob | null;
 }
 
+export interface FileEntry {
+  file: Attachment;
+  messageId: number;
+  by: string;
+  at: string;
+  channelName: string;
+  channelKind: string;
+}
+
+export interface FileList {
+  files: Array<FileEntry> | null;
+  hasMore: boolean;
+}
+
 // GroupForm as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -746,6 +760,8 @@ export interface SearchHit {
 export interface SearchResults {
   hits: Array<SearchHit> | null;
   hasMore: boolean;
+  people: Array<Person> | null;
+  files: Array<FileEntry> | null;
 }
 
 export interface Usage {
@@ -883,6 +899,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
     "GET /api/w/{workspace}/export": { response: unknown };
+    "GET /api/w/{workspace}/files": { response: FileList };
     "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
     "PUT /api/w/{workspace}/groups/{id}": { response: UserGroup; request: GroupForm$Request };

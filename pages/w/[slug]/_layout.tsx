@@ -2,7 +2,7 @@ import type { LayoutProps, LoaderContext } from "borgo-framework";
 import { FrameProvider, Shell } from "@/components/Shell";
 import { frame } from "@/lib/server";
 
-const PLACES = ["rooms", "people", "search", "settings", "inbox", "saved", "later"] as const;
+const PLACES = ["rooms", "people", "search", "settings", "inbox", "saved", "later", "files"] as const;
 
 // The frame of a workspace: the rooms, the people, who is here. Loaded here
 // and not by each page, so going from a room to the people list re-renders

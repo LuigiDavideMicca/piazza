@@ -116,7 +116,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved" | "later";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved" | "later" | "files";
   children: ReactNode;
 }) {
   const slug = view.workspace.slug;
@@ -320,6 +320,9 @@ export function Shell({
           <a href={`/w/${slug}/later`} className={active === "later" ? "row current" : "row"}>
             <Icon name="clock" size={16} /> Later
             {rung > 0 && <span className="badge mention">{rung}</span>}
+          </a>
+          <a href={`/w/${slug}/files`} className={active === "files" ? "row current" : "row"}>
+            <Icon name="file" size={16} /> Files
           </a>
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> People

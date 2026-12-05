@@ -1,6 +1,7 @@
 import type { LoaderContext, Session } from "borgo-framework";
-import type { SearchHit, WorkspaceView } from "@/.borgo/api-types";
+import type { FileEntry, Person, SearchHit, WorkspaceView } from "@/.borgo/api-types";
 import { Tile } from "@/components/bits";
+import { FileRows } from "@/components/FileRows";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
 import { frame } from "@/lib/server";
@@ -14,9 +15,9 @@ export async function loader(context: LoaderContext) {
   const found = await (
     q.length >= 2
       ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: before ? { q, before } : { q } })
-      : Promise.resolve({ hits: [] as SearchHit[], hasMore: false })
+      : Promise.resolve({ hits: [] as SearchHit[], hasMore: false, people: [] as Person[], files: [] as FileEntry[] })
   );
-  return { q, hits: found.hits ?? [], hasMore: found.hasMore, older: before > 0 };
+  return { q, hits: found.hits ?? [], hasMore: found.hasMore, older: before > 0, people: found.people ?? [], files: found.files ?? [] };
 }
 
 function Marked({ text, q }: { text: string; q: string }) {
@@ -34,7 +35,28 @@ function Marked({ text, q }: { text: string; q: string }) {
   );
 }
 
-export default function Search({ q, hits, hasMore, older }: { q: string; hits: SearchHit[]; hasMore: boolean; older: boolean }) {
+// the words of a search without the ones that only say where to look: what is marked in a hit
+const wordsOf = (q: string) =>
+  q
+    .split(/\s+/)
+    .filter((part) => !/^(from|in|has|before|after):\S+$/i.test(part))
+    .join(" ");
+
+export default function Search({
+  q,
+  hits,
+  hasMore,
+  older,
+  people,
+  files,
+}: {
+  q: string;
+  hits: SearchHit[];
+  hasMore: boolean;
+  older: boolean;
+  people: Person[];
+  files: FileEntry[];
+}) {
   const { view } = useFrame();
   const local = useHydrated();
   const slug = view.workspace.slug;
@@ -66,6 +88,29 @@ export default function Search({ q, hits, hasMore, older }: { q: string; hits: S
             <strong>{q}</strong>
           </p>
         )}
+        <p className="quiet search-hint">
+          Among the words: <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code> <code>after:2026-01-31</code>{" "}
+          <code>before:2026-03-01</code>
+        </p>
+        {people.length > 0 && (
+          <section className="found-people">
+            <h2>People</h2>
+            <ul>
+              {people.map((p) => (
+                <li key={p.id}>
+                  <Tile id={p.id} name={p.displayName} src={p.avatar} size="sm" /> {p.displayName} <span className="quiet">@{p.username}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {files.length > 0 && (
+          <section className="found-files">
+            <h2>Files</h2>
+            <FileRows files={files} slug={slug} local={local} />
+          </section>
+        )}
+        {(people.length > 0 || files.length > 0) && hits.length > 0 && <h2>Messages</h2>}
         <ul className="hits">
           {hits.map(({ message, channelName, channelKind }) => (
             <li key={message.id}>
@@ -78,7 +123,13 @@ export default function Search({ q, hits, hasMore, older }: { q: string; hits: S
                     {dateTime(message.createdAt, local)}
                   </p>
                   <p className="hit-body">
-                    <Marked text={message.body} q={q} />
+                    <Marked text={message.body} q={wordsOf(q)} />
+                    {(message.attachments ?? []).map((a) => (
+                      <span key={a.id} className="hit-file">
+                        {" "}
+                        · {a.filename}
+                      </span>
+                    ))}
                   </p>
                 </div>
               </a>
