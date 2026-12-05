@@ -1,0 +1,365 @@
+// Korean: signing in and up, the account's own page, the list of workspaces, the instance's admin page
+export const account: Record<string, string> = {
+  // said in more than one place
+  Admin: "관리",
+  Workspaces: "워크스페이스",
+  You: "내 계정",
+  "log out": "로그아웃",
+  "Your workspaces": "내 워크스페이스",
+  "Back to your workspaces": "내 워크스페이스로 돌아가기",
+  "Create an account": "계정 만들기",
+  "Continue with {sso}": "{sso} 계정으로 계속하기",
+  Email: "이메일",
+  Password: "비밀번호",
+  Name: "이름",
+  "Your password": "내 비밀번호",
+  "New password": "새 비밀번호",
+  "at least 10 characters": "10자 이상",
+  "Change the password": "비밀번호 변경",
+  "This link is spent": "더는 쓸 수 없는 링크예요",
+  "that did not work": "처리하지 못했어요",
+  "unknown action": "알 수 없는 동작이에요",
+  "the connection dropped": "연결이 끊겼어요",
+  "too much is happening at once. Try again in a moment": "요청이 한꺼번에 몰리고 있어요. 잠시 후 다시 시도해 주세요",
+  owner: "소유자",
+  admin: "관리자",
+  member: "멤버",
+  guest: "게스트",
+
+  // log in
+  "Welcome back": "다시 만나서 반가워요",
+  "Username or email": "사용자 이름 또는 이메일",
+  "The code your authenticator shows": "인증 앱에 표시된 코드",
+  "Six digits, or one of the codes you kept for a lost phone. Type your password again with it.":
+    "숫자 6자리 또는 휴대폰을 잃어버렸을 때를 대비해 보관해 둔 코드 중 하나를 입력해 주세요. 비밀번호도 함께 다시 입력해야 해요.",
+  "Forgot your password?": "비밀번호를 잊으셨나요?",
+  "New here? {link}.": "처음이신가요? {link}.",
+  "Password changed. Log in with the new one.": "비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.",
+  "Address confirmed. Log in to carry on.": "이메일 주소를 확인했어요. 계속하려면 로그인해 주세요.",
+  "Your account and what was only yours are deleted. Arrivederci.": "계정과 나만의 데이터가 모두 삭제되었어요. Arrivederci.",
+  "That sign-in did not complete. Try it again.": "로그인을 마치지 못했어요. 다시 시도해 주세요.",
+  "The sign-in service could not be reached. Try again in a moment, or use your password.":
+    "로그인 서비스에 연결할 수 없어요. 잠시 후 다시 시도하거나 비밀번호로 로그인해 주세요.",
+  "The sign-in service has not confirmed your email address, so it names no account here.":
+    "로그인 서비스에서 이메일 주소가 확인되지 않아, 이곳의 어떤 계정과도 연결할 수 없어요.",
+  "Accounts on this server are for other addresses than the one you signed in with.":
+    "로그인에 사용한 이메일 주소로는 이 서버의 계정을 쓸 수 없어요.",
+  "There is no account here for that address. This server makes new ones from an invite link: follow yours and create the account there, then sign in this way.":
+    "이 이메일 주소로 만든 계정이 없어요. 이 서버에서는 초대 링크로만 새 계정을 만들 수 있어요. 받은 초대 링크에서 계정을 만든 다음 이 방법으로 로그인해 주세요.",
+  "wrong name or password": "사용자 이름 또는 비밀번호가 올바르지 않아요",
+  "too many attempts. Try again in a minute": "시도 횟수가 너무 많아요. 1분 후 다시 시도해 주세요",
+  "too many people are signing in at once. Try again in a moment": "한꺼번에 너무 많은 사람이 로그인하고 있어요. 잠시 후 다시 시도해 주세요",
+
+  // sign up
+  "By invitation": "초대받은 분만 가입할 수 있어요",
+  "The square is full": "지금은 가입할 수 없어요",
+  "Accounts on this server start from an invite link. Ask somebody who is already inside to write you one, and open it.":
+    "이 서버에서는 초대 링크로만 계정을 만들 수 있어요. 이미 사용 중인 분에게 초대 링크를 부탁해 열어 주세요.",
+  "This server is not taking new accounts.": "이 서버는 새 계정을 받지 않아요.",
+  "Whoever runs it answers at {link}.": "운영자 연락처: {link}.",
+  "Already have an account? {link}.": "이미 계정이 있으신가요? {link}.",
+  "Already have one? {link}.": "이미 계정이 있으신가요? {link}.",
+  "Take a house on the square": "piazza 시작하기",
+  "This is the first account of this server: it will be its admin.": "이 서버의 첫 번째 계정이에요. 이 계정이 서버 관리자가 돼요.",
+  "Your name": "내 이름",
+  Username: "사용자 이름",
+  "a letter goes there to confirm it is yours": "본인 이메일인지 확인하는 메일을 보내 드려요",
+  "how you get back in if the password is lost": "비밀번호를 잃어버렸을 때 계정을 되찾는 방법이에요",
+  "what people type after @ to call you": "다른 사람이 @ 뒤에 입력해 나를 부르는 이름이에요",
+  "Create the account": "계정 만들기",
+  "Accounts here are for addresses at {domains}.": "이 서버에서는 {domains} 이메일 주소로만 계정을 만들 수 있어요.",
+  "By creating an account you agree to the {terms} of this server and to how it handles what you write, which the {privacy} page sets out.":
+    "계정을 만들면 이 서버의 {terms}에 동의하고, {privacy} 페이지에 설명된 대로 내가 쓴 내용이 처리되는 데 동의하게 돼요.",
+  terms: "이용약관",
+  privacy: "개인정보 처리방침",
+  "could not create the account": "계정을 만들지 못했어요",
+  "too many people are signing up at once. Try again in a moment": "한꺼번에 너무 많은 사람이 가입하고 있어요. 잠시 후 다시 시도해 주세요",
+
+  // a forgotten password
+  "This server sends no mail, so a reset link has to be handed to you. Ask whoever runs it at {link}: they can write you one from the admin page.":
+    "이 서버는 이메일을 보내지 않아서 재설정 링크를 직접 전달받아야 해요. 운영자({link})에게 문의하면 관리 페이지에서 링크를 만들어 줄 수 있어요.",
+  "This server sends no mail, so a reset link has to be handed to you. Ask whoever runs it: they can write you one from the admin page.":
+    "이 서버는 이메일을 보내지 않아서 재설정 링크를 직접 전달받아야 해요. 운영자에게 문의하면 관리 페이지에서 링크를 만들어 줄 수 있어요.",
+  "Back to log in": "로그인으로 돌아가기",
+  "check your inbox": "받은편지함을 확인해 주세요",
+  "A letter is on its way": "이메일을 보냈어요",
+  "If {email} has an account here, a link to choose a new password was just sent to it. It works once, for an hour.":
+    "{email} 주소로 만든 계정이 있다면, 새 비밀번호를 정할 수 있는 링크를 방금 그 주소로 보냈어요. 링크는 한 시간 동안 한 번만 쓸 수 있어요.",
+  "Nothing after a few minutes? Look in the spam folder, or {link}.": "몇 분이 지나도 오지 않나요? 스팸함을 확인하거나 {link}.",
+  "try again": "다시 시도해 주세요",
+  "Write the address your account was made with, and a link to choose a new password will go to it.":
+    "계정을 만들 때 쓴 이메일 주소를 입력하면 새 비밀번호를 정할 수 있는 링크를 보내 드려요.",
+  "Send the link": "링크 보내기",
+  "Remembered it? {link}.": "비밀번호가 기억나셨나요? {link}.",
+  "A reset link works once, and for a limited time. This one was used already, or has expired.":
+    "재설정 링크는 정해진 시간 동안 한 번만 쓸 수 있어요. 이 링크는 이미 사용되었거나 만료되었어요.",
+  "Ask for a new one": "새 링크 요청",
+  "Choose a new password": "새 비밀번호 정하기",
+  "Ciao {name}. Every browser signed in with the old one will be signed out.": "Ciao, {name} 님. 이전 비밀번호로 로그인한 모든 브라우저에서 로그아웃돼요.",
+  "And again": "한 번 더 입력",
+  "the two passwords are not the same": "두 비밀번호가 서로 달라요",
+
+  // confirming an address
+  "It was used already, or it has expired. A new one is a click away, from your workspaces page.":
+    "이미 사용되었거나 만료된 링크예요. 내 워크스페이스 페이지에서 클릭 한 번으로 새 링크를 받을 수 있어요.",
+  "one more step": "한 단계만 더",
+  "Is this address yours?": "본인의 이메일 주소가 맞나요?",
+  "Confirm it, and this server knows where to reach you if the password is ever lost.":
+    "확인해 두면 비밀번호를 잃어버렸을 때 이 주소로 연락드릴 수 있어요.",
+  "Yes, confirm it": "네, 확인할게요",
+
+  // an invite
+  "No room yet": "아직 자리가 없어요",
+  "{workspace} is full. Your invite still stands: ask {person} to make room, then open this link again.":
+    "{workspace} 워크스페이스에 자리가 없어요. 초대는 아직 유효해요. {person} 님에게 자리를 마련해 달라고 요청한 뒤 이 링크를 다시 열어 주세요.",
+  "This door is closed": "사용할 수 없는 초대예요",
+  "The invite was used, revoked, or has expired. Ask whoever sent it for a new one.":
+    "이미 사용되었거나 취소 또는 만료된 초대예요. 초대를 보낸 분에게 새 초대를 요청해 주세요.",
+  "{person} invites you to": "{person} 님이 초대한 워크스페이스",
+  "You would join as {role}, and see the rooms you are let into.": "{role} 역할로 참여하며, 추가된 채널만 볼 수 있어요.",
+  "You would join as {role}.": "{role} 역할로 참여하게 돼요.",
+  "Walk in as {name}": "{name} 계정으로 참여",
+  "I have one": "이미 계정이 있어요",
+
+  // the list of workspaces
+  "Address confirmed.": "이메일 주소를 확인했어요.",
+  "Confirm your address.": "이메일 주소를 확인해 주세요.",
+  "A letter went to {email} with a link: it is how you get back in if the password is lost, and it is asked before you open a workspace.":
+    "{email} 주소로 링크가 담긴 이메일을 보냈어요. 이 주소는 비밀번호를 잃어버렸을 때 계정을 되찾는 데 쓰이며, 워크스페이스를 만들려면 먼저 확인해야 해요.",
+  "A letter went to {email} with a link: it is how you get back in if the password is lost.":
+    "{email} 주소로 링크가 담긴 이메일을 보냈어요. 이 주소는 비밀번호를 잃어버렸을 때 계정을 되찾는 데 쓰여요.",
+  "Sent again: look in the spam folder too.": "다시 보냈어요. 스팸함도 확인해 주세요.",
+  "Send it again": "다시 보내기",
+  "wrong address?": "주소가 잘못됐나요?",
+  "You are not in a workspace yet.": "아직 참여 중인 워크스페이스가 없어요.",
+  "Open one below, or follow an invite link somebody sent you.": "아래에서 새로 만들거나, 받은 초대 링크를 열어 주세요.",
+  "Follow an invite link somebody sent you.": "받은 초대 링크를 열어 주세요.",
+  "Open a new one": "새 워크스페이스 만들기",
+  "A workspace is a square of your own: you own it, you invite who walks in, and you can take it with you or close it.":
+    "워크스페이스는 나만의 광장이에요. 내가 소유하고, 들어올 사람을 내가 초대하며, 데이터를 내보내거나 폐쇄할 수도 있어요.",
+  Address: "주소",
+  "2 to 39 characters: letters, digits and dashes": "2~39자: 영문자, 숫자, 하이픈",
+  Open: "만들기",
+  "Opening a workspace: {why}.": "워크스페이스를 만들 수 없어요: {why}.",
+  "the letter could not be sent": "이메일을 보내지 못했어요",
+  "could not create the workspace": "워크스페이스를 만들지 못했어요",
+
+  // the page nobody finds, and the one that broke
+  "No such street": "페이지를 찾을 수 없어요",
+  "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
+    "이 주소로는 갈 수 있는 곳이 없어요. 없어진 채널이거나 잘못 입력된 링크일 수 있어요.",
+  "The bell cracked": "문제가 생겼어요",
+  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+    "요청을 처리하는 중에 서버에서 문제가 생겼어요. 새로 고쳐도 작성한 내용은 사라지지 않으니 잠시 후 다시 시도해 주세요.",
+
+  // you: the face and the name
+  "Your face": "프로필 사진",
+  "uploading…": "올리는 중…",
+  "Change the picture": "사진 변경",
+  "Upload a picture": "사진 올리기",
+  "remove it": "제거",
+  "A png, jpeg, webp or gif up to 4 MB. Without one you keep your maiolica tile.":
+    "4MB 이하의 PNG, JPEG, WebP, GIF 파일을 올릴 수 있어요. 사진이 없으면 마욜리카 타일 무늬가 대신 표시돼요.",
+  "a picture may weigh up to 4 MB": "사진은 4MB까지 올릴 수 있어요",
+  "that picture could not be saved": "사진을 저장하지 못했어요",
+  "How people see you": "다른 사람에게 보이는 모습",
+  Status: "상태",
+  "Pick a status emoji": "상태 이모지 선택",
+  "At lunch, back at three": "점심 식사 중, 3시에 돌아와요",
+  "Status text": "상태 메시지",
+  clear: "지우기",
+  "It stays": "유지 기간",
+  "until you change it": "직접 바꿀 때까지",
+  "for half an hour": "30분 동안",
+  "for an hour": "1시간 동안",
+  "for four hours": "4시간 동안",
+  "for a day": "하루 동안",
+  "for a week": "일주일 동안",
+  "this one ends by itself": "이 상태는 자동으로 끝나요",
+  "About you": "자기소개",
+  "What you do, where you are, what to ask you about": "하는 일, 있는 곳, 나에게 물어보면 좋은 것",
+  "Your username is @{username}. It is how people mention you, and it does not change.":
+    "사용자 이름: @{username}. 다른 사람이 나를 멘션할 때 쓰는 이름이며 바꿀 수 없어요.",
+  "Saved. Everyone sees it now.": "저장했어요. 이제 모두에게 보여요.",
+  Save: "저장",
+  "Saved.": "저장했어요.",
+
+  // you: the address and the password
+  "Email address": "이메일 주소",
+  confirmed: "확인됨",
+  "not confirmed": "확인되지 않음",
+  "Nobody in your workspaces sees it.": "워크스페이스의 다른 사람에게는 보이지 않아요.",
+  "It is where a password reset goes.": "비밀번호 재설정 링크를 받는 주소예요.",
+  "This server sends no mail: it is how whoever runs it knows the account is yours.":
+    "이 서버는 이메일을 보내지 않아요. 이 주소는 운영자가 계정의 주인을 확인하는 데 쓰여요.",
+  "Send the confirmation again": "확인 이메일 다시 보내기",
+  "Sent. Look in the spam folder too.": "보냈어요. 스팸함도 확인해 주세요.",
+  "Change it": "변경하기",
+  "New address": "새 이메일 주소",
+  "Change the address": "이메일 주소 변경",
+  "Changed. A letter went to the new address to confirm it.": "변경했어요. 새 주소로 확인 이메일을 보냈어요.",
+  "Changed.": "변경했어요.",
+  "Current password": "현재 비밀번호",
+  "New password, again": "새 비밀번호 다시 입력",
+  "Changed. Every other browser was signed out.": "변경했어요. 다른 모든 브라우저에서 로그아웃되었어요.",
+  "the two new passwords are not the same": "새 비밀번호 두 개가 서로 달라요",
+
+  // you: this browser, and the others
+  "This browser, and the others": "이 브라우저와 다른 브라우저",
+  Notifications: "알림",
+  "When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab closed, on this device. What is sent is sealed for this browser alone.":
+    "누군가 나를 멘션하거나 다이렉트 메시지를 보냈는데 보고 있지 않을 때 이 기기에서 알려 드려요. 탭이 백그라운드에 있을 때도, 탭을 모두 닫았을 때도요. 전송되는 내용은 이 브라우저만 열 수 있게 암호화돼요.",
+  "this browser has no notifications": "이 브라우저는 알림을 지원하지 않아요",
+  "the browser said no: allow notifications for this site to switch them on": "브라우저가 알림을 차단했어요. 켜려면 이 사이트의 알림을 허용해 주세요",
+  "On while a tab is open. With every tab closed: {why}.": "탭이 열려 있는 동안에는 켜져 있어요. 탭을 모두 닫았을 때: {why}.",
+  "this browser cannot be reached while it is closed": "이 브라우저는 닫혀 있는 동안 알림을 받을 수 없어요",
+  "this server cannot reach closed browsers right now": "지금은 서버가 닫힌 브라우저에 알림을 보낼 수 없어요",
+  "the browser did not let itself be subscribed": "브라우저가 알림 구독을 허용하지 않았어요",
+  "A letter when you are away": "자리에 없을 때 이메일 받기",
+  "When somebody mentions you or writes to you and you are not here, an email goes to {email}. One per room every quarter of an hour, at most.":
+    "자리에 없을 때 누군가 나를 멘션하거나 메시지를 보내면 {email} 주소로 이메일을 보내요. 채널마다 15분에 최대 한 통이에요.",
+  "When somebody mentions you or writes to you and you are not here. It needs a confirmed address: confirm yours above.":
+    "자리에 없을 때 누군가 나를 멘션하거나 메시지를 보내면 알려 드려요. 확인된 이메일 주소가 필요해요. 위에서 주소를 확인해 주세요.",
+  "A letter a day about what waits": "기다리는 메시지 하루 요약 이메일",
+  "Once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter.":
+    "읽지 않은 메시지가 있을 때만 하루에 최대 한 번 보내요. 어느 채널에 몇 개가 있는지와 바로 가는 링크가 담겨요. 메시지 내용은 이메일에 들어가지 않아요.",
+  "Once a day at most, when something is unread. It needs a confirmed address: confirm yours above.":
+    "읽지 않은 메시지가 있을 때 하루에 최대 한 번 보내요. 확인된 이메일 주소가 필요해요. 위에서 주소를 확인해 주세요.",
+  "Not to be rung": "방해 금지",
+  "Between these hours, every day, nothing rings and no letter is written: what is said is still counted and waits for you. The hours are read on the clock of the place you name.":
+    "매일 이 시간 동안에는 알림도 이메일도 보내지 않아요. 그동안의 메시지는 빠짐없이 쌓여 나를 기다려요. 시간은 선택한 시간대를 기준으로 해요.",
+  From: "시작",
+  To: "종료",
+  "Where you are": "내 시간대",
+  "And right now": "지금은",
+  "ring again": "다시 알림 받기",
+  "ring as usual": "평소대로 알림",
+  "quiet for an hour": "1시간 동안 알림 끄기",
+  "quiet for two hours": "2시간 동안 알림 끄기",
+  "quiet for eight hours": "8시간 동안 알림 끄기",
+  "quiet for a day": "하루 동안 알림 끄기",
+  "You asked for quiet, and it is on now.": "요청한 대로 지금 알림이 꺼져 있어요.",
+  "The language piazza speaks to you in. What people write is theirs, in theirs.":
+    "piazza 화면에 쓰이는 언어예요. 사람들이 쓴 글은 쓴 언어 그대로 보여요.",
+  "as your browser asks": "브라우저 설정에 따름",
+  "The hour of the square": "광장의 시간",
+  "It follows the clock on your wall, unless you would rather it always be one hour.":
+    "지금 시각에 맞춰 화면 분위기가 바뀌어요. 원하면 늘 같은 시간으로 고정할 수 있어요.",
+  "Signed in somewhere you should not be?": "로그인해 두면 안 되는 곳에 로그인되어 있나요?",
+  "Sign every other browser out. This one stays.": "다른 모든 브라우저에서 로그아웃해요. 이 브라우저는 그대로 유지돼요.",
+  "Done. Only this browser is signed in.": "완료했어요. 이제 이 브라우저에만 로그인되어 있어요.",
+  "Sign the others out": "다른 브라우저 로그아웃",
+
+  // you: the second step, and where you are signed in
+  "A second step at sign-in": "2단계 인증",
+  "It is on. These ten codes are for the day the phone is not with you: each signs you in once, in place of the app's digits. Keep them somewhere that is not this computer. They are shown now and never again.":
+    "켜졌어요. 이 코드 10개는 휴대폰이 곁에 없는 날을 위한 것이에요. 코드 하나로 앱의 숫자 대신 한 번 로그인할 수 있어요. 이 컴퓨터가 아닌 곳에 보관해 주세요. 지금 한 번만 표시되고 다시는 볼 수 없어요.",
+  "Recovery codes": "복구 코드",
+  "I have kept them": "저장해 두었어요",
+  "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
+    "켜져 있어요. 비밀번호를 입력한 뒤 인증 앱에 표시된 숫자 6자리를 입력해야 해요. 끄려면 비밀번호가 필요해요.",
+  "Turn it off": "끄기",
+  "In your authenticator app, add an account by {link}, or by typing this key:":
+    "인증 앱에 계정을 추가해 주세요. {link}를 열거나 아래 키를 직접 입력하면 돼요:",
+  "this link": "이 링크",
+  "The six digits it shows now": "지금 표시된 숫자 6자리",
+  "Turn it on": "켜기",
+  "Other browsers you are signed in with will be signed out.": "로그인되어 있는 다른 브라우저에서는 로그아웃돼요.",
+  "Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.":
+    "꺼져 있어요. 비밀번호만으로 로그인돼요. 2단계 인증을 켜면 누군가 비밀번호를 알아내도 내 휴대폰이 있어야 로그인할 수 있어요. 어떤 인증 앱이든 쓸 수 있어요.",
+  "Set it up": "설정하기",
+  "{browser} on {system}": "{system}의 {browser}",
+  "a browser that does not say": "알 수 없는 브라우저",
+  "Where you are signed in": "로그인된 브라우저",
+  "this one": "이 브라우저",
+  "signed in {when}": "로그인: {when}",
+  "last here {when}": "마지막 접속: {when}",
+  "yes, sign it out": "네, 로그아웃",
+  "sign it out": "로그아웃",
+
+  // you: your data
+  "Your data": "내 데이터",
+  "Take a copy": "사본 받기",
+  "Your profile, the workspaces you are in and every message you wrote, as one JSON file.":
+    "내 프로필, 참여 중인 워크스페이스, 내가 쓴 모든 메시지를 JSON 파일 하나로 받아요.",
+  Download: "다운로드",
+  "Delete your account": "계정 삭제",
+  'Your account, your profile and your place in every workspace go, and so do the workspaces only you are in. What you said in rooms other people still read stays, signed "deleted user". There is no undo.':
+    "내 계정과 프로필, 모든 워크스페이스에서의 내 자리가 사라지고, 나 혼자만 있는 워크스페이스도 함께 사라져요. 다른 사람이 아직 읽는 채널에 쓴 메시지는 “deleted user”라는 이름으로 남아요. 되돌릴 수 없어요.",
+  "I want to delete it": "삭제할게요",
+  'Type "delete" to confirm': "확인을 위해 “delete” 입력",
+  'type "delete" to confirm': "확인을 위해 “delete”를 입력해 주세요",
+  "Delete my account for good": "내 계정 영구 삭제",
+
+  // the instance's admin page
+  "this instance": "이 인스턴스",
+  people: "사용자",
+  workspaces: "워크스페이스",
+  messages: "메시지",
+  files: "파일",
+  "Accounts: {state}": "가입: {state}",
+  "anybody may create one": "누구나 가능",
+  "by invite link only": "초대 링크로만 가능",
+  closed: "마감",
+  "Mail: {state}": "이메일: {state}",
+  on: "켜짐",
+  "off - resets are handed over as links, from this page": "꺼짐 - 비밀번호 재설정은 이 페이지에서 링크를 만들어 직접 전달해요",
+  "Attempt limits: {state}": "시도 횟수 제한: {state}",
+  "off - switch RATE_LIMITS back on before anybody else can reach this server":
+    "꺼짐 - 다른 사람이 이 서버에 접속할 수 있게 되기 전에 RATE_LIMITS를 다시 켜 주세요",
+  "Suspended accounts: {n}": "정지된 계정: {n}개",
+  "A reset link for @{username}.": "@{username} 계정의 재설정 링크예요.",
+  "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
+    "직접 전달해 주세요. 하루 동안 한 번만 쓸 수 있고, 링크를 가진 사람이 비밀번호를 정하게 돼요.",
+  "Reset link": "재설정 링크",
+  "What to look at": "볼 항목",
+  People: "사용자",
+  "What was done": "활동 기록",
+  "Nothing earlier.": "더 이전 항목은 없어요.",
+  "Nothing has been done from this page yet.": "아직 이 페이지에서 한 일이 없어요.",
+  "What admins did from this page, newest first. Actions are recorded, never what anybody said.":
+    "관리자가 이 페이지에서 한 일을 최신순으로 보여 줘요. 한 일만 기록되고, 누가 쓴 글은 기록되지 않아요.",
+  Earlier: "이전 항목",
+  "A name, a username or an address": "이름, 사용자 이름 또는 이메일 주소",
+  "A name or an address": "이름 또는 주소",
+  Find: "찾기",
+  "Nothing by that name.": "검색 결과가 없어요.",
+  "{shown} earlier, of {total}.": "전체 {total}건 중 이전 {shown}건.",
+  "The latest {shown} of {total}.": "전체 {total}건 중 최근 {shown}건.",
+  "{total} in all.": "전체 {total}건.",
+  "(you)": "(나)",
+  suspended: "정지됨",
+  "(not confirmed)": "(확인되지 않음)",
+  "since {when}": "가입: {when}",
+  "1 workspace": "워크스페이스 1개",
+  "{n} workspaces": "워크스페이스 {n}개",
+  "1 message": "메시지 1개",
+  "{n} messages": "메시지 {n}개",
+  "reset link": "재설정 링크",
+  "yes, remove admin": "네, 관리자 해제",
+  "yes, make admin": "네, 관리자로 지정",
+  "remove admin": "관리자 해제",
+  "make admin": "관리자로 지정",
+  "let back in": "정지 해제",
+  "yes, suspend": "네, 정지",
+  suspend: "정지",
+  "yes: they lost the phone and the codes": "네, 이 사용자가 휴대폰과 코드를 모두 잃어버렸어요",
+  "second step off": "2단계 인증 끄기",
+  "yes, delete the account": "네, 계정 삭제",
+  delete: "삭제",
+  "owned by {owners}": "소유자: {owners}",
+  "owned by nobody": "소유자 없음",
+  "{n} people": "{n}명",
+  "{size} of files": "파일 {size}",
+  "last word {when}": "마지막 메시지: {when}",
+  "silent so far": "아직 메시지 없음",
+  "yes, delete it and its files": "네, 파일까지 모두 삭제",
+  "Suspended: signed out everywhere, and kept out.": "정지했어요. 모든 곳에서 로그아웃되었고, 다시 로그인할 수 없어요.",
+  "Let back in.": "정지를 해제했어요.",
+  "They are an instance admin now.": "이제 인스턴스 관리자예요.",
+  "No longer an instance admin.": "이제 인스턴스 관리자가 아니에요.",
+  "Their second step is off: the password alone signs them in, until they set it up again.":
+    "이 사용자의 2단계 인증을 껐어요. 다시 설정할 때까지 비밀번호만으로 로그인돼요.",
+  "Account deleted.": "계정을 삭제했어요.",
+  "Workspace deleted, with its rooms and files.": "워크스페이스를 채널, 파일과 함께 삭제했어요.",
+};

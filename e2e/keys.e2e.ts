@@ -160,3 +160,58 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   expect(doorWrong).toEqual([]);
   await italian.close();
 });
+
+// the other languages piazza ships in: each renders on the server, is taken over by the
+// browser without a word of difference, fills every mark, and is not English underneath
+test("every language renders its pages, hydrates cleanly, and leaves no {mark} unfilled", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W, general, room } = await workspace("k5", "Lingue", olga, [[marco, "member"]]);
+  const G = `${W}/channels/${general.id}`;
+  const asked = await api(marco, "POST", `${G}/messages`, { body: `@${olga.username} hello` });
+  await api(olga, "POST", `${G}/messages`, { body: "here", replyTo: asked.id });
+  await api(olga, "POST", `${G}/polls`, { question: "Which?", options: ["one", "two"], multiple: false });
+  await api(olga, "POST", `${W}/reminders`, { note: "call", remindAt: new Date(Date.now() + 3600_000).toISOString(), messageId: 0, channelId: 0 });
+
+  const page = olga.page;
+  const wrong: string[] = [];
+  page.on("pageerror", (e) => wrong.push(String(e).slice(0, 200)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
+  });
+  const base = "http://localhost:5100";
+  const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
+  for (const code of ["es", "pt", "ru", "zh", "ja", "ko", "af"]) {
+    const csrf = (await olga.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";
+    const put = await olga.context.request.put(`${base}/api/profile/language`, { data: { language: code }, headers: { origin: base, "x-csrf-token": csrf } });
+    expect(put.ok(), code).toBe(true);
+    for (const path of pages) {
+      await page.goto(path);
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(350);
+      const text = await page.locator("body").innerText();
+      expect(text, `${code} ${path}`).not.toMatch(/\{[a-z]\w*\}/);
+      expect(await page.evaluate(() => document.documentElement.lang), `${code} ${path}`).toBe(code);
+    }
+    // the words are this language's, not the code's own
+    await page.goto(room);
+    await expect(page.locator("nav.portico"), code).not.toContainText("Waiting for you");
+    await expect(page.locator("nav.portico"), code).not.toContainText("Kept for later");
+    expect(wrong, code).toEqual([]);
+
+    // and the door, for a browser that asks for it
+    const context = await browser.newContext({ locale: code === "zh" ? "zh-CN" : code === "pt" ? "pt-BR" : code });
+    const door = await context.newPage();
+    const doorWrong: string[] = [];
+    door.on("pageerror", (e) => doorWrong.push(String(e).slice(0, 200)));
+    door.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && doorWrong.push(m.text().slice(0, 200)));
+    await door.goto("/login");
+    await door.waitForLoadState("load");
+    await door.waitForTimeout(300);
+    expect(await door.evaluate(() => document.documentElement.lang), `${code} /login`).toBe(code);
+    await expect(door.getByRole("button", { name: "Log in" }), code).toHaveCount(0);
+    expect(doorWrong, `${code} /login`).toEqual([]);
+    await context.close();
+  }
+});
