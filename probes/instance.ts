@@ -368,7 +368,7 @@ try {
   );
   expect(!JSON.stringify(log).includes("/reset/"), "the link itself is not in it");
   const older = (await call(admin, "GET", `/api/admin/actions?before=${log.actions[0].id}`)).body;
-  expect(older.actions.length === log.actions.length - 1 && older.actions[0].id < log.actions[0].id, "and it pages back by id");
+  expect(older.actions[0].id === log.actions[1].id && older.actions.every((a: any) => a.id < log.actions[0].id), "and it pages back by id");
   // the two listings page the same way
   const firstUsers = (await call(admin, "GET", "/api/admin/users")).body.users;
   const nextUsers = (await call(admin, "GET", `/api/admin/users?before=${firstUsers[0].id}`)).body.users;

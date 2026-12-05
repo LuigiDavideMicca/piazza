@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -247,34 +249,89 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 		out.Rooms = append(out.Rooms, room)
 	}
 	rooms.Close()
-	said, err := db.DB.QueryContext(r.Context(),
-		`select m.channel_id, m.id, coalesce(u.display_name, 'deleted user'), coalesce(u.username, 'deleted'), m.body,
-		        m.created_at, m.edited_at, m.reply_to, m.pinned_at is not null,
-		        coalesce((select string_agg(a.filename, chr(10) order by a.created_at) from attachments a where a.message_id = m.id), '')
-		   from messages m left join users u on u.id = m.user_id
-		  where m.channel_id = any($1) and m.deleted_at is null order by m.id`, ids)
+	// Written as it is read, a room at a time and a message at a time: held
+	// whole in memory first, a workspace of a few years was a few hundred
+	// megabytes of this process for as long as the download took.
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="piazza-`+out.Address+`.json"`)
+	w.Header().Set("Cache-Control", "no-store")
+	head, err := json.Marshal(struct {
+		ExportedAt time.Time `json:"exportedAt"`
+		Name       string    `json:"name"`
+		Address    string    `json:"address"`
+		Members    []Person  `json:"members"`
+	}{out.ExportedAt, out.Name, out.Address, out.Members})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	defer said.Close()
-	for said.Next() {
-		var channel int64
-		var msg exportedRoomMessage
-		var files string
-		if err := said.Scan(&channel, &msg.ID, &msg.Author, &msg.Username, &msg.Body, &msg.CreatedAt, &msg.EditedAt,
-			&msg.ReplyTo, &msg.Pinned, &files); err != nil {
+	// from here the answer has begun: what fails is logged, and the file
+	// ends where it broke - not valid json, which is how its reader knows
+	w.Write(head[:len(head)-1])
+	io.WriteString(w, `,"rooms":[`)
+	for i, room := range out.Rooms {
+		if i > 0 {
+			io.WriteString(w, ",")
+		}
+		meta, _ := json.Marshal(struct {
+			Name     string `json:"name"`
+			Address  string `json:"address"`
+			Kind     string `json:"kind"`
+			Topic    string `json:"topic"`
+			Archived bool   `json:"archived"`
+		}{room.Name, room.Address, room.Kind, room.Topic, room.Archived})
+		w.Write(meta[:len(meta)-1])
+		io.WriteString(w, `,"messages":[`)
+		said, err := db.DB.QueryContext(r.Context(),
+			`select m.id, coalesce(u.display_name, 'deleted user'), coalesce(u.username, 'deleted'), m.body,
+			        m.created_at, m.edited_at, m.reply_to, m.pinned_at is not null,
+			        coalesce((select string_agg(a.filename, chr(10) order by a.created_at) from attachments a where a.message_id = m.id), '')
+			   from messages m left join users u on u.id = m.user_id
+			  where m.channel_id = $1 and m.deleted_at is null order by m.id`, ids[i])
+		if err != nil {
 			log.Printf("export workspace: %v", err)
-			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
-		if files != "" {
-			msg.Attachments = strings.Split(files, "\n")
+		first := true
+		for said.Next() {
+			var msg exportedRoomMessage
+			var files string
+			if err := said.Scan(&msg.ID, &msg.Author, &msg.Username, &msg.Body, &msg.CreatedAt, &msg.EditedAt,
+				&msg.ReplyTo, &msg.Pinned, &files); err != nil {
+				said.Close()
+				log.Printf("export workspace: %v", err)
+				return
+			}
+			if files != "" {
+				msg.Attachments = strings.Split(files, "\n")
+			}
+			line, err := json.Marshal(msg)
+			if err != nil {
+				said.Close()
+				return
+			}
+			if !first {
+				io.WriteString(w, ",")
+			}
+			first = false
+			if _, err := w.Write(line); err != nil {
+				// whoever was downloading has gone
+				said.Close()
+				return
+			}
 		}
-		room := &out.Rooms[at[channel]]
-		room.Messages = append(room.Messages, msg)
+		if err := said.Err(); err != nil {
+			said.Close()
+			log.Printf("export workspace: %v", err)
+			return
+		}
+		said.Close()
+		io.WriteString(w, "]}")
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
 	}
-	download(w, "piazza-"+out.Address+".json", out)
+	io.WriteString(w, "]}\n")
 }
 
 type MuteToggle struct {
