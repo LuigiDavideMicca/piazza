@@ -891,3 +891,48 @@ honest thing to write is also the short one.
   means "no room" included, and sent the person to ask for a new link that
   would not have worked either. `probes/instance.ts` posts the page's form
   now, and reads what it answers.
+
+## On borgo 1.0 · The frame becomes a layout
+
+borgo 1.0 answers four entries in this log: a layout can have a loader (F18),
+the typed client works in the browser (F20), the login and signup routes are
+typed (F25), and `borgo.Disconnect` exists for the socket that outlives the
+right to hold it. This is what taking the first and the last of them cost.
+
+### F18, closed · The frame is `pages/w/[slug]/_layout.tsx`
+
+**Did:** moved `<Shell>` out of five pages and into a layout whose loader
+fetches the workspace view. Each page lost its wrapper and three lines of
+loader, and reads the frame with `useFrame()`.
+**Result:** from a room to the people list the frame is the same DOM node.
+Checked in a browser: no reload, the sidebar element survives, and the
+frame's sockets are not reopened on every page.
+
+### F29 — FRICTION · A page that needs the frame's data has to ask again
+
+Loaders start together and cannot hand each other anything, which is the
+point. But three of the five pages decide something from the workspace view -
+a role, the name for the title - and the layout already fetches it. Asked
+twice, it would be fetched twice.
+**Worked around:** `frame()` keeps its answer in a `WeakMap` keyed by the
+request, so the layout's loader and the page's share one fetch. This leans on
+something borgo does but does not promise: every loader of a route is handed
+the same `Request` object.
+**Wish:** either say so in the docs, or give loaders a per-request cache to
+put such things in.
+
+### F30 — FRICTION · `head` cannot see the layout's data
+
+A page's title is `People · <workspace name>`. `head` receives the page's
+props and only those, so the name the layout already loaded has to be
+returned by the page's loader as well, for the title alone. Correct - a
+page's head is the page's - and still one prop per page that exists to be
+read once.
+
+### P1's tail, closed · The socket that outlived its right
+
+Named in this log since P1, the day realtime went in: the topic was granted
+at the handshake, and nothing asked again. `recheckSockets` calls
+`borgo.Disconnect` after every change that takes access away, and the client
+dials back into the same `CanSubscribe`. Six call sites, one helper, and a
+probe that fails on three counts without it.

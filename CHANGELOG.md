@@ -8,6 +8,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### Fixed, and worth updating for
 
+- Somebody removed from a workspace or a private room, demoted to guest, or suspended, went on receiving what was said there for as long as their tab stayed open: the connection they had already opened was never checked again. It is closed now, and refused when it dials back.
 - An admin could demote or remove another admin, and name admins: both are an owner's now.
 - Two owners stepping down, leaving or deleting their accounts at the same moment could leave a workspace with nobody holding it. So could two instance admins taking the flag from each other.
 - An owner demoted while their own requests were on the way could write themselves back, or close the workspace.
@@ -18,6 +19,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever runs it
 
+- Built on borgo 1.0. Nothing to configure: the server now caps open connections (`BORGO_MAX_SOCKETS`, `BORGO_MAX_STREAMS`, 10,000 each) and sends `Strict-Transport-Security` when `SESSION_SECURE=1`.
 - An older image refuses to start on a database a newer one has migrated, and names what it does not know. Two containers started together no longer run the same migration twice.
 - `BORGO_MAX_BODY`, `BORGO_TRUSTED_PROXIES`, `BORGO_CSP` and `BORGO_METRICS` in `.env` now reach the app; they did not before. `PIAZZA_MAX_BODY` raises the proxy's limit, for a `MAX_UPLOAD_MB` above 30.
 - Attempt limits on changing the password, typing, read marks, heartbeats, edits, deletions, pins, opening a conversation, and the profile.
@@ -26,6 +28,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ### For whoever uses it
 
+- Moving between a room, the people list, the room list and the settings no longer rebuilds the sidebar: it keeps its scroll position, presence does not blink, and the connection stays open.
 - A search hit, a pin or a quoted answer takes you to its message however old it is: the room opens around it, with "later messages" below and a way back to the latest. Before, one that pointed at a message older than the last fifty did nothing.
 - On a phone, a mention that could not be shown as a notification is still counted.
 
