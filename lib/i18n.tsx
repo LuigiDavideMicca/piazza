@@ -1,0 +1,70 @@
+import { createContext, useContext, type ReactNode } from "react";
+import { it } from "@/locales/it";
+
+// piazza in more than one language. The words in the code are English and
+// are their own key: a sentence nobody has translated yet is shown as it is
+// written, never as a code. A language is a table from those sentences to
+// its own.
+export const LOCALES = { en: "English", it: "Italiano" } as const;
+export type Locale = keyof typeof LOCALES;
+
+const TABLES: Record<Locale, Record<string, string>> = { en: {}, it };
+
+export const isLocale = (value: unknown): value is Locale => typeof value === "string" && value in LOCALES;
+
+// what somebody chose, or else the first language their browser asks for
+// that piazza speaks, or else English
+export function pickLocale(chosen: unknown, acceptLanguage: string | null): Locale {
+  if (isLocale(chosen)) return chosen;
+  for (const part of (acceptLanguage ?? "").split(",")) {
+    const tag = part.split(";")[0].trim().toLowerCase().split("-")[0];
+    if (isLocale(tag)) return tag;
+  }
+  return "en";
+}
+
+type Vars = Record<string, string | number>;
+
+// {name} in a sentence is filled from vars; a name with nothing to fill it stays as written
+const fill = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : text);
+
+export type Translate = (text: string, vars?: Vars) => string;
+
+export const translator = (locale: Locale): Translate => {
+  const table = TABLES[locale] ?? {};
+  return (text, vars) => fill(table[text] ?? text, vars);
+};
+
+const LocaleContext = createContext<Locale>("en");
+
+export function LocaleProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
+  return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
+}
+
+export const useLocale = () => useContext(LocaleContext);
+
+// const t = useT();  t("Send")  t("{n} people chose", { n })
+export function useT(): Translate {
+  return translator(useContext(LocaleContext));
+}
+
+// A sentence with something in the middle of it that is not text - a link,
+// a name in bold - is translated whole, with a mark where each piece goes:
+//
+//   parts(t("Add an account by {link}, or by typing this key:"), { link: <a href={uri}>{t("this link")}</a> })
+//
+// so that a language that puts the pieces in another order can.
+export function parts(text: string, nodes: Record<string, ReactNode>): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let key = 0;
+  for (const match of text.matchAll(/\{(\w+)\}/g)) {
+    if (!(match[1] in nodes)) continue;
+    const at = match.index ?? 0;
+    if (at > last) out.push(text.slice(last, at));
+    out.push(<span key={key++}>{nodes[match[1]]}</span>);
+    last = at + match[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}

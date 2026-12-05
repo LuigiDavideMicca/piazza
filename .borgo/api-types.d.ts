@@ -155,6 +155,7 @@ export interface Me {
   username: string;
   displayName: string;
   sid?: string;
+  lang?: string;
 }
 
 // ForgotPassword as encoding/json reads it, which is not
@@ -201,6 +202,7 @@ export interface Profile {
   quiet: Quiet;
   twoStep: boolean;
   digest: boolean;
+  language: string;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -250,6 +252,18 @@ export interface DigestChoice {
 export interface EmailChange$Request {
   email?: string | null;
   password?: string | null;
+}
+
+// LanguageChoice as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface LanguageChoice$Request {
+  language?: string | null;
+}
+
+export interface LanguageChoice {
+  language: string;
 }
 
 // NotificationChoice as encoding/json reads it, which is not
@@ -1047,6 +1061,7 @@ declare module "borgo-framework" {
     "PUT /api/profile/digest": { response: DigestChoice; request: DigestChoice$Request };
     "POST /api/profile/email": { response: Profile; request: EmailChange$Request };
     "GET /api/profile/export": { response: unknown };
+    "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };

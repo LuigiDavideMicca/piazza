@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useHeldFocus } from "@/components/EmojiPicker";
+import { useT } from "@/lib/i18n";
 
 const KEYS: Array<[string[], string]> = [
   [["Ctrl", "K"], "Go to a room or a person"],
@@ -16,6 +17,7 @@ const KEYS: Array<[string[], string]> = [
 // Every key that does something here, in one place: opened with ? from
 // anywhere that is not a place to type.
 export function Shortcuts({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   useHeldFocus(box);
   useEffect(() => {
@@ -24,9 +26,9 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
   return (
-    <div className="lightbox shortcuts" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="lightbox shortcuts" role="dialog" aria-modal="true" aria-label={t("Keyboard shortcuts")} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="panel" ref={box}>
-        <h2>Keys</h2>
+        <h2>{t("Keys")}</h2>
         <dl>
           {KEYS.map((entry) => {
             const keys = entry[0];
@@ -38,13 +40,13 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
                     <kbd key={k}>{k}</kbd>
                   ))}
                 </dt>
-                <dd>{what}</dd>
+                <dd>{t(what)}</dd>
               </div>
             );
           })}
         </dl>
         <button type="button" className="button small" onClick={onClose}>
-          Close
+          {t("Close")}
         </button>
       </div>
     </div>

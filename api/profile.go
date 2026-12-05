@@ -53,6 +53,8 @@ type Profile struct {
 	TwoStep bool `json:"twoStep"`
 	// a letter a day about what waits
 	Digest bool `json:"digest"`
+	// "en", "it", or "" to follow the browser
+	Language string `json:"language"`
 }
 
 type ProfilePatch struct {
@@ -80,11 +82,11 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language)
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
 	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {
@@ -363,4 +365,40 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+type LanguageChoice struct {
+	// "en", "it", or "" to follow the browser
+	Language string `json:"language"`
+}
+
+// the languages the interface is written in: lib/i18n.tsx has the same list
+var languages = map[string]bool{"": true, "en": true, "it": true}
+
+//borgo:route PUT /api/profile/language
+func setLanguage(w http.ResponseWriter, r *http.Request) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return
+	}
+	in, err := borgo.Bind[LanguageChoice](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !languages[in.Language] {
+		failField(w, http.StatusBadRequest, "language", "piazza is not written in that language yet")
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(), `update users set language = $1 where id = $2`, in.Language, me.UserID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not save that")
+		return
+	}
+	// the pages read it from the signed cookie: a new choice needs a new cookie
+	me.Lang = in.Language
+	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
+		log.Printf("reissue session: %v", err)
+	}
+	borgo.JSON(w, http.StatusOK, in)
 }

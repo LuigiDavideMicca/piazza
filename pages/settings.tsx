@@ -6,6 +6,7 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
+import { LOCALES } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
@@ -36,6 +37,10 @@ export async function action(context: ActionContext) {
         });
         return { done: "profile" };
       }
+      case "language":
+        await api("PUT /api/profile/language", { body: { language: field("language") } });
+        // a whole new page: every word on it changes
+        return redirect("/settings");
       case "digest":
         await api("PUT /api/profile/digest", { body: { on: field("digest") === "on" } });
         return { done: "digest" };
@@ -443,6 +448,22 @@ export default function Settings({
               {actionData?.error}
             </p>
           )}
+        </form>
+        <form method="post" className="switch-row">
+          <CsrfField />
+          <input type="hidden" name="intent" value="language" />
+          <div>
+            <strong>Language · Lingua</strong>
+            <p className="quiet">The language piazza speaks to you in. What people write is theirs, in theirs.</p>
+          </div>
+          <select name="language" defaultValue={profile.language} aria-label="Language" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+            <option value="">as your browser asks</option>
+            {Object.entries(LOCALES).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
         </form>
         <div className="switch-row">
           <div>

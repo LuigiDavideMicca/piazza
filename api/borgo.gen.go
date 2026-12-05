@@ -121,6 +121,7 @@ func init() {
 	borgo.Handle("POST /api/w/{workspace}/webhooks", createWebhook)
 	borgo.Handle("POST /api/workspaces", createWorkspace)
 	borgo.Handle("PUT /api/profile/digest", setDigest)
+	borgo.Handle("PUT /api/profile/language", setLanguage)
 	borgo.Handle("PUT /api/profile/notifications", setNotifications)
 	borgo.Handle("PUT /api/profile/quiet", setQuiet)
 	borgo.Handle("PUT /api/w/{workspace}/groups/{id}", changeGroup)

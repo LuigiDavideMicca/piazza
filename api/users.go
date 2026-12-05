@@ -20,6 +20,7 @@ type User struct {
 	Username    string
 	DisplayName string
 	Hash        string
+	Language    string
 }
 
 // what the signed cookie carries. Deliberately NOT the role: roles are
@@ -32,6 +33,8 @@ type Me struct {
 	// which browser this is, among the ones its person is signed in with:
 	// random, minted at sign-in, and the key of its row in sessions
 	SID string `json:"sid,omitempty"`
+	// the language chosen in settings, for the pages to be rendered in; "" follows the browser
+	Lang string `json:"lang,omitempty"`
 }
 
 var auth = borgo.Auth[User]{
@@ -43,10 +46,10 @@ var auth = borgo.Auth[User]{
 		err := db.DB.QueryRowContext(ctx,
 			// by the name or by the address, whichever the person remembers. A
 			// suspended account has no row here, so it reads as a wrong password
-			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last from users
+			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language from users
 			  where (username = $1 or email = $1) and suspended_at is null`,
 			strings.ToLower(strings.TrimSpace(username)),
-		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last)
+		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language)
 		if err != nil {
 			return User{}, "", err
 		}
@@ -55,7 +58,7 @@ var auth = borgo.Auth[User]{
 		return u, u.Hash, nil
 	},
 	Principal: func(u User) any {
-		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, SID: randomHex(16)}
+		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, SID: randomHex(16), Lang: u.Language}
 	},
 	MaxAge: 14 * 24 * time.Hour,
 }

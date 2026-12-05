@@ -5,6 +5,8 @@ declare module "borgo-framework" {
     userId: number;
     username: string;
     displayName: string;
+    // the language chosen in settings; absent follows the browser
+    lang?: string;
   }
 }
 

@@ -72,3 +72,33 @@ test("no page asks the browser for something its content security policy refuses
   }
   expect(refused).toEqual([]);
 });
+
+test("piazza speaks the language somebody chooses, and the one their browser asks for until they do", async ({ browser }) => {
+  // a browser that asks for Italian, before anybody chose anything
+  const italian = await browser.newContext({ locale: "it-IT" });
+  const visitor = await italian.newPage();
+  await visitor.goto("/login");
+  await expect.poll(() => visitor.evaluate(() => document.documentElement.lang)).toBe("it");
+  await italian.close();
+
+  const olga = await person(browser, "olga");
+  const { room } = await workspace("k3", "Keys", olga);
+  const page = olga.page;
+  await page.goto(room);
+  await page.getByRole("button", { name: /Go to/ }).focus();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Send what is written");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/settings");
+  await page.getByLabel("Language").selectOption("it");
+  await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("it");
+  await page.goto(room);
+  await page.locator("body").press("?");
+  const keys = page.getByRole("dialog", { name: "Scorciatoie da tastiera" });
+  await expect(keys).toContainText("Invia ciò che hai scritto");
+  await expect(keys.getByRole("button", { name: "Chiudi" })).toBeVisible();
+  // the cached public pages are the same for everybody, and stay as they are written
+  await page.goto("/about");
+  await expect(page.locator("body")).not.toContainText("Chiudi");
+});
