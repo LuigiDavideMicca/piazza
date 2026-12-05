@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 
@@ -14,8 +15,14 @@ import (
 )
 
 // Version is what this build calls itself: the admin page and /api/instance
-// say it, and a release moves it together with the tag
-const Version = "0.3.0"
+// say it. The image is built with the tag it was built from, so the two
+// cannot disagree; a build from a checkout says so.
+var Version = func() string {
+	if v := strings.TrimPrefix(strings.TrimSpace(os.Getenv("PIAZZA_VERSION")), "v"); v != "" {
+		return v
+	}
+	return "0.4.0-dev"
+}()
 
 // What whoever runs this instance decided, read once. The same image serves
 // a closed family server and a public one: the difference is all here

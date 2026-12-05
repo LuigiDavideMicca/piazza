@@ -8,15 +8,18 @@
 #
 #   curl -fsSL .../install.sh | PIAZZA_DOMAIN=chat.example.com sh
 #
-# it asks nothing it can work out, overwrites nothing that exists, and can be
-# run again to update: an existing .env is kept as it is.
+# it asks nothing it can work out, and can be run again to update. An
+# existing .env is kept as it is. The compose file and the Caddyfile are
+# replaced only while they are as this script left them: one that was edited
+# by hand stays, and the new one is put beside it as <name>.new. Before an
+# update the database is dumped to backups/.
 set -eu
 
 # The compose file and the Caddyfile come from the release this script
 # belongs to, not from main: the image it starts is :latest, which follows
 # the tags, and files from a main that has moved on can name what that image
 # does not have yet. Changed with each release.
-REF="${PIAZZA_REF:-v0.3.0}"
+REF="${PIAZZA_REF:-v0.4.0}"
 REPO="${PIAZZA_REPO:-https://raw.githubusercontent.com/LuigiDavideMicca/piazza/$REF}"
 DIR="${PIAZZA_DIR:-piazza}"
 DOMAIN="${PIAZZA_DOMAIN:-}"
@@ -48,9 +51,64 @@ fetch() {
   fi
 }
 
+# a fingerprint of a file, by whatever this machine has for it
+sum() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | sed 's/.* //'
+  else cksum "$1" | cut -d' ' -f1
+  fi
+}
+
+# install NAME: put the release's file in place, unless the one here was
+# changed by hand since this script last wrote it. What it wrote is
+# remembered in .piazza/, as a fingerprint.
+KEPT=""
+install() {
+  mkdir -p .piazza
+  fetch "$1" ".piazza/$1.fetched"
+  new="$(sum ".piazza/$1.fetched")"
+  if [ ! -f "$1" ]; then
+    mv ".piazza/$1.fetched" "$1"
+  elif [ "$(sum "$1")" = "$new" ]; then
+    rm ".piazza/$1.fetched"
+  elif [ -f ".piazza/$1.sum" ] && [ "$(sum "$1")" = "$(cat ".piazza/$1.sum")" ]; then
+    # as this script left it: nobody's work is lost by replacing it
+    mv ".piazza/$1.fetched" "$1"
+  elif [ ! -f ".piazza/$1.sum" ] && [ "${PIAZZA_KEEP:-}" != "1" ]; then
+    # from an installer older than this memory: replaced as it always was,
+    # with the one that was here kept beside it
+    cp "$1" "$1.before-$REF"
+    mv ".piazza/$1.fetched" "$1"
+    say "piazza: $1 was replaced; the one that was here is $1.before-$REF"
+  else
+    mv ".piazza/$1.fetched" "$1.new"
+    KEPT="$KEPT $1"
+    say "piazza: $1 was changed by hand and is kept; this release's is $1.new"
+    return
+  fi
+  printf '%s
+' "$new" > ".piazza/$1.sum"
+}
+
+# an update, not a first install: what the database holds is put aside
+# before anything is replaced, so that a release that goes wrong can be
+# walked back to the minute before it
+if [ -f .env ] && [ -f docker-compose.yml ] && [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then
+  mkdir -p backups
+  STAMP="before-$REF-$(date +%Y%m%d-%H%M%S)"
+  if docker compose exec -T db pg_dump -U piazza -d piazza --format=custom > "backups/piazza-$STAMP.dump.part" 2>/dev/null; then
+    mv "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.dump"
+    say "piazza: the database as it is now is in backups/piazza-$STAMP.dump"
+  else
+    rm -f "backups/piazza-$STAMP.dump.part"
+    [ "${PIAZZA_NO_BACKUP:-}" = "1" ] || die "the database could not be dumped before the update, and nothing was changed. To update without a backup: PIAZZA_NO_BACKUP=1"
+  fi
+fi
+
 say "piazza: fetching the compose file"
-fetch docker-compose.yml docker-compose.yml
-fetch Caddyfile Caddyfile
+install docker-compose.yml
+install Caddyfile
 fetch .env.example .env.example
 
 if [ -f .env ]; then
@@ -111,3 +169,8 @@ say "After changing it:  docker compose $PROFILES up -d"
 say "To update piazza:   run this installer again, or"
 say "                    docker compose $PROFILES pull && docker compose $PROFILES up -d"
 say "A dump of the database is written to $(pwd)/backups every night."
+if [ -n "$KEPT" ]; then
+  say ""
+  say "Kept as you edited them:$KEPT. Compare each with its .new: a release may"
+  say "name settings the old file does not pass to the app."
+fi

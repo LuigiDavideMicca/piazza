@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  # and before an image is built: release.yml calls this
+  workflow_call:
 
 permissions:
   contents: read
@@ -36,9 +38,13 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go)"
+      - run: test -z "$(gofmt -l api db main.go linkpreview oidc totp query webpush)"
+      # what does not need a running app: the address checks of link previews, the two sign-in
+      # protocols, the search grammar, push encryption against the standard's own example
+      - run: go test ./linkpreview ./oidc ./totp ./query ./webpush
       - run: bun run build
       - run: bunx tsc --noEmit -p .
+      - run: bun test lib
 
       # the probes attack a running app from outside. Two boots: the first as
       # anybody would run it, the second with the limits and the mail relay
@@ -50,7 +56,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments realtime square faces; do
+          for probe in identity attachments realtime square faces talk rooms find guard record push later; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -79,6 +85,22 @@ jobs:
           bun run start > app2.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/instance.ts http://localhost:3000
+          bun probes/calls.ts http://localhost:3000
+          kill "$(cat app.pid)"; sleep 3
+      - name: probes, as a server with a provider to sign in through and webhooks that may call this machine
+        env:
+          RATE_LIMITS: "0"
+          PUBLIC_URL: http://localhost:3000
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          SIGNUP_DOMAINS: example.test
+          OUTGOING_HOOKS: any
+        run: |
+          bun run start > app5.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/sso.ts http://localhost:3000
+          bun probes/bots.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       # every boot above turns the limits off, or the probes' own accounts
       # would trip them: this one leaves them on and asks for the 429s
@@ -88,5 +110,28 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/limits.ts http://localhost:3000
           kill "$(cat app.pid)"
+
+      # the interface, in a real browser
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright test
+
+      # A backup nobody has restored is a hope. What the probes just wrote is dumped as
+      # deploy/backup.sh dumps it, put back into an empty database as deploy/restore.sh puts it
+      # back, and the app is started on the copy: it must have every message, and be ready.
+      - name: a backup is restored, and piazza runs on it
+        run: |
+          db="$(docker ps -q --filter ancestor=postgres:18 | head -n 1)"
+          docker exec "$db" pg_dump -U piazza -d piazza --format=custom > piazza.dump
+          docker exec "$db" createdb -U piazza restored
+          docker exec -i "$db" pg_restore -U piazza -d restored --no-owner < piazza.dump
+          count() { docker exec "$db" psql -U piazza -d "$1" -Atc "select (select count(*) from messages) || ' messages, ' || (select count(*) from users) || ' accounts'"; }
+          before="$(count piazza)"; after="$(count restored)"
+          echo "dumped: $before - restored: $after"
+          test "$before" = "$after"
+          test "$(docker exec "$db" psql -U piazza -d restored -Atc 'select count(*) from messages')" -gt 0
+          DATABASE_URL=postgres://piazza:piazza@localhost:5433/restored?sslmode=disable bun run start > app6.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/readyz > /dev/null && break; sleep 1; done
+          curl -fsS http://localhost:3000/readyz
+          kill "$(cat app.pid)"
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log || true

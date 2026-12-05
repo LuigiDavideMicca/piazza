@@ -4,7 +4,7 @@
 //   PUBLIC_URL=http://localhost:5100 SIGNUP_DOMAINS=example.test
 //   bun probes/sso.ts http://localhost:5100
 // The provider is this file: it answers on 127.0.0.1:5190 for as long as the probe runs.
-import { call, done, expect, run, user, type Client } from "./kit";
+import { base, call, done, expect, run, user, type Client } from "./kit";
 
 const issuer = "http://127.0.0.1:5190";
 const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -62,7 +62,7 @@ expect(r.body.sso === "single sign-on" && JSON.stringify(r.body.signupDomains) =
 // --- somebody new ----------------------------------------------------------------
 const first = await browser();
 let w = await walk(first, { sub: `s-${run}-1`, email: `Nora.${run}@Example.Test`, email_verified: true, name: "Nora B." });
-expect(w.start.status === 303 && w.to.origin === issuer && w.to.searchParams.get("code_challenge_method") === "S256" && w.to.searchParams.get("redirect_uri") === "http://localhost:5100/api/sso/callback", `the browser is sent to the provider, with what it needs to send it back (${w.start.status})`);
+expect(w.start.status === 303 && w.to.origin === issuer && w.to.searchParams.get("code_challenge_method") === "S256" && w.to.searchParams.get("redirect_uri") === `${base}/api/sso/callback`, `the browser is sent to the provider, with what it needs to send it back (${w.start.status})`);
 expect(w.end.status === 303 && w.end.location === "/app" && first.cookies.has("borgo_session"), `and comes back signed in (${w.end.status} ${w.end.location})`);
 r = await call(first, "GET", "/api/profile");
 expect(r.status === 200 && r.body.email === `nora.${run}@example.test` && r.body.displayName === "Nora B." && r.body.emailVerified === true, `as a new account with the name and the address the provider vouched for (${r.body.username})`);
