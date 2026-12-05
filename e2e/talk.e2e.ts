@@ -169,6 +169,8 @@ test("a word somebody asked to be called by makes a message wait for them", asyn
   await page.getByText("Words that call you").click();
   await page.getByRole("textbox").fill("invoice, purchase order");
   await page.getByRole("button", { name: "Save" }).click();
+  // saved, not merely typed: the field holds the words before the server does
+  await expect.poll(async () => (await api(marco, "GET", `${W}/keywords`)).words).toEqual(["invoice", "purchase order"]);
   await expect(page.getByRole("textbox")).toHaveValue("invoice, purchase order");
   await api(olga, "POST", `${W}/channels/${general.id}/messages`, { body: "the invoice is in" });
   await page.reload();
