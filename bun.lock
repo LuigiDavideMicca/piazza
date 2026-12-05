@@ -5,7 +5,7 @@
     "": {
       "name": "piazza",
       "dependencies": {
-        "borgo-framework": "^1.0.0",
+        "borgo-framework": "^1.1.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -97,7 +97,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "borgo-framework": ["borgo-framework@1.0.0", "", { "dependencies": { "react-refresh": "^0.18.0", "sass-embedded": "^1.93.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "src/cli.ts" } }, "sha512-5VtMckkG2HUXAn3v1owlY2grueO2a8kkm0vhHpTziVMqUfTcu+nEZZZBaJEDz/LraPVQlYPmENlpPYf7Wzr+wA=="],
+    "borgo-framework": ["borgo-framework@1.1.0", "", { "dependencies": { "react-refresh": "^0.19.0", "sass-embedded": "^1.108.2" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }, "bin": { "borgo": "src/cli.ts" } }, "sha512-wW6GVS/dOiWYlIg4xNDyDsIlehluIvelODNfPdj/hBLhW4j64WTTOSynxqqtmNCPr/6rA/OQL36hhNP/iYngxg=="],
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
@@ -129,7 +129,7 @@
 
     "react-dom": ["react-dom@19.3.1", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.1" } }, "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="],
 
-    "react-refresh": ["react-refresh@0.18.0", "", {}, "sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw=="],
+    "react-refresh": ["react-refresh@0.19.0", "", {}, "sha512-5HdstYgoJBbBofjapO5qCPcovECJCBfvjLb+iTcsmqDFVMRdqy0qs7iiInBJTUXmIFc2bjoc5b2HVLp2zRtYhQ=="],
 
     "readdirp": ["readdirp@5.1.1", "", {}, "sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA=="],
 

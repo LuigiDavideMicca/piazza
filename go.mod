@@ -9,7 +9,7 @@ tool github.com/LuigiDavideMicca/borgo/cmd/borgogen
 // replace github.com/LuigiDavideMicca/borgo => ../borgo
 
 require (
-	github.com/LuigiDavideMicca/borgo v1.0.0
+	github.com/LuigiDavideMicca/borgo v1.1.0
 	github.com/jackc/pgx/v5 v5.13.0
 )
 
