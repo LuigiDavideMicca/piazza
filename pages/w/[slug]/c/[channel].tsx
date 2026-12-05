@@ -41,6 +41,9 @@ export async function action(context: ActionContext) {
       case "archive":
         await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { archived: field("archived") === "yes" } });
         return redirect(here);
+      case "delete":
+        await api("DELETE /api/w/{workspace}/channels/{channel}", { params: where });
+        return redirect(`/w/${params.slug}/rooms`);
       case "mute":
         await api("POST /api/w/{workspace}/channels/{channel}/mute", { params: where, body: { muted: field("muted") === "yes" } });
         return redirect(here);
@@ -192,6 +195,14 @@ export default function ChannelPage({ detail, messages, hasMore, actionData }: P
                         <Icon name="archive" size={16} /> archive this room
                       </ConfirmButton>
                     )}
+                  </form>
+                )}
+                {channel.archived && channel.kind !== "dm" && (view.workspace.role === "owner" || view.workspace.role === "admin") && (
+                  <form method="post">
+                    <Hidden intent="delete" />
+                    <ConfirmButton sure="yes, delete it: everything said in it and every file is gone for good">
+                      <Icon name="archive" size={16} /> delete this room
+                    </ConfirmButton>
                   </form>
                 )}
               </div>

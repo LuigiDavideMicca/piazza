@@ -6,7 +6,7 @@ import { Composer } from "@/components/Composer";
 import { EmojiPicker, usePopover } from "@/components/EmojiPicker";
 import { useProfile } from "@/components/Shell";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
-import { clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
+import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -536,7 +536,8 @@ export function Room({
     return unread > 0 && others.length > 0 ? others[Math.max(0, others.length - unread)].id : 0;
   }, []);
 
-  const usernames = useMemo(() => new Set(readers.map((p) => p.username)), [readers]);
+  // a guest's @channel calls nobody, and is shown as the plain words it is
+  const usernames = useMemo(() => new Set([...readers.map((p) => p.username), ...(role === "guest" ? [] : CALLS)]), [readers, role]);
   const names = useMemo(() => new Map(readers.map((p) => [p.id, p.displayName])), [readers]);
 
   useEffect(() => {

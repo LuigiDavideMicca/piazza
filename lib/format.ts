@@ -62,6 +62,10 @@ export function dateTime(iso: string, local: boolean) {
   }).format(new Date(iso));
 }
 
+// the two words that call a whole room: everybody who reads it, or whoever
+// of them is around
+export const CALLS = new Set(["channel", "here"]);
+
 export type Inline = { kind: "text" | "bold" | "italic" | "strike" | "code" | "link" | "mention"; text: string; me?: boolean };
 export type Block = { kind: "p" | "quote" | "code"; text: string; inline: Inline[] };
 
@@ -106,7 +110,8 @@ function inline(line: string, usernames: Set<string>, me: string): Inline[] {
       }
       if (!name) continue;
       text(at);
-      out.push({ kind: "mention", text: `@${name}`, me: name === me });
+      // a call to the room is a call to whoever reads it
+      out.push({ kind: "mention", text: `@${name}`, me: name === me || CALLS.has(name) });
       length = name.length + 1;
     }
     last = at + length;

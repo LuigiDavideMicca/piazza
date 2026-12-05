@@ -275,6 +275,39 @@ expect(r.body.hits.length === 0, `paging does not walk past what the searcher ma
 r = await call(owner, "GET", `${W}/search?q=risotto&before=soon`);
 expect(r.status === 400, `a page that is not an id is refused (${r.status})`);
 
+// --- calling the room ---------------------------------------------------------------------
+const mentionsOf = async (c: Client, channel: number) => (await call(c, "GET", W)).body.channels.find((x: { id: number }) => x.id === channel)?.mentions ?? 0;
+let was = await mentionsOf(member, general.id);
+await call(owner, "POST", `${W}/channels/${general.id}/messages`, { body: "@channel the kitchen is closed tomorrow" });
+expect((await mentionsOf(member, general.id)) === was + 1, "@channel is a mention for everybody who reads the room");
+was = await mentionsOf(member, general.id);
+const guestWas = await mentionsOf(owner, general.id);
+await call(guest, "POST", `${W}/channels/${general.id}/messages`, { body: "@channel look at me" });
+expect((await mentionsOf(member, general.id)) === was && (await mentionsOf(owner, general.id)) === guestWas, "a guest calls nobody");
+await call(member, "POST", `${W}/presence`);
+const ownerWas = await mentionsOf(owner, general.id);
+was = await mentionsOf(member, general.id);
+await call(guest, "POST", `${W}/channels/${general.id}/read`);
+await call(owner, "POST", `${W}/channels/${general.id}/messages`, { body: "@here lunch?" });
+expect((await mentionsOf(member, general.id)) === was + 1, "@here is a mention for whoever is around");
+expect((await mentionsOf(owner, general.id)) === ownerWas, "and not for whoever said it");
+
+// --- a room is archived, and only then deleted --------------------------------------------
+const doomed = (await call(owner, "POST", `${W}/channels`, { slug: "doomed", name: "doomed", kind: "public" })).body;
+await call(owner, "POST", `${W}/channels/${doomed.id}/messages`, { body: "said in a room that will go" });
+r = await call(owner, "DELETE", `${W}/channels/${doomed.id}`);
+expect(r.status === 409, `a room that is open is not deleted (${r.status})`);
+await call(owner, "PATCH", `${W}/channels/${doomed.id}`, { archived: true });
+r = await call(member, "DELETE", `${W}/channels/${doomed.id}`);
+expect(r.status === 403, `a member deletes no room (${r.status})`);
+r = await call(owner, "DELETE", `${W}/channels/${doomed.id}`);
+expect(r.status === 200, `an archived room is deleted by an owner (${r.status})`);
+r = await call(owner, "GET", `${W}/channels/${doomed.id}/messages`);
+expect(r.status === 404, `and what was said in it is gone (${r.status})`);
+r = await call(owner, "GET", `${W}/search?q=${encodeURIComponent("room that will go")}`);
+expect(r.body.hits.length === 0, "from search too");
+expect(!(await call(owner, "GET", W)).body.channels.some((x: { id: number }) => x.id === doomed.id), "and the room is off everybody's list");
+
 // --- a thread is a message, what it answers and what answers it ---------------------------
 const say = async (body: string, replyTo?: number) => (await call(owner, "POST", `${W}/channels/${board.id}/messages`, { body, replyTo })).body.id as number;
 const root = await say("where do we eat");

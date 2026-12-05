@@ -406,6 +406,44 @@ func messagesAround(ctx context.Context, channelID, around int64, limit int) (Me
 	return out, decorate(ctx, out.Messages)
 }
 
+// @channel is everybody who reads the room, @here whoever of them is around
+// now. A room's own member may call the room; a guest, let into it for one
+// conversation, may not. A person who carries one of the two words as a
+// username keeps it: the name is theirs before it is a call.
+func called(body string, readers map[int64]string, role Role, workspaceID int64) map[int64]bool {
+	out := map[int64]bool{}
+	if !role.atLeast(RoleMember) {
+		return out
+	}
+	taken := map[string]bool{}
+	for _, username := range readers {
+		taken[username] = true
+	}
+	everyone, here := false, false
+	for _, match := range mentionRe.FindAllStringSubmatch(strings.ToLower(body), -1) {
+		switch name := strings.TrimRight(match[1], "._-"); {
+		case name == "channel" && !taken[name]:
+			everyone = true
+		case name == "here" && !taken[name]:
+			here = true
+		}
+	}
+	if everyone {
+		for id := range readers {
+			out[id] = true
+		}
+		return out
+	}
+	if here {
+		for _, id := range presence.online(workspaceID) {
+			if _, reads := readers[id]; reads {
+				out[id] = true
+			}
+		}
+	}
+	return out
+}
+
 func mentioned(body string, readers map[int64]string) map[int64]bool {
 	byName := map[string]int64{}
 	for id, username := range readers {
@@ -452,7 +490,7 @@ func touchRead(ctx context.Context, channelID, userID int64) error {
 
 //borgo:route POST /api/w/{workspace}/channels/{channel}/messages
 func postMessage(w http.ResponseWriter, r *http.Request) {
-	me, _, c, ok := channelScope(w, r)
+	me, m, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
@@ -484,7 +522,14 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not post the message")
 		return
 	}
-	who := mentioned(body, readers)
+	// by name: these are the people a letter may go to. A call to the whole
+	// room rings in the room and writes to nobody
+	named := mentioned(body, readers)
+	delete(named, me.UserID)
+	who := called(body, readers, m.Role, c.WorkspaceID)
+	for id := range named {
+		who[id] = true
+	}
 	delete(who, me.UserID)
 
 	const broke = "could not post the message"
@@ -556,13 +601,13 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 			log.Printf("push activity: %v", err)
 		}
 	}
-	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, who)
+	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named)
 	borgo.JSON(w, http.StatusCreated, msg)
 }
 
 //borgo:route PATCH /api/w/{workspace}/channels/{channel}/messages/{message}
 func editMessage(w http.ResponseWriter, r *http.Request) {
-	me, _, c, ok := channelScope(w, r)
+	me, m, c, ok := channelScope(w, r)
 	if !ok {
 		return
 	}
@@ -598,6 +643,9 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := mentioned(body, readers)
+	for id := range called(body, readers, m.Role, c.WorkspaceID) {
+		who[id] = true
+	}
 	delete(who, me.UserID)
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {

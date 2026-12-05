@@ -592,6 +592,7 @@ declare module "borgo-framework" {
     "PATCH /api/w/{workspace}": { response: Workspace; request: WorkspacePatch$Request };
     "GET /api/w/{workspace}/channels": { response: ChannelList };
     "POST /api/w/{workspace}/channels": { response: __app_Channel; request: NewChannel$Request };
+    "DELETE /api/w/{workspace}/channels/{channel}": { response: Done };
     "GET /api/w/{workspace}/channels/{channel}": { response: ChannelDetail };
     "PATCH /api/w/{workspace}/channels/{channel}": { response: __app_Channel; request: ChannelPatch$Request };
     "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment; request: AttachmentForm$Request; multipart: true };

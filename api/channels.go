@@ -686,6 +686,71 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, c)
 }
 
+// A room is archived before it is deleted: archiving stops what is said in
+// it and can be undone, deleting takes away everything that was said, and
+// the files with it, and cannot. Two steps, so the second is never the
+// slip of a hand. A conversation between two people is nobody's to delete
+// but theirs, message by message.
+//
+//borgo:route DELETE /api/w/{workspace}/channels/{channel}
+func deleteChannel(w http.ResponseWriter, r *http.Request) {
+	_, m, c, ok := channelScope(w, r)
+	if !ok {
+		return
+	}
+	if c.Kind == "dm" || !m.Role.atLeast(RoleAdmin) {
+		fail(w, http.StatusForbidden, "only an admin can delete a room")
+		return
+	}
+	if !c.Archived {
+		fail(w, http.StatusConflict, "archive the room first: a room is deleted only once it is closed")
+		return
+	}
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the room")
+		return
+	}
+	defer tx.Rollback()
+	var files []string
+	rows, err := tx.QueryContext(r.Context(), `select id from attachments where channel_id = $1`, c.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the room")
+		return
+	}
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			files = append(files, id)
+		}
+	}
+	rows.Close()
+	// archived still, under the delete itself: reopened meanwhile, it stays
+	res, err := tx.ExecContext(r.Context(), `delete from channels where id = $1 and archived_at is not null`, c.ID)
+	if err != nil || rows.Err() != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the room")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, http.StatusConflict, "archive the room first: a room is deleted only once it is closed")
+		return
+	}
+	if tx.Commit() != nil {
+		fail(w, http.StatusInternalServerError, "could not delete the room")
+		return
+	}
+	for _, id := range files {
+		if err := uploads.Remove(id); err != nil {
+			log.Printf("remove attachment %s: %v", id, err)
+		}
+	}
+	revalidateStats()
+	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
+	// whoever had it open is holding the topic of a room that is gone
+	recheckTopic(topicOf("channel:", c.ID))
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
 type ChannelInvite struct {
 	UserID int64 `json:"userId"`
 }
