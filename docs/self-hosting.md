@@ -109,7 +109,7 @@ docker compose --profile backup --profile https up -d
 
 ## Looking after it
 
-- `GET /healthz` answers 200 while the app's two processes are up: point an uptime monitor at it. It does not ask the database: a database that is down shows in `docker compose ps`, where its own health check is.
+- `GET /readyz` answers 200 while piazza can do its work, which includes a database that answers, and 503 naming what failed otherwise: point an uptime monitor at it. `GET /healthz` answers 200 while the app's two processes are up and asks nothing else; it is what the container's own health check uses, because restarting the app does not bring a database back.
 - `docker compose logs -f app` is where a refused boot explains itself: a missing or malformed variable is named.
 - `/admin` shows who is here and what each workspace weighs.
 - `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the public port: only behind a proxy that keeps it private.

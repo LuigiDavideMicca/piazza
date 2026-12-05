@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -17,5 +18,8 @@ func main() {
 		log.Fatalf("piazza: %v", err)
 	}
 	api.StartSweeper()
+	// /healthz says the processes are up; /readyz says piazza can do its
+	// work, and that is a database that answers
+	borgo.Ready("postgres", func(ctx context.Context) error { return db.DB.PingContext(ctx) })
 	borgo.Serve()
 }

@@ -33,7 +33,7 @@ HOSTED=1
 
 **Back up off the machine, and restore once.** [Self-hosting](self-hosting.md#backups).
 
-**Watch it.** An uptime monitor on `/healthz`; `docker compose logs`; `/admin` for who is here and what each workspace weighs.
+**Watch it.** An uptime monitor on `/readyz`; `docker compose logs`; `/admin` for who is here and what each workspace weighs.
 
 ## When something is wrong
 

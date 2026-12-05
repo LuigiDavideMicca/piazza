@@ -69,6 +69,11 @@ services:
       BORGO_TRUSTED_PROXIES:
       BORGO_CSP:
       BORGO_METRICS:
+      BORGO_METRICS_TOKEN:
+      BORGO_ACCESS_LOG:
+      BORGO_LOG_FORMAT:
+      BORGO_SHUTDOWN_DELAY:
+      SESSION_SECRET_PREVIOUS:
     volumes:
       - attachments:/data/uploads
     depends_on:
