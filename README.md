@@ -120,3 +120,7 @@ Nobody yet: [be the first](https://github.com/sponsors/LuigiDavideMicca), and yo
 ## Somebody to run it for you
 
 Want a piazza installed, kept up to date and backed up for your team, or changed to fit how you work? Write to [Luigi Micca](https://luigimicca.com).
+
+---
+
+Built by [Luigi Micca](https://luigimicca.com). The write-up, [what a working app still lacked before strangers could use it](https://luigimicca.com/en/blog/the-app-worked-then-i-had-to-host-it), is on my site.
