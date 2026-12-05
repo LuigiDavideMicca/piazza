@@ -2,7 +2,7 @@
 
 Three ways for something that is not a person to take part in a room. All three are made by a workspace's owner or admins, in **Workspace settings → Bots and webhooks**, and each is recorded in the workspace's record.
 
-Whatever is made is shown its secret once. piazza keeps a fingerprint of it, not the secret: one that is lost is replaced, not looked up.
+Whatever is made shows its secret once. piazza keeps a fingerprint of a bot's token and of an incoming address, not the secret; the secret of an outgoing webhook is kept, since each post is signed with it, and is not shown again. One that is lost is replaced, not looked up.
 
 ## A bot and its token
 
@@ -15,8 +15,8 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
   -d '{"body": "deployed 1.4.2 to production"}'
 ```
 
-- **It is a member, and no more.** It reads and writes the public rooms, and the private rooms it has been added to like anybody else. It has no profile to change, opens no workspace, writes no invites and reads no settings: those answer `403` to a token.
-- **It is of one workspace.** Another workspace on the same server does not exist for it.
+- **It is a member, and no more.** It reads and writes in the public rooms, and in the private rooms it has been added to, like anybody else. It has no profile to change, opens no workspace, writes no invites and reads no settings: those answer `403` to a token.
+- **It belongs to one workspace.** Another workspace on the same server does not exist for it.
 - **No cookie, no CSRF token.** A request with a token carries neither.
 - **120 requests a minute** for each token; past that, `429` with `Retry-After`.
 - **A new token** can be cut at any time; the one before it stops working at once.
@@ -72,6 +72,6 @@ Whoever runs the server decides, with `OUTGOING_HOOKS`:
 
 | Value | Meaning |
 | --- | --- |
-| `public` (default) | Only addresses on the public internet. An address that is, or resolves to, this machine, a private network or a cloud's metadata service is never called. The right answer for a server whose workspaces are run by people other than its operator. |
+| `public` (default) | Only addresses on the public internet, on ports 80 and 443. An address that is, or resolves to, this machine, a private network or a cloud's metadata service is never called. The right answer for a server whose workspaces are run by people other than its operator. |
 | `any` | Private addresses too: for a server that belongs to the organisation whose services it calls, where the CI sits on the same network. |
 | `off` | None can be made, and none is called. |

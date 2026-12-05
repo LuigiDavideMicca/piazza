@@ -4,7 +4,7 @@ Running piazza for your own team is a technical job. Running it for strangers ma
 
 ## Before the first stranger
 
-**Say who you are.** Set `OPERATOR_NAME`, `OPERATOR_EMAIL` and `OPERATOR_COUNTRY`. `/privacy` and `/terms` are written from them; unset, they say "whoever runs this server", which is not good enough for a public instance.
+**Say who you are.** Set `OPERATOR_NAME`, `OPERATOR_EMAIL` and `OPERATOR_COUNTRY`. `/privacy` and `/terms` are written from them; unset, they name nobody - the terms say "whoever runs this server" - which is not good enough for a public instance.
 
 **Read `/privacy` and `/terms` on your own instance.** They describe the software as it ships. Anything you add around it is yours to add to them - `pages/privacy.tsx` and `pages/terms.tsx` are plain pages:
 
@@ -12,6 +12,11 @@ Running piazza for your own team is a technical job. Running it for strangers ma
 - where the server and the backups physically are;
 - any analytics, error tracker or support widget;
 - your company details, VAT number and governing law, if you charge.
+
+From 0.4 the privacy page says what 0.4 started to keep or to do: the browsers each person is signed in with, what a message said before an edit, the secret and the hashed codes of a second step, push subscriptions and the push service that carries them, the identity provider when one is configured, the linked pages the server reads, and the services a workspace's admins connect to a room. Two things it does not say, and they are yours to add:
+
+- a workspace keeps a record of what its admins and members did to it - who joined, who was removed, which rooms changed - with their names;
+- a workspace's owner can set how long messages are kept, and past that they are deleted with their files.
 
 In the EU you are the data controller for accounts and, for what people write inside a workspace, usually a processor acting for whoever opened it. A business customer may ask you for a data processing agreement.
 
@@ -26,6 +31,10 @@ HOSTED=1
 ```
 
 `HOSTED=1` puts those numbers on the landing page, with your address for whoever needs more.
+
+**Decide what the server may reach.** Keep `OUTGOING_HOOKS=public`, the default: the admins of a workspace you do not know can then point a webhook at the public internet and at nothing inside your network. `any` is for a server whose workspaces are all your own. `off` if you would rather it posted nowhere. The cards under links follow the same rule and never fetch a private address; `LINK_PREVIEWS=false` stops the fetching altogether, at the cost of the cards.
+
+**Decide who may have an account.** `SIGNUP_DOMAINS=example.com` keeps new accounts to addresses at the domains you name, whichever way they are made. An identity provider (`OIDC_ISSUER` and its two companions) lets an organisation sign in the way it already does; [self-hosting](self-hosting.md#signing-in-through-an-identity-provider) has the steps. One provider serves the whole instance, so this suits an instance run for one organisation more than one open to anybody.
 
 **Turn mail on.** Without it nobody can reset a password without writing to you, and an address is never proven. With it, an account confirms its address before it may open a workspace, which is most of what keeps throwaway signups out.
 
@@ -43,6 +52,9 @@ HOSTED=1
 - **Delete** an account: as if its owner had done it. Refused while it is the only owner of a workspace other people are in - close that workspace or have it handed over first.
 - **Close** a workspace: its rooms, messages and files are deleted for everybody in it. No undo.
 - **Write a reset link** for somebody locked out. It sets the password, so hand it only to the account's owner.
+- **Take a second step off.** Somebody who set a second step at sign-in and lost both the phone and the ten codes will write to you, because nothing else lets them in. An account with a second step has the button *second step off*. It is recorded with the rest of what admins did. Be as sure of who is asking as you would be for a reset link: the second step is what stood between a stolen password and that account.
+
+**What a workspace's owner decides without you.** An owner can set how long messages are kept, and past that time they are deleted with their files, for good; your backups are then the only copy, for as long as you keep them. An owner or admin can make bots and webhooks: a bot's token is limited to 120 requests a minute, an incoming webhook to 60 posts a minute, and a workspace keeps fifty of them at most.
 
 The admin page counts messages and never shows one: reading what people wrote takes database access, which you have and should use only when the law or an abuse report makes you.
 
@@ -56,4 +68,4 @@ The AGPL lets you do all of this. What it asks is that the people who use your i
 
 ## Asking for less
 
-The less you hold, the less you answer for: `SIGNUPS=invite`, no gif search, no extra scripts, short proxy logs. A piazza that is only ever used by people you know needs none of this page.
+The less you hold, the less you answer for: `SIGNUPS=invite`, no gif search, `LINK_PREVIEWS=false`, `OUTGOING_HOOKS=off`, no extra scripts, short proxy logs. A piazza that is only ever used by people you know needs none of this page.

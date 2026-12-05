@@ -29,21 +29,28 @@ Everything piazza can be told is an environment variable. With Docker they live 
 | --- | --- | --- |
 | `SIGNUPS` | `open` | `open`: anybody creates an account. `invite`: only whoever arrives from a live invite link, and one link lets one account in. `closed`: nobody. The first account of an empty instance is always let in. Invites are written by the owners and admins of a workspace, and with `WORKSPACE_CREATION=anyone` every account can open a workspace and be its owner: `invite` then means "friends of friends". Set `WORKSPACE_CREATION=admins` beside it when you alone decide who comes in. |
 | `WORKSPACE_CREATION` | `anyone` | `anyone` signed in opens a workspace, or instance `admins` only. |
-| `INSTANCE_ADMINS` | unset | Usernames, comma separated, who are instance admins beside the first account. The first account, and anyone made admin from `/admin`, need no entry here. |
+| `INSTANCE_ADMINS` | unset | Usernames, comma separated, who are instance admins besides the first account. The first account, and anyone made admin from `/admin`, need no entry here. |
+| `SIGNUP_DOMAINS` | unset | Comma separated, `example.com,example.org`: the domains an address must be at for a new account, by password or through the provider. Unset, any. Whoever already has an account goes on signing in with their password whatever their address. Through the provider, an account is found by its address the first time, and that first time is refused for an address at another domain. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Sign-in through an identity provider that speaks OpenID Connect (Google Workspace, Microsoft Entra, Okta, Keycloak...). On when all three are set, and `PUBLIC_URL` with them: without it the app refuses to start. Register `PUBLIC_URL/api/sso/callback` with the provider as the redirect address. The issuer is written exactly as the provider writes it in its tokens, and is `https`; its tokens must be signed with RS256. Somebody the provider vouches for signs into the account that has their verified address, or gets a new one where `SIGNUPS` is `open`; an address the provider has not verified names no account. An account made this way has no password until its owner sets one from "Forgot your password?". A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's. [Step by step](self-hosting.md#signing-in-through-an-identity-provider). |
+| `OIDC_NAME` | `single sign-on` | What the button says after "Continue with". |
 
 ## Who runs it
 
 | Variable | What it does |
 | --- | --- |
 | `OPERATOR_NAME` | Named on the privacy and terms pages as the one responsible for the instance. |
-| `OPERATOR_EMAIL` | Where people write: shown on those pages, on About, and where signing up is closed. |
+| `OPERATOR_EMAIL` | Where people write: shown on those pages, on About when `OPERATOR_NAME` is set too, and where signing up is closed. It is also the contact a browser's push service is given for this server. |
 | `OPERATOR_COUNTRY` | Shown beside the name. |
 | `HOSTED` | `1` on an instance open to the public: the landing page says what an account gets (from the limits below) and whom to write to for more. |
-| `LINK_PREVIEWS` | `false` and the server reads no page a message links to. On by default: under a link, piazza shows the title and description the linked page declares, fetched once by the server and never by a reader's browser. Addresses that are not on the public internet - this machine, a private network, a cloud's metadata service - are never fetched, whatever name they hide behind. |
-| `OUTGOING_HOOKS` | Where a workspace's outgoing webhooks may post: `public` (default) addresses on the public internet only, `any` for private ones too, `off` for none. See [bots and webhooks](integrations.md#where-it-may-post). |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Sign-in through an identity provider that speaks OpenID Connect (Google Workspace, Microsoft Entra, Okta, Keycloak...). On when all three are set, and `PUBLIC_URL` with them: register `PUBLIC_URL/api/sso/callback` with the provider as the redirect address. The issuer is written exactly as the provider writes it in its tokens, and is `https`. Somebody the provider vouches for signs into the account that has their verified address, or gets a new one where `SIGNUPS` is `open`; an address the provider has not verified names no account. An account made this way has no password until its owner sets one from "Forgot your password?". A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's. |
-| `OIDC_NAME` | What the button says after "Continue with". Default `single sign-on`. |
-| `SIGNUP_DOMAINS` | Comma separated, `example.com,example.org`: the domains an address must be at for a new account, by password or through the provider. Unset, any. People who already have an account are not affected. |
+
+## What the server reaches
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `LINK_PREVIEWS` | `true` | Under a link, piazza shows the title and description the linked page declares, fetched once by the server and never by a reader's browser. `false`, and the server reads no page a message links to. Addresses that are not on the public internet - this machine, a private network, a cloud's metadata service - are never fetched, whatever name they hide behind, and only ports 80 and 443 are used. |
+| `OUTGOING_HOOKS` | `public` | Where a workspace's outgoing webhooks may post. `public`: addresses on the public internet only, on ports 80 and 443. `any`: private addresses and other ports too. `off`: none can be made, and none is called. A value that is none of the three is refused at boot. See [bots and webhooks](integrations.md#where-it-may-post). |
+
+Notifications to a closed browser (web push) have no variable: the server makes its key the first time one is needed and keeps it in the database. They work only where piazza is reached over https.
 
 ## Mail
 
@@ -60,15 +67,15 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 
 ## Limits
 
-`0` means no limit.
+`0` means no limit, except for `MAX_UPLOAD_MB`.
 
 | Variable | Default | What it caps |
 | --- | --- | --- |
-| `MAX_UPLOAD_MB` | `25` | One file. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
+| `MAX_UPLOAD_MB` | `25` | One file. `0` is refused at boot: a file needs a size limit. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
 | `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
 | `MAX_MEMBERS` | `0` | The people in one workspace. |
-| `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. |
+| `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. The shipped compose file does not pass it to the app: there the limits are on whatever `.env` says. |
 
 ### Attempt limits
 
@@ -86,6 +93,8 @@ Counted in the app's memory, per address for whoever is not signed in and per ac
 | Invites, rooms | 40, 30 an hour, per account |
 | Workspaces | 5 a day, per account |
 
+Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).
+
 Behind a proxy the address is the last public one in `X-Forwarded-For`, believed only when the connection comes from a private address: the proxy must write that header from the peer, as the shipped `Caddyfile` does.
 
 ## Extras
@@ -93,6 +102,22 @@ Behind a proxy the address is the last public one in `X-Forwarded-For`, believed
 | Variable | What it does |
 | --- | --- |
 | `GIPHY_API_KEY` | Switches gif search on. Only the server talks to GIPHY. |
-| `BACKUP_KEEP` | Compose, backup profile: nightly dumps kept. Default 14. |
+| `GIPHY_API_URL`, `GIPHY_MEDIA_URL` | Where the server asks GIPHY for a search and for a picture. Defaults `https://api.giphy.com` and `https://media.giphy.com/media`; nothing to change outside a test. The shipped compose file does not pass them to the app. |
+| `BACKUP_KEEP` | Compose, backup profile: how many nightly dumps, and as many tarballs of the files, are kept. Default 14. `deploy/backup.sh` reads the same name from the shell that runs it. |
 
-borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md).
+borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does.
+
+`PIAZZA_VERSION` is not for `.env`: the Dockerfile sets it in the image - to the tag in a released image, to `dev` in one built by hand - and the app reports it on `/admin` and `/api/instance`. Unset, the app says `0.4.0-dev`.
+
+## The installer
+
+Read by `deploy/install.sh` from the shell that runs it, not from `.env`.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PIAZZA_DOMAIN` | unset | First install: the domain to come up on, with https. |
+| `PIAZZA_DIR` | `piazza` | The directory the install lives in. |
+| `PIAZZA_REF` | the release the script belongs to | The tag the compose file, the Caddyfile and `.env.example` are taken from. |
+| `PIAZZA_REPO` | the repository on GitHub, at `PIAZZA_REF` | The address those files are fetched from. |
+| `PIAZZA_NO_BACKUP` | unset | `1`: go on with an update even if the database could not be dumped first. When the database is not running nothing is dumped and the update goes on, with a line saying so. |
+| `PIAZZA_KEEP` | unset | `1`, on the first run over an install made by an older installer: keep the compose file and the Caddyfile that are there, and write the release's beside them as `.new`. Later runs need no telling: a file edited by hand is kept. |

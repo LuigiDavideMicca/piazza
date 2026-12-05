@@ -1,13 +1,13 @@
 # Self-hosting piazza
 
-What you need, the one command, and the four things that come after it: a domain, mail, backups, updates.
+What you need, the one command, and what comes after it: a domain, mail, who may come in, what the server does by itself, backups, updates.
 
 ## What it takes
 
 - A machine that runs Docker: a small VPS, a mini pc under a desk, a Raspberry Pi 4 or 5 (the image is built for amd64 and arm64). 1 GB of memory is enough for a team; the disk is whatever your files will weigh.
 - For https: a domain whose DNS points at the machine, and ports 80 and 443 reachable from the internet.
 
-piazza is three containers: the app (one Go binary answering the port, one Bun process rendering pages behind it), Postgres 18, and - when you ask for https - Caddy in front.
+piazza is three containers: the app (one Go binary answering the port, one Bun process rendering pages behind it), Postgres 18, and - when you ask for https - Caddy in front. The backup profile, which the installer starts, adds a fourth that writes the nightly backups.
 
 ## Install
 
@@ -77,6 +77,69 @@ WORKSPACE_CREATION=admins   # anyone | admins
 
 A server for one team: create your account, open the workspace, set `SIGNUPS=invite` and invite everybody from the People page. Nobody else can make an account, and nobody but you opens a second workspace.
 
+An invite is worth what its writer is worth today: it lets somebody in only while whoever wrote it is still an admin of that workspace, and one that makes an admin only while its writer is still an owner.
+
+```ini
+SIGNUP_DOMAINS=example.com,example.org
+```
+
+limits new accounts to addresses at those domains, by password or through an identity provider. The sign-up page says which they are. Unset, any address will do.
+
+## Signing in through an identity provider
+
+piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Workspace, Microsoft Entra, Okta, Keycloak and the like. Passwords keep working beside it.
+
+1. Set `PUBLIC_URL` to the address people reach piazza at. The provider sends them back to it, so it has to be the real one.
+2. At the provider, register piazza as a web application - the kind that has a client secret - and give it this redirect address, exactly:
+
+   ```
+   https://chat.example.com/api/sso/callback
+   ```
+
+   that is, `PUBLIC_URL` followed by `/api/sso/callback`. piazza asks for the scopes `openid email profile`.
+3. Put what the provider gave you in `.env`:
+
+   ```ini
+   OIDC_ISSUER=https://accounts.example.com
+   OIDC_CLIENT_ID=...
+   OIDC_CLIENT_SECRET=...
+   OIDC_NAME=Example
+   ```
+
+   The issuer is written exactly as the provider writes it in its tokens; piazza reads the rest from `/.well-known/openid-configuration` under it. It has to be `https`. `OIDC_NAME` is what the button says after "Continue with"; without it the button says "Continue with single sign-on".
+4. `docker compose up -d`. The sign-in and sign-up pages now have the button.
+
+If the three `OIDC_` values are set and `PUBLIC_URL` is not, the app refuses to start and says so in the log.
+
+What happens to somebody who comes through the provider:
+
+- The provider has to say their address is verified. One it has not verified names no account.
+- If an account has that address, they are signed into it, and from then on they are found by who they are at the provider, whatever address they carry later.
+- If no account has it, a new one is made only where `SIGNUPS=open` (or on an empty instance, where the first account is always let in). With `invite` or `closed` they are sent back with a line saying so. An invite link does not change this: an invited person makes their account with a password from the link, and can use the provider's button afterwards.
+- With `SIGNUP_DOMAINS` set, the first sign-in through the provider is refused for an address at another domain, even if an account with that address already exists.
+- An account made this way has no password until its owner sets one from "Forgot your password?", which needs mail.
+- A second step set in piazza is not asked of somebody who came through the provider. There, the second step is the provider's to ask.
+
+piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
+
+## What the server does by itself
+
+Three things in 0.4 make the server open connections of its own. Each can be switched off or narrowed.
+
+**The card under a link.** When a message carries a link, the server fetches that page once and keeps its title, a line of description and the site's name. No reader's browser fetches anything. The address is one a member typed, so it is treated as hostile: only `http` and `https` on ports 80 and 443, no name and password in the address, at most a quarter of a megabyte read, three redirects, two links per message, eight fetches at a time. An address that is not on the public internet - this machine, a private or link-local network, a cloud's metadata service - is never fetched, by any spelling, nor reached by a redirect: what a name resolves to is checked, and that address is the one dialled. The site at the other end sees your server's address and nothing about who reads the room.
+
+```ini
+LINK_PREVIEWS=false
+```
+
+and the server fetches nothing a message asked for.
+
+**Notifications to a closed browser.** Web push needs nothing configured and no account anywhere. The first time a browser asks, the server makes a key pair, keeps it in the database, and uses it from then on; it is in every database backup, and a restore brings it back. Do not delete it: every browser is subscribed under that key, and with a new one no closed browser is reached until its person next opens piazza, when the browser subscribes again by itself. What is sent is encrypted for the one browser it is meant for and goes through that browser's own push service (Google's, Mozilla's, Apple's), so the server needs to reach those over https from where it runs. Browsers allow push only on a page served over https: on a plain `http://` address the switch in Settings says it cannot be done, and notifications keep working while a tab is open. `OPERATOR_EMAIL`, when set, is the address the push service is given for whoever runs this server; otherwise `PUBLIC_URL` is.
+
+**Outgoing webhooks.** An admin of a workspace can have piazza post what is said in a room to an address. `OUTGOING_HOOKS` says where such an address may be: `public` (the default) for the public internet only, with the same checks as the cards; `any` for private addresses too, on a server that belongs to the organisation whose services it calls; `off` for none. [Bots and webhooks](integrations.md) has the rest.
+
+The `.env` the installer wrote before 0.4 has none of these names in it, and the installer keeps an existing `.env` as it is: add the lines you want by hand. `.env.example` lists them, and [configuration](configuration.md) has each of them.
+
 ## Backups
 
 Two things hold everything: the database, and the volume with the files.
@@ -103,7 +166,20 @@ docker compose --profile backup --profile https pull
 docker compose --profile backup --profile https up -d
 ```
 
-(with the profiles you use). The app runs its own migrations before it opens the port, so there is no other step. Running the installer again does the same and keeps your `.env`. `:latest` is the latest release; to stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.2` in `.env`, and to run what was merged today, `:edge`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
+(with the profiles you use). The app runs its own migrations before it opens the port, so there is no other step - except when a release adds settings: the compose file names each variable it passes to the app, so an old `docker-compose.yml` hands a new image none of the new ones. 0.4 is such a release. Take its `docker-compose.yml`, or let the installer do it.
+
+Running the installer again is the other way to update, and it is more careful:
+
+- **It backs up first.** The database is dumped into `backups/piazza-before-<release>-<date>.dump`, and nothing is changed if the dump fails; `PIAZZA_NO_BACKUP=1` lets the update go on without one. The files are put beside it as `backups/piazza-before-<release>-<date>.files.tar.gz` when the app container is running; when it is not, the installer says that only the database was put aside and goes on. All of this happens only while the database container is running: if it is not, the installer says nothing was put aside and updates anyway.
+- **It keeps your `.env`** as it is.
+- **It keeps a compose file or a Caddyfile you edited.** The installer remembers, in `.piazza/`, a fingerprint of each file as it wrote it. A file that is still as the installer left it is replaced with the release's. One that was changed by hand stays, the release's is put beside it as `docker-compose.yml.new` or `Caddyfile.new`, and the installer names both at the end: compare them, because a release may name settings the old file does not pass to the app.
+- **The first run of this installer over an older install** finds no fingerprint, so it cannot tell an edited file from an old one. It replaces the file and keeps the one that was there as `docker-compose.yml.before-v0.4.0` (or `Caddyfile.before-v0.4.0`). If you did edit them and want yours kept in place, run it with `PIAZZA_KEEP=1`: yours stay, and the release's are written as `.new`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy/install.sh | PIAZZA_KEEP=1 sh
+```
+
+`:latest` is the latest release; to stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.4` in `.env`, and to run what was merged today, `:edge`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
 
 **Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`.
 
@@ -111,8 +187,9 @@ docker compose --profile backup --profile https up -d
 
 - `GET /readyz` answers 200 while piazza can do its work, which includes a database that answers, and 503 naming what failed otherwise: point an uptime monitor at it. `GET /healthz` answers 200 while the app's two processes are up and asks nothing else; it is what the container's own health check uses, because restarting the app does not bring a database back.
 - `docker compose logs -f app` is where a refused boot explains itself: a missing or malformed variable is named.
-- `/admin` shows who is here and what each workspace weighs.
-- `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the public port: only behind a proxy that keeps it private.
+- `/admin` shows who is here and what each workspace weighs, and which version is running. The version is the tag the image was built from, so the page and the image cannot disagree; an `:edge` image says `edge-` and its commit, an image built by hand says `dev`, and the app run from a checkout without Docker says `0.4.0-dev`.
+- Somebody who lost both the phone and the ten codes of their second step cannot sign in. An instance admin can take the step off their account, and the password is the door again. On `/admin`, an account with a second step has the button *second step off*. It is written in the admin page's record.
+- `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the app's port. With `BORGO_METRICS_TOKEN` set it answers only a request that carries the token as `Authorization: Bearer`. Without one it answers a request that reached the port itself and 404s one that came through a proxy such as the shipped Caddy: on a port published to the internet (`PIAZZA_BIND=0.0.0.0`) that is everybody, so set the token there.
 - One instance of the app. Presence, the realtime relay, the attempt limits and the page cache live in the process: a second container behind a balancer would see none of the first one's sockets.
 
 ## Without Docker

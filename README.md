@@ -22,32 +22,56 @@ piazza is built on [borgo](https://github.com/LuigiDavideMicca/borgo), a framewo
 ## What it does
 
 - **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else.
-- **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face. Topics, archiving, a directory, and a mute for the rooms that can wait.
+- **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
+- **Groups**: `@handle` names several people at once, those of them who read the room.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
-- **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks and `>` quotes; answers that quote what they answer; edits (`↑` reaches for your last one); deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
-- **Files**: paste, drop or pick up to ten per message. Pictures show inline and open closer in place, gifs move, audio and video play where they were posted, everything else downloads. A file is as private as the room it was sent in.
+- **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; answers that quote what they answer; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
+- **The three dots on a message**: keep it for later, mark the room unread from it, copy its address, carry it to another room, be reminded of it.
+- **Later**: a message sent at a time you choose, reminders, and questions with two to ten choices.
+- **The card under a link**: the title and description of the linked page, read by the server and by nobody's browser.
+- **Files**: paste, drop or pick up to ten per message. Pictures show inline and open larger in place, a pdf is read in place, gifs move, audio and video play where they were posted, everything else downloads. A file is as private as the room it was sent in, and a page lists every file you can read.
 - **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
 - **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
-- **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place.
-- **Search** over exactly the rooms the searcher may read, a page at a time.
-- **Accounts**: sign in by username or address; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
+- **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place. Whoever started it or answered follows it, and hears of new answers.
+- **Search** over exactly the rooms the searcher may read, a page at a time, with `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words.
+- **What waits**: one list, across rooms, of where you were named, called or answered and have not read yet; words of your own that call you as your name does.
+- **Not being rung**: quiet hours on the clock of the place you name, quiet from now for a while, a status that ends by itself.
+- **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
+- **For whoever keeps a workspace**: a record of what was done to it, a say in how long messages are kept, and [bots and webhooks](docs/integrations.md).
 - **Yours to leave**: an account exports everything it wrote and deletes itself; an owner exports a workspace's rooms and closes it. No form, nobody to ask.
-- **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, an email for the ones you missed, a count in the tab's title, a layout that fits a phone and installs to its home screen.
+- **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, with every tab closed too, an email for the ones you missed and a letter a day about what waits, `?` for the list of keys, a count in the tab's title, a layout that fits a phone and installs to its home screen. The interface is in nine languages - English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans - chosen in settings, or else the first of them the browser asks for.
+
+| A thread, beside the room | What the three dots hold |
+| --- | --- |
+| ![A thread open beside the room: the message that started it, its answers, and a way to stop following](docs/screenshots/thread.png) | ![The menu on a message: keep for later, unread from here, copy its address, carry to another room, remind me of it](docs/screenshots/more.png) |
+
+| Search, with its filters | Reminders and messages sent later |
+| --- | --- |
+| ![Search results for from:piero.b notes, with the filters listed under the field](docs/screenshots/search.png) | ![The Later page: a reminder and a message waiting to be said](docs/screenshots/later.png) |
+
+| What waits for you | Anywhere, from the keyboard |
+| --- | --- |
+| ![One list, across rooms, of where you were named or answered](docs/screenshots/waiting.png) | ![Ctrl K: rooms and people by a few letters](docs/screenshots/go-anywhere.png) |
+
+| The account: a second step, the browsers signed in | In your language |
+| --- | --- |
+| ![Settings: language, a second step at sign-in, the list of browsers signed in](docs/screenshots/account.png) | ![The same room with the interface in Italian](docs/screenshots/room-italian.png) |
 
 | At night | On a phone |
 | --- | --- |
 | ![The same room after dark: the square keeps the visitor's hour](docs/screenshots/room-night.png) | <img src="docs/screenshots/phone.png" alt="piazza on a phone" width="280"> |
 
-How to write, mention somebody, follow a thread and get around with the keyboard: [using piazza](docs/using-piazza.md).
+How to write, mention somebody, follow a thread, find things again and get around with the keyboard: [using piazza](docs/using-piazza.md).
 
 ## What whoever runs it decides
 
 One image serves a family server and a public one; the difference is the `.env`. [Configuration](docs/configuration.md) lists every variable.
 
-- **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only.
+- **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only. `SIGNUP_DOMAINS` keeps new accounts to addresses at some domains, and `OIDC_ISSUER` with its client id and secret adds sign-in through an identity provider.
+- **What the server reaches**: it fetches the pages messages link to unless `LINK_PREVIEWS=false`, and `OUTGOING_HOOKS` says where a workspace's webhooks may post - the public internet only, by default.
 - **What it may hold**: megabytes per file and per workspace, people per workspace, workspaces per account.
-- **Mail**: any smtp relay. With one, resets and confirmations go by letter; without, the admin page writes reset links by hand.
-- **The admin page**, `/admin`: who is here and what each workspace weighs; suspend or delete an account, write a reset link, close a workspace. It counts messages and never shows one.
+- **Mail**: any SMTP relay. With one, resets and confirmations go by letter; without, the admin page writes reset links by hand.
+- **The admin page**, `/admin`: who is here and what each workspace weighs; suspend or delete an account, write a reset link, take the second step off an account whose phone and codes are lost, close a workspace. It counts messages and never shows one.
 - **Attempt limits** on signing in, signing up, resets, messages and uploads, in the app itself.
 - **Privacy and terms pages**, written from what the software does and from who you say you are. Running it for strangers? Read [hosting for others](docs/hosting-for-others.md) first.
 
@@ -77,7 +101,7 @@ Open http://localhost:3000. The app refuses to boot on a malformed variable and 
 
 ### Gifs
 
-Search is off until `GIPHY_API_KEY` is set ([developers.giphy.com](https://developers.giphy.com)). Only the server talks to giphy: the browser gets previews from `/api/gifs/...`, and a picked gif is fetched through the app and uploaded like any other file, so a message never points at somebody else's server and the page's content security policy stays `'self'`.
+Search is off until `GIPHY_API_KEY` is set ([developers.giphy.com](https://developers.giphy.com)). Only the server talks to GIPHY: the browser gets previews from `/api/gifs/...`, and a picked gif is fetched through the app and uploaded like any other file, so a message never points at somebody else's server and the page's content security policy stays `'self'`.
 
 ### Check it
 
@@ -90,23 +114,37 @@ bun probes/identity.ts    http://localhost:3000   # signup refusals, the page gu
 bun probes/attachments.ts http://localhost:3000   # what a file is, who may have it back
 bun probes/realtime.ts    http://localhost:3000   # who may hold a topic
 bun probes/instance.ts    http://localhost:3000   # mail, resets, limits, mute, exports, deletion, the admin api
+bun probes/talk.ts        http://localhost:3000   # conversations of several, the three dots, following a conversation
+bun probes/later.ts       http://localhost:3000   # messages sent later, reminders, questions with choices
+bun probes/rooms.ts       http://localhost:3000   # how a room rings, announcements, private and open, quiet hours, groups
+bun probes/find.ts        http://localhost:3000   # search filters, the list of files
+bun probes/guard.ts       http://localhost:3000   # the second step at sign-in, the browsers signed in
+bun probes/record.ts      http://localhost:3000   # the record of a workspace, how long it keeps what is said
+bun probes/push.ts        http://localhost:3000   # the subscriptions of closed browsers
+bun probes/calls.ts       http://localhost:3000   # words that call somebody, the letter a day
+bun probes/sso.ts         http://localhost:3000   # signing in through an identity provider
+bun probes/bots.ts        http://localhost:3000   # bots, tokens and webhooks
 ```
 
-They create many accounts from one address, so start the app with `RATE_LIMITS=0` for them. `realtime`, `square` and `faces` open sockets from bun, which sends no `Origin` a browser would: add `BORGO_WS_ALLOW_NO_ORIGIN=1`. `identity` checks csrf, which `borgo dev` leaves off: run it against `bun run start`, or with `BORGO_CSRF=1`. `instance` runs its own mail relay and expects the limits named at the top of the file. `.github/workflows/ci.yml` is all of this, written down.
+Beside them: `go test ./linkpreview ./oidc ./totp ./query ./webpush` for the packages that stand alone, `bun test lib` for the formatter and the highlighter, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
+
+They create many accounts from one address, so start the app with `RATE_LIMITS=0` for them. `realtime`, `square`, `talk`, `rooms` and `later` open sockets from bun, which does not send the `Origin` a browser would: add `BORGO_WS_ALLOW_NO_ORIGIN=1`. `identity` checks csrf, which `borgo dev` leaves off: run it against `bun run start`, or with `BORGO_CSRF=1`. `instance` runs its own mail relay and expects the limits named at the top of the file, and `calls` wants the app started the same way. `sso` plays the provider itself and `bots` the receiver: the top of each file names the variables the app is started with. `.github/workflows/ci.yml` is all of this, written down.
 
 ### Layout
 
-- `pages/` - the routes. `index` (the landing), `about`, `privacy`, `terms`, `login`, `signup`, `forgot`, `reset/[token]`, `verify/[token]`, `invite/[token]`, `app` (your workspaces), `settings` (you), `admin` (the instance), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`, `settings`.
-- `components/` - `Shell` is the frame around every workspace page, `Room` and `Composer` the conversation, `Skyline` the horizon, `EmojiPicker`, `GifPicker`, `ProfileCard`.
-- `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
+- `pages/` - the routes. `index` (the landing), `about`, `privacy`, `terms`, `login`, `signup`, `forgot`, `reset/[token]`, `verify/[token]`, `invite/[token]`, `app` (your workspaces), `settings` (you), `admin` (the instance), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`, `inbox` (waiting for you), `saved` (kept for later), `later`, `files`, `settings`.
+- `components/` - `Shell` is the frame around every workspace page, `Room` and `Composer` the conversation, `Skyline` the horizon, `EmojiPicker`, `GifPicker`, `ProfileCard`, `MessageMore` (the three dots), `ComposerPanels` (send later, ask the room), `Poll`, `TwoStep`, `Integrations`, `EmojiShelf`, `Shortcuts`.
+- `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.
 - `db/` - `database/sql` over pgx and a migration runner.
+- `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
+- `e2e/` - the browser tests.
 - `deploy/` - the installer, and the backup and restore scripts.
 - `probes/` - the checks above.
 
 ## What it does not do
 
-Threads, voice and video, link previews, custom emoji, message scheduling, SSO and two-factor sign-in, email notifications for what you missed, native apps, more than one language, and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do.
+Voice and video calls, native apps, a QR code for setting up the second step at sign-in (the authenticator app is given a link, or a key to type), and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed were checked against the example in the web push standard and not yet against the push services of real browsers on a deployed server.
 
 ## Also a stress test
 

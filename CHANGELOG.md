@@ -2,6 +2,106 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.4.0
+
+The version piazza is used all day in: what is done with a message besides answering it, what waits for whom, rooms that ring as loudly as each reader wants, a second step at sign-in, an identity provider, bots, and an interface in nine languages.
+
+**Upgrading from 0.3:** the migrations `0011` to `0022` run by themselves before the port opens, and need no extension and nothing configured: every new setting has a default, and a server that sets none behaves as before, plus the features below. Three things to know before you update:
+
+- **Take the new `docker-compose.yml`.** It names the settings 0.4 adds, and an old one passes none of them to the app. The `Caddyfile` did not change.
+- **The installer, run again, now dumps the database first** into `backups/`, and stops without changing anything if the dump fails (`PIAZZA_NO_BACKUP=1` goes on without one). The files are put beside the dump when the app is running. From now on it keeps a compose file or Caddyfile edited by hand and writes the release's beside it as `.new`. On this first run over a 0.3 install it has no memory of what it wrote, so it replaces both and keeps yours as `docker-compose.yml.before-v0.4.0` and `Caddyfile.before-v0.4.0`; run it with `PIAZZA_KEEP=1` to keep yours in place and get the release's as `.new`.
+- **The server now makes requests of its own**: it fetches the pages messages link to, for the card under a link, and sends notifications through browsers' push services. `LINK_PREVIEWS=false` stops the first; the second happens only for a browser whose person turned notifications on.
+
+What behaves differently for the people already there:
+
+- **Every invite now needs its writer to still be an admin** of the workspace, and one that makes an admin needs its writer to still be an owner. An invite written by somebody since demoted or removed stops working; write a new one.
+- **The mute switch is a choice of three**: *rings for everything*, *only when you are named*, *never rings*. A room that was muted is on the middle one, which is what mute did.
+- **Nobody is signed out.** A browser signed in before the update appears under *Where you are signed in* from its next sign-in on.
+- A direct conversation can now hold up to nine people; the ones that exist are unchanged.
+
+### Talking
+
+- **The three dots on a message**: keep it for later, mark the room unread from it, copy its address, carry it to another room, be reminded of it, and see what it said before it was edited.
+- **Following a conversation.** Whoever starts one and whoever answers hear of each new answer as if named. The thread says so, and has *stop following* and *follow it*.
+- **Send later.** The clock beside the composer keeps a message for a time up to a year ahead. Whether its author may still write in that room is asked when the time comes.
+- **Reminders**, about a message or about a note of one's own. They ring in the open tabs and wait until put away.
+- **Questions with choices.** Two to ten choices, one answer or several, votes in the open, closed by whoever asked or by an admin.
+- **A message's grammar grew**: lists with `-` or `1.`, headings with `#` to `###`, a fence that names its language and colours the code, and `:tada:` for the emoji by that name.
+- **A workspace's own emoji**: up to 200 small pictures added by its admins and typed `:name:`.
+- **The card under a link**: the title, a line and the site of the linked page, read by the server and by nobody's browser. No picture, so no third party learns who reads a room.
+- **Conversations between several people**: up to nine, opened from the People page, found again by the same people.
+- **A pdf is read in place**, in the overlay a picture opens in.
+- `@channel` and `@here` are among the composer's suggestions, and so are groups.
+
+### Rooms and people
+
+- **A room kept at the top** of one's own list.
+- **How a room rings**, per reader, in three levels. On a phone the star, the bell and how a room rings have a line of their own, clear of the room's name.
+- **Rooms of announcements**: only the workspace's admins write, everybody reads and reacts.
+- **A room made private, or opened**: closed to all but whoever has been in it, or opened to the workspace with its past. Whoever closes a room is in it. The room everybody starts in stays open.
+- **Groups**: `@handle` names several people at once - those of them who read the room - and lets nobody in.
+- **Quiet hours**, read on the clock of the place a person names, and quiet from now for a while. What is said is still counted and waits.
+- **A status that ends by itself**, and a profile card that shows what time it is where somebody is.
+- **Nine languages**: English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans. Each person chooses theirs in settings; until they do, the pages follow what their browser asks for, and dates are written in the same language. The landing, About, privacy and terms pages, the letters the server sends, what the api says when it refuses and the lines of a workspace's record stay in English.
+
+### Finding things
+
+- **Search filters** among the words: `from:`, `in:`, `has:file`, `has:link`, `before:`, `after:`. A filter alone is a search, and never a way into a room one cannot read.
+- A search by words also shows the people and the files they name, and a hit shows the files it carries.
+- **Files**: every file sent in a room one can read, or the files of one room.
+- **Waiting for you**: one list, across rooms, of where one was named, called or answered and has not read yet.
+- **Kept for later**: what one kept, for oneself alone.
+- **Every key in one list**: `?` opens it from anywhere that is not a place to type.
+
+### Notifications
+
+- **With every tab closed.** Turning notifications on now subscribes the browser to web push. When its person is named, called by one of their words, answered in a conversation they follow or written to face to face, and no tab is open, the browser is sent a few words, encrypted for it alone. Nothing to configure; https only.
+- **Words that call you**: up to twenty of one's own in a workspace. A message that says one, or is edited to say one, waits as if it named its owner.
+- **A letter a day about what waits**, for whoever asks: how much is unread and where, and nothing of what was said.
+- None of these, and no other letter, during quiet hours or for a room set to never ring.
+
+### Security
+
+- **A second step at sign-in**: a code from any authenticator app, asked after the password, with ten codes for a lost phone. Turning it on signs out the browsers signed in with the password alone. Six tries in five minutes, whatever `RATE_LIMITS` says.
+- **The browsers one is signed in with**, each listed with what it is, where from and when, and signed out one at a time.
+- **Signing in through an identity provider** that speaks OpenID Connect: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, with `PUBLIC_URL`. [Self-hosting](docs/self-hosting.md#signing-in-through-an-identity-provider) has the steps.
+- **`SIGNUP_DOMAINS`** keeps new accounts to addresses at some domains.
+- **A workspace keeps a record of what was done to it**: who joined, left and was removed, roles, invites, rooms, emoji, groups. Its admins read it in the workspace's settings.
+- **A workspace's owner decides how long messages are kept.** Past that they are deleted with their files, for good. A pinned message stays.
+
+### Integrations
+
+- **Bots**: an account of one workspace that a script speaks as, with a token, against the same api the pages use. It is a member and no more.
+- **Incoming webhooks**: an address that writes in the room an admin pointed it at.
+- **Outgoing webhooks**: what is said in a room, or what begins with a word, posted to an address and signed; what the address answers is said in the room. `OUTGOING_HOOKS` (`public`, `any`, `off`) says where they may post; any other value is refused at boot.
+- [Bots and webhooks](docs/integrations.md) is the guide.
+
+### For whoever runs it
+
+- **`/readyz`** answers 503 naming postgres when the database does not answer: point the uptime monitor there. `/healthz` still says only that the processes are up.
+- **The installer** backs up the database and the files before an update and keeps files edited by hand, as above.
+- **The version the app reports** is the tag its image was built from. An image is built only from a commit the checks passed on.
+- `LINK_PREVIEWS`, `OUTGOING_HOOKS`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME`, `SIGNUP_DOMAINS`: [configuration](docs/configuration.md) has each, and `.env.example` lists them. The compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS`.
+- Web push needs no setting: the server makes its key once and keeps it in the database. A browser subscribed under a key the server no longer has subscribes again by itself on its next visit.
+- An instance admin can take a second step off the account of somebody who lost the phone and the codes, with a button on the admin page. The page also says which accounts are bots.
+- The privacy page says what 0.4 keeps and who else is involved: the browsers signed in, what a message said before an edit, the second step's secret and codes, push subscriptions and the push service, the identity provider, the pages the server reads for a link, and the services a workspace connects to a room.
+- A workspace's export is written as it is read, a room and a message at a time, and no longer held whole in memory first.
+- Built on borgo 1.1.
+
+### Fixed
+
+- Somebody whose role was being taken away at that moment could still delete another person's message, or let somebody into a room: both read the role again under the workspace's lock.
+- An invite for a member or a guest outlived the demotion or removal of the admin who wrote it.
+- The invite page said "used, revoked or expired" for every refusal, and sent people to ask for a new link that would be refused the same way. It says that only when the invite is gone, and otherwise what the server said.
+- Closing a menu, a picker, a thread or a picture left the keyboard at the top of the page. What opens over the page now holds the keyboard and hands it back.
+- On a narrow screen a message's tools could not be reached from the keyboard.
+- The list of messages was read aloud again while an older page of it was being fetched.
+- `deploy/backup.sh` wrote a dump under its final name while it was still being written: one cut short stayed among the kept backups. It is written beside its name and moved onto it when whole, as the nightly backup already did.
+
+### Not in it
+
+Calls, native apps, a QR code for setting up the second step (it is a link, or a key to type), and a second instance of the app behind a balancer. Web push was checked against the example in its own standard and by sealing and opening messages as a browser would; against the push services of real browsers it is still to be tried on a deployed server.
+
 ## 0.3.0
 
 **Updating from 0.2:** the migrations `0006` to `0010` run by themselves. `0008` creates the `pg_trgm` extension, which ships with Postgres and which the owner of the database is allowed to create: with the compose file piazza's user is the owner, and in a database set up by hand it has to be. `:latest` is the latest release from now on, not the last commit: an install that wants `main` sets `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:edge`. Take the new `docker-compose.yml` and `Caddyfile`; your `.env` and volumes are kept.

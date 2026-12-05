@@ -1,6 +1,6 @@
 # Using piazza
 
-What this covers: how to write a message, how to mention somebody, how to follow a conversation, and the keys that save a trip to the mouse. For installing and running a server, see [self-hosting](self-hosting.md).
+What this covers: how to write a message, how to mention somebody, how to follow a conversation, what the three dots on a message do, how to find things again, how a room rings and when nothing does, how you sign in, and the keys that save a trip to the mouse. The last part is for whoever keeps a workspace. For installing and running a server, see [self-hosting](self-hosting.md).
 
 ## Writing
 
@@ -11,22 +11,52 @@ What this covers: how to write a message, how to mention somebody, how to follow
 | `~~struck~~` | ~~struck~~ |
 | `` `code` `` | `code` |
 | three backticks on a line, the code, three backticks | a block of code, kept as typed |
+| three backticks and a word (`go`, `python`, `sql`), the code, three backticks | the same block, coloured |
 | `> ` at the start of a line | a quote |
+| `- ` or `* ` at the start of a line | a line of a list |
+| `1. ` or `1) ` at the start of a line | a line of a numbered list |
+| `# `, `## ` or `### ` at the start of a line | a heading, in three sizes |
+| `:tada:` | the emoji by that name |
 | a link, as is | a link |
 
 `Enter` sends. `Shift` + `Enter` starts a new line.
 
-Up to ten files go with a message: paste them, drop them on the room, or pick them. A picture is shown, an audio or video file plays in the room, anything else is a download.
+The colour in a block of code comes from the shape of comments, strings, numbers and reserved words, not from a grammar for each language: it helps the eye and never changes what the code says. A block with no language named, or named `text`, gets none.
+
+`:name:` works for every emoji in the picker, by any of the words it is found by there: `:thumbs_up:` and `:yes:` are the same hand. A name that belongs to no emoji stays as you typed it. A workspace can add small pictures of its own, typed the same way; the picker lists them first, under *This workspace's*.
+
+Up to ten files go with a message: paste them, drop them on the room, or pick them. A picture is shown, an audio or video file plays in the room, anything else is a download. A pdf has *read here* beside it, which opens it over the room, as a picture opens.
+
+### The card under a link
+
+When a message carries a link, a card appears under it a moment later with the title, a line of description and the name of the site, as the linked page declares them. The server reads the page, once; your browser does not, so the site never learns who reads the room. There is no picture in the card for the same reason. The first two links of a message get a card, a link inside code gets none, and whoever runs the server can turn the cards off.
+
+### Sending later
+
+The clock beside the composer is *Send later*. Write the message, open the clock, pick a time - *in 20 minutes*, *in an hour*, *in three hours*, *tomorrow at 9*, *Monday at 9*, or a day and hour of your own, up to a year ahead - and *Keep it for then*. At that time it is said in your name. Until then it waits on the [Later](#later) page, where it can be let go.
+
+Whether you may still write in that room is asked when the time comes. If you have left the room since, or it was archived, the message is not said, and Later tells you why. A message kept this way is text: files and answers go with a message sent now. Fifty can wait at once.
+
+### Asking the room
+
+The button beside the clock is *Ask the room*: a question and two to ten choices, with a tick for *more than one choice may be made*. The question is a message like any other, with its choices under it. Each choice is a button that shows how many chose it; pressing it again takes your choice back. Votes are open, as a show of hands is: resting on a choice shows who chose it. Whoever asked can *close it*, and so can an admin; a closed question keeps its count and takes no more.
 
 ## Mentioning people
 
-- `@name` mentions one person. Start typing after the `@` and pick from the list with the arrows and `Enter`.
+- `@name` mentions one person. Start typing after the `@` and pick from the list with the arrows and `Enter` or `Tab`.
 - `@channel` mentions everybody in the room.
 - `@here` mentions those of them who are around right now.
+- `@handle` mentions a [group](#groups): each of its people who reads the room.
 
-A mention shows as a count on the room, rings even in a room you have muted, and becomes a browser notification if you allowed those. If you are not around at all and your address is confirmed, it reaches you as an email: one per room every quarter of an hour at most, with what was said and a link to it. The same goes for a direct message. Settings has the switch.
+The list offers all four. In a direct conversation it offers the people only.
+
+A mention shows as a count on the room and on *Waiting for you*, rings in a room set to ring *only when you are named*, and becomes a browser notification if you allowed those. If you are not around at all and your address is confirmed, it reaches you as an email: one per room every quarter of an hour at most, with what was said and a link to it. The same goes for a direct message. Settings has the switch.
 
 A guest can mention the people in the room by name, but cannot call the whole room.
+
+### Words that call you
+
+On *Waiting for you*, under *Words that call you*, you list up to twenty words or short phrases, each of 3 to 40 characters. A message that says one of them waits for you as if it named you. The word has to stand as a word: `invoice` is not called by `invoices`. Capitals do not matter, what you say yourself never calls you, and the list is yours in that workspace only.
 
 ## Answering, and threads
 
@@ -34,21 +64,145 @@ A guest can mention the people in the room by name, but cannot call the whole ro
 
 The answers stay in the room, where they were said. The thread is the same messages, gathered.
 
+**Following a conversation.** Whoever starts a conversation follows it from its first answer, and so does whoever answers. To follow is to hear of each new answer as if it named you: it counts on the room, shows under *Waiting for you*, and notifies you where a mention would. The thread says which it is - *You hear of new answers here* or *New answers here do not reach you* - with *stop following* or *follow it* beside it. Anybody who can read the room can follow a conversation they took no part in.
+
+## The three dots on a message
+
+The three dots among a message's tools open what is done with it besides answering.
+
+- **Keep for later** marks the message for you alone and lists it under [Kept for later](#kept-for-later). The same place on a kept message says *Let it go*.
+- **Unread from here** puts the room back among the unread from that message on, for when you opened something and did not deal with it.
+- **Copy its address** copies a link that opens the room at that message, for whoever can read the room.
+- **Carry to another room** posts the message in another room you can write in, with who said it and where, and *A word with it* of your own if you like. It is a copy: an edit or a deletion at the source does not reach it. A long message is carried up to its first 2000 characters, and a message that was only a file is carried as the file's name.
+- **Remind me of it** rings at a time you choose and waits on the [Later](#later) page.
+- **What it said before** is there on an edited message: each text an edit replaced, with the time it was replaced, for whoever can read the room. An edit changes a message, not the record of it.
+
+## Waiting for you, Kept for later, Later, Files
+
+Four pages at the top of the sidebar, each for one workspace.
+
+### Waiting for you
+
+One list, across rooms, of where you were named, called with `@channel`, `@here` or a group, called by one of your words, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of the list. The number beside the page's name is the same count.
+
+### Kept for later
+
+What you kept with the three dots, newest first. Only you see it. A message kept in a room you can no longer read is not shown.
+
+### Later
+
+Two lists.
+
+*Reminders* are about a message, set from its three dots, or about a note of your own, written here under *Remind me to*. When its time comes a reminder rings in your open tabs, shows as a browser notification if you allowed those, and waits in the list as *It is time* until you press *done*. What a reminder was about is shown only while you can still read its room. A hundred are kept at most.
+
+*Waiting to be said* are the messages you [sent later](#sending-later): when, where, and what. *let it go* cancels one. One that could not be said stays with the reason until you *put it away*.
+
+### Files
+
+Every file sent in a room you can read, newest first: its name, who sent it, where, and the way to that message. The field at the top narrows the list to one room. A file uploaded and not yet sent is in nobody's list.
+
 ## Finding things
 
 *Search* looks for the words as you typed them, anywhere in a message, in the rooms you can read. Part of a word finds it. Results come forty at a time, newest first, with a link to the earlier ones; a result opens the room at that message, however old.
+
+Among the words, a few say where to look:
+
+| You type | It keeps |
+| --- | --- |
+| `from:ada` | what that person said, by username |
+| `in:general` | what was said in that room |
+| `has:file` | messages that carry a file |
+| `has:link` | messages that carry a link |
+| `after:2026-01-31` | what was said from that day on |
+| `before:2026-03-01` | what was said before that day |
+
+A filter alone is a search: `from:ada has:file` lists every file Ada sent. Anything that is not one of these is looked for as written, so `re: budget` still finds those words. A filter never opens a room you cannot read.
+
+A search by words alone also shows, above the first page of messages, the people and the files those words name. A hit that carries files says which.
 
 *Pinned* keeps the messages a room wants at hand.
 
 ## Keys
 
+`?` opens this list from anywhere that is not a place to type. *Keys* in the sidebar does the same.
+
 | Key | What it does |
 | --- | --- |
 | `Ctrl` + `K` (`⌘` + `K`) | go to a room or a person |
-| `↑` in an empty composer | edit the last thing you said |
-| `Esc` | cancel an answer, or close what is open |
+| `?` | the list of keys |
 | `Enter` / `Shift` + `Enter` | send / new line |
+| `↑` in an empty composer | edit the last thing you said |
+| `@` | name somebody, a group, or the room |
+| `:name:` | an emoji by its name |
+| `Tab` | take the suggestion |
+| `Esc` | cancel an answer, or close what is open |
+
+What opens over the page - a menu, a picker, a thread, a picture - holds the keyboard while it is open: `Tab` goes round inside it, and closing it puts you back where you were. On a narrow screen, where a message shows its tools when touched, a small button on each message opens them from the keyboard too.
 
 ## Rooms
 
-A room can be muted: it still counts what is said, and rings only for a mention. An admin can archive a room, which stops anything more being said in it and keeps it readable, and delete an archived one, which takes away everything said in it for good.
+**Kept at the top.** The star in a room's header keeps that room at the top of your own list, under *Kept at the top*, whatever kind of room it is. It is your list: nobody else's changes.
+
+**How a room rings.** Beside the star, each room has three levels, for you alone:
+
+- *rings for everything*;
+- *only when you are named*: it still counts what is said, and rings for a mention, a group or word that calls you, or an answer in a conversation you follow;
+- *never rings*: it counts, and nothing in it rings, notifies a closed browser or writes you a letter.
+
+**Rooms of announcements.** An admin can make a room one where only the workspace's admins write. Everybody else reads it and reacts. That holds by every way in: a message typed, carried, sent later or asked as a question. The header says *announcements*.
+
+**Private, and open again.** An admin can make a room private: whoever has been in it stays, and nobody else reads it from then on. The admin who closes it is in it. A private room can be opened to the workspace, and every member then reads it, its past included. Both ask before they happen. The room everybody starts in stays open.
+
+An admin can archive a room, which stops anything more being said in it and keeps it readable, and delete an archived one, which takes away everything said in it for good.
+
+## Conversations between several people
+
+A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
+
+## Groups
+
+A group is a handle that names several people at once: `@strings` in a message mentions each of the group's people who reads that room. It names them and lets nobody in: somebody who cannot read the room is not called and is not added.
+
+The People page lists a workspace's groups and who is in each. Admins make them there - a handle of 2 to 31 characters as it is typed after the `@`, a name, and the people - and change or remove them. A handle cannot be somebody's username, and it is not changed afterwards: remove the group and make another.
+
+## Not being rung
+
+Settings, under *This browser, and the others*.
+
+**Notifications** asks the browser for leave to notify you when somebody mentions you or writes to you face to face and you are not looking. With leave given it works in two ways: with a tab in the background, and with every tab closed. For the second, the browser is subscribed with its maker's push service, and when you are named, called by one of your words, answered in a conversation you follow or written to face to face while no tab of yours is open, it is sent a few words: who, where, the start of what was said, and the way there. They are encrypted for that one browser, so the push service carries what it cannot read. This needs a server reached over https and a browser that supports it; where it cannot be done, the switch says why and the open-tab notifications still work. Up to ten browsers per person are kept, and turning the switch off forgets this one.
+
+**A letter a day about what waits** is an email once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter. It needs a confirmed address and a server with mail, is not written during your quiet hours, and leaves out rooms set to *never rings*. This is a different letter from *A letter when you are away*, which is about one mention or direct message and carries it.
+
+**Not to be rung** sets quiet hours: *From* and *To*, every day, read on the clock of the place you name under *Where you are* (your browser suggests its own). Between them nothing rings, no closed browser is notified and no letter is written. What is said is still counted and waits for you. *And right now* asks for quiet from this moment for an hour, two, eight, or a day, whatever the hours say.
+
+The place you name is also shown on your profile card as the time it is where you are.
+
+**A status that ends.** Under *How people see you*, a status can stay *until you change it*, or for half an hour, an hour, four hours, a day or a week. After that it is gone for everybody, by itself.
+
+## Signing in
+
+**A second step at sign-in.** In Settings, *A second step at sign-in* → *Set it up* shows a link and a key. In your authenticator app, add an account by following the link on the device the app is on, or by typing the key; there is no QR code to scan. Type the six digits the app shows and *Turn it on*. From then on the digits are asked after your password, and the other browsers you were signed in with are signed out.
+
+Turning it on shows ten codes for the day the phone is not with you. Each signs you in once, in place of the app's digits. They are shown once and never again: keep them somewhere that is not that computer. At sign-in, after the password, the form comes back asking for *The code your authenticator shows*: type the six digits, or one of the ten codes, and your password again with it. The same six digits are not taken twice, and six codes may be tried in five minutes: past that, the account waits.
+
+Turning it off takes your password. If the phone and the codes are both gone, whoever runs the server can take the second step off your account; your password then signs you in alone.
+
+**Where you are signed in** lists each browser signed in as you: what it says it is, the address it came from, when it signed in and when it was last here. *sign it out* closes one, and from its next request that browser is nobody. *Signed in somewhere you should not be?*, further down, signs out every browser but this one.
+
+**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask.
+
+## The language
+
+piazza speaks English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans. In Settings, *Language · Lingua* chooses one; left on *as your browser asks*, it is the first of those your browser asks for, and English when it asks for none of them. What people write stays as they wrote it. A few things are in English whatever you choose: the About, Privacy and Terms pages and the front page, the letters piazza sends, what the server says when it refuses something, and the lines of a workspace's record.
+
+## For whoever keeps a workspace
+
+*Workspace settings* is open to its owner and admins.
+
+**Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing; a reaction is still one of the standard emoji. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
+
+**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. [Bots and webhooks](integrations.md) is the guide.
+
+**What was done here.** A record of who joined, left and was removed, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, and what was decided about how long things are kept. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
+
+**How long things are kept.** The owner chooses how long messages are kept: for good, or 7, 30, 90 or 180 days, a year, or two years. Past that time a message is deleted with its files, for everybody and for good. It starts the moment the choice is saved, which is why the button asks first, and then runs every hour. A pinned message stays: pinning is how something is said to matter past its day. A workspace that chose nothing keeps everything.
