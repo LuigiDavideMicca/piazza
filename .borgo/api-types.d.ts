@@ -156,6 +156,7 @@ export interface Me {
   displayName: string;
   sid?: string;
   lang?: string;
+  script?: boolean;
 }
 
 // ForgotPassword as encoding/json reads it, which is not

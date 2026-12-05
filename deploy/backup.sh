@@ -13,10 +13,16 @@ set -eu
 STAMP="$(date +%Y%m%d-%H%M%S)"
 mkdir -p backups
 
-docker compose exec -T db pg_dump -U piazza -d piazza --format=custom > "backups/piazza-$STAMP.dump"
+# each is written beside its name and moved onto it when it is whole: a dump
+# cut short must not sit among the ones that are kept, looking like a backup
+trap 'rm -f "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.files.tar.gz.part"' EXIT
+
+docker compose exec -T db pg_dump -U piazza -d piazza --format=custom > "backups/piazza-$STAMP.dump.part"
+mv "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.dump"
 
 # the volume is read through the app's own container, which already mounts it
-docker compose exec -T app tar -czf - -C /data uploads > "backups/piazza-$STAMP.files.tar.gz"
+docker compose exec -T app tar -czf - -C /data uploads > "backups/piazza-$STAMP.files.tar.gz.part"
+mv "backups/piazza-$STAMP.files.tar.gz.part" "backups/piazza-$STAMP.files.tar.gz"
 
 echo "backup: backups/piazza-$STAMP.dump and backups/piazza-$STAMP.files.tar.gz"
 

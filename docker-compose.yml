@@ -63,8 +63,8 @@ services:
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
-      # borgo's own, passed on when .env sets them and left unset when it
-      # does not: an empty value is not the same as none
+      # passed on when .env sets them and left unset when it does not: an
+      # empty value is not the same as none. piazza's own first, then borgo's
       LINK_PREVIEWS:
       OUTGOING_HOOKS:
       OIDC_ISSUER:
