@@ -168,6 +168,13 @@ export interface NewPassword$Request {
   password?: string | null;
 }
 
+export interface Quiet {
+  timezone: string;
+  from: string;
+  to: string;
+  until: string | null;
+}
+
 export interface Profile {
   userId: number;
   username: string;
@@ -180,6 +187,8 @@ export interface Profile {
   emailVerified: boolean;
   instanceAdmin: boolean;
   notifyEmail: boolean;
+  statusUntil: string | null;
+  quiet: Quiet;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -191,6 +200,7 @@ export interface ProfilePatch$Request {
   statusEmoji?: string | null;
   statusText?: string | null;
   bio?: string | null;
+  statusUntil?: string | null;
 }
 
 // AvatarForm as encoding/json reads it, which is not
@@ -239,6 +249,17 @@ export interface PasswordChange$Request {
   next?: string | null;
 }
 
+// Quiet as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Quiet$Request {
+  timezone?: string | null;
+  from?: string | null;
+  to?: string | null;
+  until?: string | null;
+}
+
 // SignUp as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -281,6 +302,9 @@ export interface Channel {
   peerName: string;
   peerAvatar: string;
   group: boolean;
+  posting: string;
+  starred: boolean;
+  notify: string;
 }
 
 export interface Person {
@@ -292,6 +316,14 @@ export interface Person {
   statusEmoji: string;
   statusText: string;
   bio: string;
+  timezone: string;
+}
+
+export interface UserGroup {
+  id: number;
+  handle: string;
+  name: string;
+  userIds: Array<number> | null;
 }
 
 export interface CustomEmoji {
@@ -304,6 +336,7 @@ export interface WorkspaceView {
   channels: Array<Channel> | null;
   members: Array<Person> | null;
   online: Array<number> | null;
+  groups: Array<UserGroup> | null;
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
 }
@@ -345,6 +378,8 @@ export interface ChannelPatch$Request {
   name?: string | null;
   topic?: string | null;
   archived?: boolean | null;
+  posting?: string | null;
+  kind?: string | null;
 }
 
 // AttachmentForm as encoding/json reads it, which is not
@@ -541,6 +576,18 @@ export interface MuteToggle$Request {
   muted?: boolean | null;
 }
 
+// NotifyLevel as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NotifyLevel$Request {
+  level?: string | null;
+}
+
+export interface NotifyLevel {
+  level: string;
+}
+
 // NewPoll as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -570,6 +617,18 @@ export interface Scheduled {
   failed: string;
 }
 
+// StarToggle as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface StarToggle$Request {
+  starred?: boolean | null;
+}
+
+export interface StarToggle {
+  starred: boolean;
+}
+
 // NewDM as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -586,6 +645,16 @@ export interface NewDM$Request {
 export interface EmojiForm$Request {
   name?: string | null;
   file?: globalThis.Blob | null;
+}
+
+// GroupForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface GroupForm$Request {
+  handle?: string | null;
+  name?: string | null;
+  userIds?: Array<number> | null;
 }
 
 export interface Found {
@@ -718,6 +787,7 @@ export interface Activity {
   workspace: string;
   channelId: number;
   mention: boolean;
+  quiet: boolean;
 }
 
 export interface MessageRef {
@@ -770,6 +840,7 @@ declare module "borgo-framework" {
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
+    "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };
     "POST /api/profile/sessions/revoke": { response: Done };
     "POST /api/profile/verify": { response: Done };
     "POST /api/signup": { response: Me; request: SignUp$Request };
@@ -801,15 +872,20 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/unread": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/vote": { response: Message; request: Vote$Request };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
+    "POST /api/w/{workspace}/channels/{channel}/notify": { response: NotifyLevel; request: NotifyLevel$Request };
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/polls": { response: Message; request: NewPoll$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
+    "POST /api/w/{workspace}/channels/{channel}/star": { response: StarToggle; request: StarToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
     "GET /api/w/{workspace}/export": { response: unknown };
+    "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
+    "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
+    "PUT /api/w/{workspace}/groups/{id}": { response: UserGroup; request: GroupForm$Request };
     "GET /api/w/{workspace}/inbox": { response: FoundList };
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };

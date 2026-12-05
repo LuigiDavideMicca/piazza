@@ -3884,3 +3884,71 @@ a.me {
     font-size: 0.82rem;
   }
 }
+
+// how a room rings, chosen from its head
+.ring-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  select {
+    max-width: 11.5rem;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.85rem;
+  }
+}
+
+.ghost.starred {
+  color: var(--accent);
+}
+
+.status-for {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.quiet-hours {
+  margin: 1rem 0;
+}
+
+.teams-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+
+  summary {
+    cursor: pointer;
+  }
+
+  fieldset {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.4rem 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+// the two things a reader sets on a room, side by side in its head
+.room-tools {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  .mute-form {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .ring-form select {
+    max-width: 7.5rem;
+  }
+}

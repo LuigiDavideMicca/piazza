@@ -41,6 +41,21 @@ export async function action(context: ActionContext) {
         const channel = await api("POST /api/w/{workspace}/dms", { params: { workspace }, body: { userId: 0, userIds } });
         return redirect(`/w/${workspace}/c/${channel.id}`);
       }
+      case "team":
+        await api("POST /api/w/{workspace}/groups", {
+          params: { workspace },
+          body: { handle: field("handle"), name: field("name"), userIds: field.all("userIds").map(Number).filter(Boolean) },
+        });
+        return redirect(here);
+      case "team-people":
+        await api("PUT /api/w/{workspace}/groups/{id}", {
+          params: { workspace, id: field("id") },
+          body: { handle: "", name: field("name"), userIds: field.all("userIds").map(Number).filter(Boolean) },
+        });
+        return redirect(here);
+      case "team-remove":
+        await api("DELETE /api/w/{workspace}/groups/{id}", { params: { workspace, id: field("id") } });
+        return redirect(here);
       case "invite": {
         const role = field("role") as "admin" | "member" | "guest";
         const invite = await api("POST /api/w/{workspace}/invites", { params: { workspace }, body: { role, email: field("email") } });
@@ -168,6 +183,91 @@ export default function People({
             );
           })}
         </ul>
+        {((view.groups ?? []).length > 0 || admin) && (
+          <section className="panel teams">
+            <h2>Groups</h2>
+            <p className="quiet">A name for several people: <code>@handle</code> in a message names each of them who reads that room.</p>
+            <ul className="teams-list">
+              {(view.groups ?? []).map((g) => {
+                const inside = new Set(g.userIds ?? []);
+                return (
+                  <li key={g.id}>
+                    <details>
+                      <summary>
+                        <strong>@{g.handle}</strong> · {g.name} <span className="quiet">({inside.size})</span>
+                      </summary>
+                      {admin ? (
+                        <form method="post" className="stack">
+                          <CsrfField />
+                          <input type="hidden" name="intent" value="team-people" />
+                          <input type="hidden" name="id" value={g.id} />
+                          <label className="field">
+                            <span>Name</span>
+                            <input name="name" defaultValue={g.name} maxLength={60} required />
+                          </label>
+                          <fieldset>
+                            <legend>Who is in it</legend>
+                            {members.map((m) => (
+                              <label key={m.id} className="tick">
+                                <input type="checkbox" name="userIds" value={m.id} defaultChecked={inside.has(m.id)} /> {m.displayName}
+                              </label>
+                            ))}
+                          </fieldset>
+                          <button type="submit" className="button small">
+                            Save
+                          </button>
+                        </form>
+                      ) : (
+                        <p>
+                          {members
+                            .filter((m) => inside.has(m.id))
+                            .map((m) => m.displayName)
+                            .join(", ") || "nobody yet"}
+                        </p>
+                      )}
+                      {admin && (
+                        <form method="post">
+                          <CsrfField />
+                          <input type="hidden" name="intent" value="team-remove" />
+                          <input type="hidden" name="id" value={g.id} />
+                          <ConfirmButton sure={`yes, remove @${g.handle}`}>remove this group</ConfirmButton>
+                        </form>
+                      )}
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+            {admin && (
+              <details className="together">
+                <summary>Make a group</summary>
+                <form method="post" className="stack">
+                  <CsrfField />
+                  <input type="hidden" name="intent" value="team" />
+                  <label className="field">
+                    <span>Handle, as it is typed after @</span>
+                    <input name="handle" placeholder="strings" maxLength={31} pattern="[a-z0-9][a-z0-9._-]{1,30}" required />
+                  </label>
+                  <label className="field">
+                    <span>Name</span>
+                    <input name="name" placeholder="The strings" maxLength={60} required />
+                  </label>
+                  <fieldset>
+                    <legend>Who is in it</legend>
+                    {members.map((m) => (
+                      <label key={m.id} className="tick">
+                        <input type="checkbox" name="userIds" value={m.id} /> {m.displayName}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <button type="submit" className="button small">
+                    Make the group
+                  </button>
+                </form>
+              </details>
+            )}
+          </section>
+        )}
         <details className="legend">
           <summary>What each role may do</summary>
           <dl>

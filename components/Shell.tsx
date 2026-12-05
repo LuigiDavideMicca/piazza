@@ -208,7 +208,9 @@ export function Shell({
         const reading = activeRef.current === data.channelId && document.visibilityState === "visible";
         if (reading) return;
         const room = channelsRef.current.find((c) => c.id === data.channelId);
-        const hushed = Boolean(room?.muted) && !data.mention;
+        // counted either way; rung by what the room is set to, and not at
+        // all while this person asked for quiet
+        const hushed = data.quiet || room?.notify === "nothing" || (Boolean(room?.muted) && !data.mention);
         if (!hushed) ring();
         if (!hushed && (data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
           // chrome on android has the permission and throws on the constructor:
@@ -263,10 +265,13 @@ export function Shell({
     [members, here],
   );
   const live = channels.filter((c) => !c.archived);
+  // what this person keeps at the top comes first, whatever kind it is
+  const rest = live.filter((c) => !c.starred);
   const groups: [string, Channel[]][] = [
-    ["Rooms", live.filter((c) => c.kind === "public")],
-    ["Behind closed doors", live.filter((c) => c.kind === "private")],
-    ["Face to face", live.filter((c) => c.kind === "dm")],
+    ["Kept at the top", live.filter((c) => c.starred)],
+    ["Rooms", rest.filter((c) => c.kind === "public")],
+    ["Behind closed doors", rest.filter((c) => c.kind === "private")],
+    ["Face to face", rest.filter((c) => c.kind === "dm")],
   ];
   const canTalk = view.workspace.role !== "guest";
   const self = members.find((m) => m.id === me.userId);
@@ -342,7 +347,7 @@ export function Shell({
                       {c.mentions > 0 ? (
                         <span className="badge mention">@{c.mentions}</span>
                       ) : c.muted ? (
-                        <span className="row-mark" title="Muted">
+                        <span className="row-mark" title={c.notify === "nothing" ? "Never rings" : "Rings only when you are named"}>
                           <Icon name="mute" size={14} />
                         </span>
                       ) : c.unread > 0 ? (

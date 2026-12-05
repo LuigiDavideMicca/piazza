@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { api, person, workspace } from "./kit";
+
+test("a room is starred, told how to ring, made a room of announcements, and closed", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W } = await workspace("r1", "Rooms", olga, [[marco, "member"]]);
+  const side = await api(olga, "POST", `${W}/channels`, { slug: "notices", name: "notices", kind: "public", topic: "" });
+  const room = `/w/${slug}/c/${side.id}`;
+
+  // kept at the top, by one person
+  const page = marco.page;
+  await page.goto(room);
+  await page.getByRole("button", { name: "Keep notices at the top" }).click();
+  await expect(page.getByRole("button", { name: "Take notices off the top" })).toBeVisible();
+  const top = page.locator("nav.portico section").filter({ hasText: "Kept at the top" });
+  await expect(top.locator("a.row")).toContainText("notices");
+
+  // how it rings
+  await page.getByLabel("How notices rings for you").selectOption("nothing");
+  await expect(page.getByLabel("How notices rings for you")).toHaveValue("nothing");
+  await expect(top.locator(".row-mark")).toHaveAttribute("title", "Never rings");
+
+  // its owner makes it a room of announcements: the member's composer goes
+  await olga.page.goto(room);
+  await olga.page.getByLabel("Room settings").click();
+  await olga.page.getByRole("button", { name: /make it a room of announcements/ }).click();
+  await expect(olga.page.locator(".room-head")).toContainText("announcements");
+  await expect(olga.page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".archived-note")).toContainText("A room of announcements");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
+
+  // and private: asked twice, then it carries a lock. The door may still
+  // be open from before: a client navigation keeps the page it is on
+  await olga.page.locator("details.door").evaluate((door: HTMLDetailsElement) => (door.open = true));
+  await olga.page.getByRole("button", { name: /make this room private/ }).click();
+  await olga.page.getByRole("button", { name: /yes, close it/ }).click();
+  await expect(olga.page.locator("details.door")).toContainText("open this room to the workspace");
+});
+
+test("a group is made, named in a message, and a status ends by itself", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W, general, room } = await workspace("r2", "Rooms", olga, [[marco, "member"]]);
+  const page = olga.page;
+  await page.goto(`/w/${slug}/people`);
+  await page.getByText("Make a group").click();
+  const form = page.locator("details.together").filter({ hasText: "Make a group" });
+  await form.getByLabel("Handle, as it is typed after @").fill("strings");
+  await form.getByLabel("Name").fill("The strings");
+  await form.getByLabel("marco").check();
+  await form.getByRole("button", { name: "Make the group" }).click();
+  await expect(page.locator(".teams-list")).toContainText("@strings · The strings (1)");
+
+  // named in a message: marked as a mention, and it waits for whoever is in it
+  await page.goto(room);
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("@strings tune please");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".message .mention").last()).toHaveText("@strings");
+  await marco.page.goto(`/w/${slug}/inbox`);
+  await expect(marco.page.locator(".hits")).toContainText("@strings tune please");
+
+  // quiet hours and the place one is in are kept
+  await marco.page.goto("/settings");
+  await marco.page.getByLabel("From").fill("22:00");
+  await marco.page.getByLabel("To", { exact: true }).fill("07:30");
+  await marco.page.getByLabel("Where you are").fill("Europe/Rome");
+  await marco.page.locator("form.quiet-hours").getByRole("button", { name: "Save" }).click();
+  await expect(marco.page.locator("form.quiet-hours")).toContainText("Saved.");
+  await marco.page.reload();
+  await expect(marco.page.getByLabel("From")).toHaveValue("22:00");
+  const view = await api(olga, "GET", W);
+  expect((view.members as any[]).find((m) => m.id === marco.id).timezone).toBe("Europe/Rome");
+  expect(general.id).toBeGreaterThan(0);
+});

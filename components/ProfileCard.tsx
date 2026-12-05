@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CsrfField } from "borgo-framework";
 import type { Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
@@ -40,6 +41,7 @@ export function ProfileCard({
             {person.statusEmoji} {person.statusText}
           </p>
         )}
+        {person.timezone && <LocalHour zone={person.timezone} />}
         {person.bio && <p className="bio">{person.bio}</p>}
         {self ? (
           <a className="button small" href="/settings">
@@ -62,4 +64,20 @@ export function ProfileCard({
       </div>
     </div>
   );
+}
+
+// what time it is where they are: known only in the browser, so it appears
+// once the page is the browser's
+function LocalHour({ zone }: { zone: string }) {
+  const [hour, setHour] = useState("");
+  useEffect(() => {
+    try {
+      setHour(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(new Date()));
+    } catch {}
+  }, [zone]);
+  return hour ? (
+    <p className="quiet">
+      {hour} where they are <span>({zone.replace(/_/g, " ")})</span>
+    </p>
+  ) : null;
 }

@@ -38,6 +38,7 @@ const PATHS: Record<string, string> = {
   warn: "M12 4 3 20h18L12 4zM12 10v5M12 17.5v.5",
   bookmark: "M7 4h10v16l-5-4-5 4z",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2",
+  star: "M12 4l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z",
   poll: "M5 20V10M12 20V4M19 20v-7",
   more: "M6 12h.01M12 12h.01M18 12h.01",
 };

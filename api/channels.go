@@ -41,6 +41,12 @@ type Channel struct {
 	// a conversation of more than two: PeerName is then everybody else's
 	// names, and there is no one peer
 	Group bool `json:"group"`
+	// "everyone", or "admins" for a room of announcements
+	Posting string `json:"posting"`
+	// this reader's own: kept at the top, and how loudly it rings -
+	// "all", "mentions" or "nothing"
+	Starred bool   `json:"starred"`
+	Notify  string `json:"notify"`
 }
 
 type Person struct {
@@ -52,13 +58,18 @@ type Person struct {
 	StatusEmoji string `json:"statusEmoji"`
 	StatusText  string `json:"statusText"`
 	Bio         string `json:"bio"`
+	// where they are, for the hour it is there: "" when they did not say
+	Timezone string `json:"timezone"`
 }
 
-const personColumns = `u.id, u.username, u.display_name, m.role, coalesce(u.avatar, ''), u.status_emoji, u.status_text, u.bio`
+// a status that has run out is no status: read that way, never swept
+const personColumns = `u.id, u.username, u.display_name, m.role, coalesce(u.avatar, ''),
+       case when u.status_until is null or u.status_until > now() then u.status_emoji else '' end,
+       case when u.status_until is null or u.status_until > now() then u.status_text else '' end, u.bio, u.timezone`
 
 func scanPerson(row interface{ Scan(...any) error }, p *Person) error {
 	var avatar string
-	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio); err != nil {
+	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &p.Timezone); err != nil {
 		return err
 	}
 	p.Avatar = avatarURL(avatar)
@@ -83,6 +94,8 @@ type WorkspaceView struct {
 	Channels  []Channel `json:"channels"`
 	Members   []Person  `json:"members"`
 	Online    []int64   `json:"online"`
+	// the names that call several people at once
+	Groups []UserGroup `json:"groups"`
 	// megabytes one file may weigh on this instance: the composer says so
 	MaxUploadMB int `json:"maxUploadMb"`
 	// the workspace's own emoji, by the name typed between two colons
@@ -298,7 +311,7 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
 		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
 		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
-		        coalesce(cm.muted, false), coalesce(peer.n, 0)
+		        coalesce(cm.muted, false), coalesce(peer.n, 0), coalesce(cm.starred, false), coalesce(cm.notify, 'all')
 		   from channels c
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
@@ -320,7 +333,7 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	for rows.Next() {
 		var c Channel
 		var others int
-		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar, &c.Muted, &others); err != nil {
+		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar, &c.Muted, &others, &c.Starred, &c.Notify); err != nil {
 			return nil, err
 		}
 		c.PeerAvatar = avatarURL(c.PeerAvatar)
@@ -383,6 +396,9 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		view.Emoji, err = emojiFor(r.Context(), m.WorkspaceID)
+	}
+	if err == nil {
+		view.Groups, err = groupsFor(r.Context(), m.WorkspaceID)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)
@@ -683,8 +699,9 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		namePeers(&c, people, me.UserID)
 	}
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select coalesce((select muted from channel_members where channel_id = $1 and user_id = $2), false)`,
-		c.ID, me.UserID).Scan(&c.Muted); err != nil {
+		`select coalesce(max(muted::int), 0) = 1, coalesce(max(starred::int), 0) = 1, coalesce(max(notify), 'all')
+		   from channel_members where channel_id = $1 and user_id = $2`,
+		c.ID, me.UserID).Scan(&c.Muted, &c.Starred, &c.Notify); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the channel")
 		return
 	}
@@ -695,6 +712,11 @@ type ChannelPatch struct {
 	Name     *string `json:"name"`
 	Topic    *string `json:"topic"`
 	Archived *bool   `json:"archived"`
+	// "everyone" or "admins"
+	Posting *string `json:"posting"`
+	// "public" or "private": a room is opened to the workspace, or closed
+	// to whoever has been in it
+	Kind *string `json:"kind"`
 }
 
 //borgo:route PATCH /api/w/{workspace}/channels/{channel}
@@ -729,13 +751,40 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 	if in.Archived != nil {
 		c.Archived = *in.Archived
 	}
+	if in.Posting != nil {
+		if *in.Posting != "everyone" && *in.Posting != "admins" {
+			failField(w, http.StatusBadRequest, "posting", `"everyone" or "admins"`)
+			return
+		}
+		c.Posting = *in.Posting
+	}
+	was := c.Kind
+	if in.Kind != nil && *in.Kind != c.Kind {
+		if (*in.Kind != "public" && *in.Kind != "private") || c.Kind == "dm" {
+			failField(w, http.StatusBadRequest, "kind", `a room is "public" or "private"`)
+			return
+		}
+		if c.Slug == "general" {
+			failField(w, http.StatusConflict, "kind", "the room everybody starts in stays open to everybody")
+			return
+		}
+		c.Kind = *in.Kind
+	}
 	if _, err := db.DB.ExecContext(r.Context(),
 		`update channels set name = $1, topic = $2,
-		        archived_at = case when $3 then coalesce(archived_at, now()) end
-		  where id = $4`, c.Name, c.Topic, c.Archived, c.ID,
+		        archived_at = case when $3 then coalesce(archived_at, now()) end,
+		        posting = $5, kind = $6
+		  where id = $4`, c.Name, c.Topic, c.Archived, c.ID, c.Posting, c.Kind,
 	); err != nil {
 		fail(w, http.StatusInternalServerError, "could not change the channel")
 		return
+	}
+	if was != c.Kind {
+		// closed: whoever was listening and is not among its people is sent
+		// to ask again, and is refused. Opened or closed, every frame of
+		// the workspace lists it differently
+		recheckTopic(topicOf("channel:", c.ID))
+		workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusOK, c)

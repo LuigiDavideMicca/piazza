@@ -108,6 +108,8 @@ type Activity struct {
 	Workspace string `json:"workspace"`
 	ChannelID int64  `json:"channelId"`
 	Mention   bool   `json:"mention"`
+	// the person this is told to asked not to be rung now: counted, not rung
+	Quiet bool `json:"quiet"`
 }
 
 type ReadMark struct {
@@ -533,6 +535,10 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		!throttleUser(w, me.UserID, "say-hour", 1500, time.Hour, "that is a lot for one hour") {
 		return
 	}
+	if why := mayNotWrite(r.Context(), c, m); why != "" {
+		fail(w, http.StatusForbidden, why)
+		return
+	}
 	in, err := borgo.Bind[NewMessage](r)
 	if err != nil {
 		borgo.BindError(w, err)
@@ -584,6 +590,10 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// by name: these are the people a letter may go to. A call to the whole
 	// room rings in the room and writes to nobody
 	named := mentioned(body, readers)
+	// a group's name names each of its people who reads the room
+	for id := range groupMentioned(ctx, c.WorkspaceID, body, readers) {
+		named[id] = true
+	}
 	delete(named, me.UserID)
 	who := called(body, readers, role, c.WorkspaceID)
 	for id := range named {
@@ -669,16 +679,25 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
 		log.Printf("push message: %v", err)
 	}
+	ids := make([]int64, 0, len(readers))
+	for reader := range readers {
+		ids = append(ids, reader)
+	}
+	quiet := quietAmong(ctx, ids)
 	for reader := range readers {
 		if reader == me.UserID {
 			continue
 		}
 		//borgo:topic user:{id}
-		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Mention: who[reader]}); err != nil {
+		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Mention: who[reader], Quiet: quiet[reader]}); err != nil {
 			log.Printf("push activity: %v", err)
 		}
 	}
-	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named)
+	// no letter to whoever asked for quiet: it would ring a phone at night
+	for id := range quiet {
+		delete(named, id)
+	}
+	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named, quiet)
 	previewLinks(c, msg)
 	return msg, nil
 }
@@ -721,6 +740,9 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := mentioned(body, readers)
+	for id := range groupMentioned(r.Context(), c.WorkspaceID, body, readers) {
+		who[id] = true
+	}
 	for id := range called(body, readers, m.Role, c.WorkspaceID) {
 		who[id] = true
 	}

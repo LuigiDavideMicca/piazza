@@ -1,6 +1,7 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log"
@@ -45,6 +46,10 @@ type Profile struct {
 	InstanceAdmin bool `json:"instanceAdmin"`
 	// a letter about a mention or a direct message missed: see notify.go
 	NotifyEmail bool `json:"notifyEmail"`
+	// when the status ends by itself; nil for one that stays
+	StatusUntil *time.Time `json:"statusUntil"`
+	// the hours this person is not rung, and the zone they are read in
+	Quiet Quiet `json:"quiet"`
 }
 
 type ProfilePatch struct {
@@ -52,6 +57,8 @@ type ProfilePatch struct {
 	StatusEmoji string `json:"statusEmoji"`
 	StatusText  string `json:"statusText"`
 	Bio         string `json:"bio"`
+	// the status clears itself then; nil keeps it until it is changed
+	StatusUntil *time.Time `json:"statusUntil"`
 }
 
 type PasswordChange struct {
@@ -66,12 +73,20 @@ type AvatarForm struct {
 func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	var p Profile
 	var avatar, hash string
+	var from, to sql.NullInt16
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
-		        email_verified_at is not null, instance_admin, notify_email
+		        email_verified_at is not null, instance_admin, notify_email,
+		        status_until, timezone, dnd_from, dnd_to, dnd_until
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
-		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail)
+		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until)
+	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
+	// a status that ran out is shown to its owner as it is to everybody: gone
+	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {
+		p.StatusEmoji, p.StatusText, p.StatusUntil = "", "", nil
+	}
 	p.Avatar = avatarURL(avatar)
 	p.InstanceAdmin = p.InstanceAdmin || instance.admins[p.Username]
 	return p, hash, err
@@ -143,8 +158,8 @@ func patchProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`update users set display_name = $1, status_emoji = $2, status_text = $3, bio = $4 where id = $5`,
-		in.DisplayName, in.StatusEmoji, in.StatusText, in.Bio, me.UserID); err != nil {
+		`update users set display_name = $1, status_emoji = $2, status_text = $3, bio = $4, status_until = $6 where id = $5`,
+		in.DisplayName, in.StatusEmoji, in.StatusText, in.Bio, me.UserID, statusEnd(in)); err != nil {
 		fail(w, http.StatusInternalServerError, "could not save your profile")
 		return
 	}
@@ -160,6 +175,14 @@ func patchProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	borgo.JSON(w, http.StatusOK, p)
+}
+
+// when a status ends: only one that says something can end, and only later
+func statusEnd(in ProfilePatch) *time.Time {
+	if in.StatusUntil == nil || (in.StatusEmoji == "" && in.StatusText == "") || in.StatusUntil.Before(time.Now()) {
+		return nil
+	}
+	return in.StatusUntil
 }
 
 //borgo:route POST /api/profile/avatar

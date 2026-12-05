@@ -102,7 +102,7 @@ func excerpt(body string) string {
 // see it: the people it mentions, and in a direct conversation the other
 // side. It returns at once; the letters go from a goroutine of their own,
 // which outlives the request that posted the message.
-func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author Me, readers map[int64]string, mentions map[int64]bool) {
+func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author Me, readers map[int64]string, mentions map[int64]bool, quiet map[int64]bool) {
 	if !mailEnabled() {
 		return
 	}
@@ -112,7 +112,7 @@ func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author
 	}
 	var absent []int64
 	for reader := range readers {
-		if reader == author.UserID || here[reader] {
+		if reader == author.UserID || here[reader] || quiet[reader] {
 			continue
 		}
 		if mentions[reader] || c.Kind == "dm" {
@@ -130,7 +130,7 @@ func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author
 			return
 		}
 		rows, err := db.DB.QueryContext(ctx,
-			`select u.id, u.email, coalesce(cm.muted, false)
+			`select u.id, u.email, coalesce(cm.muted, false), coalesce(cm.notify, 'all')
 			   from users u left join channel_members cm on cm.user_id = u.id and cm.channel_id = $2
 			  where u.id = any($1) and u.notify_email and u.email_verified_at is not null and u.suspended_at is null`,
 			absent, c.ID)
@@ -144,8 +144,13 @@ func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author
 			var id int64
 			var email string
 			var muted bool
-			if err := rows.Scan(&id, &email, &muted); err != nil {
+			var level string
+			if err := rows.Scan(&id, &email, &muted, &level); err != nil {
 				return
+			}
+			// a room told to ring for nothing writes no letters either
+			if level == "nothing" {
+				continue
 			}
 			// a muted room rings for nothing but a mention, here as in the tab
 			if muted && !mentions[id] {

@@ -296,8 +296,9 @@ func muteChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into channel_members (channel_id, user_id, last_read_at, muted) values ($1, $2, now(), $3)
-		 on conflict (channel_id, user_id) do update set muted = $3`, c.ID, me.UserID, in.Muted); err != nil {
+		`insert into channel_members (channel_id, user_id, last_read_at, muted, notify)
+		 values ($1, $2, now(), $3, case when $3 then 'mentions' else 'all' end)
+		 on conflict (channel_id, user_id) do update set muted = $3, notify = case when $3 then 'mentions' else 'all' end`, c.ID, me.UserID, in.Muted); err != nil {
 		fail(w, http.StatusInternalServerError, "could not change that")
 		return
 	}

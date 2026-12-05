@@ -103,10 +103,10 @@ func require(w http.ResponseWriter, r *http.Request, min Role) (Me, Membership, 
 	return me, m, true
 }
 
-const channelColumns = `c.id, c.workspace_id, c.slug, c.name, c.kind, c.topic, c.archived_at is not null`
+const channelColumns = `c.id, c.workspace_id, c.slug, c.name, c.kind, c.topic, c.archived_at is not null, c.posting`
 
 func scanChannel(row interface{ Scan(...any) error }, c *Channel, more ...any) error {
-	return row.Scan(append([]any{&c.ID, &c.WorkspaceID, &c.Slug, &c.Name, &c.Kind, &c.Topic, &c.Archived}, more...)...)
+	return row.Scan(append([]any{&c.ID, &c.WorkspaceID, &c.Slug, &c.Name, &c.Kind, &c.Topic, &c.Archived, &c.Posting}, more...)...)
 }
 
 // A channel a member may read: public channels of their workspace, plus the

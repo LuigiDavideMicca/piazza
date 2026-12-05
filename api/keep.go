@@ -310,12 +310,6 @@ func forwardMessage(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusCreated, sent)
 }
 
-// mayNotWrite is why this person may not write in a room they can read, or
-// "" when they may. Rooms where only some people speak are decided here.
-func mayNotWrite(ctx context.Context, c Channel, m Membership) string {
-	return ""
-}
-
 type PastBody struct {
 	Body       string    `json:"body"`
 	ReplacedAt time.Time `json:"replacedAt"`

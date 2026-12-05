@@ -20,11 +20,32 @@ export async function action(context: ActionContext) {
   const intent = field("intent");
   try {
     switch (intent) {
-      case "profile":
+      case "profile": {
+        // how long the status stays, in minutes; nothing, and it stays until changed
+        const minutes = Number(field("statusFor")) || 0;
         await api("PATCH /api/profile", {
-          body: { displayName: field("displayName"), statusEmoji: field("statusEmoji"), statusText: field("statusText"), bio: field("bio") },
+          body: {
+            displayName: field("displayName"),
+            statusEmoji: field("statusEmoji"),
+            statusText: field("statusText"),
+            bio: field("bio"),
+            statusUntil: minutes > 0 ? new Date(Date.now() + minutes * 60_000).toISOString() : null,
+          },
         });
         return { done: "profile" };
+      }
+      case "quiet": {
+        const minutes = Number(field("quietFor")) || 0;
+        await api("PUT /api/profile/quiet", {
+          body: {
+            timezone: field("timezone"),
+            from: field("from"),
+            to: field("to"),
+            until: minutes > 0 ? new Date(Date.now() + minutes * 60_000).toISOString() : null,
+          },
+        });
+        return { done: "quiet" };
+      }
       case "email":
         await api("POST /api/profile/email", { body: { email: field("email"), password: field("password") } });
         return { done: "email" };
@@ -60,6 +81,29 @@ function Saved({ when, children }: { when: boolean; children: string }) {
       <Icon name="check" size={16} /> {children}
     </p>
   ) : null;
+}
+
+// the zone, by its name: what the browser says it is in when nothing was
+// said yet, and every name the browser knows to choose from
+function ZoneField({ value }: { value: string }) {
+  const [zone, setZone] = useState(value);
+  const [known, setKnown] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      if (!value) setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+      setKnown((Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? []);
+    } catch {}
+  }, [value]);
+  return (
+    <>
+      <input name="timezone" value={zone} onChange={(e) => setZone(e.target.value)} list="zones" placeholder="Europe/Rome" maxLength={64} />
+      <datalist id="zones">
+        {known.map((z) => (
+          <option key={z} value={z} />
+        ))}
+      </datalist>
+    </>
+  );
 }
 
 export default function Settings({ profile, instance, actionData }: { profile: Profile; instance: Instance; actionData?: Data }) {
@@ -173,6 +217,18 @@ export default function Settings({ profile, instance, actionData }: { profile: P
               )}
               {picking && <EmojiPicker onPick={(glyph) => (setEmoji(glyph), setPicking(false))} onClose={() => setPicking(false)} />}
             </div>
+            <label className="status-for">
+              <span className="quiet">It stays</span>
+              <select name="statusFor" defaultValue="0">
+                <option value="0">until you change it</option>
+                <option value="30">for half an hour</option>
+                <option value="60">for an hour</option>
+                <option value="240">for four hours</option>
+                <option value="1440">for a day</option>
+                <option value="10080">for a week</option>
+              </select>
+              {profile.statusUntil && <span className="quiet"> · this one ends by itself</span>}
+            </label>
           </div>
           <label className={wrong("profile", "bio") ? "field bad" : "field"}>
             <span>About you</span>
@@ -305,6 +361,49 @@ export default function Settings({ profile, instance, actionData }: { profile: P
             </form>
           </div>
         )}
+        <form method="post" className="stack quiet-hours">
+          <CsrfField />
+          <input type="hidden" name="intent" value="quiet" />
+          <strong>Not to be rung</strong>
+          <p className="quiet">
+            Between these hours, every day, nothing rings and no letter is written: what is said is still counted and waits for you. The hours are read on
+            the clock of the place you name.
+          </p>
+          <div className="stack inline">
+            <label className="field">
+              <span>From</span>
+              <input type="time" name="from" defaultValue={profile.quiet.from} />
+            </label>
+            <label className="field">
+              <span>To</span>
+              <input type="time" name="to" defaultValue={profile.quiet.to} />
+            </label>
+            <label className="field grow">
+              <span>Where you are</span>
+              <ZoneField value={profile.quiet.timezone} />
+            </label>
+            <label className="field">
+              <span>And right now</span>
+              <select name="quietFor" defaultValue="0">
+                <option value="0">{profile.quiet.until ? "ring again" : "ring as usual"}</option>
+                <option value="60">quiet for an hour</option>
+                <option value="120">quiet for two hours</option>
+                <option value="480">quiet for eight hours</option>
+                <option value="1440">quiet for a day</option>
+              </select>
+            </label>
+            <button type="submit" className="button">
+              Save
+            </button>
+          </div>
+          {profile.quiet.until && <p className="quiet">You asked for quiet, and it is on now.</p>}
+          <Saved when={actionData?.done === "quiet"}>Saved.</Saved>
+          {wrong("quiet") && (
+            <p className="error" role="alert">
+              {actionData?.error}
+            </p>
+          )}
+        </form>
         <div className="switch-row">
           <div>
             <strong>The hour of the square</strong>

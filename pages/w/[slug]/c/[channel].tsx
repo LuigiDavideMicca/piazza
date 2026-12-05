@@ -44,8 +44,17 @@ export async function action(context: ActionContext) {
       case "delete":
         await api("DELETE /api/w/{workspace}/channels/{channel}", { params: where });
         return redirect(`/w/${params.slug}/rooms`);
-      case "mute":
-        await api("POST /api/w/{workspace}/channels/{channel}/mute", { params: where, body: { muted: field("muted") === "yes" } });
+      case "notify":
+        await api("POST /api/w/{workspace}/channels/{channel}/notify", { params: where, body: { level: field("level") } });
+        return redirect(here);
+      case "star":
+        await api("POST /api/w/{workspace}/channels/{channel}/star", { params: where, body: { starred: field("starred") === "yes" } });
+        return redirect(here);
+      case "posting":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { posting: field("posting") } });
+        return redirect(here);
+      case "kind":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { kind: field("kind") } });
         return redirect(here);
       case "add":
         await api("POST /api/w/{workspace}/channels/{channel}/members", { params: where, body: { userId: Number(field("userId")) } });
@@ -98,24 +107,47 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
             {channel.kind === "dm" ? <Tile id={channel.peerId} name={channel.peerName} src={channel.peerAvatar} online={online.has(channel.peerId)} /> : <ChannelMark kind={channel.kind} />}
             <h1>{channel.kind === "dm" ? channel.peerName : channel.name}</h1>
             {channel.archived && <span className="role role-guest">archived</span>}
+            {channel.posting === "admins" && <span className="role role-guest">announcements</span>}
           </div>
           <p className="room-topic">
             {channel.kind === "dm" ? "face to face" : channel.topic || (canManage ? "no topic yet: give it one from the door" : "")}
             {channel.kind === "private" && ` · ${inside.length} inside`}
             {channel.kind === "public" && ` · ${readers.length} ${readers.length === 1 ? "reader" : "readers"}`}
           </p>
+          <div className="room-tools">
           <form method="post" className="mute-form">
-            <Hidden intent="mute" muted={channel.muted ? "no" : "yes"} />
+            <Hidden intent="star" starred={channel.starred ? "no" : "yes"} />
             <button
               type="submit"
-              className={channel.muted ? "ghost muted" : "ghost"}
-              aria-pressed={channel.muted}
-              aria-label={channel.muted ? `Unmute ${title}` : `Mute ${title}`}
-              title={channel.muted ? "Muted: it counts what is said and rings only for a mention. Click to unmute" : "Mute: stop the bell for this room"}
+              className={channel.starred ? "ghost starred" : "ghost"}
+              aria-pressed={channel.starred}
+              aria-label={channel.starred ? `Take ${title} off the top` : `Keep ${title} at the top`}
+              title={channel.starred ? "Kept at the top of your rooms. Click to let it go back" : "Keep this room at the top of yours"}
             >
-              <Icon name={channel.muted ? "mute" : "bell"} />
+              <Icon name="star" />
             </button>
           </form>
+          <form method="post" className="mute-form ring-form">
+            <Hidden intent="notify" />
+            <Icon name={channel.notify === "all" ? "bell" : "mute"} />
+            <select
+              name="level"
+              defaultValue={channel.notify}
+              key={channel.notify}
+              aria-label={`How ${title} rings for you`}
+              onChange={(e) => e.currentTarget.form?.requestSubmit()}
+            >
+              <option value="all">rings for everything</option>
+              <option value="mentions">only when you are named</option>
+              <option value="nothing">never rings</option>
+            </select>
+            <noscript>
+              <button type="submit" className="ghost">
+                set
+              </button>
+            </noscript>
+          </form>
+          </div>
           {hasDoor && (
             <details className="door" key={channel.id}>
               <summary aria-label="Room settings">
@@ -183,6 +215,31 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
                     </button>
                   </form>
                 )}
+                {canManage && !channel.archived && (
+                  <form method="post">
+                    <Hidden intent="posting" posting={channel.posting === "admins" ? "everyone" : "admins"} />
+                    <button type="submit" className="ghost">
+                      <Icon name="shield" size={16} />{" "}
+                      {channel.posting === "admins" ? "let everybody write here again" : "make it a room of announcements: only admins write"}
+                    </button>
+                  </form>
+                )}
+                {canManage && !channel.archived && channel.slug !== "general" && (
+                  // keyed by what the room is: the question asked to close it must
+                  // not still be standing, already answered once, on the button that opens it
+                  <form method="post" key={channel.kind}>
+                    <Hidden intent="kind" kind={channel.kind === "private" ? "public" : "private"} />
+                    {channel.kind === "private" ? (
+                      <ConfirmButton sure="yes, open it: every member will read it, its past included">
+                        <Icon name="door" size={16} /> open this room to the workspace
+                      </ConfirmButton>
+                    ) : (
+                      <ConfirmButton sure="yes, close it: only whoever has been in it stays">
+                        <Icon name="lock" size={16} /> make this room private
+                      </ConfirmButton>
+                    )}
+                  </form>
+                )}
                 {canManage && (
                   <form method="post">
                     <Hidden intent="archive" archived={channel.archived ? "no" : "yes"} />
@@ -218,6 +275,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
           initialSaved={saved}
           unread={unread}
           role={view.workspace.role}
+          canWrite={channel.posting !== "admins" || view.workspace.role === "owner" || view.workspace.role === "admin"}
           readers={readers}
           me={me}
           maxUploadMb={view.maxUploadMb}

@@ -565,8 +565,8 @@ function ThreadPanel({
 // reads them in a message as it always has. Ids below zero, so they are
 // nobody's
 const CALL_PEOPLE: Person[] = [
-  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "" },
-  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "" },
+  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "" },
+  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "" },
 ];
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back
@@ -605,6 +605,7 @@ export function Room({
   unread,
   readers,
   role,
+  canWrite,
   me,
   maxUploadMb,
   inviteHref,
@@ -617,6 +618,8 @@ export function Room({
   unread: number;
   readers: Person[];
   role: string;
+  // false in a room of announcements, for whoever only reads it
+  canWrite: boolean;
   me: { userId: number; username: string };
   maxUploadMb: number;
   // set when the reader is alone here and may invite: the room says how
@@ -661,7 +664,12 @@ export function Room({
   }, []);
 
   // a guest's @channel calls nobody, and is shown as the plain words it is
-  const usernames = useMemo(() => new Set([...readers.map((p) => p.username), ...(role === "guest" ? [] : CALLS)]), [readers, role]);
+  const { view } = useFrame();
+  // what a message may name: the room's people, the two words that call it, and the workspace's groups
+  const usernames = useMemo(
+    () => new Set([...readers.map((p) => p.username), ...(role === "guest" ? [] : CALLS), ...(view.groups ?? []).map((g) => g.handle)]),
+    [readers, role, view.groups],
+  );
   const names = useMemo(() => new Map(readers.map((p) => [p.id, p.displayName])), [readers]);
 
   useEffect(() => {
@@ -1046,12 +1054,22 @@ export function Room({
         <p className="archived-note">
           <Icon name="archive" size={16} /> This room is archived: it can be read, and nothing more is said in it.
         </p>
+      ) : !canWrite ? (
+        <p className="archived-note">
+          <Icon name="shield" size={16} /> A room of announcements: its admins write here, and everybody reads and reacts.
+        </p>
       ) : (
         <Composer
           base={base}
           draftKey={`piazza-draft-${channel.id}`}
           placeholder={channel.kind === "dm" ? `Write to ${title}` : `Say something in #${title}`}
-          people={[...readers.filter((p) => p.id !== me.userId), ...(channel.kind === "dm" ? [] : CALL_PEOPLE)]}
+          people={[
+            ...readers.filter((p) => p.id !== me.userId),
+            ...(channel.kind === "dm" ? [] : CALL_PEOPLE),
+            ...(channel.kind === "dm"
+              ? []
+              : (view.groups ?? []).map((g) => ({ ...CALL_PEOPLE[0], id: -100 - g.id, username: g.handle, displayName: `${g.name} (${(g.userIds ?? []).length})` }))),
+          ]}
           maxUploadMb={maxUploadMb}
           onEditLast={editLast}
           replyingTo={replyingTo}
