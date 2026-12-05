@@ -320,6 +320,27 @@ export interface TwoStepOff$Request {
   password?: string | null;
 }
 
+export interface PushKey {
+  key: string;
+}
+
+// PushGone as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PushGone$Request {
+  endpoint?: string | null;
+}
+
+// PushSubscription as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PushSubscription$Request {
+  endpoint?: string | null;
+  keys?: { p256dh?: string | null; auth?: string | null } | null;
+}
+
 // SignUp as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1034,6 +1055,9 @@ declare module "borgo-framework" {
     "POST /api/profile/two-step/confirm": { response: RecoveryCodes; request: TwoStepCode$Request };
     "POST /api/profile/two-step/off": { response: Done; request: TwoStepOff$Request };
     "POST /api/profile/verify": { response: Done };
+    "GET /api/push/key": { response: PushKey };
+    "DELETE /api/push/subscriptions": { response: Done; request: PushGone$Request };
+    "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
     "GET /api/sso/start": { response: unknown };

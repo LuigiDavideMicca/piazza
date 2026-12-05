@@ -705,6 +705,19 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		delete(named, id)
 	}
 	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named, quiet)
+	// and the closed browsers of the same people: named, or written to, not
+	// here, and not asking for quiet
+	here := map[int64]bool{}
+	for _, id := range presence.online(c.WorkspaceID) {
+		here[id] = true
+	}
+	var away []int64
+	for reader := range readers {
+		if reader != me.UserID && !here[reader] && !quiet[reader] && (named[reader] || c.Kind == "dm") {
+			away = append(away, reader)
+		}
+	}
+	pushAbsent(c, slug, msg, me, away)
 	previewLinks(c, msg)
 	if !in.FromBot {
 		tellHooks(c, slug, msg)

@@ -6,6 +6,7 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
+import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = { title: "You · piazza" };
@@ -156,6 +157,7 @@ export default function Settings({
   async function toggleNotify() {
     if (notify) {
       setNotifications(false);
+      unsubscribePush();
       return setNotify(false);
     }
     if (typeof Notification === "undefined") return setNotifyNote("this browser has no notifications");
@@ -163,7 +165,9 @@ export default function Settings({
     if (answer !== "granted") return setNotifyNote("the browser said no: allow notifications for this site to switch them on");
     setNotifications(true);
     setNotify(true);
-    setNotifyNote("");
+    // and when no tab is open at all: best effort, said when it cannot be
+    const why = await subscribePush();
+    setNotifyNote(why ? `On while a tab is open. With every tab closed: ${why}.` : "");
   }
 
   return (
@@ -351,7 +355,10 @@ export default function Settings({
         <div className="switch-row">
           <div>
             <strong>Notifications</strong>
-            <p className="quiet">When somebody mentions you or writes to you face to face while this tab is in the background.</p>
+            <p className="quiet">
+              When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab
+              closed, on this device. What is sent is sealed for this browser alone.
+            </p>
             {notifyNote && <p className="error">{notifyNote}</p>}
           </div>
           <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label="Notifications" />
