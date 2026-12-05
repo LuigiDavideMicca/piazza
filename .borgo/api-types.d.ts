@@ -280,6 +280,7 @@ export interface Channel {
   peerId: number;
   peerName: string;
   peerAvatar: string;
+  group: boolean;
 }
 
 export interface Person {
@@ -458,6 +459,7 @@ export interface MuteToggle$Request {
 // is optional and admits null whatever its Go type is.
 export interface NewDM$Request {
   userId?: number | null;
+  userIds?: Array<number> | null;
 }
 
 export interface Invite {

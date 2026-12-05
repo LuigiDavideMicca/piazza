@@ -47,5 +47,7 @@ export function refusal(error: unknown, fallback: string) {
 
 export async function fields({ request }: ActionContext) {
   const form = await request.formData();
-  return (name: string) => String(form.get(name) ?? "").trim();
+  const one = (name: string) => String(form.get(name) ?? "").trim();
+  // every value under a name: a list of ticked boxes
+  return Object.assign(one, { all: (name: string) => form.getAll(name).map((v) => String(v).trim()) });
 }

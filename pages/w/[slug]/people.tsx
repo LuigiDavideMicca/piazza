@@ -35,6 +35,12 @@ export async function action(context: ActionContext) {
         const channel = await api("POST /api/w/{workspace}/dms", { params: { workspace }, body: { userId: Number(field("userId")) } });
         return redirect(`/w/${workspace}/c/${channel.id}`);
       }
+      case "group": {
+        const userIds = field.all("userIds").map(Number).filter(Boolean);
+        if (userIds.length < 2) return { error: "pick at least two people: with one, write to them from their row" };
+        const channel = await api("POST /api/w/{workspace}/dms", { params: { workspace }, body: { userId: 0, userIds } });
+        return redirect(`/w/${workspace}/c/${channel.id}`);
+      }
       case "invite": {
         const role = field("role") as "admin" | "member" | "guest";
         const invite = await api("POST /api/w/{workspace}/invites", { params: { workspace }, body: { role, email: field("email") } });
@@ -93,6 +99,26 @@ export default function People({
           <p className="error" role="alert">
             {actionData.error}
           </p>
+        )}
+        {members.length > 2 && mine !== "guest" && (
+          <details className="together">
+            <summary>Write to several people at once</summary>
+            <form method="post">
+              <CsrfField />
+              <input type="hidden" name="intent" value="group" />
+              <fieldset>
+                <legend>A conversation between you and up to eight others. The same people always find the same one.</legend>
+                {members
+                  .filter((m) => m.id !== me.userId)
+                  .map((m) => (
+                    <label key={m.id} className="tick">
+                      <input type="checkbox" name="userIds" value={m.id} /> {m.displayName} <span className="quiet">@{m.username}</span>
+                    </label>
+                  ))}
+              </fieldset>
+              <button type="submit">Open the conversation</button>
+            </form>
+          </details>
         )}
         <ul className="roster">
           {members.map((m) => {

@@ -3566,3 +3566,31 @@ a.me {
   align-items: center;
   gap: 0.4rem;
 }
+
+.together {
+  margin: 0 0 1rem;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  fieldset {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0.6rem 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: 0.4rem;
+    color: var(--ink-soft);
+  }
+
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+}

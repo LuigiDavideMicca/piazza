@@ -2,10 +2,10 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +38,9 @@ type Channel struct {
 	PeerID      int64  `json:"peerId"`
 	PeerName    string `json:"peerName"`
 	PeerAvatar  string `json:"peerAvatar"`
+	// a conversation of more than two: PeerName is then everybody else's
+	// names, and there is no one peer
+	Group bool `json:"group"`
 }
 
 type Person struct {
@@ -291,14 +294,17 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
-		        coalesce(peer.id, 0), coalesce(peer.display_name, ''), coalesce(peer.avatar, ''),
-		        coalesce(cm.muted, false)
+		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
+		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
+		        coalesce(cm.muted, false), coalesce(peer.n, 0)
 		   from channels c
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
 		   left join lateral (
-		        select u.id, u.display_name, u.avatar from channel_members o join users u on u.id = o.user_id
-		         where c.kind = 'dm' and o.channel_id = c.id and o.user_id <> $2 limit 1
+		        select count(*) n, min(u.id) id, min(u.avatar) avatar,
+		               string_agg(u.display_name, ', ' order by u.display_name) names
+		          from channel_members o join users u on u.id = o.user_id
+		         where c.kind = 'dm' and o.channel_id = c.id and o.user_id <> $2
 		   ) peer on true
 		  where c.workspace_id = $1
 		    and ((c.kind = 'public' and mem.role <> 'guest') or cm.user_id is not null)
@@ -311,11 +317,13 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	out := []Channel{}
 	for rows.Next() {
 		var c Channel
-		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar, &c.Muted); err != nil {
+		var others int
+		if err := scanChannel(rows, &c, &c.Unread, &c.Mentions, &c.PeerID, &c.PeerName, &c.PeerAvatar, &c.Muted, &others); err != nil {
 			return nil, err
 		}
 		c.PeerAvatar = avatarURL(c.PeerAvatar)
-		if c.Kind == "dm" && c.PeerID == 0 {
+		c.Group = others > 1
+		if c.Kind == "dm" && others == 0 {
 			// the other half of the conversation deleted their account
 			c.PeerName = gonePeer
 		}
@@ -525,9 +533,34 @@ func memberOf(ctx context.Context, workspaceID, userID int64) (Person, error) {
 
 type NewDM struct {
 	UserID int64 `json:"userId"`
+	// more than one makes a conversation of several, up to maxGroup others
+	UserIDs []int64 `json:"userIds"`
 }
 
-// a direct conversation is a channel of two, found again by its address
+const maxGroup = 8
+
+// namePeers says who a conversation is with, as one of its people sees it
+func namePeers(c *Channel, people []Person, me int64) {
+	var names []string
+	c.PeerID, c.PeerName, c.PeerAvatar = 0, gonePeer, ""
+	for _, p := range people {
+		if p.ID == me {
+			continue
+		}
+		names = append(names, p.DisplayName)
+		c.PeerID, c.PeerAvatar = p.ID, p.Avatar
+	}
+	if len(names) > 0 {
+		sort.Strings(names)
+		c.PeerName = strings.Join(names, ", ")
+	}
+	if c.Group = len(names) > 1; c.Group {
+		c.PeerID, c.PeerAvatar = 0, ""
+	}
+}
+
+// a direct conversation is a channel of its people, found again by its
+// address: the same people always open the same one
 //
 //borgo:route POST /api/w/{workspace}/dms
 func openDM(w http.ResponseWriter, r *http.Request) {
@@ -543,17 +576,39 @@ func openDM(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if in.UserID == me.UserID {
+	// one list, whichever field it came in: each person once, without me
+	seen := map[int64]bool{me.UserID: true}
+	var others []int64
+	for _, id := range append([]int64{in.UserID}, in.UserIDs...) {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		others = append(others, id)
+	}
+	if len(others) == 0 {
 		failField(w, http.StatusBadRequest, "userId", "that is you")
 		return
 	}
-	peer, err := memberOf(r.Context(), m.WorkspaceID, in.UserID)
-	if err != nil {
-		failField(w, http.StatusNotFound, "userId", "no such member")
+	if len(others) > maxGroup {
+		failField(w, http.StatusBadRequest, "userIds", "a conversation holds up to nine people: open a private room for more")
 		return
 	}
-	lo, hi := min(me.UserID, peer.ID), max(me.UserID, peer.ID)
-	slug := fmt.Sprintf("dm-%d-%d", lo, hi)
+	people := []Person{}
+	for _, id := range others {
+		p, err := memberOf(r.Context(), m.WorkspaceID, id)
+		if err != nil {
+			failField(w, http.StatusNotFound, "userId", "no such member")
+			return
+		}
+		people = append(people, p)
+	}
+	ids := append([]int64{me.UserID}, others...)
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slug := "dm"
+	for _, id := range ids {
+		slug += "-" + strconv.FormatInt(id, 10)
+	}
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, $2, $2, 'dm', $3)
 		 on conflict (workspace_id, slug) do nothing`, m.WorkspaceID, slug, me.UserID,
@@ -568,14 +623,14 @@ func openDM(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not open the conversation")
 		return
 	}
-	for _, id := range []int64{me.UserID, peer.ID} {
+	for _, id := range ids {
 		if err := joinChannel(r.Context(), c.ID, id); err != nil {
 			fail(w, http.StatusInternalServerError, "could not open the conversation")
 			return
 		}
 		userChanged(id, r.PathValue("workspace"))
 	}
-	c.PeerID, c.PeerName, c.PeerAvatar = peer.ID, peer.DisplayName, peer.Avatar
+	namePeers(&c, people, me.UserID)
 	borgo.JSON(w, http.StatusOK, c)
 }
 
@@ -620,12 +675,7 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.Kind == "dm" {
-		c.PeerName = gonePeer
-		for _, p := range people {
-			if p.ID != me.UserID {
-				c.PeerID, c.PeerName, c.PeerAvatar = p.ID, p.DisplayName, p.Avatar
-			}
-		}
+		namePeers(&c, people, me.UserID)
 	}
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select coalesce((select muted from channel_members where channel_id = $1 and user_id = $2), false)`,
