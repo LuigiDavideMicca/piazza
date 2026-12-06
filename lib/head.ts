@@ -16,12 +16,13 @@ export type Said = { t: Translate; lang: Locale; workspace: string };
 // export const head = titled(({ t }) => t("Log in"));
 // the title is what the function returns, then the name of the place:
 // "piazza", or with `in: "workspace"` the workspace the page is shown in
-export function titled<Props = unknown>(title: (tools: Said, props: Props) => string, options: { in?: "workspace"; more?: (props: Props) => Omit<Head, "title" | "lang"> } = {}) {
+export function titled<Props = unknown>(title: (tools: Said, props: Props) => string, options: { in?: "workspace"; more?: (props: Props, tools: Said) => Omit<Head, "title" | "lang"> } = {}) {
   return (props: Props, context: HeadContext): Head => {
     const lang = localeOf(context);
     const workspace = context ? workspaceName(context) : "piazza";
-    const words = title({ t: translator(lang), lang, workspace }, props);
+    const tools: Said = { t: translator(lang), lang, workspace };
+    const words = title(tools, props);
     const place = options.in === "workspace" ? workspace : "piazza";
-    return { ...(options.more ? options.more(props) : {}), title: `${words} · ${place}`, lang };
+    return { ...(options.more ? options.more(props, tools) : {}), title: `${words} · ${place}`, lang };
   };
 }

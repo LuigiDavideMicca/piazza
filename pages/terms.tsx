@@ -2,7 +2,7 @@ import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { SPOKEN } from "@/lib/i18n";
+import { SPOKEN, parts, useT } from "@/lib/i18n";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -11,84 +11,88 @@ import { instanceOf } from "@/lib/server";
 // check before opening a server to strangers.
 export const revalidate = 3600;
 // a cached page: one copy for each language piazza speaks, so the header,
-// the footer and the document's language are the reader's. The text of the
-// page itself is written in English only, and says so where it starts
+// the footer, the document's language and the text of the page itself are
+// the reader's. A sentence a language has not translated yet is in English
 export const languages = SPOKEN;
-export const head = titled(() => "Terms");
+export const head = titled(({ t }) => t("Terms"));
 
 export async function loader(context: LoaderContext) {
   return { instance: await instanceOf(context) };
 }
 
 export default function Terms({ instance }: { instance: Instance }) {
-  const operator = instance.operatorName || "whoever runs this server";
+  const t = useT();
+  const operator = instance.operatorName || t("whoever runs this server");
   const limits = [
-    instance.maxWorkspaces > 0 && `${instance.maxWorkspaces} workspace${instance.maxWorkspaces === 1 ? "" : "s"} per account`,
-    instance.maxMembers > 0 && `${instance.maxMembers} people per workspace`,
-    instance.maxStorageMb > 0 && `${instance.maxStorageMb} MB of files per workspace`,
-    `${instance.maxUploadMb} MB per file`,
+    instance.maxWorkspaces > 0 && (instance.maxWorkspaces === 1 ? t("1 workspace per account") : t("{n} workspaces per account", { n: instance.maxWorkspaces })),
+    instance.maxMembers > 0 && t("{n} people per workspace", { n: instance.maxMembers }),
+    instance.maxStorageMb > 0 && t("{n} MB of files per workspace", { n: instance.maxStorageMb }),
+    t("{n} MB per file", { n: instance.maxUploadMb }),
   ].filter(Boolean);
   return (
-    <Plaza wide lang="en">
+    <Plaza wide>
       <article className="prose">
-        <h1>Terms</h1>
-        <p className="lead">The rules of this square, in the time it takes to drink a coffee.</p>
+        <h1>{t("Terms")}</h1>
+        <p className="lead">{t("The rules of this square, in the time it takes to drink a coffee.")}</p>
 
-        <h2>What this is</h2>
+        <h2>{t("What this is")}</h2>
         <p>
-          A piazza server run by <strong>{operator}</strong>
-          {instance.operatorCountry && <> ({instance.operatorCountry})</>}. Creating an account means you accept these terms; if you
-          do not, do not create one.
+          {parts(t("A piazza server run by {operator}. Creating an account means you accept these terms; if you do not, do not create one."), {
+            operator: (
+              <>
+                <strong>{operator}</strong>
+                {instance.operatorCountry && <> ({instance.operatorCountry})</>}
+              </>
+            ),
+          })}
         </p>
 
-        <h2>Your account</h2>
+        <h2>{t("Your account")}</h2>
         <ul>
-          <li>One person, one account. Give an email address that is yours: it is how you get back in.</li>
-          <li>Keep your password to yourself. What is done from your account is yours to answer for.</li>
-          <li>You can delete your account at any time from Settings, and take a copy of what you wrote first.</li>
+          <li>{t("One person, one account. Give an email address that is yours: it is how you get back in.")}</li>
+          <li>{t("Keep your password to yourself. What is done from your account is yours to answer for.")}</li>
+          <li>{t("You can delete your account at any time from Settings, and take a copy of what you wrote first.")}</li>
         </ul>
 
-        <h2>What you write</h2>
+        <h2>{t("What you write")}</h2>
         <p>
-          It stays yours. You let this server store it and show it to the people in the rooms you put it in, which is the whole
-          service. Whoever opens a workspace answers for it: for whom they invite, and for what is kept there.
-        </p>
-
-        <h2>What is not welcome</h2>
-        <ul>
-          <li>Anything illegal where you are or where this server is, and anything that harms a child.</li>
-          <li>Harassment, threats, or publishing somebody's private information.</li>
-          <li>Spam, malware, phishing, or using the server to attack this one or another.</li>
-          <li>Getting around its limits, breaking into rooms or accounts that are not yours, or scraping it.</li>
-        </ul>
-        <p>
-          An account or a workspace that does any of this can be suspended or removed, with notice where that is possible and
-          without it where it is not.
-          {instance.operatorEmail && (
-            <>
-              {" "}
-              To report something, write to <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a>.
-            </>
+          {t(
+            "It stays yours. You let this server store it and show it to the people in the rooms you put it in, which is the whole service. Whoever opens a workspace answers for it: for whom they invite, and for what is kept there.",
           )}
         </p>
 
-        <h2>What you get</h2>
-        <p>This server currently allows: {limits.join(", ")}. These can change; you will not lose what you already keep because a limit moved.</p>
+        <h2>{t("What is not welcome")}</h2>
+        <ul>
+          <li>{t("Anything illegal where you are or where this server is, and anything that harms a child.")}</li>
+          <li>{t("Harassment, threats, or publishing somebody's private information.")}</li>
+          <li>{t("Spam, malware, phishing, or using the server to attack this one or another.")}</li>
+          <li>{t("Getting around its limits, breaking into rooms or accounts that are not yours, or scraping it.")}</li>
+        </ul>
         <p>
-          The service is provided as it is. It is looked after with care, and it can still be slow, wrong or down; it may also stop,
-          and if it does you will be given time to export what is yours where that is possible. To the extent the law allows,{" "}
-          {operator} is not liable for losses that follow from using it. Nothing here takes away rights the law gives you as a
-          consumer.
+          {instance.operatorEmail
+            ? parts(
+                t(
+                  "An account or a workspace that does any of this can be suspended or removed, with notice where that is possible and without it where it is not. To report something, write to {email}.",
+                ),
+                { email: <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a> },
+              )
+            : t("An account or a workspace that does any of this can be suspended or removed, with notice where that is possible and without it where it is not.")}
         </p>
 
-        <h2>The software</h2>
+        <h2>{t("What you get")}</h2>
+        <p>{t("This server currently allows: {limits}. These can change; you will not lose what you already keep because a limit moved.", { limits: limits.join(", ") })}</p>
         <p>
-          piazza is free software under the AGPL-3.0. Its <a href={REPO}>source</a> is public, and you are free to run your own
-          instead of using this one.
+          {t(
+            "The service is provided as it is. It is looked after with care, and it can still be slow, wrong or down; it may also stop, and if it does you will be given time to export what is yours where that is possible. To the extent the law allows, {operator} is not liable for losses that follow from using it. Nothing here takes away rights the law gives you as a consumer.",
+            { operator },
+          )}
         </p>
 
-        <h2>Changes</h2>
-        <p>If these terms change in a way that matters, the people with an account are told before it takes effect.</p>
+        <h2>{t("The software")}</h2>
+        <p>{parts(t("piazza is free software under the AGPL-3.0. Its {source} is public, and you are free to run your own instead of using this one."), { source: <a href={REPO}>{t("source")}</a> })}</p>
+
+        <h2>{t("Changes")}</h2>
+        <p>{t("If these terms change in a way that matters, the people with an account are told before it takes effect.")}</p>
       </article>
     </Plaza>
   );
