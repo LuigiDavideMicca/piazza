@@ -102,6 +102,9 @@ type WorkspaceView struct {
 	MaxUploadMB int `json:"maxUploadMb"`
 	// the workspace's own emoji, by the name typed between two colons
 	Emoji []CustomEmoji `json:"emoji"`
+	// what waits for the reader in the threads they follow: counted beside
+	// the rooms, not in them
+	Threads ThreadCounts `json:"threads"`
 }
 
 type ChannelDetail struct {
@@ -307,9 +310,11 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		        (select count(*) from messages msg
 		          where msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.user_id is distinct from $2
+		            and (msg.thread_root is null or msg.also_in_room)
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
 		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
+		            and (msg.thread_root is null or msg.also_in_room)
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
 		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
 		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
@@ -401,6 +406,9 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		view.Groups, err = groupsFor(r.Context(), m.WorkspaceID)
+	}
+	if err == nil {
+		view.Threads, err = threadCounts(r.Context(), m)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)

@@ -383,6 +383,10 @@ func createWebhook(w http.ResponseWriter, r *http.Request) {
 type HookPost struct {
 	Text string `json:"text"`
 	Body string `json:"body"`
+	// a message of the room the address writes in: the text is an answer
+	// in its thread, and stays there unless alsoInRoom says otherwise
+	Thread     int64 `json:"thread"`
+	AlsoInRoom bool  `json:"alsoInRoom"`
 }
 
 type HookDone struct {
@@ -427,6 +431,8 @@ func postWebhook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var thread int64
+	var alsoInRoom bool
 	if !slack {
 		in, err := borgo.Bind[HookPost](r)
 		if err != nil {
@@ -436,11 +442,12 @@ func postWebhook(w http.ResponseWriter, r *http.Request) {
 		if text = in.Text; text == "" {
 			text = in.Body
 		}
+		thread, alsoInRoom = in.Thread, in.AlsoInRoom
 	}
 	// no address a payload in Slack's format names is called, for a preview
 	// of its page either: such a payload is written by a monitor about the
 	// machines beside it
-	msg, no := say(r.Context(), c, slug, bot, RoleMember, saying{Body: text, FromBot: true, NoPreview: slack})
+	msg, no := say(r.Context(), c, slug, bot, RoleMember, saying{Body: text, ReplyTo: thread, AlsoInRoom: alsoInRoom, FromBot: true, NoPreview: slack})
 	if no != nil {
 		if slack {
 			slackAnswer(w, no.status, no.message)
@@ -653,10 +660,14 @@ type hookEvent struct {
 		Name string `json:"name"`
 	} `json:"channel"`
 	Message struct {
-		ID        int64     `json:"id"`
-		Body      string    `json:"body"`
-		CreatedAt time.Time `json:"createdAt"`
-		User      struct {
+		ID   int64  `json:"id"`
+		Body string `json:"body"`
+		// on an answer: the message its thread hangs under, and whether it
+		// was said in the room as well. 0 on a message that answers nothing
+		ThreadRoot int64     `json:"threadRoot"`
+		AlsoInRoom bool      `json:"alsoInRoom"`
+		CreatedAt  time.Time `json:"createdAt"`
+		User       struct {
 			Username    string `json:"username"`
 			DisplayName string `json:"displayName"`
 		} `json:"user"`
@@ -716,6 +727,7 @@ func tellHooks(c Channel, slug string, msg Message) {
 			var ev hookEvent
 			ev.Workspace, ev.Channel.ID, ev.Channel.Name = slug, c.ID, c.Name
 			ev.Message.ID, ev.Message.Body, ev.Message.CreatedAt = msg.ID, msg.Body, msg.CreatedAt
+			ev.Message.ThreadRoot, ev.Message.AlsoInRoom = msg.ThreadRoot, msg.AlsoInRoom
 			ev.Message.User.Username, ev.Message.User.DisplayName = msg.Username, msg.DisplayName
 			ev.Trigger, ev.Text = h.trigger, text
 			select {
@@ -734,12 +746,15 @@ func tellHooks(c Channel, slug string, msg Message) {
 			if failed || strings.TrimSpace(reply) == "" {
 				continue
 			}
-			// what came back is said in the room, in the hook's own name
+			// what came back is said where the question was, in the hook's
+			// own name: an answer in its thread, and in the room as well
+			// when the room is where it was asked
 			fresh, err := readableChannelByID(ctx, c.ID)
 			if err != nil || fresh.Archived {
 				continue
 			}
-			if _, no := say(ctx, fresh, slug, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, FromBot: true}); no != nil {
+			inRoom := msg.ThreadRoot == 0 || msg.AlsoInRoom
+			if _, no := say(ctx, fresh, slug, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, AlsoInRoom: inRoom, FromBot: true}); no != nil {
 				log.Printf("outgoing hook %d: its answer was not said: %s", h.id, no.message)
 			}
 		}
