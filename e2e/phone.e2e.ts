@@ -2,9 +2,8 @@
 // iPhone runs, at an iPhone's size, with a finger for a pointer.
 // e2e/phone.shots.ts takes the pictures; this file holds the promises.
 import { devices, expect, test, webkit, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { api, run, type Person } from "./kit";
+import { BASE, api, run, type Person } from "./kit";
 
-const BASE = "http://localhost:5100";
 const { defaultBrowserType: _, ...IPHONE } = devices["iPhone 13"];
 const WIDTH = IPHONE.viewport.width;
 const HEIGHT = IPHONE.viewport.height;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { BASE, api, person, workspace } from "./kit";
 
 test("a room is starred, told how to ring, made a room of announcements, and closed", async ({ browser }) => {
   const olga = await person(browser, "olga");
@@ -121,7 +121,7 @@ test("an admin makes a bot and an address that writes in a room, and each speaks
   await expect(panel.locator(".notice")).toContainText("CI is made");
   const address = await panel.locator(".notice input").inputValue();
   expect(address).toContain("/api/hooks/");
-  const posted = await request.post(new URL(address, "http://localhost:5100").pathname, { data: { text: "build 812 is green" } });
+  const posted = await request.post(new URL(address, BASE).pathname, { data: { text: "build 812 is green" } });
   expect(posted.status()).toBe(201);
 
   await page.goto(room);

@@ -4,12 +4,11 @@
 // Nothing here asserts; e2e/phone.e2e.ts holds what must stay true.
 import { devices, test, webkit, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { api, run, type Person } from "./kit";
+import { BASE, api, run, type Person } from "./kit";
 
 const OUT = process.env.PHONE_OUT ?? "test-results/phone";
 const ENGINE = process.env.PHONE_ENGINE ?? "webkit";
 const DEVICE = devices[process.env.PHONE_DEVICE ?? "iPhone 13"];
-const BASE = "http://localhost:5100";
 
 async function someone(browser: Browser, name: string): Promise<Person> {
   const { defaultBrowserType: _, ...device } = DEVICE;

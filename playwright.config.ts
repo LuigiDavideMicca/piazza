@@ -3,7 +3,9 @@ import { defineConfig } from "@playwright/test";
 // The interface, driven in a real browser against a real build and the
 // database in .env:  bunx playwright test
 // The app is built and started here, on this machine only.
-const port = 5100;
+// E2E_PORT moves it, and the api's port with it: a second checkout can run
+// the suite beside this one, on a database of its own (DATABASE_URL)
+const port = Number(process.env.E2E_PORT ?? 5100);
 
 export default defineConfig({
   testDir: "e2e",

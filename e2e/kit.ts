@@ -1,6 +1,8 @@
 import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
 
 export const run = Date.now().toString(36);
+// where the app under test answers: playwright.config.ts starts it there
+export const BASE = `http://localhost:${Number(process.env.E2E_PORT ?? 5100)}`;
 let made = 0;
 
 export type Person = { context: BrowserContext; page: Page; id: number; username: string; name: string };
@@ -9,7 +11,7 @@ export type Person = { context: BrowserContext; page: Page; id: number; username
 // the double-submit check asks for
 export async function api(person: Pick<Person, "context">, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, data?: unknown) {
   const request: APIRequestContext = person.context.request;
-  const base = "http://localhost:5100";
+  const base = BASE;
   const csrf = (await person.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";
   const res = await request.fetch(base + path, {
     method,

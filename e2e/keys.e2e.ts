@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { BASE, api, person, workspace } from "./kit";
 
 test("the keyboard reaches everything: the list of keys, what opens over the page, and a message's tools on a narrow screen", async ({ browser }) => {
   const olga = await person(browser, "olga");
@@ -119,7 +119,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   await api(olga, "POST", `${G}/polls`, { question: "Quale sera?", options: ["martedì", "giovedì"], multiple: false });
   await api(olga, "POST", `${W}/groups`, { handle: "archi", name: "Gli archi", userIds: [marco.id] });
   await api(olga, "POST", `${W}/reminders`, { note: "chiamare il notaio", remindAt: new Date(Date.now() + 3600_000).toISOString(), messageId: 0, channelId: 0 });
-  await olga.context.request.put("http://localhost:5100/api/profile/language", { data: { language: "it" }, headers: { origin: "http://localhost:5100", "x-csrf-token": (await olga.context.cookies("http://localhost:5100")).find((c) => c.name === "borgo_csrf")?.value ?? "" } });
+  await olga.context.request.put(`${BASE}/api/profile/language`, { data: { language: "it" }, headers: { origin: BASE, "x-csrf-token": (await olga.context.cookies(BASE)).find((c) => c.name === "borgo_csrf")?.value ?? "" } });
 
   const page = olga.page;
   const wrong: string[] = [];
@@ -139,7 +139,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
 
   // and before any script has run: what the server sent says its language
   // and has its title in it, for a screen reader and for the browser's tab
-  const sent = async (path: string) => (await olga.context.request.get(`http://localhost:5100${path}`)).text();
+  const sent = async (path: string) => (await olga.context.request.get(`${BASE}${path}`)).text();
   const people = await sent(`/w/${slug}/people`);
   expect(people.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);
   expect(people).toContain("<title>Persone · Chiavi</title>");
@@ -148,7 +148,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   // browser asks for and not by the session: the document, its footer and
   // its text are the reader's, with nothing marked as another language
   const cachedIn = async (path: string, accept: string) => {
-    const res = await olga.context.request.get(`http://localhost:5100${path}`, { headers: { "Accept-Language": accept } });
+    const res = await olga.context.request.get(`${BASE}${path}`, { headers: { "Accept-Language": accept } });
     return { html: await res.text(), spoken: res.headers()["content-language"] };
   };
   const privacy = await cachedIn("/privacy", "it-IT,it;q=0.9");
@@ -216,7 +216,7 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
   page.on("console", (m) => {
     if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
   });
-  const base = "http://localhost:5100";
+  const base = BASE;
   const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
   for (const code of ["es", "pt", "ru", "zh", "ja", "ko", "af"]) {
     const csrf = (await olga.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";

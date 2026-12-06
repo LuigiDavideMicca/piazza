@@ -2,7 +2,7 @@
 // written for them:  SHOTS=1 bunx playwright test
 // Nothing here asserts; it writes docs/screenshots/*.png.
 import { test, type Browser, type Page } from "@playwright/test";
-import { api, run, type Person } from "./kit";
+import { BASE, api, run, type Person } from "./kit";
 
 const OUT = "docs/screenshots";
 let n = 0;
@@ -135,9 +135,9 @@ test("the README's pictures", async ({ browser }) => {
   await night.close();
 
   // in another language
-  await ada.context.request.put("http://localhost:5100/api/profile/language", {
+  await ada.context.request.put(`${BASE}/api/profile/language`, {
     data: { language: "it" },
-    headers: { origin: "http://localhost:5100", "x-csrf-token": (await ada.context.cookies("http://localhost:5100")).find((c) => c.name === "borgo_csrf")?.value ?? "" },
+    headers: { origin: BASE, "x-csrf-token": (await ada.context.cookies(BASE)).find((c) => c.name === "borgo_csrf")?.value ?? "" },
   });
   const italian = await ada.context.newPage();
   await phase(italian, "giorno");
