@@ -259,10 +259,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "Ti aspetta",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "Niente ti aspetta. I messaggi in cui ti menzionano, o ti rispondono in una conversazione che segui, compaiono qui finché non hai letto la stanza.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "I messaggi in cui ti hanno menzionato, o ti hanno risposto in una conversazione che segui, da quando hai letto ciascuna stanza l'ultima volta. Aprendo una stanza, i suoi escono da questo elenco.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "Niente ti aspetta. I messaggi in cui ti menzionano compaiono qui finché non li hai letti; le risposte nelle conversazioni che segui sono in Thread.",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "I messaggi in cui ti hanno menzionato e che non hai ancora letto: in una stanza, da quando l'hai letta l'ultima volta; in un thread, finché non lo apri. Le risposte nelle conversazioni che segui sono in Thread.",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "Ancora nessuna conversazione da seguire. Quelle in cui rispondi, in cui ti menzionano o che chiedi di seguire compaiono qui, con le novità.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "Le conversazioni che segui, prima quelle con novità. Aprirne una la segna come letta; se una risposta ti menziona, la trovi invece in Ti aspetta.",
+  "Mark all as read": "Segna tutto come letto",
+  "mark as read": "segna come letto",
   "Words that call you": "Parole che ti chiamano",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "Un messaggio che contiene una di queste parole ti aspetta come se ti menzionasse. Fino a venti, una per riga o separate da virgole.",

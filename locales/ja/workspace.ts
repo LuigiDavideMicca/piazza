@@ -260,10 +260,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "自分宛て",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "自分宛てのものはありません。メンションされたメッセージや、フォロー中のスレッドへの返信が、そのルームを読むまでここに表示されます。",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "各ルームを最後に読んだあとに届いた、メンションと、フォロー中のスレッドへの返信です。ルームを開くと、そのルームの分はこの一覧から消えます。",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "自分宛てのものはありません。メンションされたメッセージは、読むまでここに表示されます。フォロー中のスレッドへの返信は「スレッド」で確認できます。",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "メンションされた未読のメッセージです。ルームのものはそのルームを最後に読んだあとの分、スレッドのものはスレッドを開くまで表示されます。フォロー中のスレッドへの返信は「スレッド」で確認できます。",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "フォロー中のスレッドはまだありません。返信したスレッド、メンションされたスレッド、フォローしたスレッドが、新しい返信とともにここに表示されます。",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "フォロー中のスレッドです。新しい返信があるものが先に表示されます。開くと既読になります。メンションされた返信は「自分宛て」に表示されます。",
+  "Mark all as read": "すべて既読にする",
+  "mark as read": "既読にする",
   "Words that call you": "通知キーワード",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "ここに登録した言葉を含むメッセージは、メンションと同じように「自分宛て」に届きます。20個まで、1行に1つ、または半角カンマ区切りで入力します。",
