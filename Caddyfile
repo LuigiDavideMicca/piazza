@@ -3,7 +3,8 @@
 
 # What caddy writes to its own log, which is the container's output: a
 # request it could not pass on to the app lands there, with the address it
-# came from. On or off, that log gets the cuts the access log below gets.
+# came from. On or off, that log gets the access log's cuts to addresses,
+# queries and cookies.
 {
 	log default {
 		format filter {
@@ -31,9 +32,9 @@
 # PIAZZA_ACCESS_LOG=on in .env. Who came and what they asked for, with the
 # address cut to its network, what follows a "?" removed from the address
 # and from the Referer, and the cookie and Authorization headers dropped:
-# it is there to count, not to follow anyone. A new file every day, none
-# kept longer than thirty days. Whoever turns it on for other people says
-# so in their privacy page.
+# it is there to count, not to follow anyone. A new file at least every
+# day, none kept longer than thirty days. Whoever turns it on for other
+# people says so on their privacy page.
 (access_log_on) {
 	log {
 		output file /data/logs/access.log {
@@ -68,7 +69,8 @@
 }
 
 {$PIAZZA_DOMAIN} {
-	# any other value than on or off stops caddy at start, with its name
+	# any value other than on or off stops caddy at start, naming the snippet
+	# it could not find
 	import access_log_{$PIAZZA_ACCESS_LOG:off}
 	# the largest request the app reads is one file: MAX_UPLOAD_MB and a
 	# little room for the form around it. Raise them together, with

@@ -110,7 +110,7 @@ services:
       PIAZZA_DOMAIN: "${PIAZZA_DOMAIN:-localhost}"
       PIAZZA_MAX_BODY: "${PIAZZA_MAX_BODY:-30MB}"
       # on: caddy keeps an access log with addresses cut to their network,
-      # in its own volume, for thirty days. See the Caddyfile
+      # in caddy's data volume, for thirty days. See the Caddyfile
       PIAZZA_ACCESS_LOG: "${PIAZZA_ACCESS_LOG:-off}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

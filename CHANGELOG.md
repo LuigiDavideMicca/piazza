@@ -4,11 +4,10 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## 0.4.1
 
-Not released yet.
-
-- **An access log an operator may turn on.** `PIAZZA_ACCESS_LOG=on` makes the Caddy of the https profile keep one, in its own volume: addresses cut to their network, what follows a `?` removed, cookies dropped, a new file every day and none older than thirty days. Off as shipped. [Hosting for others](docs/hosting-for-others.md) says what a privacy page owes its readers once it is on.
-- **Caddy's own log is cut the same way**, on or off: a request Caddy could not pass on to the app used to be written to the container's output with the full address and query.
-- **borgo is linked by its site**, [borgo.luigimicca.com](https://borgo.luigimicca.com), on the landing page, the about page, the footer and the README.
+- **A page says its language before any script runs.** On every page of the app the server writes the reader's language on the document and the page's title in that language. Before, both were English until the browser took the page over, and the title stayed English afterwards: a screen reader began reading Italian with English sounds, and a tab in a Japanese workspace was called "People".
+- **An access log an operator may turn on.** `PIAZZA_ACCESS_LOG=on` makes the https profile's Caddy keep one, in Caddy's data volume: addresses cut to their network, what follows a `?` removed, cookies and the `Authorization` header dropped, a new file every day and none older than thirty days. Off as shipped. [Hosting for others](docs/hosting-for-others.md) says what a privacy page owes its readers once it is on.
+- **Caddy's own log gets the same cuts to addresses, queries and cookies**, on or off: a request Caddy could not pass on to the app used to be written to the container's output with the full address and query.
+- **Links to borgo go to its site**, [borgo.luigimicca.com](https://borgo.luigimicca.com), on the landing page, the about page, the footer and the README.
 
 ## 0.4.0
 
