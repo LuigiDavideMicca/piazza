@@ -148,4 +148,5 @@ export const pages: Record<string, string> = {
   "If these terms change in a way that matters, the people with an account are told before it takes effect.": "この規約に重要な変更がある場合は、発効する前に、アカウントを持つ人に知らせます。",
   "Ask us": "問い合わせる",
   "Get in touch with {name}": "{name} へのお問い合わせ",
+  ", ": "、",
 };

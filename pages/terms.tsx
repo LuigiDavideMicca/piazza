@@ -80,7 +80,7 @@ export default function Terms({ instance }: { instance: Instance }) {
         </p>
 
         <h2>{t("What you get")}</h2>
-        <p>{t("This server currently allows: {limits}. These can change; you will not lose what you already keep because a limit moved.", { limits: limits.join(", ") })}</p>
+        <p>{t("This server currently allows: {limits}. These can change; you will not lose what you already keep because a limit moved.", { limits: limits.join(t(", ")) })}</p>
         <p>
           {t(
             "The service is provided as it is. It is looked after with care, and it can still be slow, wrong or down; it may also stop, and if it does you will be given time to export what is yours where that is possible. To the extent the law allows, {operator} is not liable for losses that follow from using it. Nothing here takes away rights the law gives you as a consumer.",

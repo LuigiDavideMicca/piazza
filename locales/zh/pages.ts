@@ -148,4 +148,5 @@ export const pages: Record<string, string> = {
   "If these terms change in a way that matters, the people with an account are told before it takes effect.": "如果这些条款发生重要变更，会在生效前通知拥有账号的人。",
   "Ask us": "向我们询问",
   "Get in touch with {name}": "联系 {name}",
+  ", ": "、",
 };
