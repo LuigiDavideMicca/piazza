@@ -40,8 +40,9 @@ jobs:
       - run: go vet ./...
       - run: test -z "$(gofmt -l api db main.go linkpreview oidc totp query webpush)"
       # what does not need a running app: the address checks of link previews, the two sign-in
-      # protocols, the search grammar, push encryption against the standard's own example
-      - run: go test ./linkpreview ./oidc ./totp ./query ./webpush
+      # protocols, the search grammar and the statement it writes, push encryption against the
+      # standard's own example, and how a migration that runs outside a transaction is cut
+      - run: go test ./db ./linkpreview ./oidc ./totp ./query ./webpush
       - run: bun run build
       - run: bunx tsc --noEmit -p .
       - run: bun test lib
