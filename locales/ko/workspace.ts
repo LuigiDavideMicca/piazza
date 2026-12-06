@@ -236,6 +236,8 @@ export const workspace: Record<string, string> = {
   "Addresses that write in a room": "채널에 글을 쓰는 주소",
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "이 주소로 {json} 형식의 요청을 보내면 해당 채널에 웹훅의 이름으로 메시지가 올라와요. 주소를 아는 누구나 그 채널에 쓸 수 있으니, 꼭 필요한 서비스에만 알려 주세요.",
+  "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
+    "Slack 웹훅 형식을 지원하는 도구는 같은 주소로 그대로 보낼 수 있어요. 주소 끝에 {slack}을 붙이면 그곳으로 보낸 내용은 모두 Slack 형식으로 읽어요.",
   "{name} writes in #{room}": "{name}: #{room}에 메시지 작성",
   Called: "이름",
   "Make the address": "주소 만들기",

@@ -233,6 +233,8 @@ export const workspace: Record<string, string> = {
   "Addresses that write in a room": "可向频道发消息的地址",
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "以 {json} 形式发送到该地址的内容，会以它的名义发到对应的频道。拿到地址的人就能在那里发言：只把它交给需要的服务，不要给其他任何人。",
+  "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
+    "支持 Slack Webhook 格式的工具可以直接向同一地址发送；在地址末尾加上 {slack}，发到那里的内容一律按 Slack 格式读取。",
   "{name} writes in #{room}": "{name} 在 #{room} 中发言",
   Called: "名称",
   "Make the address": "创建地址",
