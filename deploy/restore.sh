@@ -6,6 +6,11 @@
 # it replaces what the database holds now with what the dump holds, and asks
 # before it does. A backup nobody has restored is a hope: try this once on
 # another machine before the day it matters.
+#
+# the dump holds some things sealed - authenticator secrets, what outgoing
+# webhooks sign with, the keys of web push - and they open only with the
+# DATA_KEY (or, where none was set, the SESSION_SECRET) of the .env the
+# backup was taken under. Restore that .env with it, or those are lost.
 set -eu
 
 DUMP="${1:-}"
@@ -25,3 +30,4 @@ fi
 
 docker compose start app
 echo "restored. The app runs any migration newer than the backup as it starts."
+echo "What the dump holds sealed opens only with the DATA_KEY (or SESSION_SECRET) of the .env it was taken under."

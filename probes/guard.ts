@@ -1,7 +1,7 @@
 // the second step at sign-in and the browsers signed in, checked against a
 // running piazza:  bun probes/guard.ts http://localhost:5100
 import { createHmac } from "node:crypto";
-import { call, done, expect, run, user, type Client } from "./kit";
+import { call, done, expect, run, user, workspace, type Client } from "./kit";
 
 // the six digits an authenticator would show: RFC 6238, as the server does
 function totp(secret: string, at = Date.now()): string {
@@ -70,6 +70,45 @@ r = await call(ada, "GET", "/api/profile");
 expect(r.status === 200 && r.body.twoStep === true, `this one stays, and the profile says a second step is on (${r.status})`);
 r = await call(ada, "POST", "/api/profile/two-step/begin");
 expect(r.status === 409, `a second secret is not written over one in use (${r.status})`);
+
+// --- what is kept sealed is not handed back -------------------------------------------
+// a secret is shown once, when it is made. After that the server keeps it
+// sealed (sealed/) and reads it only to check a code or to sign a post:
+// nothing it answers carries it, an export least of all. The sign-in further
+// down is the other half - sealed, the secret still checks a code
+const carries = (res: { body: unknown }, what: string) => (typeof res.body === "string" ? res.body : JSON.stringify(res.body)).includes(what);
+for (const [path, must] of [
+  ["/api/me", 200],
+  ["/api/profile", 200],
+  ["/api/profile/sessions", 200],
+  ["/api/profile/export", 200],
+  // an instance admin's list of everybody, when ada is one
+  ["/api/admin/users", 0],
+] as const) {
+  r = await call(ada, "GET", path);
+  expect((must === 0 || r.status === must) && !carries(r, secret), `${path} does not carry the authenticator's secret (${r.status})`);
+}
+r = await call(ada, "GET", "/api/profile/export");
+expect(r.status === 200 && recovery.every((c) => !carries(r, c)), `nor does the export carry the codes kept for a lost phone (${r.status})`);
+let sealedHook: Awaited<ReturnType<typeof workspace>> | null = null;
+try {
+  sealedHook = await workspace("sealed", "Sealed", ada);
+} catch (err) {
+  console.log(`(no workspace for ada here, so no outgoing webhook is made: ${err})`);
+}
+if (sealedHook && (await call(ada, "GET", `${sealedHook.W}/integrations`)).body.outgoingTo !== "off") {
+  const { W, general } = sealedHook;
+  // a word nobody says in this probe: the hook is made, and posts nowhere
+  r = await call(ada, "POST", `${W}/outgoing`, { name: "Signed", channelId: general.id, url: "https://example.com/piazza-probe", trigger: "/never-said" });
+  expect(r.status === 201 && r.body.secret.length === 48, `an outgoing webhook is made, and its secret shown once (${r.status})`);
+  const signing = String(r.body.secret ?? "never made");
+  for (const path of [`${W}/integrations`, `${W}/export`, W, `${W}/actions`, "/api/profile/export"]) {
+    r = await call(ada, "GET", path);
+    expect(r.status === 200 && !carries(r, signing) && !carries(r, secret), `${path} carries neither the hook's secret nor the authenticator's (${r.status})`);
+  }
+  r = await call(ada, "GET", `${W}/integrations`);
+  expect((r.body.outgoing as any[]).some((o) => o.name === "Signed") && !("secret" in r.body.outgoing[0]), "the hook is listed, without a secret");
+}
 
 const door = await fresh();
 r = await call(door, "POST", "/api/login", { username: ada.username, password });

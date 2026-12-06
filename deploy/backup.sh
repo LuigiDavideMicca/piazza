@@ -6,6 +6,10 @@
 #   sh backup.sh                 writes backups/piazza-<stamp>.dump and .files.tar.gz
 #   sh backup.sh remote:bucket   and copies both there with rclone, if installed
 #
+# the .env is not in either, on purpose: it holds the key to what the dump
+# keeps sealed (DATA_KEY, or SESSION_SECRET where none is set). Keep a copy
+# of it somewhere the backups are not - a restore needs both.
+#
 # a nightly cron line:
 #   15 3 * * *  cd /srv/piazza && sh backup.sh remote:bucket >> backups/backup.log 2>&1
 set -eu
