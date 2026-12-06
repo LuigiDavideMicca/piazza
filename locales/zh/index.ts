@@ -3,5 +3,6 @@ import { chat } from "./chat";
 import { workspace } from "./workspace";
 import { account } from "./account";
 import { site } from "./site";
+import { pages } from "./pages";
 
-export const zh: Record<string, string> = { ...site, ...account, ...workspace, ...chat };
+export const zh: Record<string, string> = { ...pages, ...site, ...account, ...workspace, ...chat };
