@@ -956,6 +956,9 @@ export interface SearchHit {
 export interface SearchResults {
   hits: Array<SearchHit> | null;
   hasMore: boolean;
+  sort: string;
+  next: string;
+  terms: Array<string> | null;
   people: Array<Person> | null;
   files: Array<FileEntry> | null;
 }

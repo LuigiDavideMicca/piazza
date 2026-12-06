@@ -133,6 +133,15 @@ export const workspace: Record<string, string> = {
   "{who} in a conversation with {peer}": "{who}，在与 {peer} 的私信中",
   "{who} in #{room}": "{who}，在 #{room}",
   "Earlier matches": "更早的结果",
+  "Order of the results": "结果排序",
+  "Best match first": "最相关的在前",
+  "Newest first": "最新的在前",
+  '"words in a row"': '"连在一起的词"',
+  "Nothing more matches {q}": "没有更多与 {q} 匹配的内容",
+  "More messages matching {q}": "更多与 {q} 匹配的消息",
+  "The {n} best matches for {q}": "与 {q} 最匹配的 {n} 条消息",
+  "More matches": "更多结果",
+  "Back to the best matches": "回到最相关的结果",
 
   // settings
   "Workspace settings": "工作区设置",
