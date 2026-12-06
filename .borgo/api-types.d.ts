@@ -24,6 +24,10 @@ export interface AdminOverview {
   signups: string;
   mail: boolean;
   rateLimits: boolean;
+  requireTwoStep: string;
+  ssoSecondStep: string;
+  sso: string;
+  withoutTwoStep: number;
 }
 
 export interface AdminUser {
@@ -134,6 +138,8 @@ export interface Instance {
   gifs: boolean;
   sso: string;
   signupDomains: Array<string> | null;
+  requireTwoStep: string;
+  ssoSecondStep: string;
 }
 
 export interface InviteInfo {
@@ -157,6 +163,7 @@ export interface Me {
   sid?: string;
   lang?: string;
   script?: boolean;
+  sso?: boolean;
 }
 
 // ForgotPassword as encoding/json reads it, which is not
@@ -202,6 +209,7 @@ export interface Profile {
   statusUntil: string | null;
   quiet: Quiet;
   twoStep: boolean;
+  mustTwoStep: boolean;
   digest: boolean;
   language: string;
 }
@@ -368,6 +376,10 @@ export interface SignUp$Request {
   email?: string | null;
   displayName?: string | null;
   invite?: string | null;
+}
+
+export interface SSOSignedIn {
+  next: string;
 }
 
 export interface Stats {
@@ -1078,6 +1090,7 @@ declare module "borgo-framework" {
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
+    "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
     "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
     "POST /api/verify/{token}": { response: Done };

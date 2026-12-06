@@ -71,6 +71,12 @@ type Server struct {
 	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
 
+	// a string, default "off"
+	REQUIRE_TWO_STEP string
+
+	// a string, default "provider"
+	SSO_SECOND_STEP string
+
 	// a string, default "public"
 	OUTGOING_HOOKS string
 
@@ -128,6 +134,8 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_CLIENT_SECRET", Type: "string", Optional: true},
 	{Name: "OIDC_NAME", Type: "string", Default: "single sign-on"},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
+	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
+	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
 	{Name: "OUTGOING_HOOKS", Type: "string", Default: "public"},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
@@ -190,6 +198,8 @@ func Load() (Server, error) {
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}
+	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
+	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
 	s.OUTGOING_HOOKS = v["OUTGOING_HOOKS"].(string)
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
 	if x, ok := v["SMTP_HOST"].(string); ok {

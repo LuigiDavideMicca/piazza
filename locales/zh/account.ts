@@ -38,6 +38,10 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "邮箱地址已确认，请登录后继续。",
   "Your account and what was only yours are deleted. Arrivederci.": "你的账号以及只属于你的内容已被删除。后会有期。",
   "That sign-in did not complete. Try it again.": "登录未能完成，请再试一次。",
+  "That sign-in ran out of time. Begin it again.": "登录超时，请重新开始。",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.": "登录服务已确认你的身份。此服务器还需要你完成两步验证。",
+  "Six digits, or one of the codes you kept for a lost phone.": "六位数字，或者你为手机不在身边时保存的某个恢复码。",
+  "this server asks for a second step at sign-in: set yours up to go on": "此服务器要求登录时进行两步验证：请先完成设置再继续",
   "The sign-in service could not be reached. Try again in a moment, or use your password.": "无法连接登录服务。请稍后再试，或使用密码登录。",
   "The sign-in service has not confirmed your email address, so it names no account here.":
     "登录服务尚未确认你的邮箱地址，因此无法对应到这里的任何账号。",
@@ -251,7 +255,14 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "已开启：输入密码后，还需要输入身份验证器应用显示的六位数字。关闭它需要输入密码。",
   "Turn it off": "关闭",
-  "In your authenticator app, add an account by {link}, or by typing this key:": "在身份验证器应用中，通过{link}添加账号，或者手动输入以下密钥：",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:": "在身份验证器应用中，扫描此二维码、通过{link}添加账号，或者手动输入以下密钥：",
+  "QR code to scan with your authenticator app": "供身份验证器应用扫描的二维码",
+  "This server asks for it: once it is off, you set it up again before anything else opens.": "此服务器要求开启两步验证：关闭后，需要重新设置才能继续使用其他功能。",
+  "Set up your second step": "设置两步验证",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "此服务器要求每个账号在登录时进行两步验证。请先完成设置再继续：在此之前，这里的其他内容都无法打开。",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "此服务器要求管理员在登录时进行两步验证。请先完成设置再继续：在此之前，这里的其他内容都无法打开。",
   "this link": "此链接",
   "The six digits it shows now": "它现在显示的六位数字",
   "Turn it on": "开启",
@@ -297,6 +308,14 @@ export const account: Record<string, string> = {
   "Attempt limits: {state}": "尝试次数限制：{state}",
   "off - switch RATE_LIMITS back on before anybody else can reach this server": "未开启，请在其他人能够访问此服务器之前重新开启 RATE_LIMITS",
   "Suspended accounts: {n}": "已停用的账号：{n}",
+  "Second step at sign-in: {state}": "登录时的两步验证：{state}",
+  "asked of every account": "要求每个账号开启",
+  "asked of instance admins": "要求实例管理员开启",
+  "each account decides for itself": "由每个账号自行决定",
+  "accounts without one: {n}": "尚未开启的账号：{n}",
+  "After {sso}: {state}": "通过 {sso} 登录后：{state}",
+  "piazza asks for its own second step too": "piazza 还会要求自己的两步验证",
+  "the second step is left to the sign-in service: piazza asks for none": "两步验证交由登录服务负责，piazza 不再另行要求",
   "A reset link for @{username}.": "@{username} 的重置链接。",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "请由你亲自交给对方：链接只能使用一次，一天内有效，拿到它的人就能设置密码。",

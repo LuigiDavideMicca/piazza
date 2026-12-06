@@ -181,15 +181,17 @@ The place you name is also shown on your profile card as the time it is where yo
 
 ## Signing in
 
-**A second step at sign-in.** In Settings, *A second step at sign-in* → *Set it up* shows a link and a key. In your authenticator app, add an account by following the link on the device the app is on, or by typing the key; there is no QR code to scan. Type the six digits the app shows and *Turn it on*. From then on the digits are asked after your password, and the other browsers you were signed in with are signed out.
+**A second step at sign-in.** In Settings, *A second step at sign-in* → *Set it up* shows a QR code, a link and a key. In your authenticator app, add an account by scanning the code, by following the link on the device the app is on, or by typing the key. The code is drawn in your browser: the secret in it goes to no other server. Type the six digits the app shows and *Turn it on*. From then on the digits are asked after your password, and the other browsers you were signed in with are signed out.
 
 Turning it on shows ten codes for the day the phone is not with you. Each signs you in once, in place of the app's digits. They are shown once and never again: keep them somewhere that is not that computer. At sign-in, after the password, the form comes back asking for *The code your authenticator shows*: type the six digits, or one of the ten codes, and your password again with it. The same six digits are not taken twice, and six codes may be tried in five minutes: past that, the account waits.
 
 Turning it off takes your password. If the phone and the codes are both gone, whoever runs the server can take the second step off your account; your password then signs you in alone.
 
+A server can ask for the second step: of its admins, or of every account. If it asks you and you have none, signing in takes you to a page that sets it up, and says why; nothing else opens until it is on. Turn it off later, and you are taken back there.
+
 **Where you are signed in** lists each browser signed in as you: what it says it is, the address it came from, when it signed in and when it was last here. *sign it out* closes one, and from its next request that browser is nobody. *Signed in somewhere you should not be?*, further down, signs out every browser but this one.
 
-**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask.
+**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask - unless whoever runs the server set it to ask piazza's own too, and then the code, or one of your ten codes, is asked on a page of its own after the provider sends you back.
 
 ## The language
 

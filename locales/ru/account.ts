@@ -38,6 +38,12 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "Адрес подтверждён. Войдите, чтобы продолжить.",
   "Your account and what was only yours are deleted. Arrivederci.": "Ваш аккаунт и всё, что было только вашим, удалены. Arrivederci.",
   "That sign-in did not complete. Try it again.": "Вход не завершился. Попробуйте ещё раз.",
+  "That sign-in ran out of time. Begin it again.": "Время на вход истекло. Начните заново.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.":
+    "Сервис входа подтвердил, кто вы. Этот сервер запрашивает ещё и ваш второй шаг.",
+  "Six digits, or one of the codes you kept for a lost phone.": "Шесть цифр или один из кодов, сохранённых на случай потери телефона.",
+  "this server asks for a second step at sign-in: set yours up to go on":
+    "этот сервер требует второй шаг при входе: настройте его, чтобы продолжить",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "Сервис входа недоступен. Попробуйте чуть позже или войдите с паролем.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +265,16 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "Включён: после пароля запрашиваются шесть цифр из вашего приложения-аутентификатора. Чтобы отключить его, понадобится пароль.",
   "Turn it off": "Отключить",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "В приложении-аутентификаторе добавьте аккаунт: откройте {link} или введите этот ключ:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "В приложении-аутентификаторе добавьте аккаунт: отсканируйте этот код, откройте {link} или введите этот ключ:",
+  "QR code to scan with your authenticator app": "QR-код для сканирования приложением-аутентификатором",
+  "This server asks for it: once it is off, you set it up again before anything else opens.":
+    "Этот сервер его требует: если отключить второй шаг, его придётся настроить заново, прежде чем делать что-либо ещё.",
+  "Set up your second step": "Настройте второй шаг",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Этот сервер требует второй шаг при входе от каждого аккаунта. Настройте свой, чтобы продолжить: до тех пор здесь больше ничего не откроется.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Этот сервер требует второй шаг при входе от своих администраторов. Настройте свой, чтобы продолжить: до тех пор здесь больше ничего не откроется.",
   "this link": "эту ссылку",
   "The six digits it shows now": "Шесть цифр, которые оно показывает сейчас",
   "Turn it on": "Включить",
@@ -308,6 +322,14 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "выключено — включите RATE_LIMITS, прежде чем сервер станет доступен кому-то ещё",
   "Suspended accounts: {n}": "Приостановленные аккаунты: {n}",
+  "Second step at sign-in: {state}": "Второй шаг при входе: {state}",
+  "asked of every account": "требуется от каждого аккаунта",
+  "asked of instance admins": "требуется от администраторов сервера",
+  "each account decides for itself": "каждый аккаунт решает сам",
+  "accounts without one: {n}": "аккаунтов без него: {n}",
+  "After {sso}: {state}": "После входа через {sso}: {state}",
+  "piazza asks for its own second step too": "piazza запрашивает и свой второй шаг",
+  "the second step is left to the sign-in service: piazza asks for none": "второй шаг остаётся за сервисом входа: piazza его не запрашивает",
   "A reset link for @{username}.": "Ссылка для сброса пароля — @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "Передайте её сами: она сработает один раз, действует сутки, и пароль задаст тот, у кого она окажется.",

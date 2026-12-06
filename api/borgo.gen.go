@@ -88,6 +88,7 @@ func init() {
 	borgo.Handle("POST /api/profile/two-step/off", offTwoStep)
 	borgo.Handle("POST /api/profile/verify", resendVerification)
 	borgo.Handle("POST /api/push/subscriptions", subscribePush)
+	borgo.Handle("POST /api/sso/second-step", ssoSecondStep)
 	borgo.Handle("POST /api/verify/{token}", verifyEmail)
 	borgo.Handle("POST /api/w/{workspace}/bots", createBot)
 	borgo.Handle("POST /api/w/{workspace}/bots/{id}/token", rollBotToken)
@@ -141,5 +142,19 @@ func init() {
 			return nil, borgo.ExportArgument("WorkspaceRole", 1, borgoErr)
 		}
 		return WorkspaceRole(borgoCtx, borgoA0, borgoA1)
+	})
+	borgo.Export("SecondStepPending", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
+		if len(borgoArgs) != 2 {
+			return nil, borgo.ExportArity("SecondStepPending", 2, len(borgoArgs))
+		}
+		var borgoA0 int64
+		if borgoErr := borgojson.Unmarshal(borgoArgs[0], &borgoA0); borgoErr != nil {
+			return nil, borgo.ExportArgument("SecondStepPending", 0, borgoErr)
+		}
+		var borgoA1 bool
+		if borgoErr := borgojson.Unmarshal(borgoArgs[1], &borgoA1); borgoErr != nil {
+			return nil, borgo.ExportArgument("SecondStepPending", 1, borgoErr)
+		}
+		return SecondStepPending(borgoCtx, borgoA0, borgoA1)
 	})
 }

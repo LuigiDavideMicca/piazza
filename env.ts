@@ -65,6 +65,16 @@ export const env = defineEnv({
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },
+    // who must have a second step at sign-in: "off" (nobody must: each
+    // account decides for itself), instance "admins", or "everyone". An
+    // account it asks and that has none signs in and is taken to set one
+    // up: until it has, nothing else is open to it
+    REQUIRE_TWO_STEP: { default: "off" },
+    // whose the second step is for somebody who came through the identity
+    // provider: the "provider"'s, and piazza asks nothing more, or
+    // "piazza"'s, which then asks its own code after the provider and holds
+    // those accounts to REQUIRE_TWO_STEP like the others
+    SSO_SECOND_STEP: { default: "provider" },
     // where an outgoing webhook may post: "public" addresses only, "any"
     // address (for a server that belongs to the organisation whose services
     // it calls), or "off"

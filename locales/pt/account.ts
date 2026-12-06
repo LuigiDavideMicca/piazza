@@ -38,6 +38,13 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "Endereço confirmado. Entre para continuar.",
   "Your account and what was only yours are deleted. Arrivederci.": "Sua conta e o que era só seu foram apagados. Arrivederci.",
   "That sign-in did not complete. Try it again.": "A entrada não foi concluída. Tente de novo.",
+  "That sign-in ran out of time. Begin it again.": "O tempo para concluir a entrada acabou. Comece de novo.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.":
+    "O serviço de autenticação confirmou quem você é. Este servidor pede também a sua segunda etapa.",
+  "Six digits, or one of the codes you kept for a lost phone.":
+    "Seis dígitos, ou um dos códigos que você guardou para o dia em que ficasse sem o telefone.",
+  "this server asks for a second step at sign-in: set yours up to go on":
+    "este servidor pede uma segunda etapa ao entrar: configure a sua para continuar",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "Não foi possível falar com o serviço de autenticação. Tente de novo daqui a pouco, ou use sua senha.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +266,16 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "Ativa: depois da senha, são pedidos os seis dígitos que seu app de autenticação mostra. Para desativá-la é preciso a senha.",
   "Turn it off": "Desativar",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "No seu app de autenticação, adicione uma conta por {link}, ou escrevendo esta chave:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "No seu app de autenticação, adicione uma conta lendo este código, por {link}, ou escrevendo esta chave:",
+  "QR code to scan with your authenticator app": "Código QR para ler com seu app de autenticação",
+  "This server asks for it: once it is off, you set it up again before anything else opens.":
+    "Este servidor exige a segunda etapa: se você a desativar, terá de configurá-la de novo antes de fazer qualquer outra coisa.",
+  "Set up your second step": "Configure sua segunda etapa",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Este servidor pede a todas as contas uma segunda etapa ao entrar. Configure a sua para continuar: até lá, nada mais se abre aqui.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Este servidor pede a quem o administra uma segunda etapa ao entrar. Configure a sua para continuar: até lá, nada mais se abre aqui.",
   "this link": "este link",
   "The six digits it shows now": "Os seis dígitos que ele mostra agora",
   "Turn it on": "Ativar",
@@ -308,6 +323,15 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "desativado - reative RATE_LIMITS antes que mais alguém tenha acesso a este servidor",
   "Suspended accounts: {n}": "Contas suspensas: {n}",
+  "Second step at sign-in: {state}": "Segunda etapa ao entrar: {state}",
+  "asked of every account": "pedida a todas as contas",
+  "asked of instance admins": "pedida a quem administra a instância",
+  "each account decides for itself": "cada conta decide por si",
+  "accounts without one: {n}": "contas sem ela: {n}",
+  "After {sso}: {state}": "Depois de {sso}: {state}",
+  "piazza asks for its own second step too": "piazza pede também a sua própria segunda etapa",
+  "the second step is left to the sign-in service: piazza asks for none":
+    "a segunda etapa fica com o serviço de autenticação: piazza não pede nenhuma",
   "A reset link for @{username}.": "Um link de redefinição para @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "A entrega é com você: ele funciona uma única vez, vale por um dia, e quem o tiver em mãos define a senha.",

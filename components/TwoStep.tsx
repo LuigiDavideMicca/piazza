@@ -1,9 +1,10 @@
 import { apiFetch } from "borgo-framework";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { RecoveryCodes, SessionEntry, TwoStepBegin } from "@/.borgo/api-types";
 import { ConfirmButton } from "@/components/bits";
 import { dateTime, useHydrated } from "@/lib/format";
 import { parts, useT, type Translate } from "@/lib/i18n";
+import { encode, svgPath } from "@/lib/qr";
 
 const post = async (path: string, body?: unknown, method = "POST") => {
   const res = await apiFetch(path, {
@@ -15,9 +16,28 @@ const post = async (path: string, body?: unknown, method = "POST") => {
   return { ok: res.ok, data, error: res.ok ? "" : (data?.error ?? "that did not work") };
 };
 
+// The picture an authenticator app is pointed at. What it says is the link
+// with the secret in it, so it is drawn here, in the page, by lib/qr.ts: no
+// service is asked for a picture of it. Dark on light at every hour of the
+// square: that is what a camera reads.
+function QrCode({ text, label }: { text: string; label: string }) {
+  const title = useId();
+  const { side, d } = useMemo(() => svgPath(encode(text)), [text]);
+  return (
+    <svg className="qr" viewBox={`0 0 ${side} ${side}`} role="img" aria-labelledby={title} shapeRendering="crispEdges">
+      <title id={title}>{label}</title>
+      <rect width={side} height={side} fill="#fff" />
+      <path d={d} fill="#000" />
+    </svg>
+  );
+}
+
 // A code from an authenticator app, asked after the password: turned on by
 // showing the app's digits once, turned off with the password.
-export function TwoStep({ on }: { on: boolean }) {
+// asked: this server asks this account for one (REQUIRE_TWO_STEP), and says
+// so beside the way to turn it off. kept: where "I have kept them" leads,
+// on the page somebody is held at until they have set it up.
+export function TwoStep({ on, asked = false, kept }: { on: boolean; asked?: boolean; kept?: string }) {
   const t = useT();
   const [enabled, setEnabled] = useState(on);
   const [setup, setSetup] = useState<TwoStepBegin | null>(null);
@@ -62,13 +82,22 @@ export function TwoStep({ on }: { on: boolean }) {
           <pre className="recovery" aria-label={t("Recovery codes")}>
             {codes.join("\n")}
           </pre>
-          <button type="button" className="ghost" onClick={() => setCodes(null)}>
-            {t("I have kept them")}
-          </button>
+          {kept ? (
+            <p>
+              <a className="button small" href={kept}>
+                {t("I have kept them")}
+              </a>
+            </p>
+          ) : (
+            <button type="button" className="ghost" onClick={() => setCodes(null)}>
+              {t("I have kept them")}
+            </button>
+          )}
         </>
       ) : enabled ? (
         <>
           <p className="quiet">{t("On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.")}</p>
+          {asked && <p className="quiet">{t("This server asks for it: once it is off, you set it up again before anything else opens.")}</p>}
           <div className="stack inline">
             <label className="field">
               <span>{t("Your password")}</span>
@@ -82,8 +111,11 @@ export function TwoStep({ on }: { on: boolean }) {
       ) : setup ? (
         <>
           <p>
-            {parts(t("In your authenticator app, add an account by {link}, or by typing this key:"), { link: <a href={setup.uri}>{t("this link")}</a> })}
+            {parts(t("In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:"), {
+              link: <a href={setup.uri}>{t("this link")}</a>,
+            })}
           </p>
+          <QrCode text={setup.uri} label={t("QR code to scan with your authenticator app")} />
           <p>
             <code className="secret">{setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
           </p>

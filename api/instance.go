@@ -12,6 +12,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/secondstep"
 )
 
 // Version is what this build calls itself: the admin page and /api/instance
@@ -40,6 +41,10 @@ type instanceConfig struct {
 	maxWorkspaces     int
 	maxMembers        int
 	rateLimits        bool
+	// who must have a second step at sign-in, and whose it is for somebody
+	// the identity provider signed in
+	requireTwoStep secondstep.Require
+	ssoSecondStep  secondstep.AfterProvider
 }
 
 var instance = readInstance(env.Must())
@@ -86,6 +91,15 @@ func readInstance(e env.Server) instanceConfig {
 	default:
 		log.Fatalf(`piazza: WORKSPACE_CREATION: expected "anyone" or "admins", got %q`, e.WORKSPACE_CREATION)
 	}
+	// "everyone" misread as "off" would leave the doors as they were, with
+	// nobody the wiser: these two are refused the same way
+	var err error
+	if c.requireTwoStep, err = secondstep.ParseRequire(e.REQUIRE_TWO_STEP); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.ssoSecondStep, err = secondstep.ParseAfterProvider(e.SSO_SECOND_STEP); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
 	}
@@ -121,6 +135,12 @@ type Instance struct {
 	SSO string `json:"sso"`
 	// where an address must be for a new account, empty for anywhere
 	SignupDomains []string `json:"signupDomains"`
+	// who must have a second step at sign-in: "off", "admins" or "everyone".
+	// The page that asks somebody to set one up says why from this
+	RequireTwoStep string `json:"requireTwoStep"`
+	// after the identity provider: "provider" when the second step is its
+	// to ask, "piazza" when piazza asks its own too
+	SSOSecondStep string `json:"ssoSecondStep"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -151,6 +171,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
 		SignupDomains:     domainList(),
+		RequireTwoStep:    string(instance.requireTwoStep),
+		SSOSecondStep:     string(instance.ssoSecondStep),
 	})
 }
 

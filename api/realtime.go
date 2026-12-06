@@ -20,6 +20,11 @@ func init() {
 		if !ok {
 			return false
 		}
+		// a socket is not under /api: an account held until it sets a second
+		// step up hears nothing either
+		if secondStepPending(r.Context(), me) {
+			return false
+		}
 		kind, raw, found := strings.Cut(topic, ":")
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if !found || err != nil {
