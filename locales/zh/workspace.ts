@@ -300,4 +300,44 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "没有更早的内容了。",
   "No file has been said here yet.": "这里还没有人发送过文件。",
   "Earlier files": "更早的文件",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "工作区表情",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "已发送。在这里 @channel 和 @here 仅限管理员使用：它们在你的消息中只是普通文字，没有通知任何人。",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "你不在此频道中。它是公开频道，所以你可以阅读；加入后才能发言，并让它出现在你的列表中。",
+  "Join {room}": "加入 {room}",
+  Join: "加入",
+  "not joined": "未加入",
+  "let @channel and @here be used here by whoever the workspace lets": "允许工作区许可的人在此使用 @channel 和 @here",
+  "keep @channel and @here for admins in this room": "在此频道中仅允许管理员使用 @channel 和 @here",
+  "start newcomers in this room": "让新成员默认加入此频道",
+  "stop starting newcomers in this room": "不再让新成员默认加入此频道",
+  "leave this room": "离开此频道",
+  "yes, leave: I can still read it, and join again from All rooms": "是，离开：我仍然可以阅读，并可从“所有频道”重新加入",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "公开频道始终对所有成员可读。离开后，它会从你的列表中移除，不再计未读，也不再通知；提及你的消息仍会通知你。",
+  "newcomers start here": "新成员默认加入",
+  "Rooms you are not in": "你未加入的频道",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "你已离开或未默认加入的公开频道。所有成员都可以阅读公开频道；加入后它会出现在你的列表中，并开始计未读和通知。",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "尚未指定新成员默认加入的频道：加入工作区的人会默认加入所有公开频道。在某个频道的设置中指定后，新成员只会默认加入 general 和已指定的频道。",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.": "新成员默认加入 general 以及：{rooms}。其他公开频道可在这里找到。",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.": "在此工作区中，频道由管理员创建。需要频道时请联系管理员。",
+  "Who may do what": "权限",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "成员在这里可以做什么，哪些仅限管理员。访客都不能做，所有者都可以做。频道可以在自己的设置中将 @channel 和 @here 限制为仅管理员使用。",
+  "The owner of the workspace decides these.": "由工作区所有者决定。",
+  "Open a public room": "创建公开频道",
+  "Open a private room": "创建私密频道",
+  "Invite people": "邀请他人",
+  "Call a whole room with @channel and @here": "使用 @channel 和 @here 通知整个频道",
+  "Pin messages": "固定消息",
+  "Add emoji": "添加表情",
+  "every member": "所有成员",
+  "admins only": "仅管理员",
+  "An owner can move some of these between the members and the admins, from the workspace settings.": "所有者可以在工作区设置中调整其中一些权限归成员还是仅归管理员。",
+  "could not join the room": "无法加入频道",
 };

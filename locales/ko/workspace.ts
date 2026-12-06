@@ -303,4 +303,46 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "더 이전 항목은 없어요.",
   "No file has been said here yet.": "아직 여기에 올라온 파일이 없어요.",
   "Earlier files": "이전 파일",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "워크스페이스 이모지",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "보냈어요. 여기서는 @channel과 @here를 관리자만 쓸 수 있어요. 이 메시지에서는 일반 글자로 표시되고 아무에게도 알림이 가지 않았어요.",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "이 채널에 참여하고 있지 않아요. 공개 채널이라 읽을 수는 있어요. 글을 쓰거나 목록에 두려면 참여하세요.",
+  "Join {room}": "{room} 참여",
+  Join: "참여",
+  "not joined": "미참여",
+  "let @channel and @here be used here by whoever the workspace lets": "워크스페이스에서 허용된 사람이 여기서 @channel과 @here를 쓸 수 있게 하기",
+  "keep @channel and @here for admins in this room": "이 채널에서는 관리자만 @channel과 @here를 쓰게 하기",
+  "start newcomers in this room": "새 멤버가 이 채널에서 시작하게 하기",
+  "stop starting newcomers in this room": "새 멤버가 이 채널에서 시작하지 않게 하기",
+  "leave this room": "이 채널에서 나가기",
+  "yes, leave: I can still read it, and join again from All rooms": "네, 나갈게요. 계속 읽을 수 있고 '모든 채널'에서 다시 참여할 수 있어요",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "공개 채널은 모든 멤버가 계속 읽을 수 있어요. 나가면 목록에서 빠지고 읽지 않은 메시지 수와 알림이 멈춰요. 나를 멘션한 메시지는 계속 전달돼요.",
+  "newcomers start here": "새 멤버 시작 채널",
+  "Rooms you are not in": "참여하지 않은 채널",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "나갔거나 처음부터 참여하지 않은 공개 채널이에요. 공개 채널은 모든 멤버가 읽을 수 있어요. 참여하면 목록에 나타나고 읽지 않은 메시지 수와 알림이 켜져요.",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "새 멤버용으로 지정된 채널이 없어요. 워크스페이스에 들어온 사람은 모든 공개 채널에서 시작해요. 채널 설정에서 지정하면 새 멤버는 general과 지정한 채널에서만 시작해요.",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
+    "새 멤버는 general과 다음 채널에서 시작해요: {rooms}. 다른 공개 채널은 여기서 찾을 수 있어요.",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.": "이 워크스페이스에서는 관리자만 채널을 만들 수 있어요. 필요한 채널은 관리자에게 요청하세요.",
+  "Who may do what": "권한",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "멤버가 여기서 할 수 있는 일과 관리자만 할 수 있는 일을 정해요. 게스트는 모두 할 수 없고, 소유자는 모두 할 수 있어요. 채널 설정에서 @channel과 @here를 관리자만 쓰도록 할 수도 있어요.",
+  "The owner of the workspace decides these.": "워크스페이스 소유자가 정해요.",
+  "Open a public room": "공개 채널 만들기",
+  "Open a private room": "비공개 채널 만들기",
+  "Invite people": "사람 초대",
+  "Call a whole room with @channel and @here": "@channel과 @here로 채널 전체 알림",
+  "Pin messages": "메시지 고정",
+  "Add emoji": "이모지 추가",
+  "every member": "모든 멤버",
+  "admins only": "관리자만",
+  "An owner can move some of these between the members and the admins, from the workspace settings.":
+    "이 중 일부는 소유자가 워크스페이스 설정에서 멤버에게 허용할지 관리자에게만 허용할지 바꿀 수 있어요.",
+  "could not join the room": "채널에 참여하지 못했어요",
 };
