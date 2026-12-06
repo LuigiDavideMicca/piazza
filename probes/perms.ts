@@ -686,23 +686,25 @@ expect(r.status === 403 && (await call(newer, "GET", `${W}/channels/${dm.id}`)).
   away.ws.close();
 
   // the two words that call a room, in an answer
+  // what the room itself told nina: another room's clock may ring meanwhile
+  const denRang = () => ninaIn.heard("activity").filter((e) => e.data.channelId === den.id);
   await call(nina, "POST", `${D}/read`);
   await call(nina, "POST", `${W}/threads/read`);
   await set("call-room", "admins");
-  let n0 = ninaIn.heard("activity").length;
+  let n0 = denRang().length;
   let both = (await call(marco, "POST", `${D}/messages`, { body: "@channel shall we go, kept for admins", replyTo: where.id, alsoInRoom: true })).body;
   await settle();
-  let since = ninaIn.heard("activity").slice(n0);
+  let since = denRang().slice(n0);
   expect(both.alsoInRoom === true && both.callRefused === true, "an answer also said in the room is a message of the room: its @channel, from somebody who may not call, is marked");
   expect(since.length === 1 && since[0].data.mention === false && !(await waits(nina)).includes(both.body), "and rings the room as a message, nobody as a call");
-  n0 = ninaIn.heard("activity").length;
+  n0 = denRang().length;
   both = (await call(ada, "POST", `${D}/messages`, { body: "@channel an admin says go", replyTo: where.id, alsoInRoom: true })).body;
   await settle();
-  since = ninaIn.heard("activity").slice(n0);
+  since = denRang().slice(n0);
   expect(both.callRefused === false && since.length === 1 && since[0].data.mention === true && (await waits(nina)).includes(both.body), "an admin's, said in the room as well, calls it");
   const inside = (await call(marco, "POST", `${D}/messages`, { body: "@channel only in the thread", replyTo: where.id })).body;
   await settle();
-  expect(inside.callRefused === false && inside.alsoInRoom === false && !(await waits(nina)).includes(inside.body) && ninaIn.heard("activity").filter((e) => e.data.channelId === den.id).length === ninaIn.heard("activity").slice(0, n0 + 1).filter((e) => e.data.channelId === den.id).length, "kept in its thread the two words are words, whoever writes them: no call, and nothing to refuse");
+  expect(inside.callRefused === false && inside.alsoInRoom === false && !(await waits(nina)).includes(inside.body) && denRang().length === n0 + 1, "kept in its thread the two words are words, whoever writes them: no call, and nothing to refuse");
   both = (await call(marco, "POST", `${D}/messages`, { body: "plain at first", replyTo: where.id, alsoInRoom: true })).body;
   r = await call(marco, "PATCH", `${D}/messages/${both.id}`, { body: "@here written in afterwards, in the room too" });
   expect(r.status === 200 && r.body.callRefused === true && !(await waits(nina)).includes(r.body.body), `an edit that writes the call into such an answer is as plain (${r.status})`);
@@ -713,10 +715,10 @@ expect(r.status === 403 && (await call(newer, "GET", `${W}/channels/${dm.id}`)).
   both = (await call(marco, "POST", `${D}/messages`, { body: "@channel in a room that keeps its calls", replyTo: where.id, alsoInRoom: true })).body;
   expect(both.callRefused === true && !(await waits(nina)).includes(both.body), "the room's own setting holds for an answer said in it too");
   await call(ada, "PATCH", D, { calling: "everyone" });
-  n0 = ninaIn.heard("activity").length;
+  n0 = denRang().length;
   both = (await call(marco, "POST", `${D}/messages`, { body: "@channel as shipped, from a thread", replyTo: where.id, alsoInRoom: true })).body;
   await settle();
-  expect(both.callRefused === false && ninaIn.heard("activity").slice(n0).some((e) => e.data.mention === true) && (await waits(nina)).includes(both.body), "and where members call, a member's answer said in the room calls it");
+  expect(both.callRefused === false && denRang().slice(n0).some((e) => e.data.mention === true) && (await waits(nina)).includes(both.body), "and where members call, a member's answer said in the room calls it");
 
   // answering asks what writing in the room asks
   await call(ada, "PATCH", D, { posting: "admins" });
