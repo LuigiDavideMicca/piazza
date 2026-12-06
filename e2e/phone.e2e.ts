@@ -274,3 +274,67 @@ test("the pages around the room, and the door, fit a phone", async () => {
   await outside.close();
   await eva.context.close();
 });
+
+test("a room read from outside, the way back in, and who may do what fit a phone", async () => {
+  test.setTimeout(120_000);
+  const olga = await someone("Olga");
+  const marco = await someone("Marco");
+  const slug = `fuori-${run}`;
+  const W = `/api/w/${slug}`;
+  await api(olga, "POST", "/api/workspaces", { slug, name: "Una bottega dal nome lungo quanto una via" });
+  const { token } = await api(olga, "POST", `${W}/invites`, { role: "member" });
+  await api(marco, "POST", `/api/invites/${token}/accept`);
+  const side = await api(olga, "POST", `${W}/channels`, { slug: "la-stanza-dal-nome-piu-lungo-che-ci-sia", name: "la stanza dal nome piu lungo che ci sia", kind: "public", topic: "un argomento lungo quanto basta per andare a capo almeno una volta" });
+  const said = await api(olga, "POST", `${W}/channels/${side.id}/messages`, { body: "a message with an answer under it" });
+  await api(olga, "POST", `${W}/channels/${side.id}/messages`, { body: "the answer, in its thread", replyTo: said.id });
+
+  // the door of a room one is in: the way out, and what leaving is, on the screen
+  const page = marco.page;
+  await page.goto(`/w/${slug}/c/${side.id}`);
+  await page.getByLabel("Room settings").tap();
+  const leave = page.getByRole("button", { name: "leave this room" });
+  await leave.scrollIntoViewIfNeeded();
+  await onScreen(leave, "the way out of a room");
+  expect(await sideways(page), "the door does not scroll sideways").toBeLessThanOrEqual(0);
+  await api(marco, "DELETE", `${W}/channels/${side.id}/members/${marco.id}`);
+
+  // all rooms: the room he left, and the button back into it
+  await page.goto(`/w/${slug}/rooms`);
+  await page.waitForLoadState("load");
+  const row = page.locator("#elsewhere li").first();
+  await row.scrollIntoViewIfNeeded();
+  await onScreen(row.getByRole("button", { name: /^Join/ }), "the way back into a room, on the list of all rooms");
+  expect(await sideways(page), "the rooms one is not in do not scroll sideways").toBeLessThanOrEqual(0);
+
+  // the room read from outside: what it is and the way in, at its foot
+  await page.goto(`/w/${slug}/c/${side.id}`);
+  await page.waitForLoadState("load");
+  await onScreen(page.locator(".join-note"), "what a room read from outside says of itself");
+  await onScreen(page.locator(".join-note").getByRole("button"), "the way in, in the room");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
+  expect(await sideways(page), "a room read from outside does not scroll sideways").toBeLessThanOrEqual(0);
+
+  // its thread, read from outside too: a sheet with no field
+  await page.goto(`/w/${slug}/c/${side.id}#t-${said.id}`);
+  const thread = page.getByRole("dialog", { name: "Thread" });
+  await expect(thread).toBeVisible();
+  await page.waitForTimeout(260);
+  await onScreen(thread, "a thread read from outside");
+  await expect(thread).toContainText("the answer, in its thread");
+  await expect(thread.locator(".composer")).toHaveCount(0);
+
+  // who may do what: every choice and the button within the width of the screen
+  await olga.page.goto(`/w/${slug}/settings`);
+  await olga.page.waitForLoadState("load");
+  const panel = olga.page.locator("#permissions");
+  for (const select of await panel.locator("select").all()) {
+    await select.scrollIntoViewIfNeeded();
+    await onScreen(select, "a choice of who may");
+  }
+  const set = panel.getByRole("button", { name: "Set who may do what" });
+  await set.scrollIntoViewIfNeeded();
+  await onScreen(set, "the button that sets who may do what");
+  expect(await sideways(olga.page), "the settings do not scroll sideways").toBeLessThanOrEqual(0);
+  await olga.context.close();
+  await marco.context.close();
+});
