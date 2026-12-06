@@ -315,6 +315,8 @@ expect(r.body.unread === 3 && r.body.firstUnread === counted[60] && (r.body.answ
 await call(olga, "POST", `${W}/threads/read`);
 await call(olga, "POST", `${P}/members`, { userId: nina.id });
 const price = (await call(olga, "POST", `${P}/messages`, { body: "the price, between us" })).body;
+// a search says back the words it was asked for: what is looked at is what it found
+const found = (body: any) => JSON.stringify(body && typeof body === "object" && "terms" in body ? { ...body, terms: [] } : body);
 const high = (await call(nina, "POST", `${P}/messages`, { body: "sevenfigures is too high", replyTo: price.id })).body;
 await call(olga, "POST", `${P}/messages`, { body: `@${nina.username} @${piero.username} sevenfigures stays`, replyTo: price.id });
 r = await call(nina, "GET", T(price.id, P));
@@ -360,9 +362,7 @@ for (const [who, name, gone] of [[piero, "a member who is not in the room", 404]
     call(who, "GET", `${W}/reminders`),
     call(who, "GET", W),
   ]);
-  // a search says back the words it was asked for: what it found is what is looked at
-  lists[2].body = { hits: lists[2].body.hits, files: lists[2].body.files, people: lists[2].body.people };
-  expect(lists.every((l) => l.status === 200 && !JSON.stringify(l.body).includes("sevenfigures") && !JSON.stringify(l.body).includes(`"rootId":${price.id}`)), `nothing of it is in ${name}'s threads, inbox, search, saved, files, reminders or frame`);
+  expect(lists.every((l) => l.status === 200 && !found(l.body).includes("sevenfigures") && !found(l.body).includes(`"rootId":${price.id}`)), `nothing of it is in ${name}'s threads, inbox, search, saved, files, reminders or frame`);
 }
 expect(JSON.stringify((await frame(piero)).threads) === JSON.stringify(pieroBefore) && !(await waiting(piero)).some((b) => b.includes("sevenfigures")), "a name written in a room its person cannot read names nobody: nothing waits, nothing is counted");
 for (const who of [gina, sam]) {
@@ -384,8 +384,7 @@ await settle(800);
 await call(olga, "POST", `${P}/messages`, { body: `@${nina.username} sevenfigures after she left`, replyTo: price.id });
 await settle();
 const ninaLists = await Promise.all([call(nina, "GET", `${W}/threads`), call(nina, "GET", `${W}/inbox`), call(nina, "GET", `${W}/search?q=sevenfigures`), call(nina, "GET", `${W}/saved`), call(nina, "GET", W)]);
-ninaLists[2].body = { hits: ninaLists[2].body.hits, files: ninaLists[2].body.files, people: ninaLists[2].body.people };
-expect(ninaLists.every((l) => l.status === 200 && !JSON.stringify(l.body).includes("sevenfigures") && !JSON.stringify(l.body).includes(`"rootId":${price.id}`)), "put out of the room, she has nothing of its thread: not among her threads, not where she is named, not in search or what she kept");
+expect(ninaLists.every((l) => l.status === 200 && !found(l.body).includes("sevenfigures") && !found(l.body).includes(`"rootId":${price.id}`)), "put out of the room, she has nothing of its thread: not among her threads, not where she is named, not in search or what she kept");
 expect((await call(nina, "GET", T(price.id, P))).status === 404 && (await call(nina, "POST", `${T(price.id, P)}/read`)).status === 404, "and does not open it");
 expect(!JSON.stringify(ninaThread.events).includes("after she left") && !ninaFrame3.heard("thread-activity").some((e) => e.data.rootId === price.id), "her open sockets hear nothing of what is said there afterwards");
 const ninaCounts = (await frame(nina)).threads;
