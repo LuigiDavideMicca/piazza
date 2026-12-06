@@ -4,11 +4,13 @@ import { subscribePush } from "@/lib/push";
 import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { apiFetch, subscribe, type Session } from "borgo-framework";
+import { apiFetch, navigate, subscribe, type Session } from "borgo-framework";
 import type { Channel, Presence, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { Sky, Skyline } from "@/components/Skyline";
+import { VoiceBar, VoiceDock } from "@/components/Voice";
+import { heardRing } from "@/lib/voice";
 
 // what the layout loaded for the frame, for the pages inside it: who is
 // here, which rooms, what this person may do
@@ -48,8 +50,11 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
     .filter((c) => !c.archived && (c.kind === "dm" ? c.peerName : c.name).toLowerCase().includes(q))
     .sort((a, b) => b.unread - a.unread)
     .slice(0, 9);
+  // as a clicked link would: the frame stays, and a call that is on goes on
   const go = (c: Channel | undefined) => {
-    if (c) location.assign(`/w/${slug}/c/${c.id}`);
+    if (!c) return;
+    onClose();
+    navigate(`/w/${slug}/c/${c.id}`);
   };
   return (
     <div className="profile-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -218,7 +223,21 @@ export function Shell({
             const note = new Notification(data.note || t("A reminder"), { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-reminder-${data.id}` });
             note.onclick = () => {
               window.focus();
-              location.assign(`/w/${slug}/later`);
+              navigate(`/w/${slug}/later`);
+            };
+          } catch {}
+        }
+      }
+      // somebody is calling, face to face: lib/voice.ts shows it and rings
+      if (event === "voice-ring") {
+        heardRing(data);
+        if (data.ringing) ring();
+        if (data.ringing && document.visibilityState !== "visible" && wantsNotifications()) {
+          try {
+            const note = new Notification(t("{name} is calling you", { name: data.fromName }), { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-voice-${data.channelId}` });
+            note.onclick = () => {
+              window.focus();
+              navigate(`/w/${data.workspace}/c/${data.channelId}`);
             };
           } catch {}
         }
@@ -243,7 +262,7 @@ export function Shell({
             });
             note.onclick = () => {
               window.focus();
-              location.assign(`/w/${slug}/c/${data.channelId}`);
+              navigate(`/w/${slug}/c/${data.channelId}`);
             };
           } catch {}
         }
@@ -442,7 +461,11 @@ export function Shell({
       </nav>
 
       <div className="scrim" onClick={() => setOpen(false)} />
-      <div className="stage">{children}</div>
+      <div className="stage">
+        {view.voice && <VoiceBar members={members} meId={me.userId} />}
+        {children}
+      </div>
+      {view.voice && <VoiceDock members={members} meId={me.userId} max={view.voiceMax} />}
       {shown && (
         <ProfileCard
           person={shown}
