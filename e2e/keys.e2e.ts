@@ -54,7 +54,8 @@ test("the keyboard reaches everything: the list of keys, what opens over the pag
   await expect(door).toHaveAttribute("aria-expanded", "true");
   await message.getByRole("button", { name: "Answer" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".replying")).toBeVisible();
+  // an answer is written in the thread, which opens with its own field
+  await expect(page.getByRole("dialog", { name: "Thread" }).getByRole("textbox", { name: "Message" })).toBeVisible();
 });
 
 // the app runs under a policy that allows no inline script and nothing from elsewhere: a page
@@ -127,7 +128,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   page.on("console", (m) => {
     if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
   });
-  const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/saved`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=eccomi`, "/settings", "/app", "/admin"];
+  const pages = [room, `${room}#t-${asked.id}`, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/saved`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=eccomi`, "/settings", "/app", "/admin"];
   for (const path of pages) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
@@ -172,6 +173,11 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   // a few of the words, where they are
   await page.goto(room);
   await expect(page.locator("nav.portico")).toContainText("Ti aspetta");
+  await page.locator(`#m-${asked.id} .answers`).click();
+  const thread = page.getByRole("dialog", { name: "Thread" });
+  await expect(thread).toContainText("eccomi");
+  await expect(thread.getByLabel("dillo anche nella stanza")).toBeVisible();
+  await thread.getByRole("button", { name: "Chiudi il thread" }).click();
   await expect(page.locator("nav.portico")).toContainText("Più tardi");
   const message = page.locator(`#m-${asked.id}`);
   await message.hover();
@@ -217,7 +223,7 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
     if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
   });
   const base = BASE;
-  const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
+  const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
   for (const code of ["es", "pt", "ru", "zh", "ja", "ko", "af"]) {
     const csrf = (await olga.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";
     const put = await olga.context.request.put(`${base}/api/profile/language`, { data: { language: code }, headers: { origin: base, "x-csrf-token": csrf } });
@@ -230,10 +236,16 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
       expect(text, `${code} ${path}`).not.toMatch(/\{[a-z]\w*\}/);
       expect(await page.evaluate(() => document.documentElement.lang), `${code} ${path}`).toBe(code);
     }
-    // the words are this language's, not the code's own
-    await page.goto(room);
+    // the words are this language's, not the code's own: around the room, and in a thread opened by its address
+    await page.goto(`${room}#t-${asked.id}`);
     await expect(page.locator("nav.portico"), code).not.toContainText("Waiting for you");
     await expect(page.locator("nav.portico"), code).not.toContainText("Kept for later");
+    await expect(page.locator("nav.portico"), code).not.toContainText("Threads");
+    const thread = page.locator(".thread-place");
+    await expect(thread, code).toContainText("here");
+    await expect(thread, code).not.toContainText("also say it in the room");
+    await expect(thread, code).not.toContainText("You hear of new answers here.");
+    expect(await thread.innerText(), `${code} thread`).not.toMatch(/\{[a-z]\w*\}/);
     expect(wrong, code).toEqual([]);
 
     // and the door, for a browser that asks for it

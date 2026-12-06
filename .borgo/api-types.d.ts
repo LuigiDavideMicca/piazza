@@ -113,6 +113,8 @@ export interface GifResults {
 export interface HookPost$Request {
   text?: string | null;
   body?: string | null;
+  thread?: number | null;
+  alsoInRoom?: boolean | null;
 }
 
 export interface HookDone {
@@ -459,6 +461,11 @@ export interface Can {
   addEmoji: boolean;
 }
 
+export interface ThreadCounts {
+  unread: number;
+  mentions: number;
+}
+
 export interface WorkspaceView {
   workspace: Workspace;
   channels: Array<Channel> | null;
@@ -472,6 +479,7 @@ export interface WorkspaceView {
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
+  threads: ThreadCounts;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -578,6 +586,12 @@ export interface Quote {
   body: string;
 }
 
+export interface Face {
+  userId: number;
+  displayName: string;
+  avatar: string;
+}
+
 export interface Reaction {
   emoji: string;
   userIds: Array<number> | null;
@@ -628,7 +642,12 @@ export interface Message {
   editedAt: string | null;
   pinned: boolean;
   replyTo: Quote | null;
+  threadRoot: number;
+  alsoInRoom: boolean;
+  deleted: boolean;
   answers: number;
+  lastAnswerAt: string | null;
+  faces: Array<Face> | null;
   attachments: Array<Attachment> | null;
   reactions: Array<Reaction> | null;
   forward: Forwarded | null;
@@ -638,11 +657,17 @@ export interface Message {
   voice: VoiceNote | null;
 }
 
+export interface ThreadUnread {
+  rootId: number;
+  unread: number;
+}
+
 export interface MessageList {
   messages: Array<Message> | null;
   hasMore: boolean;
   hasNewer: boolean;
   saved: Array<number> | null;
+  unread: Array<ThreadUnread> | null;
 }
 
 // NewMessage as encoding/json reads it, which is not
@@ -653,6 +678,7 @@ export interface NewMessage$Request {
   body?: string | null;
   attachments?: Array<string> | null;
   replyTo?: number | null;
+  alsoInRoom?: boolean | null;
 }
 
 // MessageEdit as encoding/json reads it, which is not
@@ -730,7 +756,10 @@ export interface Thread {
   root: Message;
   answers: Array<Message> | null;
   hasMore: boolean;
+  hasNewer: boolean;
   following: boolean;
+  unread: number;
+  firstUnread: number;
   saved: Array<number> | null;
 }
 
@@ -1119,6 +1148,18 @@ export interface SearchResults {
   files: Array<FileEntry> | null;
 }
 
+export interface ThreadEntry {
+  root: Message;
+  last: Array<Message> | null;
+  unread: number;
+  channelName: string;
+  channelKind: string;
+}
+
+export interface ThreadList {
+  threads: Array<ThreadEntry> | null;
+}
+
 export interface Usage {
   storageBytes: number;
   storageMax: number;
@@ -1170,10 +1211,6 @@ export interface Activity {
   quiet: boolean;
 }
 
-export interface MessageRef {
-  id: number;
-}
-
 export interface Typing {
   userId: number;
   displayName: string;
@@ -1181,6 +1218,30 @@ export interface Typing {
 
 export interface ReadMark {
   channelId: number;
+}
+
+export interface MessageRef {
+  id: number;
+}
+
+export interface ThreadMark {
+  rootId: number;
+  answers: number;
+  lastAnswerAt: string | null;
+  faces: Array<Face> | null;
+}
+
+export interface ThreadActivity {
+  workspace: string;
+  channelId: number;
+  rootId: number;
+  mention: boolean;
+  quiet: boolean;
+}
+
+export interface ThreadRead {
+  workspace: string;
+  rootId: number;
 }
 
 export interface VoiceLeft {
@@ -1311,6 +1372,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/save": { response: SaveToggle; request: SaveToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/thread/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/unread": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/vote": { response: Message; request: Vote$Request };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
@@ -1361,6 +1423,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
+    "GET /api/w/{workspace}/threads": { response: ThreadList };
+    "POST /api/w/{workspace}/threads/read": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };
     "POST /api/w/{workspace}/webhooks": { response: Secret; request: NewWebhook$Request };
     "DELETE /api/w/{workspace}/webhooks/{id}": { response: Done };
@@ -1372,12 +1436,19 @@ declare module "borgo-framework" {
     [k: `channel:${string}/message-deleted`]: MessageRef;
     [k: `channel:${string}/message-edited`]: Message;
     [k: `channel:${string}/message-reactions`]: ReactionUpdate;
+    [k: `channel:${string}/thread`]: ThreadMark;
     [k: `channel:${string}/typing`]: Typing;
     [k: `channel:${string}/voice`]: VoiceState;
+    [k: `thread:${string}/message`]: Message;
+    [k: `thread:${string}/message-deleted`]: MessageRef;
+    [k: `thread:${string}/message-edited`]: Message;
+    [k: `thread:${string}/message-reactions`]: ReactionUpdate;
     [k: `user:${string}/activity`]: Activity;
     [k: `user:${string}/changed`]: Changed;
     [k: `user:${string}/read`]: ReadMark;
     [k: `user:${string}/reminder`]: Rang;
+    [k: `user:${string}/thread-activity`]: ThreadActivity;
+    [k: `user:${string}/thread-read`]: ThreadRead;
     [k: `user:${string}/voice-declined`]: VoiceDeclined;
     [k: `user:${string}/voice-left`]: VoiceLeft;
     [k: `user:${string}/voice-ring`]: VoiceRing;

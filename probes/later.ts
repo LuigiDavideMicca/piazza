@@ -43,6 +43,12 @@ r = await call(nina, "POST", `${W}/reminders`, { note: "call the notary", remind
 expect(r.status === 201, `a reminder about nothing but its note (${r.status})`);
 r = await call(nina, "POST", `${W}/reminders`, { note: "", remindAt: soon(3600), messageId: noted.id, channelId: general.id });
 expect(r.status === 201, `and one about a message (${r.status})`);
+// an answer that stays in its thread is a message to be reminded of like any other
+const aside = (await call(olga, "POST", `${G}/messages`, { body: "second drawer from the top", replyTo: noted.id })).body;
+r = await call(nina, "POST", `${W}/reminders`, { note: "", remindAt: soon(3600), messageId: aside.id, channelId: general.id });
+expect(r.status === 201, `a reminder is set about an answer in a thread (${r.status})`);
+r = await call(nina, "GET", `${W}/reminders`);
+expect((r.body.items as any[]).some((i) => i.messageId === aside.id && i.excerpt === "second drawer from the top"), "and shows its words");
 r = await call(nina, "POST", `${W}/reminders`, { note: "", remindAt: soon(60), messageId: 0, channelId: 0 });
 expect(r.status === 400, `one about nothing at all is none (${r.status})`);
 const secret = (await call(olga, "POST", `${W}/channels/${board.id}/messages`, { body: "the price is 40" })).body;

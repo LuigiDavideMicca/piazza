@@ -309,7 +309,7 @@ r = await call(owner, "GET", `${W}/search?q=${encodeURIComponent("room that will
 expect(r.body.hits.length === 0, "from search too");
 expect(!(await call(owner, "GET", W)).body.channels.some((x: { id: number }) => x.id === doomed.id), "and the room is off everybody's list");
 
-// --- a thread is a message, what it answers and what answers it ---------------------------
+// --- a thread is a message and the answers under it, one level deep -----------------------
 const say = async (body: string, replyTo?: number) => (await call(owner, "POST", `${W}/channels/${board.id}/messages`, { body, replyTo })).body.id as number;
 const root = await say("where do we eat");
 const a1 = await say("the usual place", root);
@@ -321,18 +321,21 @@ const ids = (list: { id: number }[]) => JSON.stringify(list.map((m) => m.id));
 r = await call(owner, "GET", T(a2));
 expect(r.status === 200 && r.body.root.id === root, "asked of an answer to an answer, the thread starts where the talk started");
 expect(ids(r.body.answers) === JSON.stringify([a1, a2, b1]), "and holds every answer, in the order they were said");
-expect(r.body.root.answers === 2 && r.body.answers[0].answers === 1 && r.body.answers[1].answers === 0, "each message counts what answers it directly");
+expect(r.body.root.answers === 3 && r.body.answers.every((m: { answers: number; threadRoot: number }) => m.answers === 0 && m.threadRoot === root), "the message it hangs under counts them all: an answer to an answer is one more answer");
 r = await call(owner, "GET", `${W}/channels/${board.id}/messages`);
-expect(r.body.messages.find((m: { id: number }) => m.id === root)?.answers === 2, "the room's page carries the count too");
+expect(r.body.messages.find((m: { id: number }) => m.id === root)?.answers === 3, "the room's page carries the count too");
+expect(!r.body.messages.some((m: { id: number }) => [a1, a2, b1].includes(m.id)), "and not the answers: they are read in the thread");
 r = await call(member, "GET", T(root));
 expect(r.status === 404 || r.status === 403, "a room somebody cannot read has no threads for them");
 r = await call(owner, "GET", `${W}/channels/${general.id}/messages/${root}/thread`);
 expect(r.status === 404, "and a message is not found through another room");
 await call(owner, "DELETE", `${W}/channels/${board.id}/messages/${a1}`);
 r = await call(owner, "GET", T(a2));
-expect(r.body.root.id === a2 && r.body.answers.length === 0, "a deleted message ends the walk: what answered it stands alone");
+expect(r.body.root.id === root && ids(r.body.answers) === JSON.stringify([a2, b1]), "a deleted answer leaves the thread, and what answered it stays in it");
+r = await call(owner, "GET", T(a1));
+expect(r.status === 404, `and is nowhere to ask a thread of (${r.status})`);
 r = await call(owner, "GET", T(root));
-expect(r.body.root.answers === 1 && r.body.answers.length === 1 && r.body.answers[0].id === b1, "and is no longer counted, or listed, under what it answered");
+expect(r.body.root.answers === 2, "nor counted under what it answered");
 
 // --- presence --------------------------------------------------------------------------------
 r = await call(owner, "POST", `${W}/presence`);

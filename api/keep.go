@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"log"
 	"net/http"
 	"time"
@@ -12,63 +11,12 @@ import (
 
 	"piazza/access"
 	"piazza/db"
+	"piazza/thread"
 )
 
 // What people do with a message besides reading it: keep it for later, put
 // it back among the unread, carry it to another room, look at what it said
 // before it was edited, and hear of the answers under it.
-
-// the message that started the conversation a message belongs to
-const rootOf = `with recursive up as (
-     select id, reply_to, user_id, 0 as depth from messages where id = $1 and channel_id = $2
-   union all
-     select p.id, p.reply_to, p.user_id, up.depth + 1 from messages p join up on p.id = up.reply_to
-      where p.channel_id = $2 and p.deleted_at is null and up.depth < 64)
- select id, coalesce(user_id, 0) from up order by depth desc limit 1`
-
-// threadFollowers is who hears of an answer to parent, besides its author.
-// Whoever started the conversation follows it from its first answer, and so
-// does whoever answers; either can say otherwise, and that is kept.
-func threadFollowers(ctx context.Context, tx *sql.Tx, channelID, parent, me int64) (map[int64]bool, error) {
-	var root, starter int64
-	if err := tx.QueryRowContext(ctx, rootOf, parent, channelID).Scan(&root, &starter); err != nil {
-		return nil, err
-	}
-	for _, id := range []int64{starter, me} {
-		if id == 0 {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx,
-			`insert into thread_follows (root_id, user_id) values ($1, $2) on conflict do nothing`, root, id); err != nil {
-			return nil, err
-		}
-	}
-	rows, err := tx.QueryContext(ctx, `select user_id from thread_follows where root_id = $1 and following and user_id <> $2`, root, me)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]bool{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
-}
-
-// follows says whether a person hears of answers under root: what they
-// chose, and before they chose anything, whether they started it
-func follows(ctx context.Context, root, starter, me int64) bool {
-	var following bool
-	err := db.DB.QueryRowContext(ctx, `select following from thread_follows where root_id = $1 and user_id = $2`, root, me).Scan(&following)
-	if err != nil {
-		return starter == me
-	}
-	return following
-}
 
 // savedAmong is which of these messages the reader kept. A failure is an
 // empty answer: a mark that does not show is not worth a page that does not
@@ -199,9 +147,12 @@ func listSaved(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, FoundList{Items: items})
 }
 
-// Everything that waits for one person in a workspace, in one place: where
-// they were named, or called, or answered in a conversation they follow,
-// since they last read that room.
+// Everything that names one person in a workspace, in one place: where
+// they were named, or called with a room or by one of their words, and have
+// not read yet. What was said in a room waits until they read the room;
+// what was said in a thread, until they open the thread. An answer that
+// does not name them, in a thread they follow, waits among their threads
+// and not here.
 //
 //borgo:route GET /api/w/{workspace}/inbox
 func inbox(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +163,10 @@ func inbox(w http.ResponseWriter, r *http.Request) {
 	items, err := foundList(r.Context(),
 		`select `+messageColumns+`, c.name, c.kind`+messageJoins+readableJoin+`
 		   join mentions mt on mt.message_id = m.id and mt.user_id = $2
-		  where`+readableWhere+` and m.created_at > coalesce(cm.last_read_at, mem.created_at)
+		   left join thread_follows tf on tf.root_id = m.thread_root and tf.user_id = $2
+		  where`+readableWhere+`
+		    and ((m.thread_root is not null and not m.also_in_room) or m.created_at > coalesce(cm.last_read_at, mem.created_at))
+		    and (m.thread_root is null or m.also_in_room or m.id > coalesce(tf.read_upto, 0))
 		  order by m.id desc limit 200`, m.WorkspaceID, me.UserID)
 	if err != nil {
 		log.Printf("inbox: %v", err)
@@ -238,11 +192,16 @@ func markUnread(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into channel_members (channel_id, user_id, last_read_at)
+	// an answer that stays in its thread puts the thread back among the
+	// unread, from itself on: the room never counted it
+	query, args := `insert into channel_members (channel_id, user_id, last_read_at)
 		 select $1, $2, created_at - interval '1 microsecond' from messages where id = $3
-		 on conflict (channel_id, user_id) do update set last_read_at = excluded.last_read_at`,
-		c.ID, me.UserID, msg.ID); err != nil {
+		 on conflict (channel_id, user_id) do update set last_read_at = excluded.last_read_at`, []any{c.ID, me.UserID, msg.ID}
+	if msg.ThreadRoot != 0 && !msg.AlsoInRoom {
+		query, args = `insert into thread_follows (root_id, user_id, read_upto) values ($1, $2, $3)
+		 on conflict (root_id, user_id) do update set read_upto = excluded.read_upto`, []any{msg.ThreadRoot, me.UserID, msg.ID - 1}
+	}
+	if _, err := db.DB.ExecContext(r.Context(), query, args...); err != nil {
 		fail(w, http.StatusInternalServerError, "could not mark it unread")
 		return
 	}
@@ -376,14 +335,20 @@ func followThread(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	var root, starter int64
-	if err := db.DB.QueryRowContext(r.Context(), rootOf, msg.ID, c.ID).Scan(&root, &starter); err != nil {
+	root := msg.ThreadRoot
+	if root == 0 {
+		root = msg.ID
+	}
+	// whoever asks to follow starts from what is said next: what is there
+	// already they have before their eyes
+	var last int64
+	if err := db.DB.QueryRowContext(r.Context(), `select coalesce(max(id), 0) from messages where thread_root = $1`, root).Scan(&last); err != nil {
 		fail(w, http.StatusInternalServerError, "could not follow the conversation")
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into thread_follows (root_id, user_id, following) values ($1, $2, $3)
-		 on conflict (root_id, user_id) do update set following = excluded.following`, root, me.UserID, in.Following); err != nil {
+		`insert into thread_follows (root_id, user_id, following, read_upto) values ($1, $2, $3, $4)
+		 on conflict (root_id, user_id) do update set following = excluded.following`, root, me.UserID, in.Following, thread.ReadFrom(thread.Chose, last)); err != nil {
 		fail(w, http.StatusInternalServerError, "could not follow the conversation")
 		return
 	}

@@ -43,8 +43,10 @@ const newcomer = async (name: string, role: "member" | "guest" | "admin" = "memb
 const bell = async (who: Client) => {
   const s = socket(who, `user:${who.id}`);
   await s.opened;
-  const rung = (channel: number) => s.heard("activity").filter((e) => e.data.channelId === channel);
-  return { ...s, rung };
+  // what a room tells this person, in its flow or in one of its threads
+  const rung = (channel: number) => s.events.filter((e) => (e.event === "activity" || e.event === "thread-activity") && e.data.channelId === channel);
+  const threads = (channel: number) => s.heard("thread-activity").filter((e) => e.data.channelId === channel);
+  return { ...s, rung, threads };
 };
 // what an answer shows of the rooms: a search also says back the words it
 // was asked for, which are the asker's own and no room's
@@ -500,6 +502,7 @@ expect((r.body.actions as any[]).some((a) => a.action === "room-changed" && /mad
 // --- a private room is nobody's but its people's, by any road -----------------------------------------
 // ada and nina are in the vault; marco is a member of the workspace and not of it; gina is a guest
 await call(ada, "POST", `${V}/members`, { userId: nina.id });
+for (const who of [marco, gina, newer]) await call(who, "POST", `${W}/threads/read`);
 const secret = await say(ada, vault.id, "the combination is xylophone-42");
 const answer = await say(nina, vault.id, "noted, xylophone", { replyTo: secret.id });
 const vf = new FormData();
@@ -509,6 +512,7 @@ await say(ada, vault.id, "the file with xylophone", { attachments: [sealed.id] }
 await call(ada, "POST", `${V}/messages/${secret.id}/pin`, { pinned: true });
 const ballot = (await call(ada, "POST", `${V}/polls`, { question: "change the xylophone combination?", options: ["yes", "no"], multiple: false })).body;
 await say(ada, vault.id, `@${marco.username} @${gina.username} @channel you cannot read this xylophone`);
+await say(ada, vault.id, `@${marco.username} @${gina.username} nor this xylophone, in a thread`, { replyTo: secret.id });
 for (const who of [marco, gina, newer]) {
   const name = who.name;
   const v = await view(who);
@@ -519,6 +523,14 @@ for (const who of [marco, gina, newer]) {
     ["a message of it by its number", () => call(who, "GET", `${V}/messages?around=${secret.id}`)],
     ["its pins", () => call(who, "GET", `${V}/pins`)],
     ["a conversation in it", () => call(who, "GET", `${V}/messages/${answer.id}/thread`)],
+    ["a thread from its first message", () => call(who, "GET", `${V}/messages/${secret.id}/thread`)],
+    ["a page of a thread", () => call(who, "GET", `${V}/messages/${secret.id}/thread?after=1`)],
+    ["a thread through a room they read", () => call(who, "GET", `${G}/messages/${answer.id}/thread`)],
+    ["marking a thread read", () => call(who, "POST", `${V}/messages/${secret.id}/thread/read`)],
+    ["answering in a thread", () => call(who, "POST", `${V}/messages`, { body: "me too", replyTo: secret.id })],
+    ["answering in it and in the room", () => call(who, "POST", `${V}/messages`, { body: "me too", replyTo: secret.id, alsoInRoom: true })],
+    ["editing an answer", () => call(who, "PATCH", `${V}/messages/${answer.id}`, { body: "x" })],
+    ["deleting an answer", () => call(who, "DELETE", `${V}/messages/${answer.id}`)],
     ["what a message said before", () => call(who, "GET", `${V}/messages/${secret.id}/edits`)],
     ["keeping a message", () => call(who, "POST", `${V}/messages/${secret.id}/save`, { saved: true })],
     ["following a conversation", () => call(who, "POST", `${V}/messages/${secret.id}/follow`, { following: true })],
@@ -565,6 +577,7 @@ for (const who of [marco, gina, newer]) {
     ["the frame", W],
     ["the rooms", `${W}/channels`],
     ["the rooms to join", `${W}/rooms/left`],
+    ["the threads", `${W}/threads`],
   ];
   const said: string[] = [];
   for (const [what, path] of lists) {
@@ -573,7 +586,9 @@ for (const who of [marco, gina, newer]) {
     if (/xylophone|combination/.test(shown(path, res.body)) || shown(path, res.body).includes(vault.slug)) said.push(what);
   }
   expect(said.length === 0, `${name}: ${lists.length} lists across rooms say nothing of it (${said.join(", ") || "none"})`);
-  expect((await refused(who, `channel:${vault.id}`)) === 4403, `${name}: its topic is refused`);
+  expect((await refused(who, `channel:${vault.id}`)) === 4403 && (await refused(who, `thread:${secret.id}`)) === 4403 && (await refused(who, `thread:${answer.id}`)) === 4403, `${name}: its topic is refused, and the topic of a thread in it`);
+  const fr = await view(who);
+  expect(fr.threads.unread === 0 && fr.threads.mentions === 0, `${name}: nothing of its threads is counted, a name said there included`);
 }
 // carried into it from outside: the room is not there to carry into
 r = await call(marco, "POST", `${G}/messages/${(await say(marco, general.id, "carry me in")).id}/forward`, { channelId: vault.id, body: "" });
@@ -600,6 +615,170 @@ expect(r.status === 200 && (await call(nina, "GET", V)).status === 404 && (await
 const dm = (await call(marco, "POST", `${W}/dms`, { userId: nina.id })).body;
 r = await call(marco, "DELETE", `${W}/channels/${dm.id}/members/${marco.id}`);
 expect(r.status === 403 && (await call(newer, "GET", `${W}/channels/${dm.id}`)).status === 404 && (await call(newer, "POST", `${W}/channels/${dm.id}/join`)).status === 404, `nor is a conversation left, joined or found by anybody else (${r.status})`);
+
+// --- a thread is of its room -----------------------------------------------------------------------
+// An answer stays in its thread and waits for who follows it. Who may hear
+// of it, hold its topic and write in it is asked of the room, as of anything
+// said there: the room's rule for reading, and its rule for being in it.
+{
+  const den = await room(olga, `den-${run}`);
+  const D = `${W}/channels/${den.id}`;
+  const T = (id: number) => `${D}/messages/${id}/thread`;
+  const threadsOf = async (who: Client) => ((await call(who, "GET", `${W}/threads`)).body.threads as any[]).map((x) => x.root.id as number);
+  // what waited in the threads of the rooms above is read: what is counted below is this room's
+  for (const who of [marco, nina, gina]) await call(who, "POST", `${W}/threads/read`);
+  const where = await say(olga, den.id, "where shall we meet, quokka");
+  const usual = await say(marco, den.id, "the usual place", { replyTo: where.id });
+  await say(nina, den.id, "fine by me", { replyTo: where.id });
+  expect(usual.threadRoot === where.id && usual.alsoInRoom === false, "an answer is written into a thread");
+  await call(marco, "POST", `${T(where.id)}/read`);
+  expect((await view(marco)).threads.unread === 0 && (await threadsOf(marco)).includes(where.id), "marco follows it, and has read it");
+  const held = socket(marco, `thread:${where.id}`);
+  expect(await held.opened, "in the room, he holds the thread's topic");
+
+  // out of the room: the thread is read, and tells him nothing
+  await call(marco, "DELETE", `${D}/members/${marco.id}`);
+  const let_go = await Promise.race([held.closed, Bun.sleep(4000).then(() => 0)]);
+  expect(let_go !== 0 && (await refused(marco, `thread:${where.id}`)) === 4403 && (await refused(marco, `thread:${usual.id}`)) === 4403, `walking out of the room, he is sent to ask for the thread's topic again, and refused (${let_go})`);
+  const away = await bell(marco);
+  const ninaIn = await bell(nina);
+  await say(olga, den.id, "seven o'clock then", { replyTo: where.id });
+  await say(olga, den.id, "@channel @here seven, in the thread", { replyTo: where.id });
+  await settle();
+  expect(ninaIn.threads(den.id).length === 2, "whoever follows the thread from inside the room is told of each answer");
+  expect(away.rung(den.id).length === 0, "whoever follows it and left the room is told nothing");
+  let fr = await view(marco);
+  expect(fr.threads.unread === 0 && fr.threads.mentions === 0 && !(await threadsOf(marco)).includes(where.id), `nothing of it is counted for him, and it is off his page of threads (${JSON.stringify(fr.threads)})`);
+  expect((await view(nina)).threads.unread === 2 && (await threadsOf(nina)).includes(where.id), "for her it counts, and is on hers");
+  r = await call(marco, "GET", T(where.id));
+  expect(r.status === 200 && r.body.answers.length === 4 && r.body.unread === 0 && r.body.firstUnread === 0, `he reads the thread still, every answer, with nothing marked as waiting (${r.status} ${r.body.answers?.length} ${r.body.unread})`);
+  r = await call(marco, "GET", `${D}/messages`);
+  expect(r.status === 200 && (r.body.unread as any[]).length === 0 && (r.body.messages as any[]).find((x) => x.id === where.id)?.answers === 4, "and the room's page shows him the thread without a count of his own");
+  for (const [what, body] of [["in the thread", { body: "from outside", replyTo: where.id }], ["in the thread and the room", { body: "from outside", replyTo: where.id, alsoInRoom: true }]] as const) {
+    r = await call(marco, "POST", `${D}/messages`, body);
+    expect(r.status === 403 && /left this room/.test(r.body.error), `from outside he does not answer ${what} (${r.status})`);
+  }
+  r = await call(marco, "POST", `${D}/messages/${usual.id}/reactions`, { emoji: "👍" });
+  expect(r.status === 403, `nor react to an answer (${r.status})`);
+
+  // his name still reaches him there, as in the room
+  const called = await say(olga, den.id, `@${marco.username} are you coming, quokka`, { replyTo: where.id });
+  await settle();
+  const told = away.threads(den.id);
+  expect(told.length === 1 && told[0].data.mention === true && told[0].data.rootId === where.id, `an answer that names him is told to him, as a name (${told.length})`);
+  fr = await view(marco);
+  expect(fr.threads.mentions === 1 && fr.threads.unread === 0 && (await waits(marco)).includes(called.body) && !(await threadsOf(marco)).includes(where.id), `it waits where he is named, and not among his threads (${JSON.stringify(fr.threads)})`);
+  await say(olga, den.id, "an answer after his name, naming nobody", { replyTo: where.id });
+  await settle();
+  expect(away.threads(den.id).length === 1 && (await view(marco)).threads.unread === 0, "what follows it, naming nobody, is the room's noise again: not told, not counted");
+  r = await call(marco, "POST", `${T(where.id)}/read`);
+  expect(r.status === 200 && (await view(marco)).threads.mentions === 0 && !(await waits(marco)).includes(called.body), `opened, it waits no more (${r.status})`);
+  expect((await listed(marco, den.id)) === undefined, "and none of it walked him back into the room");
+
+  // back in, the thread is his again
+  await call(marco, "POST", `${D}/join`);
+  const again = socket(marco, `thread:${where.id}`);
+  expect(await again.opened, "back in the room, he holds the thread's topic");
+  await say(olga, den.id, "last call", { replyTo: where.id });
+  await settle();
+  expect(again.heard("message").length === 1 && away.threads(den.id).length === 2 && (await view(marco)).threads.unread === 1 && (await threadsOf(marco)).includes(where.id), "he hears the next answer, it counts, and the thread is on his page");
+  again.ws.close();
+  away.ws.close();
+
+  // the two words that call a room, in an answer
+  await call(nina, "POST", `${D}/read`);
+  await call(nina, "POST", `${W}/threads/read`);
+  await set("call-room", "admins");
+  let n0 = ninaIn.heard("activity").length;
+  let both = (await call(marco, "POST", `${D}/messages`, { body: "@channel shall we go, kept for admins", replyTo: where.id, alsoInRoom: true })).body;
+  await settle();
+  let since = ninaIn.heard("activity").slice(n0);
+  expect(both.alsoInRoom === true && both.callRefused === true, "an answer also said in the room is a message of the room: its @channel, from somebody who may not call, is marked");
+  expect(since.length === 1 && since[0].data.mention === false && !(await waits(nina)).includes(both.body), "and rings the room as a message, nobody as a call");
+  n0 = ninaIn.heard("activity").length;
+  both = (await call(ada, "POST", `${D}/messages`, { body: "@channel an admin says go", replyTo: where.id, alsoInRoom: true })).body;
+  await settle();
+  since = ninaIn.heard("activity").slice(n0);
+  expect(both.callRefused === false && since.length === 1 && since[0].data.mention === true && (await waits(nina)).includes(both.body), "an admin's, said in the room as well, calls it");
+  const inside = (await call(marco, "POST", `${D}/messages`, { body: "@channel only in the thread", replyTo: where.id })).body;
+  await settle();
+  expect(inside.callRefused === false && inside.alsoInRoom === false && !(await waits(nina)).includes(inside.body) && ninaIn.heard("activity").filter((e) => e.data.channelId === den.id).length === ninaIn.heard("activity").slice(0, n0 + 1).filter((e) => e.data.channelId === den.id).length, "kept in its thread the two words are words, whoever writes them: no call, and nothing to refuse");
+  both = (await call(marco, "POST", `${D}/messages`, { body: "plain at first", replyTo: where.id, alsoInRoom: true })).body;
+  r = await call(marco, "PATCH", `${D}/messages/${both.id}`, { body: "@here written in afterwards, in the room too" });
+  expect(r.status === 200 && r.body.callRefused === true && !(await waits(nina)).includes(r.body.body), `an edit that writes the call into such an answer is as plain (${r.status})`);
+  r = await call(marco, "PATCH", `${D}/messages/${inside.id}`, { body: "@channel still only in the thread" });
+  expect(r.status === 200 && r.body.callRefused === false, "and into one kept in its thread, still only words");
+  await set("call-room", "members");
+  await call(ada, "PATCH", D, { calling: "admins" });
+  both = (await call(marco, "POST", `${D}/messages`, { body: "@channel in a room that keeps its calls", replyTo: where.id, alsoInRoom: true })).body;
+  expect(both.callRefused === true && !(await waits(nina)).includes(both.body), "the room's own setting holds for an answer said in it too");
+  await call(ada, "PATCH", D, { calling: "everyone" });
+  n0 = ninaIn.heard("activity").length;
+  both = (await call(marco, "POST", `${D}/messages`, { body: "@channel as shipped, from a thread", replyTo: where.id, alsoInRoom: true })).body;
+  await settle();
+  expect(both.callRefused === false && ninaIn.heard("activity").slice(n0).some((e) => e.data.mention === true) && (await waits(nina)).includes(both.body), "and where members call, a member's answer said in the room calls it");
+
+  // answering asks what writing in the room asks
+  await call(ada, "PATCH", D, { posting: "admins" });
+  for (const also of [false, true]) {
+    r = await call(marco, "POST", `${D}/messages`, { body: "may I", replyTo: where.id, alsoInRoom: also });
+    expect(r.status === 403 && /admins/.test(r.body.error), `in a room of announcements a member does not answer${also ? ", in the room as well" : " in a thread"} (${r.status})`);
+  }
+  expect((await call(ada, "POST", `${D}/messages`, { body: "its keepers do", replyTo: where.id })).status === 201, "its admins answer");
+  await call(ada, "PATCH", D, { posting: "everyone" });
+  await call(ada, "PATCH", D, { archived: true });
+  r = await call(marco, "POST", `${D}/messages`, { body: "too late", replyTo: where.id });
+  expect(r.status === 403 && /archived/.test(r.body.error) && (await call(marco, "GET", T(where.id))).status === 200, `nor anybody in an archived room, whose threads are still read (${r.status})`);
+  await call(ada, "PATCH", D, { archived: false });
+  ninaIn.ws.close();
+
+  // put out of a private room, its threads go with it at once
+  const nook = await room(ada, `nook-${run}`, "private");
+  const K = `${W}/channels/${nook.id}`;
+  await call(ada, "POST", `${K}/members`, { userId: nina.id });
+  const hush = await say(ada, nook.id, "between us, wombat");
+  await say(nina, nook.id, "understood, wombat", { replyTo: hush.id });
+  const ninaThread = socket(nina, `thread:${hush.id}`);
+  expect(await ninaThread.opened, "inside a private room, she holds a thread's topic");
+  const ninaOut = await bell(nina);
+  await say(ada, nook.id, "one she has not read, wombat", { replyTo: hush.id });
+  const inNook = (await view(nina)).threads;
+  await call(nina, "POST", `${K}/messages/${hush.id}/thread/read`);
+  const readNook = (await view(nina)).threads;
+  expect(inNook.unread === readNook.unread + 1, "while she is in it, an answer in its thread waits for her");
+  await call(ada, "DELETE", `${K}/members/${nina.id}`);
+  const cut = await Promise.race([ninaThread.closed, Bun.sleep(4000).then(() => 0)]);
+  expect(cut !== 0 && (await refused(nina, `thread:${hush.id}`)) === 4403, `put out of the room, the socket she held on its thread is cut, and the topic refused when she asks again (${cut})`);
+  const kept = ninaThread.events.length;
+  await say(ada, nook.id, `@${nina.username} one more thing, wombat`, { replyTo: hush.id });
+  await settle();
+  fr = await view(nina);
+  expect(ninaThread.events.length === kept && ninaOut.rung(nook.id).length === 1 && fr.threads.unread === readNook.unread && fr.threads.mentions === readNook.mentions && !(await waits(nina)).some((b) => /wombat/.test(b)), `a thread she followed there, and her name said in it, reach her by no road (${JSON.stringify(fr.threads)})`);
+  expect((await call(nina, "GET", `${K}/messages/${hush.id}/thread`)).status === 404 && (await call(nina, "POST", `${K}/messages/${hush.id}/thread/read`)).status === 404 && !JSON.stringify((await call(nina, "GET", `${W}/threads`)).body).includes("wombat"), "she opens it no more, and it is not among her threads");
+  ninaOut.ws.close();
+
+  // a guest holds the threads of the rooms they were let into, and no other
+  const inLobby = await say(olga, lobby.id, "a thread where the guest is");
+  r = await call(gina, "POST", `${L}/messages`, { body: "a guest answers", replyTo: inLobby.id });
+  const ginaThread = socket(gina, `thread:${inLobby.id}`);
+  expect(r.status === 201 && (await ginaThread.opened), `a guest answers in a thread of a room she was let into, and holds its topic (${r.status})`);
+  expect((await call(gina, "GET", T(where.id))).status === 404 && (await refused(gina, `thread:${where.id}`)) === 4403, "a thread of a public room she was not let into is not there for her");
+  await call(ada, "DELETE", `${L}/members/${gina.id}`);
+  const shut = await Promise.race([ginaThread.closed, Bun.sleep(4000).then(() => 0)]);
+  await say(olga, lobby.id, `@${gina.username} still there?`, { replyTo: inLobby.id });
+  fr = await view(gina);
+  expect(shut !== 0 && (await refused(gina, `thread:${inLobby.id}`)) === 4403 && fr.threads.unread === 0 && fr.threads.mentions === 0 && (await call(gina, "GET", `${L}/messages/${inLobby.id}/thread`)).status === 404, `taken out of the room she loses the thread with it: its topic, its count, her name in it (${shut})`);
+  await call(ada, "POST", `${L}/members`, { userId: gina.id });
+
+  // removed from the workspace, the same
+  const leaver = await newcomer("leaver");
+  await say(leaver, den.id, "I follow this", { replyTo: where.id });
+  const leaverThread = socket(leaver, `thread:${where.id}`);
+  expect(await leaverThread.opened, "a member holds a thread's topic");
+  await call(olga, "DELETE", `${W}/members/${leaver.id}`);
+  const gone = await Promise.race([leaverThread.closed, Bun.sleep(4000).then(() => 0)]);
+  expect(gone !== 0 && (await refused(leaver, `thread:${where.id}`)) === 4403 && (await call(leaver, "GET", `${W}/threads`)).status === 404, `removed from the workspace, the topic is taken at once (${gone})`);
+}
 
 // --- a call in a room is for the people in it ---------------------------------------------------------
 // where this server lets people talk aloud: a seat in a call is held by the

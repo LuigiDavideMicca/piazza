@@ -268,10 +268,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "À sua espera",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "Nada à sua espera. As mensagens que mencionam você, ou que respondem num tópico que você segue, aparecem aqui até você ler a sala.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "As mensagens que mencionaram você, ou que responderam num tópico que você segue, desde a última vez que você leu cada sala. Abrir uma sala tira as dela desta lista.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "Nada à sua espera. As mensagens que mencionam você aparecem aqui até você ler; as respostas dos tópicos que você segue ficam em Tópicos.",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "As mensagens que mencionaram você e que você ainda não leu: numa sala, desde a última vez que você a leu; num tópico, até você abri-lo. As respostas dos tópicos que você segue ficam em Tópicos.",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "Você ainda não segue nenhum tópico. Aqueles em que você responde, é mencionado ou pede para seguir aparecem aqui, com as novidades.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "Os tópicos que você segue, primeiro os que têm novidades. Abrir um deles marca como lido; se uma resposta menciona você, ela fica em À sua espera.",
+  "Mark all as read": "Marcar tudo como lido",
+  "mark as read": "marcar como lido",
   "Words that call you": "Palavras que chamam você",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "Uma mensagem que traz uma destas palavras fica à sua espera como se mencionasse você. Até vinte, uma por linha ou separadas por vírgulas.",

@@ -84,9 +84,25 @@ expect(posted.status === 201, "the owner posts a message");
 await Bun.sleep(500);
 expect(JSON.stringify(mine.events).includes('"hello"'), "the owner's socket hears it");
 
+// a thread is a topic of its own, held by whoever may read the room it is in
+const threadTopic = `thread:${posted.body.id}`;
+const outside = socket(stranger, threadTopic);
+const outsideCode = await Promise.race([outside.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(outsideCode === 4403, `a stranger's socket on a thread of the private room is refused with 4403 (got ${outsideCode})`);
+const myThread = socket(owner, threadTopic);
+expect(await myThread.opened, "the owner's socket opens on the thread");
+const seenInRoom = mine.events.length;
+const answered = await call(owner, "POST", `/api/w/${slug}/channels/${created.body.id}/messages`, { body: "said under hello", replyTo: posted.body.id });
+await Bun.sleep(500);
+expect(answered.status === 201 && JSON.stringify(myThread.events).includes("said under hello"), "an answer is heard on its thread");
+const toRoom = JSON.stringify(mine.events.slice(seenInRoom));
+expect(toRoom.includes('"event":"thread"') && toRoom.includes(`"rootId":${posted.body.id}`) && !toRoom.includes("said under hello"), "the room hears that the thread moved, and not what was said");
+myThread.ws.send(JSON.stringify({ topic: threadTopic, event: "message", data: { id: -1, body: "forged in the thread" } }));
+
 mine.ws.send(JSON.stringify({ topic, event: "message", data: { id: -1, body: "forged" } }));
 await Bun.sleep(500);
 expect(!JSON.stringify(mine.events).includes("forged"), "a browser's publish to the topic goes nowhere");
+expect(!JSON.stringify(myThread.events).includes("forged"), "nor to a thread's");
 
 // --- a socket outlives the right to hold it --------------------------------
 // The topic is granted at the handshake. Whoever is let into the room, opens
@@ -103,6 +119,11 @@ expect(await inside.opened, "now their socket opens on the private topic");
 await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "for the room" });
 await Bun.sleep(400);
 expect(JSON.stringify(inside.events).includes("for the room"), "and hears the room");
+const insideThread = socket(stranger, threadTopic);
+expect(await insideThread.opened, "and their socket opens on a thread of it");
+await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "for the thread", replyTo: posted.body.id });
+await Bun.sleep(400);
+expect(JSON.stringify(insideThread.events).includes("for the thread") && !JSON.stringify(inside.events).includes("for the thread"), "which hears the answer the room does not");
 
 expect((await call(owner, "DELETE", `${W}/channels/${room}/members/${stranger.id}`)).status === 200, "they are put out of the room");
 const putOut = await Promise.race([inside.closed, Bun.sleep(5_000).then(() => 0)]);
@@ -110,6 +131,15 @@ expect(putOut !== 0, `their open socket is closed, not left listening (code ${pu
 await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "after they left" });
 await Bun.sleep(400);
 expect(!JSON.stringify(inside.events).includes("after they left"), "what is said afterwards does not reach them");
+const threadPutOut = await Promise.race([insideThread.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(threadPutOut !== 0, `their socket on the thread is closed with it (code ${threadPutOut})`);
+await call(owner, "POST", `${W}/channels/${room}/messages`, { body: "in the thread, after they left", replyTo: posted.body.id });
+await Bun.sleep(400);
+expect(!JSON.stringify(insideThread.events).includes("after they left"), "and hears no more answers");
+const threadAgain = socket(stranger, threadTopic);
+const threadAgainCode = await Promise.race([threadAgain.closed, Bun.sleep(5_000).then(() => 0)]);
+expect(threadAgainCode === 4403, `dialling the thread again is refused (got ${threadAgainCode})`);
+expect(JSON.stringify(myThread.events).includes("in the thread, after they left"), "the owner's socket on the thread was left alone");
 const again = socket(stranger, topic);
 const againCode = await Promise.race([again.closed, Bun.sleep(5_000).then(() => 0)]);
 expect(againCode === 4403, `and dialling again is refused (got ${againCode})`);
@@ -129,5 +159,6 @@ const backCode = await Promise.race([back.closed, Bun.sleep(5_000).then(() => 0)
 expect(backCode === 4403, `a removed member cannot take the topic back (got ${backCode})`);
 
 mine.ws.close();
+myThread.ws.close();
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);

@@ -268,10 +268,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "Ждёт вас",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "Ничего не ждёт. Сообщения, где вас упомянули или ответили в ветке, за которой вы следите, показываются здесь, пока вы не прочтёте комнату.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "Сообщения, где вас упомянули или ответили в ветке, за которой вы следите, — с тех пор как вы в последний раз читали каждую комнату. Откройте комнату — и её сообщения уйдут из этого списка.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "Ничего не ждёт. Сообщения, где вас упомянули, показываются здесь, пока вы их не прочтёте; ответы в ветках, за которыми вы следите, — в разделе «Ветки».",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "Сообщения, где вас упомянули и которые вы ещё не прочли: в комнате — с тех пор как вы читали её в последний раз, в ветке — пока вы её не откроете. Ответы в ветках, за которыми вы следите, — в разделе «Ветки».",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "Пока нет веток, за которыми вы следите. Здесь появятся те, где вы ответили, где вас упомянули или за которыми вы решили следить, — вместе с новыми ответами.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "Ветки, за которыми вы следите; сначала те, где есть новое. Откройте ветку — и она будет прочитана; если в ответе вас упомянули, он ждёт в разделе «Ждёт вас».",
+  "Mark all as read": "Отметить всё прочитанным",
+  "mark as read": "отметить прочитанным",
   "Words that call you": "Слова, которые зовут вас",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "Сообщение с любым из этих слов ждёт вас так же, как если бы вас в нём упомянули. До двадцати слов: по одному в строке или через запятую.",

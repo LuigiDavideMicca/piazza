@@ -172,15 +172,19 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 type exportedRoomMessage struct {
-	ID          int64      `json:"id"`
-	Author      string     `json:"author"`
-	Username    string     `json:"username"`
-	Body        string     `json:"body"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	EditedAt    *time.Time `json:"editedAt,omitempty"`
-	ReplyTo     *int64     `json:"replyTo,omitempty"`
-	Pinned      bool       `json:"pinned,omitempty"`
-	Attachments []string   `json:"attachments,omitempty"`
+	ID        int64      `json:"id"`
+	Author    string     `json:"author"`
+	Username  string     `json:"username"`
+	Body      string     `json:"body"`
+	CreatedAt time.Time  `json:"createdAt"`
+	EditedAt  *time.Time `json:"editedAt,omitempty"`
+	ReplyTo   *int64     `json:"replyTo,omitempty"`
+	// on an answer: the message its thread hangs under, and whether it was
+	// said in the room as well
+	ThreadRoot  *int64   `json:"threadRoot,omitempty"`
+	AlsoInRoom  bool     `json:"alsoInRoom,omitempty"`
+	Pinned      bool     `json:"pinned,omitempty"`
+	Attachments []string `json:"attachments,omitempty"`
 }
 
 type exportedRoom struct {
@@ -284,7 +288,7 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `,"messages":[`)
 		said, err := db.DB.QueryContext(r.Context(),
 			`select m.id, coalesce(u.display_name, 'deleted user'), coalesce(u.username, 'deleted'), m.body,
-			        m.created_at, m.edited_at, m.reply_to, m.pinned_at is not null,
+			        m.created_at, m.edited_at, m.reply_to, m.thread_root, m.also_in_room, m.pinned_at is not null,
 			        coalesce((select string_agg(a.filename, chr(10) order by a.created_at) from attachments a where a.message_id = m.id), '')
 			   from messages m left join users u on u.id = m.user_id
 			  where m.channel_id = $1 and m.deleted_at is null order by m.id`, ids[i])
@@ -297,7 +301,7 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 			var msg exportedRoomMessage
 			var files string
 			if err := said.Scan(&msg.ID, &msg.Author, &msg.Username, &msg.Body, &msg.CreatedAt, &msg.EditedAt,
-				&msg.ReplyTo, &msg.Pinned, &files); err != nil {
+				&msg.ReplyTo, &msg.ThreadRoot, &msg.AlsoInRoom, &msg.Pinned, &files); err != nil {
 				said.Close()
 				log.Printf("export workspace: %v", err)
 				return

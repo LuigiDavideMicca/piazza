@@ -265,10 +265,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "等你查看",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "没有待查看的内容。有人提及你，或在你关注的话题中回复时，相关消息会显示在这里，直到你读过那个频道。",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "自你上次阅读各频道以来，提及你的消息以及你关注的话题中的回复。打开某个频道后，其中的消息就会从此列表中移除。",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "没有待查看的内容。提及你的消息会显示在这里，直到你读过为止；你关注的话题中的回复请到“话题”中查看。",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "提及你且你尚未阅读的消息：频道中的，从你上次阅读该频道算起；话题中的，直到你打开该话题为止。你关注的话题中的回复请到“话题”中查看。",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "还没有关注的话题。你回复过、被提及或选择关注的话题会显示在这里，并标出新回复。",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "你关注的话题，有新回复的排在前面。打开话题即视为已读；提及你的回复则显示在“等你查看”中。",
+  "Mark all as read": "全部标为已读",
+  "mark as read": "标为已读",
   "Words that call you": "关键词提醒",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "包含以下任一词语的消息，会像提及你一样等你查看。最多二十个，每行一个或用逗号分隔。",

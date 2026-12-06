@@ -11,9 +11,10 @@ import (
 	"piazza/db"
 )
 
-// Three kinds of topic, each held by whoever the same question over http
-// would answer: a channel by who is in it, a workspace by its members,
-// and user:<id> by that user alone. Decided at the handshake.
+// Four kinds of topic, each held by whoever the same question over http
+// would answer: a channel by who is in it, a thread by who is in the
+// channel it is in, a workspace by its members, and user:<id> by that user
+// alone. Decided at the handshake.
 func init() {
 	borgo.CanSubscribe(func(r *http.Request, topic string) bool {
 		me, ok := borgo.GetSession[Me](r)
@@ -52,6 +53,22 @@ func init() {
 			// message, a line that somebody is typing: for the people in it.
 			// Whoever left a public room reads it as a page, and asks again
 			c, err := readableChannel(r.Context(), id, m)
+			return err == nil && !c.Left
+		case "thread":
+			// a thread is held by whoever holds the room its message is in:
+			// the same question, asked of that room. From outside a public
+			// room one has left, a thread is read as a page too
+			var m Membership
+			var channelID int64
+			if err := db.DB.QueryRowContext(r.Context(),
+				`select m.workspace_id, m.user_id, m.role, c.id
+				   from messages msg join channels c on c.id = msg.channel_id
+				   join memberships m on m.workspace_id = c.workspace_id
+				  where msg.id = $1 and m.user_id = $2`, id, me.UserID,
+			).Scan(&m.WorkspaceID, &m.UserID, &m.Role, &channelID); err != nil {
+				return false
+			}
+			c, err := readableChannel(r.Context(), channelID, m)
 			return err == nil && !c.Left
 		}
 		return false

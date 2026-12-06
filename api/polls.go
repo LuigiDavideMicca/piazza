@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -166,10 +165,7 @@ func pollChanged(ctx context.Context, c Channel, messageID int64) (Message, bool
 	if err != nil {
 		return Message{}, false
 	}
-	//borgo:topic channel:{id}
-	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", msg); err != nil {
-		log.Printf("push poll: %v", err)
-	}
+	pushEdited(c, msg)
 	return msg, true
 }
 

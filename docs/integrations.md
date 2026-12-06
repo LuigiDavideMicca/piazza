@@ -24,6 +24,20 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 
 The routes and their shapes are the ones in `api/` of the repository: a bot posts with `POST /api/w/{workspace}/channels/{channel}/messages`, reads with `GET` on the same address, reacts, answers and asks questions with choices as a person does.
 
+**Answering in a thread.** A message posted with `replyTo` is an answer in the thread of that message, and stays there:
+
+```sh
+curl https://chat.example.com/api/w/acme/channels/12/messages \
+  -H "Authorization: Bearer pz_…" -H "Content-Type: application/json" \
+  -d '{"body": "deployed, 41 seconds", "replyTo": 4711}'
+```
+
+- `replyTo` is the id of any message of that room. An answer to an answer goes into the same thread: threads are one level deep. The message that comes back says where it is: `threadRoot` is the message the thread hangs under, `0` on a message that answers nothing.
+- With `"alsoInRoom": true` the answer is said in the room's flow as well. Without it the room is not told what was said, only that the thread has one more answer.
+- The people who follow the thread hear of it; `@channel` and `@here` call nobody from inside a thread.
+- `GET /api/w/{workspace}/channels/{channel}/messages` is the room's flow: it does not hold the answers that stayed in their threads. `GET …/messages/{id}/thread` is the thread of a message - `root`, a page of `answers`, and `hasMore`/`hasNewer`; `?before=<id>`, `?after=<id>` and `?around=<id>` page through a long one.
+- Before threads were places, `replyTo` alone put the answer in the room. A bot that relied on that now sends `alsoInRoom`.
+
 ## An address that writes in a room
 
 An incoming webhook is an address. What is posted to it is said in its room, in its name:
@@ -35,6 +49,7 @@ curl https://chat.example.com/api/hooks/3f9a… \
 ```
 
 - The body is JSON with `text` (or `body`), up to 8000 characters, in piazza's own formatting.
+- With `"thread": <id of a message of that room>` the text is an answer in that message's thread, and with `"alsoInRoom": true` it is said in the room as well. Slack's `thread_ts` is not read: a payload in Slack's format is always said in the room.
 - The answer is `201` with the id of the message.
 - **Whoever holds the address can write there.** Give it to the service that should, and to nobody else; remove it when in doubt, and make another.
 - It writes where an admin pointed it, a room of announcements included.
@@ -146,6 +161,8 @@ An outgoing webhook is tied to a room and hears either everything said there by 
   "message": {
     "id": 4711,
     "body": "/deploy staging",
+    "threadRoot": 0,
+    "alsoInRoom": false,
     "createdAt": "2026-12-05T14:03:11Z",
     "user": { "username": "ada", "displayName": "Ada" }
   },
@@ -155,7 +172,8 @@ An outgoing webhook is tied to a room and hears either everything said there by 
 ```
 
 - **It is signed.** `X-Piazza-Signature: sha256=<hex>` is the HMAC-SHA256 of the body, byte for byte as sent, under the secret shown when the hook was made. Check it before believing the post.
-- **An answer is said in the room.** If the address answers `2xx` with `Content-Type: application/json` and `{"text": "…"}`, that is posted as an answer to the message, in the hook's name. Anything else is taken as "received".
+- **It hears the threads of its room too.** `threadRoot` is the message a thread hangs under when what was said is an answer in one, and `0` when it was said in the room; `alsoInRoom` says whether an answer was said in the room as well.
+- **An answer is said where the question was.** If the address answers `2xx` with `Content-Type: application/json` and `{"text": "…"}`, that is posted as an answer to the message, in the hook's name: in the message's thread, and in the room as well when the room is where the message was said. Anything else is taken as "received".
 - **What a bot or a webhook says wakes no hook**, so two of them cannot answer each other for ever.
 - A delivery waits six seconds at most and is not tried again. After twenty failures in a row a hook is stopped, and says so in the settings.
 - Redirects are not followed.

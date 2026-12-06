@@ -121,6 +121,9 @@ type WorkspaceView struct {
 	Voice      bool `json:"voice"`
 	VoiceMax   int  `json:"voiceMax"`
 	VoiceRelay bool `json:"voiceRelay"`
+	// what waits for the reader in the threads they follow: counted beside
+	// the rooms, not in them
+	Threads ThreadCounts `json:"threads"`
 }
 
 type ChannelDetail struct {
@@ -330,9 +333,11 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		        (select count(*) from messages msg
 		          where msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.user_id is distinct from $2
+		            and (msg.thread_root is null or msg.also_in_room)
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
 		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
+		            and (msg.thread_root is null or msg.also_in_room)
 		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
 		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
 		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
@@ -435,7 +440,11 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		err = db.DB.QueryRowContext(r.Context(),
 			`select count(*) from mentions mt join messages m on m.id = mt.message_id`+readableJoin+`
 			  where mt.user_id = $2 and`+readableWhere+` and not `+access.InSQL+`
+			    and `+inRoom+`
 			    and m.created_at > coalesce(cm.last_read_at, mem.created_at)`, m.WorkspaceID, m.UserID).Scan(&view.NamedElsewhere)
+	}
+	if err == nil {
+		view.Threads, err = threadCounts(r.Context(), m)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)

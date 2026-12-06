@@ -1,6 +1,7 @@
 import { Shortcuts } from "@/components/Shortcuts";
 import { parts, useT } from "@/lib/i18n";
 import { subscribePush } from "@/lib/push";
+import { reading } from "@/lib/threads";
 import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -127,7 +128,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "saved" | "later" | "files";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "threads" | "saved" | "later" | "files";
   children: ReactNode;
 }) {
   const t = useT();
@@ -137,6 +138,8 @@ export function Shell({
   const [elsewhere, setElsewhere] = useState(view.namedElsewhere ?? 0);
   const [members, setMembers] = useState(view.members ?? []);
   const [online, setOnline] = useState<number[]>(view.online ?? []);
+  // what waits in the threads this person follows: beside the rooms, not in them
+  const [threads, setThreads] = useState(view.threads ?? { unread: 0, mentions: 0 });
   const [ringing, setRinging] = useState(false);
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState(0);
@@ -151,6 +154,7 @@ export function Shell({
     setChannels(view.channels ?? []);
     setMembers(view.members ?? []);
     setElsewhere(view.namedElsewhere ?? 0);
+    setThreads(view.threads ?? { unread: 0, mentions: 0 });
     setOnline((now) => (now.length ? now : (view.online ?? [])));
   }, [view]);
 
@@ -191,9 +195,11 @@ export function Shell({
   useEffect(() => {
     if (active === "later") setRung(0);
   }, [active]);
-  // where this person was named, called or answered and has not read yet
-  const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0) + elsewhere;
-  const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0);
+  // where this person was named or called and has not read yet, in a room
+  // - one they left too, where only their name reaches them - or in a thread. An answer that names nobody waits among the threads: an
+  // answer is counted in one of the two, never in both
+  const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0) + threads.mentions + elsewhere;
+  const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0) + threads.unread + threads.mentions;
   useEffect(() => {
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
@@ -212,6 +218,7 @@ export function Shell({
       setChannels(fresh.channels ?? []);
       setMembers(fresh.members ?? []);
       setElsewhere(fresh.namedElsewhere ?? 0);
+      setThreads(fresh.threads ?? { unread: 0, mentions: 0 });
     };
     const ring = () => {
       setRinging(true);
@@ -251,6 +258,31 @@ export function Shell({
         // this person there is asked again
         if (!channelsRef.current.some((c) => c.id === data.channelId)) refresh();
         setChannels((list) => list.map((c) => (c.id === data.channelId ? { ...c, unread: 0, mentions: 0 } : c)));
+      }
+      // a thread was read, here or in another tab: what waits is asked again
+      if (event === "thread-read" && data.workspace === slug) refresh();
+      if (event === "thread-activity" && data.workspace === slug) {
+        // the thread is open before this person's eyes: it is being read
+        if (reading.root === data.rootId && document.visibilityState === "visible") return;
+        const room = channelsRef.current.find((c) => c.id === data.channelId);
+        if (room?.archived) return;
+        // counted either way; rung as the room it is in is set to ring
+        const hushed = data.quiet || room?.notify === "nothing" || (Boolean(room?.muted) && !data.mention);
+        if (!hushed) ring();
+        if (!hushed && document.visibilityState !== "visible" && wantsNotifications()) {
+          try {
+            const note = new Notification(data.mention ? t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }) : t("An answer in a conversation you follow"), {
+              body: view.workspace.name,
+              icon: "/logo.svg",
+              tag: `piazza-thread-${data.rootId}`,
+            });
+            note.onclick = () => {
+              window.focus();
+              location.assign(`/w/${slug}/c/${data.channelId}#t-${data.rootId}`);
+            };
+          } catch {}
+        }
+        setThreads((now) => (data.mention ? { ...now, mentions: now.mentions + 1 } : { ...now, unread: now.unread + 1 }));
       }
       if (event === "activity" && data.workspace === slug) {
         const reading = activeRef.current === data.channelId && document.visibilityState === "visible";
@@ -367,6 +399,10 @@ export function Shell({
           <a href={`/w/${slug}/inbox`} className={active === "inbox" ? "row current" : "row"}>
             <Icon name="bell" size={16} /> {t("Waiting for you")}
             {named > 0 && <span className="badge mention">{named}</span>}
+          </a>
+          <a href={`/w/${slug}/threads`} className={active === "threads" ? "row current" : threads.unread > 0 ? "row unread" : "row"}>
+            <Icon name="reply" size={16} /> {t("Threads")}
+            {threads.unread > 0 && <span className="badge">{threads.unread > 99 ? "99+" : threads.unread}</span>}
           </a>
           <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
             <Icon name="bookmark" size={16} /> {t("Kept for later")}
