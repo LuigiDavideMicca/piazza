@@ -1,0 +1,86 @@
+// Simplified Chinese: talking aloud - a call in a room, its stage and what it says when something goes wrong
+export const voice: Record<string, string> = {
+  "Show the call": "显示通话",
+  "Join the call": "加入通话",
+  "Start a call": "发起通话",
+  "Talk aloud: call {name}": "音视频通话：呼叫 {name}",
+  "Talk aloud: start a call in this room": "音视频通话：在此频道发起通话",
+  "A call is on here": "这里正在通话",
+  "1 in the call": "1 人在通话中",
+  "{n} in the call": "{n} 人在通话中",
+  "It is full: {n} people at most.": "人数已满：最多 {n} 人。",
+  "Join": "加入",
+  "Started a call. It is on now.": "发起了通话，正在进行中。",
+  "Started a call that nobody joined.": "发起了通话，但没有人加入。",
+  "Started a call. It lasted {time}, with up to {n} people.": "发起了通话。通话时长 {time}，最多时有 {n} 人。",
+  "{name}'s screen": "{name} 的屏幕",
+  "muted": "已静音",
+  "connecting…": "正在连接……",
+  "reconnecting…": "正在重新连接……",
+  "could not connect": "无法连接",
+  "What you are sending": "你正在发送的内容",
+  "Your microphone is on": "你的麦克风已开启",
+  "You are muted": "你已静音",
+  "Your camera is on": "你的摄像头已开启",
+  "You are sharing your screen": "你正在共享屏幕",
+  "Microphone and camera": "麦克风和摄像头",
+  "Microphone": "麦克风",
+  "the browser's choice": "由浏览器选择",
+  "Camera": "摄像头",
+  "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
+    "声音和画面从浏览器直接传到浏览器，并在两者之间加密。服务器不会收到它们，也不会录制任何内容。",
+  "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
+    "一次通话最多容纳 {n} 人：每个浏览器都要向其他每个浏览器发送。更多人的通话需要媒体服务器，而这个 piazza 没有。",
+  "Mute your microphone": "将麦克风静音",
+  "Unmute your microphone": "取消麦克风静音",
+  "Turn your camera off": "关闭摄像头",
+  "Turn your camera on": "开启摄像头",
+  "Stop sharing your screen": "停止共享屏幕",
+  "Share your screen": "共享屏幕",
+  "Leave the call": "退出通话",
+  "Talking aloud": "音视频通话",
+  "Make the call small": "缩小通话窗口",
+  "Joining the call…": "正在加入通话……",
+  "Waiting for an answer…": "正在等待对方接听……",
+  "Nobody else is here yet. Whoever reads the room can join.": "这里还没有其他人。能阅读此频道的人都可以加入。",
+  "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
+    "你的浏览器和对方的浏览器无法互相连通。通话是从浏览器直接传到浏览器的，而有些网络不允许这样的连接通过。",
+  "This server has no relay for such networks.": "此服务器没有为这类网络配置中继。",
+  "Open the call": "打开通话",
+  "{name} is calling you": "{name} 正在呼叫你",
+  "Not now": "暂不接听",
+  "You are no longer in this room, so you left its call.": "你已不在此频道中，因此退出了这里的通话。",
+  "You joined this call from another tab or device.": "你已在其他标签页或设备上加入了这次通话。",
+  "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
+    "通话已中断：服务器丢失了这次通话，服务器重启时会出现这种情况。请重新发起通话。",
+  "The browser was not allowed to use the microphone. You can listen, and nobody hears you. Allow the microphone for this site in the browser, then press the microphone button.":
+    "浏览器未获准使用麦克风。你可以听，但没有人能听到你。请在浏览器中允许此网站使用麦克风，然后按下麦克风按钮。",
+  "No microphone was found. You can listen, and nobody hears you.": "没有找到麦克风。你可以听，但没有人能听到你。",
+  "The microphone and the camera need a secure connection (https), which this page does not have. You can listen, and nobody hears you.":
+    "麦克风和摄像头需要安全连接（https），而此页面没有。你可以听，但没有人能听到你。",
+  "You are already in a call. Leave it first.": "你已经在一次通话中。请先退出那次通话。",
+  "This browser cannot make calls.": "此浏览器无法进行通话。",
+  "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
+    "这次通话人数已满：这里一次通话最多容纳 {n} 人。更多人的通话需要媒体服务器，而这个 piazza 没有。",
+  "Could not join the call.": "无法加入通话。",
+  "The server stopped hearing from this browser, and you left the call.": "服务器不再收到此浏览器的信号，你已退出通话。",
+  "They cannot talk right now.": "对方现在无法通话。",
+  "The browser was not allowed to use the camera. Allow it for this site in the browser, then press the camera button.":
+    "浏览器未获准使用摄像头。请在浏览器中允许此网站使用摄像头，然后按下摄像头按钮。",
+  "No camera was found.": "没有找到摄像头。",
+  "Somebody is already sharing a screen: one at a time.": "已经有人在共享屏幕：一次只能有一人共享。",
+  "The screen was not shared.": "屏幕未共享。",
+  "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
+    "{label}：谁发起的、在哪个频道、何时开始和结束，以及通话中最多时有多少人。这些信息与通话在频道中留下的那一行记录一起保存，并随那一行一起删除。还有谁加入过，只在通话期间保存在内存中，从不写入存储。",
+  "That a call took place": "进行过通话这一事实",
+  "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
+    "{label}从不到达此服务器：声音、画面和共享的屏幕从浏览器直接传到浏览器，并在两者之间加密（DTLS-SRTP）。不会录制任何内容。",
+  "What is said and shown in a call": "通话中所说和所展示的内容",
+  "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
+    "{label}：为了建立连接，通话中的各个浏览器会互相告知可以连到自己的网络地址。这些地址经过此服务器，服务器只负责转交，不予保存；通话中其他人的浏览器会收到这些地址。",
+  "Network addresses in a call": "通话中的网络地址",
+  "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
+    "加入通话时，你的浏览器会向一台 STUN 服务器询问自己在外部看来的地址，这台 STUN 服务器由此服务器的运营者选定。它能看到你的地址，但看不到通话的任何内容。",
+  "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
+    "如果浏览器之间无法直接连通，通话会经过为此服务器配置的中继（TURN）。中继能看到这两个浏览器的地址，以及它们之间传输的数据量。传输的内容在浏览器之间加密：中继既听不到，也看不到。",
+};

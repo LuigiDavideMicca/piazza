@@ -1,0 +1,86 @@
+// Portuguese: talking aloud - a call in a room, its stage and what it says when something goes wrong
+export const voice: Record<string, string> = {
+  "Show the call": "Mostrar a chamada",
+  "Join the call": "Entrar na chamada",
+  "Start a call": "Iniciar uma chamada",
+  "Talk aloud: call {name}": "Falar em voz alta: ligar para {name}",
+  "Talk aloud: start a call in this room": "Falar em voz alta: iniciar uma chamada nesta sala",
+  "A call is on here": "Há uma chamada em andamento aqui",
+  "1 in the call": "1 na chamada",
+  "{n} in the call": "{n} na chamada",
+  "It is full: {n} people at most.": "Está cheia: no máximo {n} pessoas.",
+  "Join": "Entrar",
+  "Started a call. It is on now.": "Iniciou uma chamada. Ela está em andamento.",
+  "Started a call that nobody joined.": "Iniciou uma chamada em que ninguém entrou.",
+  "Started a call. It lasted {time}, with up to {n} people.": "Iniciou uma chamada. Durou {time}, com até {n} pessoas.",
+  "{name}'s screen": "Tela de {name}",
+  "muted": "no mudo",
+  "connecting…": "conectando…",
+  "reconnecting…": "reconectando…",
+  "could not connect": "não foi possível conectar",
+  "What you are sending": "O que você está enviando",
+  "Your microphone is on": "Seu microfone está ligado",
+  "You are muted": "Você está no mudo",
+  "Your camera is on": "Sua câmera está ligada",
+  "You are sharing your screen": "Você está compartilhando sua tela",
+  "Microphone and camera": "Microfone e câmera",
+  "Microphone": "Microfone",
+  "the browser's choice": "a escolha do navegador",
+  "Camera": "Câmera",
+  "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
+    "O som e a imagem vão de navegador a navegador, criptografados entre eles. O servidor não os recebe, e nada é gravado.",
+  "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
+    "Uma chamada comporta até {n} pessoas: cada navegador envia para todos os outros. Uma chamada maior precisa de um servidor de mídia, que esta piazza não tem.",
+  "Mute your microphone": "Silenciar seu microfone",
+  "Unmute your microphone": "Reativar seu microfone",
+  "Turn your camera off": "Desligar sua câmera",
+  "Turn your camera on": "Ligar sua câmera",
+  "Stop sharing your screen": "Parar de compartilhar sua tela",
+  "Share your screen": "Compartilhar sua tela",
+  "Leave the call": "Sair da chamada",
+  "Talking aloud": "Em voz alta",
+  "Make the call small": "Reduzir a chamada",
+  "Joining the call…": "Entrando na chamada…",
+  "Waiting for an answer…": "Esperando que atendam…",
+  "Nobody else is here yet. Whoever reads the room can join.": "Ainda não há mais ninguém aqui. Quem lê a sala pode entrar.",
+  "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
+    "Seu navegador e o da outra pessoa não conseguiram se alcançar. Uma chamada vai de navegador a navegador, e algumas redes não deixam isso passar.",
+  "This server has no relay for such networks.": "Este servidor não tem um relay para essas redes.",
+  "Open the call": "Abrir a chamada",
+  "{name} is calling you": "{name} está ligando para você",
+  "Not now": "Agora não",
+  "You are no longer in this room, so you left its call.": "Você já não está nesta sala, por isso saiu da chamada dela.",
+  "You joined this call from another tab or device.": "Você entrou nesta chamada por outra aba ou outro dispositivo.",
+  "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
+    "A chamada foi interrompida: o servidor a perdeu, como acontece quando ele reinicia. Inicie-a de novo.",
+  "The browser was not allowed to use the microphone. You can listen, and nobody hears you. Allow the microphone for this site in the browser, then press the microphone button.":
+    "O navegador não teve permissão para usar o microfone. Você pode ouvir, e ninguém ouve você. Permita o microfone para este site no navegador e depois pressione o botão do microfone.",
+  "No microphone was found. You can listen, and nobody hears you.": "Nenhum microfone foi encontrado. Você pode ouvir, e ninguém ouve você.",
+  "The microphone and the camera need a secure connection (https), which this page does not have. You can listen, and nobody hears you.":
+    "O microfone e a câmera precisam de uma conexão segura (https), que esta página não tem. Você pode ouvir, e ninguém ouve você.",
+  "You are already in a call. Leave it first.": "Você já está em uma chamada. Saia dela primeiro.",
+  "This browser cannot make calls.": "Este navegador não consegue fazer chamadas.",
+  "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
+    "Esta chamada está cheia: {n} pessoas é o máximo que uma chamada comporta aqui. Uma chamada maior precisa de um servidor de mídia, que esta piazza não tem.",
+  "Could not join the call.": "Não foi possível entrar na chamada.",
+  "The server stopped hearing from this browser, and you left the call.": "O servidor deixou de receber sinal deste navegador, e você saiu da chamada.",
+  "They cannot talk right now.": "A outra pessoa não pode falar agora.",
+  "The browser was not allowed to use the camera. Allow it for this site in the browser, then press the camera button.":
+    "O navegador não teve permissão para usar a câmera. Permita a câmera para este site no navegador e depois pressione o botão da câmera.",
+  "No camera was found.": "Nenhuma câmera foi encontrada.",
+  "Somebody is already sharing a screen: one at a time.": "Alguém já está compartilhando uma tela: uma de cada vez.",
+  "The screen was not shared.": "A tela não foi compartilhada.",
+  "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
+    "{label}: quem a iniciou, em que sala, quando começou e terminou, e quantas pessoas estiveram nela no máximo. Isso é guardado junto com a linha que a chamada deixa na sala, e apagado junto com essa linha. Quem mais entrou fica na memória enquanto a chamada dura e nunca é gravado em disco.",
+  "That a call took place": "Que houve uma chamada",
+  "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
+    "{label} nunca chega a este servidor: o som, a imagem e uma tela compartilhada vão de navegador a navegador, criptografados entre eles (DTLS-SRTP). Nada é gravado.",
+  "What is said and shown in a call": "O que se diz e se mostra em uma chamada",
+  "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
+    "{label}: para se conectarem, os navegadores de uma chamada informam uns aos outros os endereços de rede em que podem ser alcançados. Esses endereços passam por este servidor, que os repassa e não os guarda, e os navegadores das outras pessoas da chamada os recebem.",
+  "Network addresses in a call": "Endereços de rede em uma chamada",
+  "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
+    "Quando você entra em uma chamada, seu navegador pergunta a um servidor STUN, escolhido por quem administra este servidor, em que endereço ele é visto. Esse servidor STUN vê seu endereço, e nada da chamada.",
+  "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
+    "Uma chamada entre navegadores que não conseguem se alcançar diretamente passa por um relay (TURN) configurado para este servidor. Ele vê os endereços dos dois navegadores e o volume do que passa entre eles. O que passa vai criptografado entre os navegadores: o relay não consegue ouvir nem ver.",
+};
