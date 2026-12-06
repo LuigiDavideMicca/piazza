@@ -4048,6 +4048,14 @@ a.me {
     user-select: all;
   }
 
+  // sized so that a module is three pixels or more for the longest link,
+  // and never wider than a phone
+  .qr {
+    width: min(14rem, 100%);
+    height: auto;
+    border-radius: 6px;
+  }
+
   .recovery {
     columns: 2;
     max-width: 26rem;

@@ -160,6 +160,28 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
             state: <strong>{overview.rateLimits ? t("on") : t("off - switch RATE_LIMITS back on before anybody else can reach this server")}</strong>,
           })}
         </li>
+        <li>
+          {parts(t("Second step at sign-in: {state}"), {
+            state: (
+              <strong>
+                {overview.requireTwoStep === "everyone"
+                  ? t("asked of every account")
+                  : overview.requireTwoStep === "admins"
+                    ? t("asked of instance admins")
+                    : t("each account decides for itself")}
+              </strong>
+            ),
+          })}
+          {overview.requireTwoStep !== "off" && <> · {t("accounts without one: {n}", { n: overview.withoutTwoStep })}</>}
+        </li>
+        {overview.sso && (
+          <li>
+            {parts(t("After {sso}: {state}"), {
+              sso: overview.sso,
+              state: <strong>{overview.ssoSecondStep === "piazza" ? t("piazza asks for its own second step too") : t("the second step is left to the sign-in service: piazza asks for none")}</strong>,
+            })}
+          </li>
+        )}
         {overview.suspended > 0 && (
           <li>
             {parts(t("Suspended accounts: {n}"), { n: <strong>{overview.suspended}</strong> })}

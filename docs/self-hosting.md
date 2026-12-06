@@ -73,6 +73,7 @@ Port 465 speaks TLS from the first byte; any other port upgrades with STARTTLS w
 ```ini
 SIGNUPS=invite              # open | invite | closed
 WORKSPACE_CREATION=admins   # anyone | admins
+REQUIRE_TWO_STEP=off        # off | admins | everyone
 ```
 
 A server for one team: create your account, open the workspace, set `SIGNUPS=invite` and invite everybody from the People page. Nobody else can make an account, and nobody but you opens a second workspace.
@@ -118,7 +119,7 @@ What happens to somebody who comes through the provider:
 - If no account has it, a new one is made only where `SIGNUPS=open` (or on an empty instance, where the first account is always let in). With `invite` or `closed` they are sent back with a line saying so. An invite link does not change this: an invited person makes their account with a password from the link, and can use the provider's button afterwards.
 - With `SIGNUP_DOMAINS` set, the first sign-in through the provider is refused for an address at another domain, even if an account with that address already exists.
 - An account made this way has no password until its owner sets one from "Forgot your password?", which needs mail.
-- A second step set in piazza is not asked of somebody who came through the provider. There, the second step is the provider's to ask.
+- A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's to ask. That is `SSO_SECOND_STEP=provider`, the default. With `SSO_SECOND_STEP=piazza`, an account that has a second step here is asked for its code after the provider too, and `REQUIRE_TWO_STEP` applies to whoever comes through the provider as it does to everybody else. piazza does not read what the provider's token says about how somebody signed in there (`amr`, `acr`): with `provider`, make the second step mandatory at the provider itself.
 
 piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
 

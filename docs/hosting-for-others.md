@@ -36,6 +36,8 @@ HOSTED=1
 
 **Decide who may have an account.** `SIGNUP_DOMAINS=example.com` keeps new accounts to addresses at the domains you name, whichever way they are made. An identity provider (`OIDC_ISSUER` and its two companions) lets an organisation sign in the way it already does; [self-hosting](self-hosting.md#signing-in-through-an-identity-provider) has the steps. One provider serves the whole instance, so this suits an instance run for one organisation more than one open to anybody.
 
+**Decide who owes a second step.** `REQUIRE_TWO_STEP=admins` asks it of the instance's admins - you, first of all: the admin page suspends accounts, closes workspaces and writes reset links, and a password alone should not open it. `everyone` asks it of every account, which suits an instance run for one organisation; on one open to strangers it is a wall in front of every newcomer. An account that is asked and has none signs in and is taken to set it up, with nothing else open until it has. Where people come through an identity provider, the default takes the provider's word for the second step and this rule does not hold them: `SSO_SECOND_STEP=piazza` makes piazza ask its own. Both are in [configuration](configuration.md#who-may-come-in).
+
 **Turn mail on.** Without it nobody can reset a password without writing to you, and an address is never proven. With it, an account confirms its address before it may open a workspace, which is most of what keeps throwaway signups out.
 
 **Keep the attempt limits on** (`RATE_LIMITS` unset), and write `X-Forwarded-For` from the connection in your proxy, or every visitor shares one budget - or forges their own.

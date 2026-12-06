@@ -38,6 +38,12 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "Dirección confirmada. Inicia sesión para continuar.",
   "Your account and what was only yours are deleted. Arrivederci.": "Tu cuenta y lo que era solo tuyo se han eliminado. Arrivederci.",
   "That sign-in did not complete. Try it again.": "El inicio de sesión no se completó. Inténtalo de nuevo.",
+  "That sign-in ran out of time. Begin it again.": "Se agotó el tiempo para iniciar sesión. Empieza de nuevo.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.":
+    "El servicio de inicio de sesión ha confirmado quién eres. Este servidor pide además tu segundo paso.",
+  "Six digits, or one of the codes you kept for a lost phone.": "Seis dígitos, o uno de los códigos que guardaste por si perdías el teléfono.",
+  "this server asks for a second step at sign-in: set yours up to go on":
+    "este servidor pide un segundo paso al iniciar sesión: configura el tuyo para continuar",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "No se pudo contactar con el servicio de inicio de sesión. Inténtalo de nuevo en un momento, o usa tu contraseña.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +265,16 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "Activado: después de tu contraseña se piden los seis dígitos que muestra tu aplicación de autenticación. Para desactivarlo hace falta tu contraseña.",
   "Turn it off": "Desactivarlo",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "En tu aplicación de autenticación, añade una cuenta con {link}, o escribiendo esta clave:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "En tu aplicación de autenticación, añade una cuenta escaneando este código, con {link}, o escribiendo esta clave:",
+  "QR code to scan with your authenticator app": "Código QR para escanear con tu aplicación de autenticación",
+  "This server asks for it: once it is off, you set it up again before anything else opens.":
+    "Este servidor lo exige: si lo desactivas, tendrás que configurarlo de nuevo antes de poder hacer nada más.",
+  "Set up your second step": "Configura tu segundo paso",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Este servidor pide a todas las cuentas un segundo paso al iniciar sesión. Configura el tuyo para continuar: hasta entonces, aquí no se abre nada más.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Este servidor pide a quienes lo administran un segundo paso al iniciar sesión. Configura el tuyo para continuar: hasta entonces, aquí no se abre nada más.",
   "this link": "este enlace",
   "The six digits it shows now": "Los seis dígitos que muestra ahora",
   "Turn it on": "Activarlo",
@@ -308,6 +322,15 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "desactivado: vuelve a activar RATE_LIMITS antes de que nadie más pueda llegar a este servidor",
   "Suspended accounts: {n}": "Cuentas suspendidas: {n}",
+  "Second step at sign-in: {state}": "Segundo paso al iniciar sesión: {state}",
+  "asked of every account": "se pide a todas las cuentas",
+  "asked of instance admins": "se pide a quienes administran la instancia",
+  "each account decides for itself": "cada cuenta decide por sí misma",
+  "accounts without one: {n}": "cuentas que no lo tienen: {n}",
+  "After {sso}: {state}": "Después de {sso}: {state}",
+  "piazza asks for its own second step too": "piazza pide también su propio segundo paso",
+  "the second step is left to the sign-in service: piazza asks for none":
+    "el segundo paso se deja al servicio de inicio de sesión: piazza no pide ninguno",
   "A reset link for @{username}.": "Un enlace de restablecimiento para @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "Entrégalo tú: funciona una sola vez, durante un día, y quien lo tenga establece la contraseña.",

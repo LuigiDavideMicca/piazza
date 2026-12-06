@@ -1,60 +1,20 @@
 // signing in through an identity provider, checked against a running piazza
 // started with:
 //   OIDC_ISSUER=http://127.0.0.1:5190 OIDC_CLIENT_ID=piazza OIDC_CLIENT_SECRET=s3cret
-//   PUBLIC_URL=http://localhost:5100 SIGNUP_DOMAINS=example.test
+//   PUBLIC_URL=http://localhost:5100 SIGNUP_DOMAINS=example.test RATE_LIMITS=0
 //   bun probes/sso.ts http://localhost:5100
-// The provider is this file: it answers on 127.0.0.1:5190 for as long as the probe runs.
-import { base, call, done, expect, run, user, type Client } from "./kit";
+// The provider is probes/provider.ts: it answers on 127.0.0.1:5190 for as long as the probe runs.
+//
+// Run it a second time against the same app started with SSO_SECOND_STEP=piazza
+// as well: the last part then checks that piazza's own code is asked after the
+// provider. As shipped (SSO_SECOND_STEP unset, or "provider") it checks that
+// none is. REQUIRE_TWO_STEP stays off for this probe: probes/owed.ts is the one
+// for an instance that asks for a second step.
+import { base, browser, call, done, enrol, expect, run, totp, user, type Client } from "./kit";
+import { issuer, startProvider } from "./provider";
 
-const issuer = "http://127.0.0.1:5190";
-const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
-const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-const b64 = (data: string | ArrayBuffer) => Buffer.from(typeof data === "string" ? data : new Uint8Array(data)).toString("base64url");
-// what the next code stands for
-const codes = new Map<string, Record<string, unknown>>();
-const sign = async (claims: Record<string, unknown>) => {
-  const head = b64(JSON.stringify({ alg: "RS256", kid: "probe", typ: "JWT" }));
-  const body = b64(JSON.stringify(claims));
-  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
-  return `${head}.${body}.${b64(sig)}`;
-};
-const provider = Bun.serve({
-  hostname: "127.0.0.1",
-  port: 5190,
-  async fetch(req) {
-    const url = new URL(req.url);
-    if (url.pathname === "/.well-known/openid-configuration") {
-      return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/keys` });
-    }
-    if (url.pathname === "/keys") return Response.json({ keys: [{ ...jwk, kid: "probe", use: "sig", alg: "RS256" }] });
-    if (url.pathname === "/token") {
-      const form = new URLSearchParams(await req.text());
-      const claims = codes.get(form.get("code") ?? "");
-      if (!claims || form.get("client_secret") !== "s3cret" || !form.get("code_verifier")) return Response.json({ error: "invalid_grant" }, { status: 400 });
-      codes.delete(form.get("code")!);
-      return Response.json({ id_token: await sign(claims), access_token: "x", token_type: "Bearer" });
-    }
-    return new Response("no", { status: 404 });
-  },
-});
-
-const browser = async (): Promise<Client> => {
-  const c: Client = { cookies: new Map(), name: "", id: 0, username: "" };
-  await call(c, "GET", "/login");
-  return c;
-};
-// one walk through the provider: who it says the person is, and what comes back
-let serial = 0;
-async function walk(c: Client, who: Record<string, unknown>, tamper: (q: URLSearchParams) => void = () => {}) {
-  const start = await call(c, "GET", "/api/sso/start?next=/app");
-  const to = new URL(start.location ?? "http://none");
-  const code = `code-${run}-${++serial}`;
-  codes.set(code, { iss: issuer, aud: "piazza", exp: Math.floor(Date.now() / 1000) + 300, iat: Math.floor(Date.now() / 1000), nonce: to.searchParams.get("nonce"), ...who });
-  const back = new URLSearchParams({ code, state: to.searchParams.get("state") ?? "" });
-  tamper(back);
-  const end = await call(c, "GET", `/api/sso/callback?${back}`);
-  return { start, to, end };
-}
+const provider = await startProvider();
+const { codes, walk } = provider;
 
 let r = await call(await browser(), "GET", "/api/instance");
 expect(r.body.sso === "single sign-on" && JSON.stringify(r.body.signupDomains) === '["example.test"]', `the server says it signs people in that way, and for which addresses (${r.body.sso})`);
@@ -119,5 +79,70 @@ await call(outsider, "GET", "/login");
 r = await call(outsider, "POST", "/api/signup", { email: `out${run}@elsewhere.test`, username: `out${run}`, displayName: "Out", password: "correct horse battery staple" });
 expect(r.status === 403 && r.body.field === "email", `an address at another domain makes no account by password either (${r.status})`);
 
-provider.stop(true);
+// --- after the provider, whose second step ------------------------------------------
+const instance = (await call(await browser(), "GET", "/api/instance")).body;
+expect(instance.ssoSecondStep === "provider" || instance.ssoSecondStep === "piazza", `the server says whose the second step is after the provider (${instance.ssoSecondStep})`);
+expect(instance.requireTwoStep === "off", `this probe is for a server that asks nobody for a second step: probes/owed.ts is for one that does (${instance.requireTwoStep})`);
+// ada has a password, and now a second step
+const { secret, codes: recovery } = await enrol(ada);
+const adaClaims = { sub: `s-${run}-ada`, email: `${ada.username}@example.test`, email_verified: true };
+if (instance.ssoSecondStep === "provider") {
+  const through = await browser();
+  w = await walk(through, adaClaims);
+  r = await call(through, "GET", "/api/me");
+  expect(w.end.location === "/app" && r.status === 200 && r.body.userId === ada.id, `the provider's word is the whole sign-in: an account with a second step here is asked no code after it (${w.end.location})`);
+  r = await call(through, "GET", "/api/workspaces");
+  expect(r.status === 200, `and is held nowhere (${r.status})`);
+  r = await call(await browser(), "POST", "/api/sso/second-step", { code: totp(secret) });
+  expect(r.status === 401 && r.body.field !== "code", `a code offered with no sign-in waiting signs nobody in (${r.status})`);
+} else {
+  const held = await browser();
+  w = await walk(held, adaClaims);
+  expect(w.end.status === 303 && w.end.location === "/login/code" && !held.cookies.has("borgo_session") && !!held.cookies.get("piazza_sso_step"), `after the provider, an account with a second step is sent to be asked for its code, and is not signed in (${w.end.location})`);
+  const step = w.end.headers.getSetCookie().find((c) => c.startsWith("piazza_sso_step=")) ?? "";
+  expect(/HttpOnly/i.test(step) && /SameSite=Lax/i.test(step) && /Max-Age=300/i.test(step), "its place in the queue is a cookie scripts cannot read, good for five minutes");
+  r = await call(held, "GET", "/api/me");
+  expect(r.status === 401, `it is nobody yet (${r.status})`);
+  r = await call(held, "GET", "/login/code");
+  expect(r.status === 200, `the page that asks for the code is there (${r.status})`);
+  r = await call(held, "POST", "/api/sso/second-step", { code: "000000" });
+  expect(r.status === 401 && r.body.field === "code" && !held.cookies.has("borgo_session"), `a wrong code signs nobody in (${r.status})`);
+  r = await call(held, "POST", "/api/sso/second-step", { code: "" });
+  expect(r.status === 401 && r.body.field === "code", `nor does none (${r.status})`);
+  // somebody else's browser, with a right code and no place in the queue
+  r = await call(await browser(), "POST", "/api/sso/second-step", { code: totp(secret) });
+  expect(r.status === 401 && r.body.field !== "code", `a right code in a browser the provider did not send back signs nobody in (${r.status})`);
+  const place = held.cookies.get("piazza_sso_step")!;
+  const code = totp(secret);
+  r = await call(held, "POST", "/api/sso/second-step", { code });
+  expect(r.status === 200 && r.body.next === "/app" && held.cookies.has("borgo_session"), `the right one finishes the sign-in, and says where they were going (${r.status})`);
+  r = await call(held, "GET", "/api/me");
+  expect(r.status === 200 && r.body.userId === ada.id, `as herself (${r.status})`);
+  // the place is taken once: the same cookie, with the digits of the next thirty seconds
+  const again = await browser();
+  again.cookies.set("piazza_sso_step", place);
+  r = await call(again, "POST", "/api/sso/second-step", { code: totp(secret, Date.now() + 30_000) });
+  expect(r.status === 401 && !again.cookies.has("borgo_session"), `a place in the queue is good for one sign-in (${r.status})`);
+  // a code kept for a lost phone, after the provider as after a password
+  const lost = await browser();
+  w = await walk(lost, adaClaims);
+  r = await call(lost, "POST", "/api/sso/second-step", { code: recovery[0].toLowerCase() });
+  expect(r.status === 200 && lost.cookies.has("borgo_session"), `a code kept for a lost phone finishes it too (${r.status})`);
+  const twice = await browser();
+  await walk(twice, adaClaims);
+  r = await call(twice, "POST", "/api/sso/second-step", { code: recovery[0] });
+  expect(r.status === 401 && r.body.field === "code", `once (${r.status})`);
+  // nora has no second step: the provider's word is still enough for her
+  const plain = await browser();
+  w = await walk(plain, { sub: `s-${run}-1`, email: `nora.${run}@example.test`, email_verified: true });
+  expect(w.end.location === "/app" && plain.cookies.has("borgo_session"), `an account with no second step is signed in by the provider alone (${w.end.location})`);
+  // the limit on guesses is the account's, shared with the password's door: ada has used five here
+  const guesser = await browser();
+  await walk(guesser, adaClaims);
+  let last = 0;
+  for (let i = 0; i < 4; i++) last = (await call(guesser, "POST", "/api/sso/second-step", { code: String(100000 + i) })).status;
+  expect(last === 429, `guessing at the six digits after the provider is stopped after a handful (${last})`);
+}
+
+provider.stop();
 done();

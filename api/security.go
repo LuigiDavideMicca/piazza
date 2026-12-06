@@ -471,6 +471,9 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}
+	// where REQUIRE_TWO_STEP asks this account for one, its open sockets are
+	// asked again who may hold them, and hold nothing until it is back on
+	recheckSockets(me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -502,6 +505,7 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}
+	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

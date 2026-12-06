@@ -24,7 +24,8 @@ import (
 // OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET, with PUBLIC_URL for
 // the address the provider sends people back to. The provider says who
 // somebody is; whether they may have an account here is still this
-// server's to say - SIGNUPS, and SIGNUP_DOMAINS.
+// server's to say - SIGNUPS, and SIGNUP_DOMAINS. Whether a second step is
+// asked after it is SSO_SECOND_STEP's: api/secondstep.go.
 
 var sso = func() *oidc.Provider {
 	e := env.Must()
@@ -150,15 +151,20 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, note)
 		return
 	}
-	me.SID = randomHex(16)
-	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
+	// SSO_SECOND_STEP: where the second step is piazza's and this account
+	// has one, the provider's word is half a sign-in, and the code is asked
+	held, err := ssoHeld(w, r, me, trip.Next)
+	if err != nil {
+		log.Printf("sso: %v", err)
 		ssoBack(w, r, "sso-failed")
 		return
 	}
-	if _, err := db.DB.ExecContext(ctx,
-		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-		log.Printf("session row: %v", err)
+	if held {
+		return
+	}
+	if err := ssoSignIn(w, r, me); err != nil {
+		ssoBack(w, r, "sso-failed")
+		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, safeNextPath(trip.Next), http.StatusSeeOther)

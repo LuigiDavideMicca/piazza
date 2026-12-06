@@ -7,6 +7,8 @@ declare module "borgo-framework" {
     displayName: string;
     // the language chosen in settings; absent follows the browser
     lang?: string;
+    // signed in by the identity provider, not by a password
+    sso?: boolean;
   }
 }
 

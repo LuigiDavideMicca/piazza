@@ -150,6 +150,15 @@ try {
   expect((await call(ada, "GET", "/api/admin/overview")).status === 404, "anybody else gets a 404 from it");
   expect((await call(anon, "GET", "/api/admin/users")).status === 404, "and so does nobody");
 
+  // --- the second step, on a server that asks nobody for one --------------------------
+  expect(info?.requireTwoStep === "off" && info?.ssoSecondStep === "provider", `the instance says nobody must have a second step, and whose it is after a provider (${info?.requireTwoStep}, ${info?.ssoSecondStep})`);
+  const overview = (await call(admin, "GET", "/api/admin/overview")).body;
+  expect(overview?.requireTwoStep === "off" && overview?.ssoSecondStep === "provider" && overview?.sso === "", "the admin page is told the same, and that nobody signs in through a provider");
+  expect(typeof overview?.withoutTwoStep === "number" && overview.withoutTwoStep >= 2, `and how many accounts have no second step (${overview?.withoutTwoStep})`);
+  const adaProfile = (await call(ada, "GET", "/api/profile")).body;
+  expect(adaProfile?.twoStep === false && adaProfile?.mustTwoStep === false, "an account with none is not told it owes one");
+  expect((await call(admin, "GET", "/api/workspaces")).status === 200 && (await call(ada, "GET", "/app")).status === 200, "and neither an admin nor anybody else is held at the door");
+
   // --- an address is confirmed before a workspace is opened ----------------------
   const slug = `inst-${run}`;
   const early = await call(ada, "POST", "/api/workspaces", { slug, name: "Instance" });

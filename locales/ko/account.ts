@@ -38,6 +38,10 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "이메일 주소를 확인했어요. 계속하려면 로그인해 주세요.",
   "Your account and what was only yours are deleted. Arrivederci.": "계정과 나만의 데이터가 모두 삭제되었어요. Arrivederci.",
   "That sign-in did not complete. Try it again.": "로그인을 마치지 못했어요. 다시 시도해 주세요.",
+  "That sign-in ran out of time. Begin it again.": "로그인 시간이 지났어요. 처음부터 다시 시도해 주세요.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.": "로그인 서비스에서 본인 확인을 마쳤어요. 이 서버에서는 2단계 인증도 필요해요.",
+  "Six digits, or one of the codes you kept for a lost phone.": "숫자 6자리 또는 휴대폰을 잃어버렸을 때를 대비해 보관해 둔 코드 중 하나를 입력해 주세요.",
+  "this server asks for a second step at sign-in: set yours up to go on": "이 서버는 로그인할 때 2단계 인증이 필요해요. 계속하려면 먼저 설정해 주세요",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "로그인 서비스에 연결할 수 없어요. 잠시 후 다시 시도하거나 비밀번호로 로그인해 주세요.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +263,15 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "켜져 있어요. 비밀번호를 입력한 뒤 인증 앱에 표시된 숫자 6자리를 입력해야 해요. 끄려면 비밀번호가 필요해요.",
   "Turn it off": "끄기",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "인증 앱에 계정을 추가해 주세요. {link}를 열거나 아래 키를 직접 입력하면 돼요:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "인증 앱에 계정을 추가해 주세요. 이 QR 코드를 스캔하거나, {link}를 열거나, 아래 키를 직접 입력하면 돼요:",
+  "QR code to scan with your authenticator app": "인증 앱으로 스캔할 QR 코드",
+  "This server asks for it: once it is off, you set it up again before anything else opens.": "이 서버에서는 2단계 인증이 필수예요. 끄면 다시 설정하기 전까지 다른 기능을 쓸 수 없어요.",
+  "Set up your second step": "2단계 인증 설정하기",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "이 서버는 모든 계정에 로그인 시 2단계 인증을 요구해요. 계속하려면 설정해 주세요. 설정을 마칠 때까지 다른 페이지는 열리지 않아요.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "이 서버는 관리자에게 로그인 시 2단계 인증을 요구해요. 계속하려면 설정해 주세요. 설정을 마칠 때까지 다른 페이지는 열리지 않아요.",
   "this link": "이 링크",
   "The six digits it shows now": "지금 표시된 숫자 6자리",
   "Turn it on": "켜기",
@@ -308,6 +319,14 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "꺼짐 - 다른 사람이 이 서버에 접속할 수 있게 되기 전에 RATE_LIMITS를 다시 켜 주세요",
   "Suspended accounts: {n}": "정지된 계정: {n}개",
+  "Second step at sign-in: {state}": "2단계 인증: {state}",
+  "asked of every account": "모든 계정에 필수",
+  "asked of instance admins": "인스턴스 관리자에게 필수",
+  "each account decides for itself": "계정마다 직접 선택",
+  "accounts without one: {n}": "설정하지 않은 계정: {n}개",
+  "After {sso}: {state}": "{sso} 로그인 후: {state}",
+  "piazza asks for its own second step too": "piazza의 2단계 인증도 요구",
+  "the second step is left to the sign-in service: piazza asks for none": "2단계 인증은 로그인 서비스에 맡기고 piazza는 요구하지 않음",
   "A reset link for @{username}.": "@{username} 계정의 재설정 링크예요.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "직접 전달해 주세요. 하루 동안 한 번만 쓸 수 있고, 링크를 가진 사람이 비밀번호를 정하게 돼요.",

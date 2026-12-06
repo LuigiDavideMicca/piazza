@@ -51,6 +51,9 @@ type Profile struct {
 	Quiet Quiet `json:"quiet"`
 	// a code from an authenticator is asked at sign-in
 	TwoStep bool `json:"twoStep"`
+	// this server asks this account for a second step and it has none: until
+	// it sets one up, the api answers it little else. Said to its owner only
+	MustTwoStep bool `json:"mustTwoStep"`
 	// a letter a day about what waits
 	Digest bool `json:"digest"`
 	// "en", "it", or "" to follow the browser
@@ -126,6 +129,7 @@ func readProfile(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read your profile")
 		return
 	}
+	p.MustTwoStep = secondStepPending(r.Context(), me)
 	borgo.JSON(w, http.StatusOK, p)
 }
 
