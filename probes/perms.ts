@@ -46,6 +46,9 @@ const bell = async (who: Client) => {
   const rung = (channel: number) => s.heard("activity").filter((e) => e.data.channelId === channel);
   return { ...s, rung };
 };
+// what an answer shows of the rooms: a search also says back the words it
+// was asked for, which are the asker's own and no room's
+const shown = (path: string, body: any) => JSON.stringify(path.includes("/search") ? { hits: body.hits, files: body.files, people: body.people } : body);
 const refused = async (who: Client, topic: string) => {
   const s = socket(who, topic);
   const code = await Promise.race([s.closed, Bun.sleep(4000).then(() => 0)]);
@@ -567,7 +570,7 @@ for (const who of [marco, gina, newer]) {
   for (const [what, path] of lists) {
     const res = await call(who, "GET", path);
     if (res.status !== 200) said.push(`${what} ${res.status}`);
-    if (/xylophone|combination/.test(JSON.stringify(res.body)) || JSON.stringify(res.body).includes(vault.slug)) said.push(what);
+    if (/xylophone|combination/.test(shown(path, res.body)) || shown(path, res.body).includes(vault.slug)) said.push(what);
   }
   expect(said.length === 0, `${name}: ${lists.length} lists across rooms say nothing of it (${said.join(", ") || "none"})`);
   expect((await refused(who, `channel:${vault.id}`)) === 4403, `${name}: its topic is refused`);
@@ -583,11 +586,11 @@ expect(r.status === 200 && !JSON.stringify(r.body).includes("xylophone") && (r.b
 // somebody put out of it loses what they kept of it
 await call(nina, "POST", `${V}/messages/${secret.id}/save`, { saved: true });
 await call(nina, "POST", `${W}/reminders`, { note: "", remindAt: sendAt, messageId: secret.id, channelId: vault.id });
-expect(JSON.stringify((await call(nina, "GET", `${W}/saved`)).body).includes("xylophone"), "while she is in it, what she kept of it is hers to read");
+expect(JSON.stringify((await call(nina, "GET", `${W}/saved`)).body).includes("xylophone") && ((await call(nina, "GET", `${W}/search?q=xylophone`)).body.hits as any[]).length >= 3, "while she is in it, what she kept of it is hers to read, and its words are hers to find");
 await call(ada, "DELETE", `${V}/members/${nina.id}`);
 const kept = [`${W}/saved`, `${W}/reminders`, `${W}/inbox`, `${W}/search?q=xylophone`, `${W}/files`];
 const still: string[] = [];
-for (const path of kept) if (/xylophone|combination/.test(JSON.stringify((await call(nina, "GET", path)).body))) still.push(path);
+for (const path of kept) if (/xylophone|combination/.test(shown(path, (await call(nina, "GET", path)).body))) still.push(path);
 expect(still.length === 0 && (await call(nina, "GET", `${V}/messages`)).status === 404 && (await elsewhere(nina)).every((c) => c.id !== vault.id), `put out of it, nothing she kept of it says what it said, and it is not a room to join (${still.join(", ") || "none"})`);
 // leaving a private room is leaving it: there is no reading from outside
 await call(ada, "POST", `${V}/members`, { userId: nina.id });
