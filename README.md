@@ -25,16 +25,16 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 - **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
 - **Groups**: `@handle` names several people at once, those of them who read the room.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
-- **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; answers that quote what they answer; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
+- **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
 - **The three dots on a message**: keep it for later, mark the room unread from it, copy its address, carry it to another room, be reminded of it.
 - **Later**: a message sent at a time you choose, reminders, and questions with two to ten choices.
 - **The card under a link**: the title and description of the linked page, read by the server and by nobody's browser.
 - **Files**: paste, drop or pick up to ten per message. Pictures show inline and open larger in place, a pdf is read in place, gifs move, audio and video play where they were posted, everything else downloads. A file is as private as the room it was sent in, and a page lists every file you can read.
 - **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
 - **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
-- **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place. Whoever started it or answered follows it, and hears of new answers.
+- **Threads**: an answer is written in the thread of what it answers and stays there, unless its author says it in the room as well; the message says how many answers, when the last, and whose. A thread opens beside the room with a field of its own. Whoever wrote in it, was named in it or asked to follows it: new answers are unread for them until they open it, counted beside the rooms and listed on a page of threads.
 - **Search** over exactly the rooms the searcher may read, a page at a time, with `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words.
-- **What waits**: one list, across rooms, of where you were named, called or answered and have not read yet; words of your own that call you as your name does.
+- **What waits**: one list, across rooms and their threads, of where you were named or called and have not read yet; words of your own that call you as your name does.
 - **Not being rung**: quiet hours on the clock of the place you name, quiet from now for a while, a status that ends by itself.
 - **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
 - **For whoever keeps a workspace**: a record of what was done to it, a say in how long messages are kept, and [bots and webhooks](docs/integrations.md).
@@ -114,7 +114,7 @@ bun probes/identity.ts    http://localhost:3000   # signup refusals, the page gu
 bun probes/attachments.ts http://localhost:3000   # what a file is, who may have it back
 bun probes/realtime.ts    http://localhost:3000   # who may hold a topic
 bun probes/instance.ts    http://localhost:3000   # mail, resets, limits, mute, exports, deletion, the admin api
-bun probes/talk.ts        http://localhost:3000   # conversations of several, the three dots, following a conversation
+bun probes/talk.ts        http://localhost:3000   # conversations of several, the three dots, threads: where an answer is, who it waits for, who cannot read it
 bun probes/later.ts       http://localhost:3000   # messages sent later, reminders, questions with choices
 bun probes/rooms.ts       http://localhost:3000   # how a room rings, announcements, private and open, quiet hours, groups
 bun probes/find.ts        http://localhost:3000   # search filters, the list of files
@@ -132,7 +132,7 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 
 ### Layout
 
-- `pages/` - the routes. `index` (the landing), `about`, `privacy`, `terms`, `login`, `signup`, `forgot`, `reset/[token]`, `verify/[token]`, `invite/[token]`, `app` (your workspaces), `settings` (you), `admin` (the instance), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`, `inbox` (waiting for you), `saved` (kept for later), `later`, `files`, `settings`.
+- `pages/` - the routes. `index` (the landing), `about`, `privacy`, `terms`, `login`, `signup`, `forgot`, `reset/[token]`, `verify/[token]`, `invite/[token]`, `app` (your workspaces), `settings` (you), `admin` (the instance), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`, `inbox` (waiting for you), `threads` (the threads you follow), `saved` (kept for later), `later`, `files`, `settings`.
 - `components/` - `Shell` is the frame around every workspace page, `Room` and `Composer` the conversation, `Skyline` the horizon, `EmojiPicker`, `GifPicker`, `ProfileCard`, `MessageMore` (the three dots), `ComposerPanels` (send later, ask the room), `Poll`, `TwoStep`, `Integrations`, `EmojiShelf`, `Shortcuts`.
 - `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.

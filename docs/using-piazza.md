@@ -60,11 +60,25 @@ On *Waiting for you*, under *Words that call you*, you list up to twenty words o
 
 ## Answering, and threads
 
-*Answer* on a message quotes it above yours. When a message has answers, it says how many; the count opens the thread - the message the conversation started from and everything that answered it, answers to answers included. From there, *Answer in this thread* makes your next message an answer to the one that started it.
+*Answer* on a message opens its thread: the message, the answers written under it, and a field of its own at the bottom. What you write there is an answer, and it stays in the thread - the room's flow does not show it. The message says so in the room instead: *3 answers · last at 14:20*, with the faces of the last people who answered, kept up to date as answers arrive. That line opens the thread too.
 
-The answers stay in the room, where they were said. The thread is the same messages, gathered.
+A thread is one level deep. *Answer* on an answer quotes it above yours, in the same thread.
 
-**Following a conversation.** Whoever starts a conversation follows it from its first answer, and so does whoever answers. To follow is to hear of each new answer as if it named you: it counts on the room, shows under *Waiting for you*, and notifies you where a mention would. The thread says which it is - *You hear of new answers here* or *New answers here do not reach you* - with *stop following* or *follow it* beside it. Anybody who can read the room can follow a conversation they took no part in.
+**Also in the room.** Under the thread's field, *also say it in the room* sends that one answer to the room as well, where it shows with what it answers and leads back to its thread. It is off each time: an answer goes to the room because you chose so, once.
+
+**The thread as a place.** On a wide screen it opens beside the room; on a phone it is a sheet as tall as the screen, with its field above the keyboard. The field takes what the room's does - files, emoji, mentions, formatting, `↑` for your last answer - except a question with choices and a message for later, which are said in a room. An answer is edited, deleted, reacted to, pinned, kept for later and carried to another room as any message is. A long thread loads a page at a time, and opens where you left it: at the first answer you have not read. A message's address (*Copy its address*) works for an answer as for anything else: it opens the thread at that answer.
+
+**Following a thread.** You follow a thread when you wrote in it, when you were named in it, when it hangs under a message of yours and somebody answers, or when you ask to. What you chose is kept: after *stop following*, answering again or being named does not make you a follower again. The thread says which it is - *You hear of new answers here* or *New answers here do not reach you* - with *stop following* or *follow it* beside it. Anybody who can read the room can follow a thread they took no part in; they hear of what is said from then on. In a direct conversation everybody in it follows its threads: an answer there is for the others.
+
+**What is unread.** For whoever follows a thread, the answers after the last one they read are unread until they open it: the message shows how many are new, and the *Threads* page lists it first. An answer that stays in its thread does not make the room unread, for anybody: the room counts what is said in the room. An answer also said in the room is a message of the room as well, and counts there like one.
+
+**Names in a thread.** `@name`, a group, or one of your words in an answer reaches its person as a mention does anywhere, and makes them a follower of the thread. `@channel` and `@here` call nobody from inside a thread: there they are words. An answer is for the people of the conversation, who hear of it already; say it in the room as well, and the call is a call.
+
+**How it rings.** An answer rings for the people who follow its thread as the room it is in is set to ring for each of them: not at all in a room that *never rings*, only for a name in one set to *only when you are named*, and never during your quiet hours. With leave given, it reaches a closed browser the same way.
+
+**Deleting.** A deleted answer leaves its thread. A message deleted with answers under it stays where it was, as *This message was deleted.* - without its words, its files or its author - for as long as one answer hangs under it, and goes when the last one does. A workspace that keeps messages for a number of days treats an old message with newer answers the same way.
+
+A thread is as private as its room: whoever cannot read the room finds nothing of it, on any page.
 
 ## The three dots on a message
 
@@ -77,13 +91,19 @@ The three dots among a message's tools open what is done with it besides answeri
 - **Remind me of it** rings at a time you choose and waits on the [Later](#later) page.
 - **What it said before** is there on an edited message: each text an edit replaced, with the time it was replaced, for whoever can read the room. An edit changes a message, not the record of it.
 
-## Waiting for you, Kept for later, Later, Files
+## Waiting for you, Threads, Kept for later, Later, Files
 
-Four pages at the top of the sidebar, each for one workspace.
+Five pages at the top of the sidebar, each for one workspace.
 
 ### Waiting for you
 
-One list, across rooms, of where you were named, called with `@channel`, `@here` or a group, called by one of your words, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of the list. The number beside the page's name is the same count.
+One list, across rooms, of where you were named, called with `@channel`, `@here` or a group, or called by one of your words, and have not read yet. What was said in a room waits until you read the room; what was said in a thread, until you open the thread. The number beside the page's name is the same count.
+
+### Threads
+
+The threads you follow, those with something unread first, each with its last answers. Opening one reads it; *mark as read* does the same without opening it, and *Mark all as read* for all of them. The number beside the page's name counts the unread answers.
+
+The two pages do not overlap: an answer that names you waits in *Waiting for you*, any other answer in a thread you follow waits in *Threads*, and opening the thread clears it from either.
 
 ### Kept for later
 
@@ -146,7 +166,7 @@ What opens over the page - a menu, a picker, a thread, a picture - holds the key
 **How a room rings.** Beside the star, each room has three levels, for you alone:
 
 - *rings for everything*;
-- *only when you are named*: it still counts what is said, and rings for a mention, a group or word that calls you, or an answer in a conversation you follow;
+- *only when you are named*: it still counts what is said, and rings for a mention or a group or word that calls you - in the room or in one of its threads;
 - *never rings*: it counts, and nothing in it rings, notifies a closed browser or writes you a letter.
 
 **Rooms of announcements.** An admin can make a room one where only the workspace's admins write. Everybody else reads it and reacts. That holds by every way in: a message typed, carried, sent later or asked as a question. The header says *announcements*.
