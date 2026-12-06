@@ -1,0 +1,132 @@
+# Search: how it is built, and what it costs
+
+[Using piazza](using-piazza.md#finding-things) says what search does for the person typing. This page is for whoever runs an instance or changes the code: what is indexed, how a match is weighed, what was measured, and what an update that brings it does to a database with history in it.
+
+## What is asked
+
+`query.Parse` reads the box. What is not a filter is a **term**: a word, or the words between two quotes. A message is found when it holds every term, anywhere - inside a longer word too, which is the only way to find a word in a script that puts no space before the next one. `東京都の予算` is one term and is found where it stands whole; `预算　会议`, with the wide space of a Chinese keyboard, is two.
+
+Nothing typed is written into the statement: `query.Ask.Hits` writes it, and the terms travel beside it as arguments. `query/ask_test.go` reads the statement for every kind of search and holds it to that, and to the rule below.
+
+## Who may find what
+
+One condition, the last of every statement search writes:
+
+```sql
+m.channel_id = any (array(
+  select c.id from channels c
+   where c.workspace_id = $workspace
+     and ((c.kind = 'public' and $role <> 'guest')
+       or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $me))))
+```
+
+A room of the workspace that is public, for anybody but a guest, or a room the searcher is a member of: the rule a room is opened by (`readableChannel`), asked once of every room and not once for every message. `in:` narrows that list and cannot widen it. `probes/find.ts` asks a running piazza for what a member outside a private room, a guest, a stranger to a conversation and a member of another workspace must not find, with words, single characters, phrases and filters, in both orders.
+
+## The fold
+
+Both sides of every comparison go through one function of the database, `search_fold` (migration `0026`), and through nothing else:
+
+- compatibility forms are brought to the plain ones (Unicode NFKC): full-width `ＡＢＣ` is `abc`, half-width `ｶﾞｲﾄﾞ` is `ガイド`, the wide space is a space, `ﬁ` is `fi`;
+- case is folded with postgres's own Unicode table (`casefold`, collation `pg_unicode_fast`): `Straße` is `strasse`, and the database's locale has no say in it;
+- a line break or a tab is a space.
+
+Accents are kept: `perche` does not find `perché`. The page marks what was found by folding the message the same way, a letter at a time (`lib/search.ts`), so a hit written wide is marked for a term typed narrow.
+
+This needs Postgres 18 (`casefold`, `pg_unicode_fast`) and a database in UTF-8, which is what the compose file makes.
+
+## The index
+
+Trigrams, which `0008` indexed, cannot answer a question of one or two characters, and that is most questions in Chinese, Japanese and Korean. From `0027` on the index holds, for every message that is not deleted, **each character and each pair of characters that touch** in the folded text, spaces left out. It is a GIN index over an expression, `search_grams(body)`: no column was added to `messages`, and nothing keeps it up to date but postgres.
+
+Each gram is kept as a number and not as a string: postgres sorts strings by the rules of a language, and the same index took five times as long to build that way. A character alone is its code point; a pair is its first character in the high sixteen bits and its second in the low. A character beyond the first 65,536 (an emoji, a rare ideograph) does not fit a half and is given one of the 2,048 values no character has, so a pair with one in it may be taken for another such pair, and never for a pair of ordinary characters.
+
+A question asks the index for the pairs of each term, or for the character itself when the term is one (`search_asks`). The index answers with every message that holds all of them, which is not yet every message that holds the term: `anna` holds the pairs of `nana`. So each term longer than two characters is then looked for in the folded message itself (`strpos`), and only what passes is a hit. A term of one or two ordinary characters is exactly one entry of the index, and is not checked twice.
+
+The statement takes the index's answer first and asks everything else of those messages (`offset 0` holds postgres to that order). Left to choose, it has crossed the index with every room's own list of messages, one room at a time.
+
+`messages_body_trgm` stays: `has:link` reads it.
+
+## The order
+
+Best match first, unless `sort:new` asks for the newest. Every hit holds every term, so what tells two hits apart is how they hold them and when they were said (`query/ask.go`):
+
+```
+score = ( 1
+          + 1.0   if the words stand in a row, as typed
+          + 0.6 x the share of the terms that stand as words of their own
+          + 0.4 x the share of the message the terms are, at most 1
+        ) x ( 0.6 + 0.4 x 2^(-age / 60 days) )
+```
+
+- *In a row*: the whole of what was typed, quotes removed, found as one piece. Only with two terms or more.
+- *Words of their own*: `invoice` in "the invoice came", not in "invoices". A term in a script without spaces has no edges to stand between and counts for none.
+- *Share of the message*: a message that is little more than the question comes before a page that mentions it.
+- *Age*: the second factor goes from 1 to 0.6 and halves its distance to 0.6 every sixty days. Of two messages that match alike the newer is first; age can cost a match one step - words in a row from last year still come before the same words scattered in a message of this morning - and never buries it.
+
+Ties are settled by id, newest first, so the order has none. The page after starts right below the last hit of the page before (`from=`, what the answer gave as `next`): it carries the second the search began, from which every page counts ages, and the score and id of that hit. Messages said between two pages move nothing, and no hit is shown twice or skipped. Newest first pages by id (`before=`), as it did.
+
+A search made of filters alone has nothing to weigh by, and is newest first.
+
+## What was measured
+
+On the development database (Postgres 18.7 in Docker on a laptop, `shared_buffers` 128 MB, `work_mem` 4 MB - the image's defaults), with `scripts/search-bench.sql`: 200,000 messages over two years in one workspace of forty rooms, three in ten English, two Italian, two Chinese, one Japanese, one Korean, and one mixing two scripts; each language has some sixty common words drawn unevenly and a long tail of made-up ones. The table is 27 MB, the index 23 MB; the trigram index beside it is 36 MB.
+
+`api/search_bench_test.go` runs the statement the handler runs, under `explain (analyze, buffers, timing off)`, twenty-five times for each question, and keeps the best: the machine was doing other work, and the best run is the one least disturbed by it. `timing off` because the clock read at every row of every node costs more, in a container, than the work it times; the total is still measured.
+
+```
+createdb piazza_bench        # then start piazza once on it, so the migrations run
+psql -d piazza_bench -f scripts/search-bench.sql
+SEARCH_BENCH=1 DATABASE_URL=.../piazza_bench SESSION_SECRET=... go test ./api -run SearchBench -v
+```
+
+Every question with words was answered by a bitmap scan of `messages_body_grams`; none read the table from end to end.
+
+| Asked | What it is | Named by the index | Found | Best of 25, ms |
+| --- | --- | ---: | ---: | ---: |
+| `の` | 1 char, ja | 6,858 | 6,239 | 8.8 |
+| `算` | 1 char, zh | 7,498 | 6,764 | 9.7 |
+| `의` | 1 char, ko | 2,809 | 2,514 | 16.3 |
+| `z` | 1 char, latin | 31,674 | 28,345 | 106.7 |
+| `预算` | 2 chars, zh | 4,792 | 4,325 | 7.2 |
+| `京海` | 2 chars, zh, rare | 1 | 1 | 0.2 |
+| `会議` | 2 chars, ja | 2,759 | 2,510 | 4.6 |
+| `to` | 2 chars, latin | 51,179 | 46,133 | 146.5 |
+| `회의` | word, ko | 2,809 | 2,514 | 17.9 |
+| `リリース` | word, ja | 2,396 | 2,199 | 15.9 |
+| `budget` | word, en | 3,306 | 2,987 | 19.5 |
+| `fattura` | word, it | 2,818 | 2,487 | 20.2 |
+| `kesfengil` | word, rare | 23 | 7 | 1.6 |
+| `udge` | part of a word | 3,306 | 2,987 | 16.0 |
+| `the` | word, the commonest | 59,532 | 53,502 | 194.0 |
+| `budget report` | 2 words | 141 | 123 | 3.2 |
+| `deploy server staging` | 3 words | 7 | 7 | 3.2 |
+| `预算 会议` | 2 words, zh | 543 | 488 | 2.6 |
+| `"budget report"` | phrase | 141 | 12 | 2.7 |
+| `"会議です"` | phrase, ja | 445 | 403 | 2.2 |
+| `budget 预算` | mixed scripts | 10 | 10 | 1.2 |
+| `ＢＵＤＧＥＴ` | wide letters | 3,306 | 2,987 | 15.6 |
+| `budget sort:new` | word, newest first | 3,306 | - | 9.0 |
+| `の sort:new` | 1 char, newest first | 6,858 | - | 6.8 |
+| `budget from:bench3 in:room4` | word and filters | 3,306 | 0 | 4.1 |
+| `budget` | second page | 3,306 | - | 21.1 |
+
+*Found* is what was put in order before the page was cut; for the two asked newest first and for the second page it is left out. What the time follows is the third column. The index itself answers in a millisecond or two whatever is asked; each message it names is then fetched and, to be put in order, weighed, at 1 to 6 microseconds each. A question of several words, a phrase, or a word a team seldom says is answered in one to three milliseconds; one or two characters of Chinese or Japanese, said in one message of thirty, in five to ten; a word said in one message of sixty, in fifteen to twenty. What everybody says all the time - `the`, `to`, one Latin letter - names a quarter of the table and takes a tenth of a second or two on this one, and grows with it: nothing here cuts that short, and the forty searches a minute each account is allowed are what bound it.
+
+Newest first costs less than best first for the same words: nothing is weighed, and a term of one or two characters is not even read.
+
+## What the update does
+
+`0026` makes four functions and touches no table. `0027` builds the index, and is the first migration that runs outside a transaction (`db.go`, `migrateOutside`): `create index concurrently` takes no lock that stops anybody reading or writing `messages`, at the price of reading the table twice.
+
+Measured on the same machine and table: **about ten seconds for 200,000 messages, five for every 100,000** (six seconds on the quietest run, sixteen on the busiest), with postgres's default `maintenance_work_mem`. As with every migration, the app does not open its port until it is done: a piazza with a million messages starts about a minute later than usual, once. A second container of the previous version, if one is still running, goes on serving meanwhile.
+
+If the build is interrupted - the container stopped, the database restarted - postgres keeps an index it marks as not valid and never uses. The migration is not recorded, runs again at the next start, and begins by dropping that index.
+
+After the update every message written or edited costs the database some 50 microseconds more, which is the fold and the grams of a message of ordinary length.
+
+## What is not there
+
+- Accents are not folded away, and there is no stemming: `invoice` finds `invoices` because it is part of it, `ran` does not find `run`.
+- No list of words too common to look for.
+- A search across workspaces, or of the files' contents.
+- The weights are constants in `query/ask.go`, chosen by reading results and not fitted to anybody's judgments of them.

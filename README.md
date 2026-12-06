@@ -33,7 +33,7 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 - **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
 - **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
 - **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place. Whoever started it or answered follows it, and hears of new answers.
-- **Search** over exactly the rooms the searcher may read, a page at a time, with `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words.
+- **Search** over exactly the rooms the searcher may read, the best match first or the newest (`sort:new`), a page at a time: every word in any order, `"words in a row"` between quotes, one character or two of Chinese, Japanese or Korean answered from an index like any word, and `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words. [docs/search.md](docs/search.md) says how it is built and what it costs.
 - **What waits**: one list, across rooms, of where you were named, called or answered and have not read yet; words of your own that call you as your name does.
 - **Not being rung**: quiet hours on the clock of the place you name, quiet from now for a while, a status that ends by itself.
 - **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
@@ -117,7 +117,7 @@ bun probes/instance.ts    http://localhost:3000   # mail, resets, limits, mute, 
 bun probes/talk.ts        http://localhost:3000   # conversations of several, the three dots, following a conversation
 bun probes/later.ts       http://localhost:3000   # messages sent later, reminders, questions with choices
 bun probes/rooms.ts       http://localhost:3000   # how a room rings, announcements, private and open, quiet hours, groups
-bun probes/find.ts        http://localhost:3000   # search filters, the list of files
+bun probes/find.ts        http://localhost:3000   # search: its order, phrases, filters, scripts, pages and what it keeps out of; the list of files
 bun probes/guard.ts       http://localhost:3000   # the second step at sign-in, the browsers signed in
 bun probes/record.ts      http://localhost:3000   # the record of a workspace, how long it keeps what is said
 bun probes/push.ts        http://localhost:3000   # the subscriptions of closed browsers
@@ -137,7 +137,7 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 - `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.
 - `db/` - `database/sql` over pgx and a migration runner.
-- `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
+- `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, what the search box reads and the statement it writes, and web push.
 - `e2e/` - the browser tests.
 - `deploy/` - the installer, and the backup and restore scripts.
 - `probes/` - the checks above.
