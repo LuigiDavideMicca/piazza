@@ -135,6 +135,15 @@ export const workspace: Record<string, string> = {
   "{who} in a conversation with {peer}": "{who}（{peer} さんとのダイレクトメッセージ）",
   "{who} in #{room}": "{who}（#{room}）",
   "Earlier matches": "以前の検索結果",
+  "Order of the results": "検索結果の並び順",
+  "Best match first": "関連度の高い順",
+  "Newest first": "新しい順",
+  '"words in a row"': '"ひと続きの言葉"',
+  "Nothing more matches {q}": "{q} に一致するメッセージは、これ以上ありません",
+  "More messages matching {q}": "{q} に一致する、ほかのメッセージ",
+  "The {n} best matches for {q}": "{q} に最もよく一致するメッセージ{n}件",
+  "More matches": "ほかの検索結果",
+  "Back to the best matches": "関連度の高い結果に戻る",
 
   // settings
   "Workspace settings": "ワークスペース設定",

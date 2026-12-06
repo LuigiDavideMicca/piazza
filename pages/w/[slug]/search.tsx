@@ -6,56 +6,65 @@ import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
+import { excerpt, sorted } from "@/lib/search";
 import { frame } from "@/lib/server";
 
 export const head = titled<{ q: string }>(({ t }, props) => (props.q ? `"${props.q}" · ${t("Search")}` : t("Search")), { in: "workspace" });
 
+const nothing = { hits: [] as SearchHit[], hasMore: false, sort: "relevance", next: "", terms: [] as string[], people: [] as Person[], files: [] as FileEntry[] };
+
 export async function loader(context: LoaderContext) {
   const asked = new URL(context.request.url).searchParams;
   const q = (asked.get("q") ?? "").trim();
+  // a page further down: below an id when the newest come first, from where
+  // the page above ended when the best do
   const before = Number(asked.get("before")) || 0;
-  const found = await (
-    q.length >= 2
-      ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: before ? { q, before } : { q } })
-      : Promise.resolve({ hits: [] as SearchHit[], hasMore: false, people: [] as Person[], files: [] as FileEntry[] })
-  );
-  return { q, hits: found.hits ?? [], hasMore: found.hasMore, older: before > 0, people: found.people ?? [], files: found.files ?? [] };
+  const from = asked.get("from") ?? "";
+  const found = await (q ? context.api("GET /api/w/{workspace}/search", { params: { workspace: context.params.slug }, query: before ? { q, before } : from ? { q, from } : { q } }) : Promise.resolve(nothing));
+  return {
+    q,
+    hits: found.hits ?? [],
+    hasMore: found.hasMore,
+    sort: found.sort === "new" ? ("new" as const) : ("relevance" as const),
+    next: found.next,
+    terms: found.terms ?? [],
+    further: before > 0 || from !== "",
+    people: found.people ?? [],
+    files: found.files ?? [],
+  };
 }
 
-function Marked({ text, q }: { text: string; q: string }) {
-  const at = text.toLowerCase().indexOf(q.toLowerCase());
-  if (at < 0) return <>{text.slice(0, 240)}</>;
-  const from = Math.max(0, at - 80);
+// The piece of a hit that holds what was looked for, with every term marked
+// where it stands: lib/search.ts finds them as the server matched them
+function Marked({ text, terms }: { text: string; terms: string[] }) {
+  const { pieces, cutBefore, cutAfter } = excerpt(text, terms);
   return (
     <>
-      {from > 0 && "…"}
-      {text.slice(from, at)}
-      <mark>{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length, at + q.length + 160)}
-      {text.length > at + q.length + 160 && "…"}
+      {cutBefore && "…"}
+      {pieces.map((piece, i) => (piece.marked ? <mark key={i}>{piece.text}</mark> : piece.text))}
+      {cutAfter && "…"}
     </>
   );
 }
-
-// the words of a search without the ones that only say where to look: what is marked in a hit
-const wordsOf = (q: string) =>
-  q
-    .split(/\s+/)
-    .filter((part) => !/^(from|in|has|before|after):\S+$/i.test(part))
-    .join(" ");
 
 export default function Search({
   q,
   hits,
   hasMore,
-  older,
+  sort,
+  next,
+  terms,
+  further,
   people,
   files,
 }: {
   q: string;
   hits: SearchHit[];
   hasMore: boolean;
-  older: boolean;
+  sort: "relevance" | "new";
+  next: string;
+  terms: string[];
+  further: boolean;
   people: Person[];
   files: FileEntry[];
 }) {
@@ -64,6 +73,8 @@ export default function Search({
   const local = useHydrated();
   const slug = view.workspace.slug;
   const peers = new Map((view.channels ?? []).map((c) => [c.id, c.peerName]));
+  const best = sort === "relevance";
+  const there = (asked: string) => `/w/${slug}/search?q=${encodeURIComponent(asked)}`;
   return (
     <>
       <main className="page">
@@ -71,7 +82,7 @@ export default function Search({
         <form method="get" className="stack inline">
           <label className="field grow">
             <span>{t("Words to look for")}</span>
-            <input name="q" type="search" defaultValue={q} minLength={2} required autoFocus />
+            <input name="q" type="search" defaultValue={q} required autoFocus />
           </label>
           <button type="submit" className="button">
             {t("Search")}
@@ -81,13 +92,19 @@ export default function Search({
           <p className="quiet">
             {parts(
               hits.length === 0
-                ? older
-                  ? t("Nothing earlier matches {q}")
+                ? further
+                  ? best
+                    ? t("Nothing more matches {q}")
+                    : t("Nothing earlier matches {q}")
                   : t("Nothing in the rooms you can read matches {q}")
-                : older
-                  ? t("Earlier messages matching {q}")
+                : further
+                  ? best
+                    ? t("More messages matching {q}")
+                    : t("Earlier messages matching {q}")
                   : hasMore
-                    ? t("The latest {n} messages matching {q}", { n: hits.length })
+                    ? best
+                      ? t("The {n} best matches for {q}", { n: hits.length })
+                      : t("The latest {n} messages matching {q}", { n: hits.length })
                     : hits.length === 1
                       ? t("1 found for {q}")
                       : t("{n} found for {q}", { n: hits.length }),
@@ -95,9 +112,19 @@ export default function Search({
             )}
           </p>
         )}
+        {terms.length > 0 && (
+          <nav className="tabs search-order" aria-label={t("Order of the results")}>
+            <a href={there(sorted(q, "relevance"))} className={best ? "on" : undefined} aria-current={best ? "true" : undefined}>
+              {t("Best match first")}
+            </a>
+            <a href={there(sorted(q, "new"))} className={best ? undefined : "on"} aria-current={best ? undefined : "true"}>
+              {t("Newest first")}
+            </a>
+          </nav>
+        )}
         <p className="quiet search-hint">
-          {t("Among the words:")} <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code> <code>after:2026-01-31</code>{" "}
-          <code>before:2026-03-01</code>
+          {t("Among the words:")} <code>{t('"words in a row"')}</code> <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code>{" "}
+          <code>after:2026-01-31</code> <code>before:2026-03-01</code> <code>sort:new</code>
         </p>
         {people.length > 0 && (
           <section className="found-people">
@@ -135,7 +162,7 @@ export default function Search({
                     {dateTime(message.createdAt, local)}
                   </p>
                   <p className="hit-body">
-                    <Marked text={message.body} q={wordsOf(q)} />
+                    <Marked text={message.body} terms={terms} />
                     {(message.attachments ?? []).map((a) => (
                       <span key={a.id} className="hit-file">
                         {" "}
@@ -150,14 +177,14 @@ export default function Search({
         </ul>
         {hasMore && (
           <p>
-            <a className="button quiet" href={`/w/${slug}/search?q=${encodeURIComponent(q)}&before=${hits[hits.length - 1].message.id}`}>
-              {t("Earlier matches")}
+            <a className="button quiet" href={best ? `${there(q)}&from=${encodeURIComponent(next)}` : `${there(q)}&before=${hits[hits.length - 1].message.id}`}>
+              {best ? t("More matches") : t("Earlier matches")}
             </a>
           </p>
         )}
-        {older && (
+        {further && (
           <p className="quiet">
-            <a href={`/w/${slug}/search?q=${encodeURIComponent(q)}`}>{t("Back to the latest")}</a>
+            <a href={there(q)}>{best ? t("Back to the best matches") : t("Back to the latest")}</a>
           </p>
         )}
       </main>

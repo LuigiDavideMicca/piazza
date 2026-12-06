@@ -135,6 +135,15 @@ export const workspace: Record<string, string> = {
   "{who} in a conversation with {peer}": "{who} · {peer} 님과의 대화",
   "{who} in #{room}": "{who} · #{room}",
   "Earlier matches": "이전 결과",
+  "Order of the results": "결과 정렬",
+  "Best match first": "관련도순",
+  "Newest first": "최신순",
+  '"words in a row"': '"이어진 단어"',
+  "Nothing more matches {q}": "{q} 검색 결과가 더 없어요",
+  "More messages matching {q}": "{q} 검색 결과 중 다음 메시지",
+  "The {n} best matches for {q}": "{q} 검색 결과 중 가장 관련 있는 메시지 {n}개",
+  "More matches": "결과 더 보기",
+  "Back to the best matches": "가장 관련 있는 결과로 돌아가기",
 
   // settings
   "Workspace settings": "워크스페이스 설정",
