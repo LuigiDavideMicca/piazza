@@ -103,7 +103,13 @@ Every file sent in a room you can read, newest first: its name, who sent it, whe
 
 ## Finding things
 
-*Search* looks for the words as you typed them, anywhere in a message, in the rooms you can read. Part of a word finds it. Results come forty at a time, newest first, with a link to the earlier ones; a result opens the room at that message, however old.
+*Search* finds the messages that hold every word you typed, in any order, in the rooms you can read. Part of a word finds it, and so does one character: in Chinese, Japanese or Korean, type the two characters of a word, or a piece of a sentence, and it is found wherever it stands. Capitals do not matter, nor whether a letter was typed wide or narrow: `budget` finds `ＢＵＤＧＥＴ`. Accents do: `perche` does not find `perché`.
+
+Words between quotes are looked for in a row: `"quarterly report"` finds that, and not a message that says *report* in one sentence and *quarterly* in the next.
+
+The best match comes first. Words standing in a row as you typed them count the most, then words that stand on their own and are not part of longer ones, then a message that is little more than what you looked for. Of two messages that match alike, the newer comes first, and a message of this week comes before one of last year that matches only a little better. To read the answers by date, add `sort:new`, or press *Newest first* on the page: that is the order for "when did somebody last say this".
+
+Each result shows the piece of the message around what was found, with every term marked. Results come forty at a time, with a link to the next ones; a result opens the room at that message, however old.
 
 Among the words, a few say where to look:
 
@@ -115,8 +121,9 @@ Among the words, a few say where to look:
 | `has:link` | messages that carry a link |
 | `after:2026-01-31` | what was said from that day on |
 | `before:2026-03-01` | what was said before that day |
+| `sort:new` | the newest first, where the best match first is the rule |
 
-A filter alone is a search: `from:ada has:file` lists every file Ada sent. Anything that is not one of these is looked for as written, so `re: budget` still finds those words. A filter never opens a room you cannot read.
+A filter alone is a search, newest first: `from:ada has:file` lists every file Ada sent. Anything that is not one of these is looked for as written, so `re: budget` still finds those words, and between quotes nothing is a filter. A filter never opens a room you cannot read.
 
 A search by words alone also shows, above the first page of messages, the people and the files those words name. A hit that carries files says which.
 

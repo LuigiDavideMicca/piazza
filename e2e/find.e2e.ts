@@ -29,6 +29,39 @@ test("search narrows by who and where, and files have a page of their own", asyn
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".found-people")).toContainText(`@${marco.username}`);
 
+  // words between quotes are found in a row, and marked as one
+  await page.getByLabel("Words to look for").fill('"budget is" late');
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator("ul.hits > li")).toHaveCount(1);
+  await expect(page.locator("ul.hits mark")).toHaveText(["budget is", "late"]);
+
+  // the best match first, or the newest: the page offers both, and the choice is a word of the search
+  await api(marco, "POST", `${G}/messages`, { body: "budgets, again" });
+  await page.getByLabel("Words to look for").fill("budget");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator("ul.hits > li")).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Best match first" })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("ul.hits > li").last()).toContainText("budgets, again");
+  await page.getByRole("link", { name: "Newest first" }).click();
+  await expect(page).toHaveURL(/q=budget(\+|%20)sort%3Anew/);
+  await expect(page.getByLabel("Words to look for")).toHaveValue("budget sort:new");
+  await expect(page.getByRole("link", { name: "Newest first" })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("ul.hits > li").first()).toContainText("budgets, again");
+  await page.getByRole("link", { name: "Best match first" }).click();
+  await expect(page.getByLabel("Words to look for")).toHaveValue("budget");
+
+  // two characters of Chinese, deep in a long message: found, marked, and shown around where they are
+  await api(olga, "POST", `${G}/messages`, { body: `${"前言".repeat(150)}明天的预算会议改到三点${"后记".repeat(150)}` });
+  await page.goto(`/w/${slug}/search?q=${encodeURIComponent("预算")}`);
+  await expect(page.locator("ul.hits > li")).toHaveCount(1);
+  await expect(page.locator("ul.hits mark")).toHaveText("预算");
+  await expect(page.locator("ul.hits .hit-body")).toContainText("明天的预算会议改到三点");
+  await expect(page.locator("ul.hits .hit-body")).toHaveText(/^….*前言明天的预算会议改到三点后记.*…$/);
+  // one character is a search
+  await page.getByLabel("Words to look for").fill("算");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator("ul.hits mark")).toHaveText("算");
+
   await page.goto(`/w/${slug}/files`);
   await expect(page.locator(".file-rows li")).toHaveCount(1);
   await expect(page.locator(".file-rows")).toContainText("olga · #general");

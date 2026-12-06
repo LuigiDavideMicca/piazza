@@ -114,6 +114,13 @@ func migrate() error {
 		if err != nil {
 			return err
 		}
+		if strings.HasPrefix(string(body), outside) {
+			if err := migrateOutside(name, string(body)); err != nil {
+				return err
+			}
+			fmt.Printf("  migrated %s\n", name)
+			continue
+		}
 		// one transaction per migration: a half-applied schema is worse than
 		// a refused boot, and postgres can roll back DDL
 		tx, err := DB.Begin()
@@ -134,4 +141,46 @@ func migrate() error {
 		fmt.Printf("  migrated %s\n", name)
 	}
 	return nil
+}
+
+// outside is the first line of a migration that cannot run in a transaction:
+// an index built concurrently, which is the only way to build one on a table
+// people are writing to without making them wait for it.
+const outside = "-- outside a transaction"
+
+// migrateOutside runs such a migration a statement at a time, each one
+// committed as it ends. Nothing rolls it back: if it stops halfway it is not
+// recorded, and runs again from its first statement at the next boot. The
+// file has to be written to survive that, and begins by dropping what a
+// failed run may have left.
+func migrateOutside(name, body string) error {
+	for _, statement := range Statements(body) {
+		if _, err := DB.Exec(statement); err != nil {
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+	}
+	if _, err := DB.Exec("insert into schema_migrations (version) values ($1)", name); err != nil {
+		return fmt.Errorf("record migration %s: %w", name, err)
+	}
+	return nil
+}
+
+// Statements cuts a migration at the semicolons that end its lines, and
+// leaves the comment lines out. Enough for the plain statements such a file
+// holds; a function body, with semicolons of its own, belongs in a migration
+// that runs in a transaction.
+func Statements(body string) []string {
+	var kept []string
+	for _, line := range strings.Split(body, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "--") {
+			kept = append(kept, strings.TrimRight(line, " \t\r"))
+		}
+	}
+	var out []string
+	for _, statement := range strings.Split(strings.Join(kept, "\n")+"\n", ";\n") {
+		if statement = strings.TrimSpace(statement); statement != "" {
+			out = append(out, statement)
+		}
+	}
+	return out
 }

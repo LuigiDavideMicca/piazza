@@ -34,7 +34,7 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 - **Gifs**: search through the server (see [gifs](#gifs)), sent as a file of the app's own.
 - **Realtime**: messages, edits, reactions, who is writing, unread and mention counts, and who is here, as they happen. A tab that slept asks for what it missed.
 - **Threads**: a message says how many answers it has, and the count opens the whole conversation in one place. Whoever started it or answered follows it, and hears of new answers.
-- **Search** over exactly the rooms the searcher may read, a page at a time, with `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words.
+- **Search** over exactly the rooms the searcher may read, the best match first or the newest (`sort:new`), a page at a time: every word in any order, `"words in a row"` between quotes, one character or two of Chinese, Japanese or Korean answered from an index like any word, and `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words. [docs/search.md](docs/search.md) says how it is built and what it costs.
 - **What waits**: one list, across rooms, of where you were named, called or answered and have not read yet; words of your own that call you as your name does.
 - **Not being rung**: quiet hours on the clock of the place you name, quiet from now for a while, a status that ends by itself.
 - **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app, set up from a QR code drawn in the browser; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
@@ -120,7 +120,7 @@ bun probes/talk.ts        http://localhost:3000   # conversations of several, th
 bun probes/later.ts       http://localhost:3000   # messages sent later, reminders, questions with choices
 bun probes/rooms.ts       http://localhost:3000   # how a room rings, announcements, private and open, quiet hours, groups
 bun probes/perms.ts       http://localhost:3000   # what a workspace lets its members do, leaving and joining a room, where newcomers start
-bun probes/find.ts        http://localhost:3000   # search filters, the list of files
+bun probes/find.ts        http://localhost:3000   # search: its order, phrases, filters, scripts, pages and what it keeps out of; the list of files
 bun probes/guard.ts       http://localhost:3000   # the second step at sign-in, the browsers signed in
 bun probes/record.ts      http://localhost:3000   # the record of a workspace, how long it keeps what is said
 bun probes/push.ts        http://localhost:3000   # the subscriptions of closed browsers
@@ -130,7 +130,7 @@ bun probes/owed.ts        http://localhost:3000   # a server that asks for a sec
 bun probes/bots.ts        http://localhost:3000   # bots, tokens and webhooks
 ```
 
-Beside them: `go test ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./webpush` for the packages that stand alone, `bun test lib` for the formatter, the highlighter and the QR code, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
+Beside them: `go test ./db ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./webpush` for the packages that stand alone, `bun test lib` for the formatter, the highlighter and the QR code, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
 
 They create many accounts from one address, so start the app with `RATE_LIMITS=0` for them. `realtime`, `square`, `talk`, `rooms` and `later` open sockets from bun, which does not send the `Origin` a browser would: add `BORGO_WS_ALLOW_NO_ORIGIN=1`. `identity` checks csrf, which `borgo dev` leaves off: run it against `bun run start`, or with `BORGO_CSRF=1`. `instance` runs its own mail relay and expects the limits named at the top of the file, and `calls` wants the app started the same way. `sso` plays the provider itself and `bots` the receiver: the top of each file names the variables the app is started with. `.github/workflows/ci.yml` is all of this, written down.
 

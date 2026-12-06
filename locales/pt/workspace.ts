@@ -135,6 +135,15 @@ export const workspace: Record<string, string> = {
   "{who} in a conversation with {peer}": "{who} numa conversa com {peer}",
   "{who} in #{room}": "{who} em #{room}",
   "Earlier matches": "Resultados anteriores",
+  "Order of the results": "Ordem dos resultados",
+  "Best match first": "Mais relevantes primeiro",
+  "Newest first": "Mais recentes primeiro",
+  '"words in a row"': '"palavras em sequência"',
+  "Nothing more matches {q}": "Nada mais corresponde a {q}",
+  "More messages matching {q}": "Mais mensagens que correspondem a {q}",
+  "The {n} best matches for {q}": "As {n} mensagens que melhor correspondem a {q}",
+  "More matches": "Mais resultados",
+  "Back to the best matches": "Voltar aos mais relevantes",
 
   // settings
   "Workspace settings": "Configurações do espaço de trabalho",

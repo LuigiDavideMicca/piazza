@@ -4054,6 +4054,11 @@ a.me {
   margin-right: 0.3rem;
 }
 
+// the two orders of a search, as tabs: closer to the field than a page's tabs are to its title
+.search-order {
+  margin: 1rem 0 0.8rem;
+}
+
 .found-people ul {
   display: flex;
   flex-wrap: wrap;
