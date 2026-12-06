@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,8 +71,17 @@ func TestRepliesBecomeThreads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := conn.ExecContext(ctx, string(body)); err != nil {
-				t.Fatalf("migration %s: %v", name, err)
+			// as the runner applies it: whole, or - for one that cannot run in
+			// a transaction, which several statements sent together are - a
+			// statement at a time
+			parts := []string{string(body)}
+			if strings.HasPrefix(string(body), outside) {
+				parts = Statements(string(body))
+			}
+			for _, part := range parts {
+				if _, err := conn.ExecContext(ctx, part); err != nil {
+					t.Fatalf("migration %s: %v", name, err)
+				}
 			}
 		}
 	}
