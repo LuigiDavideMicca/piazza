@@ -68,15 +68,20 @@ func init() {
 			return true
 		}
 		if !known {
+			// written only for a cookie still on the right side of the line
+			// as the row is written: the line may have moved since it was
+			// read above, and a row seen after it is listed as signed in
 			if _, err := db.DB.ExecContext(r.Context(),
-				`insert into sessions (id, user_id, created_at, user_agent, ip) values ($1, $2, $3, $4, $5)
+				`insert into sessions (id, user_id, created_at, user_agent, ip)
+				 select $1, u.id, $3, $4, $5 from users u where u.id = $2 and u.sessions_valid_from <= $3
 				 on conflict (id) do nothing`, me.SID, me.UserID, s.IssuedAt, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
 				log.Printf("session row: %v", err)
 			}
 		} else if time.Since(seen) > sessionSeenEvery {
 			// written every few minutes, not on every request
 			if _, err := db.DB.ExecContext(r.Context(),
-				`update sessions set last_seen_at = now(), ip = $2 where id = $1`, me.SID, borgo.ClientIP(r)); err != nil {
+				`update sessions s set last_seen_at = now(), ip = $2 from users u
+				  where s.id = $1 and u.id = s.user_id and u.sessions_valid_from <= $3`, me.SID, borgo.ClientIP(r), s.IssuedAt); err != nil {
 				log.Printf("session seen: %v", err)
 			}
 		}
@@ -112,12 +117,21 @@ func listSessions(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
-	// what could still be signed in: not closed, begun after the line, and
-	// seen within the life of a cookie
+	// What could still be signed in: not closed, on the right side of the
+	// line, and seen within the life of a cookie. A row is on the right
+	// side when it began after the line, or was seen after it: the browser
+	// that moved the line - by changing the password, signing the others
+	// out, turning the second step on - began before it and is signed in
+	// again past it, with the same row, which revokeSessions marks as seen
+	// then. Asking only when a row began dropped that browser from its own
+	// list whenever it had signed in more than a second before. A row
+	// behind the line is never seen again: CheckSession writes last_seen_at
+	// only for a cookie the line has not passed.
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select s.id, s.created_at, s.last_seen_at, s.user_agent, s.ip
 		   from sessions s join users u on u.id = s.user_id
-		  where s.user_id = $1 and s.revoked_at is null and s.created_at >= u.sessions_valid_from - interval '1 second'
+		  where s.user_id = $1 and s.revoked_at is null
+		    and (s.created_at >= u.sessions_valid_from - interval '1 second' or s.last_seen_at >= u.sessions_valid_from)
 		    and s.last_seen_at > now() - $2::interval
 		  order by s.last_seen_at desc limit 50`, me.UserID, auth.MaxAge.String())
 	if err != nil {

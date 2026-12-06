@@ -61,6 +61,9 @@ r = await call(ada, "POST", "/api/profile/two-step/confirm", { code: "000000" })
 expect(r.status === 400 && r.body.field === "code", `a wrong code confirms nothing (${r.status})`);
 const laptop = await fresh();
 await call(laptop, "POST", "/api/login", { username: ada.username, password });
+// a browser is signed in for longer than a second before its person turns
+// the second step on: the list of browsers once forgot it when it was
+await Bun.sleep(1200);
 r = await call(ada, "POST", "/api/profile/two-step/confirm", { code: totp(secret) });
 expect(r.status === 200 && r.body.codes.length === 10 && /^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/.test(r.body.codes[0]), `the right one turns it on and gives ten codes for a lost phone (${r.status})`);
 const recovery = r.body.codes as string[];
@@ -68,6 +71,9 @@ r = await call(laptop, "GET", "/api/me");
 expect(r.status === 401, `browsers signed in with the password alone are signed out (${r.status})`);
 r = await call(ada, "GET", "/api/profile");
 expect(r.status === 200 && r.body.twoStep === true, `this one stays, and the profile says a second step is on (${r.status})`);
+r = await call(ada, "GET", "/api/profile/sessions");
+expect(r.body.sessions.length === 1 && r.body.sessions[0].current === true, `and it is on its own list of browsers, alone: the ones signed out are not (${r.body.sessions?.length})`);
+const turnedOn = r.body.sessions[0]?.id as string;
 r = await call(ada, "POST", "/api/profile/two-step/begin");
 expect(r.status === 409, `a second secret is not written over one in use (${r.status})`);
 
@@ -130,6 +136,8 @@ if (r.status !== 200) {
 expect(r.status === 200 && door.cookies.has("borgo_session"), `password and code sign in (${r.status})`);
 r = await call(door, "GET", "/api/me");
 expect(r.status === 200 && r.body.userId === ada.id, `as herself (${r.status})`);
+r = await call(door, "GET", "/api/profile/sessions");
+expect(r.body.sessions.length === 2 && (r.body.sessions as any[]).some((s) => s.id === turnedOn && !s.current) && (r.body.sessions as any[]).some((s) => s.current), `the browser that turned the second step on is listed to the one that signed in after it (${r.body.sessions?.length})`);
 const replay = await fresh();
 r = await call(replay, "POST", "/api/login", { username: ada.username, password, code });
 expect(r.status === 401 && r.body.field === "code", `the same six digits are not taken twice (${r.status})`);

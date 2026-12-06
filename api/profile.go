@@ -303,6 +303,13 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	if wait := time.Until(line); wait > 0 {
 		time.Sleep(wait)
 	}
+	// and this browser's row says it is on the right side of the line: seen
+	// there. Its beginning stays what it was - it has been signed in since
+	// then - which is why the list of browsers asks when a row was seen too
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update sessions set last_seen_at = greatest(now(), $2) where id = $1 and user_id = $3 and revoked_at is null`, me.SID, line, me.UserID); err != nil {
+		log.Printf("revoke: this browser's row: %v", err)
+	}
 	return borgo.SetSession(w, me, auth.MaxAge)
 }
 
