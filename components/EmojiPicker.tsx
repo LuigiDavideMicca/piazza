@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EMOJI, findEmoji, recentEmoji, rememberEmoji } from "@/lib/emoji";
 import { useT } from "@/lib/i18n";
+import { byTouch } from "@/lib/viewport";
 
 // closes on Escape and on a click anywhere else: a popover that has to be
 // dismissed by its own button is a dialog pretending
 export function usePopover(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const away = (e: MouseEvent) => {
+    const away = (e: Event) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    // the click that opened it must not be the click that closes it
-    const armed = setTimeout(() => document.addEventListener("mousedown", away), 0);
+    // the click that opened it must not be the click that closes it.
+    // pointerdown, not mousedown: a finger on a part of the page that is
+    // nothing to press sends no mouse event on ios, and what had opened
+    // stayed open until its own button was found again
+    const armed = setTimeout(() => document.addEventListener("pointerdown", away), 0);
     document.addEventListener("keydown", key);
     return () => {
       clearTimeout(armed);
-      document.removeEventListener("mousedown", away);
+      document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", key);
     };
   }, [onClose]);
@@ -36,8 +40,18 @@ export function useHeldFocus(ref: { current: HTMLElement | null }) {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const box = ref.current;
-    // something inside may have asked for the focus itself
-    if (box && !box.contains(document.activeElement)) box.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    // something inside may have asked for the focus itself. Under a finger
+    // a field is not given it unasked: the focus brings the keyboard up, over
+    // the very thing that was just opened. The layer itself takes it there
+    if (box && !box.contains(document.activeElement)) {
+      const first = box.querySelector<HTMLElement>(FOCUSABLE);
+      if (first && byTouch() && first.matches("input, textarea")) {
+        box.tabIndex = -1;
+        box.focus({ preventScroll: true });
+      } else {
+        first?.focus();
+      }
+    }
     const tab = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || !box) return;
       const inside = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
@@ -101,7 +115,7 @@ export function EmojiPicker({
   );
   return (
     <div className={`popover emoji-picker align-${align}`} ref={ref} role="dialog" aria-label={t("Pick an emoji")}>
-      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search: wine, party, thanks…")} aria-label={t("Search emoji")} autoFocus />
+      <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search: wine, party, thanks…")} aria-label={t("Search emoji")} autoFocus={!byTouch()} />
       {query.trim() ? (
         found.length ? (
           grid(found.map((item) => item.glyph))

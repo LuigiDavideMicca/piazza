@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Gif, GifResults } from "@/.borgo/api-types";
 import { usePopover } from "@/components/EmojiPicker";
 import { parts, useT } from "@/lib/i18n";
+import { byTouch } from "@/lib/viewport";
 
 // the pictures come from this app's own address: only the server talks to
 // the gif service, with the key it keeps
@@ -34,7 +35,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (gif: Gif) => void; onC
     <div className="popover gif-picker" ref={ref} role="dialog" aria-label={t("Pick a gif")}>
       {state.enabled ? (
         <>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search for a gif")} aria-label={t("Search gifs")} autoFocus />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search for a gif")} aria-label={t("Search gifs")} autoFocus={!byTouch()} />
           {state.error ? (
             <p className="error pad">{state.error}</p>
           ) : state.loading ? (

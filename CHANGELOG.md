@@ -2,6 +2,21 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.4.3
+
+Not released yet.
+
+- **piazza in a hand.** A phone was a narrow window, and it showed:
+  - What opens over the page is now a sheet from the bottom of the screen: the emoji picker, the menu of a message, a thread, the pinned messages, the question, send later, the gif picker, the door of a room. Opened beside the thing that opened them, a picker under a message left the screen on the left, and a menu at the foot of the room opened under the field.
+  - A touch on the page beside a layer closes it. On an iPhone it did not: iOS sends no mouse event for a part of the page that is nothing to press, and the layer stayed open until its own button was found again.
+  - The field and whatever is open stay above the keyboard. iOS covers the bottom of a page with the keyboard instead of resizing it; the app is now as tall as what is left visible, and gives the sky's place to the room while a keyboard is up.
+  - No field makes the page zoom. A field under 16px made iOS zoom in when it took the keyboard and never zoom back: every field is 16px on a phone.
+  - Opening the emoji picker no longer brings the keyboard up over it: under a finger a search field takes the focus when it is touched, not before.
+  - The way back to the latest message stands above the field, whatever height the field has grown to. It used to sit over the note of what was being answered.
+  - The name of the workspace is one line, the head of a room is two, and both keep clear of the notch and the home bar: the room has two thirds of the screen where it had less than half.
+  - In the list of workspaces a long name has its own line; on the landing page the sun and the moon cross the sky behind the words.
+- **The public pages are translated.** The landing page, About, Privacy and Terms are in all nine languages, each read by a native reviewer. Until now only their header and footer were, and their text was marked as English.
+
 ## 0.4.2
 
 Built on borgo 1.2. Nothing to configure, no migration.

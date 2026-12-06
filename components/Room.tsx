@@ -1056,6 +1056,9 @@ export function Room({
           </button>
         )}
       </div>
+      {/* the foot of the room: the way back to the latest message stands on
+          it, above whatever height the field below has grown to */}
+      <div className="room-foot">
       {(away || below > 0 || hasNewer) && (
         <button type="button" className="to-latest" onClick={toLatest}>
           <Icon name="down" size={16} /> {below > 0 ? t("{n} new", { n: below }) : t("latest")}
@@ -1102,6 +1105,7 @@ export function Room({
           }}
         />
       )}
+      </div>
     </>
   );
 }

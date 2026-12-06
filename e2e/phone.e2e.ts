@@ -1,0 +1,231 @@
+// piazza in a hand: what must stay true on a phone. Run in the engine an
+// iPhone runs, at an iPhone's size, with a finger for a pointer.
+// e2e/phone.shots.ts takes the pictures; this file holds the promises.
+import { devices, expect, test, webkit, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { api, run, type Person } from "./kit";
+
+const BASE = "http://localhost:5100";
+const { defaultBrowserType: _, ...IPHONE } = devices["iPhone 13"];
+const WIDTH = IPHONE.viewport.width;
+const HEIGHT = IPHONE.viewport.height;
+
+let browser: Browser;
+test.beforeAll(async () => {
+  browser = await webkit.launch();
+});
+test.afterAll(async () => {
+  await browser?.close();
+});
+
+async function someone(name: string): Promise<Person> {
+  const context: BrowserContext = await browser.newContext({ ...IPHONE, baseURL: BASE, locale: "en-GB" });
+  const page = await context.newPage();
+  await page.goto("/login");
+  const username = `${name.toLowerCase()}${run.slice(-5)}p`;
+  const signed = await api({ context }, "POST", "/api/signup", { email: `${username}@example.test`, username, displayName: name, password: "correct horse battery staple" });
+  return { context, page, id: signed.userId, username, name };
+}
+
+// where something is on the screen
+const box = async (locator: Locator) => {
+  const found = await locator.first().boundingBox();
+  expect(found, "it is on the page").not.toBeNull();
+  return found!;
+};
+// wholly on the screen: nothing of it past an edge, and nothing under the
+// bottom of what is visible
+const onScreen = async (locator: Locator, what: string, bottom = HEIGHT) => {
+  const b = await box(locator);
+  expect(b.x, `${what}: left edge`).toBeGreaterThanOrEqual(-0.5);
+  expect(b.x + b.width, `${what}: right edge`).toBeLessThanOrEqual(WIDTH + 0.5);
+  expect(b.y, `${what}: top`).toBeGreaterThanOrEqual(-0.5);
+  expect(b.y + b.height, `${what}: bottom`).toBeLessThanOrEqual(bottom + 0.5);
+  return b;
+};
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+// the keyboard an iphone slides over the page: the visible part shrinks, and
+// nothing else about the page changes
+const keyboard = (page: Page, visible: number | null) =>
+  page.evaluate((height) => {
+    const view = window.visualViewport!;
+    if (height === null) {
+      delete (view as any).height;
+    } else {
+      Object.defineProperty(view, "height", { configurable: true, get: () => height });
+    }
+    view.dispatchEvent(new Event("resize"));
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))));
+  }, visible);
+
+test("a room in a hand: every layer opens on the screen, closes at a touch, and the keyboard covers nothing", async () => {
+  test.setTimeout(180_000);
+  const ada = await someone("Ada");
+  const piero = await someone("Piero");
+  const slug = `mano-${run}`;
+  const W = `/api/w/${slug}`;
+  await api(ada, "POST", "/api/workspaces", { slug, name: "Bottega dei Fratelli Almirante & Figli" });
+  const { token } = await api(ada, "POST", `${W}/invites`, { role: "member" });
+  await api(piero, "POST", `/api/invites/${token}/accept`);
+  const view = await api(ada, "GET", W);
+  const general = view.channels.find((c: any) => c.slug === "general");
+  const G = `${W}/channels/${general.id}`;
+  const say = (who: Person, body: string, replyTo?: number) => api(who, "POST", `${G}/messages`, replyTo ? { body, replyTo } : { body });
+  for (let k = 0; k < 16; k++) await say(k % 2 ? piero : ada, `Line ${k + 1} of an ordinary morning, long enough to wrap on a narrow screen once or twice.`);
+  await say(piero, "https://example.test/a/very/long/address/that/does/not/break/anywhere/at/all/and/keeps/going/index.html?with=a&query=string Averyveryveryveryveryveryveryveryveryverylongwordwithoutanyspaces");
+  const asked = await say(ada, `@${piero.username} can you read the notes before lunch?`);
+  await say(piero, "Reading them now.", asked.id);
+  const last = await say(piero, `@${ada.username} the notes read well.`);
+
+  const page = ada.page;
+  const wrong: string[] = [];
+  page.on("pageerror", (e) => wrong.push(String(e).slice(0, 200)));
+  await page.goto(`/w/${slug}/c/${general.id}`);
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(900);
+
+  // ---- the page itself
+  expect(await sideways(page), "the room does not scroll sideways").toBeLessThanOrEqual(0);
+  // a field under 16px makes ios zoom the page when it takes the keyboard
+  const small = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("input, textarea, select"))
+      .filter((el) => (el as HTMLElement).offsetParent !== null && !["checkbox", "radio", "file", "hidden"].includes((el as HTMLInputElement).type))
+      .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+      .map((el) => `${el.tagName.toLowerCase()} ${getComputedStyle(el).fontSize}`),
+  );
+  expect(small, "fields that would make ios zoom").toEqual([]);
+  // the name of the place does not push the room off the screen
+  const head = await box(page.locator(".room-head"));
+  expect(head.y + head.height, "the sky and the head of the room take a third of the screen at most").toBeLessThanOrEqual(HEIGHT / 3);
+  await onScreen(page.locator(".horizon-title"), "the name of the workspace");
+  await onScreen(page.locator(".composer"), "the field");
+
+  // ---- the way back to the latest message stands above the field
+  const field = page.getByRole("textbox", { name: "Message" });
+  const message = page.locator(`#m-${asked.id}`);
+  await message.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await message.locator(".body, .text, p").first().tap();
+  await message.getByRole("button", { name: "Answer", exact: true }).tap();
+  await expect(page.getByRole("button", { name: "Stop answering" })).toBeVisible();
+  await field.fill("An answer written on a phone, long enough to take the field to a second line and then a third one.");
+  const composer = await onScreen(page.locator(".composer"), "the field while answering");
+  const latest = page.locator(".to-latest");
+  if (await latest.count()) {
+    const pill = await box(latest);
+    expect(pill.y + pill.height, "the way back to the latest message is above the field, not over it").toBeLessThanOrEqual(composer.y + 0.5);
+  }
+  await field.fill("");
+  await page.getByRole("button", { name: "Stop answering" }).tap();
+
+  // ---- what a message opens: on the screen, and closed by a touch beside it
+  const sheet = async (open: () => Promise<void>, dialog: string, what: string) => {
+    await open();
+    const layer = page.getByRole("dialog", { name: dialog });
+    await expect(layer, what).toBeVisible();
+    await page.waitForTimeout(260);
+    await onScreen(layer, what);
+    // the keyboard is not brought up unasked
+    expect(await page.evaluate(() => document.activeElement?.tagName), `${what}: no field took the focus by itself`).not.toMatch(/^(INPUT|TEXTAREA)$/);
+    // a touch on the page beside it, where there is nothing to press
+    await page.touchscreen.tap(24, 60);
+    await expect(layer, `${what} closes when the page beside it is touched`).toHaveCount(0);
+  };
+  for (const id of [asked.id, last.id]) {
+    const at = page.locator(`#m-${id}`);
+    await at.scrollIntoViewIfNeeded();
+    const touch = async () => {
+      if (!(await at.getByRole("button", { name: "More", exact: true }).isVisible().catch(() => false))) await at.locator(".body, .text, p").first().tap();
+    };
+    await sheet(async () => (await touch(), await at.getByRole("button", { name: "React", exact: true }).tap()), "Pick an emoji", `the emoji of message ${id}`);
+    await sheet(async () => (await touch(), await at.getByRole("button", { name: "More", exact: true }).tap()), "More for this message", `the menu of message ${id}`);
+  }
+  await message.scrollIntoViewIfNeeded();
+  await sheet(() => message.locator(".answers").tap(), "Thread", "the thread");
+
+  // ---- what the field opens
+  const bar = page.locator(".composer");
+  await sheet(() => bar.getByRole("button", { name: "Emoji", exact: true }).tap(), "Pick an emoji", "the emoji of the field");
+  await sheet(() => bar.getByRole("button", { name: "Send later", exact: true }).tap(), "Send later", "send later");
+  // a form is asked for: its first field may take the keyboard
+  await bar.getByRole("button", { name: "Ask the room", exact: true }).tap();
+  const poll = page.getByRole("dialog", { name: "Ask the room" });
+  await expect(poll).toBeVisible();
+  await page.waitForTimeout(260);
+  await onScreen(poll, "the question");
+  await page.touchscreen.tap(24, 60);
+  await expect(poll).toHaveCount(0);
+  await sheet(() => page.getByRole("button", { name: "Pinned messages" }).tap(), "Pinned messages", "the pinned messages");
+
+  // ---- the drawer, and the touch beside it that closes it
+  await page.locator(".nav-toggle").tap();
+  await expect(page.locator(".nav-open")).toHaveCount(1);
+  // it slides in
+  await page.waitForTimeout(400);
+  await onScreen(page.locator(".portico"), "the drawer");
+  await page.touchscreen.tap(WIDTH - 10, 320);
+  await expect(page.locator(".nav-open")).toHaveCount(0);
+
+  // ---- the keyboard: half the screen gone, and the field still on what is left
+  const left = 330;
+  await field.tap();
+  await keyboard(page, left);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(1);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--vv-height").trim())).toBe(`${left}px`);
+  await field.fill("typed with the keyboard up");
+  await onScreen(page.locator(".composer"), "the field above the keyboard", left);
+  await onScreen(page.locator(".shell"), "the whole app, as tall as what is visible", left);
+  // the last message is still read above the field
+  const log = await box(page.locator(".messages"));
+  expect(log.height, "the room keeps room for its messages above the keyboard").toBeGreaterThan(110);
+  // a layer opened now stands above the keyboard too
+  await bar.getByRole("button", { name: "Emoji", exact: true }).tap();
+  const picker = page.getByRole("dialog", { name: "Pick an emoji" });
+  await expect(picker).toBeVisible();
+  await page.waitForTimeout(260);
+  await onScreen(picker, "the emoji above the keyboard", left);
+  await page.touchscreen.tap(24, 12);
+  await expect(picker).toHaveCount(0);
+  // answering with the keyboard up: the note of what is answered and the field both show
+  await field.fill("");
+  await keyboard(page, null);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(0);
+  await onScreen(page.locator(".composer"), "the field, the keyboard gone");
+
+  expect(wrong, "nothing broke in the page").toEqual([]);
+  await ada.context.close();
+  await piero.context.close();
+});
+
+test("the pages around the room, and the door, fit a phone", async () => {
+  test.setTimeout(120_000);
+  const eva = await someone("Eva");
+  const slug = `tasca-${run}`;
+  await api(eva, "POST", "/api/workspaces", { slug, name: "Una bottega dal nome lungo quanto una via" });
+  const page = eva.page;
+  for (const path of [`/w/${slug}/rooms`, `/w/${slug}/people`, `/w/${slug}/inbox`, `/w/${slug}/later`, `/w/${slug}/saved`, `/w/${slug}/files`, `/w/${slug}/search?q=notes`, `/w/${slug}/settings`, "/settings", "/app"]) {
+    await page.goto(path);
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(250);
+    expect(await sideways(page), `${path} does not scroll sideways`).toBeLessThanOrEqual(0);
+    const small = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".piazza input, .piazza textarea, .piazza select"))
+        .filter((el) => (el as HTMLElement).offsetParent !== null && !["checkbox", "radio", "file", "hidden"].includes((el as HTMLInputElement).type))
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length,
+    );
+    expect(small, `${path}: fields that would make ios zoom`).toBe(0);
+  }
+  // a workspace's name has its own line in the list
+  await page.goto("/app");
+  const name = await box(page.locator(".squares a strong"));
+  expect(name.height, "the name of a workspace is not folded into a column").toBeLessThan(70);
+
+  const outside = await browser.newContext({ ...IPHONE, baseURL: BASE, locale: "en-GB" });
+  const door = await outside.newPage();
+  for (const path of ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms"]) {
+    await door.goto(path);
+    await door.waitForLoadState("load");
+    expect(await sideways(door), `${path} does not scroll sideways`).toBeLessThanOrEqual(0);
+  }
+  await outside.close();
+  await eva.context.close();
+});

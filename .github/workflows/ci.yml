@@ -112,7 +112,8 @@ jobs:
           kill "$(cat app.pid)"
 
       # the interface, in a real browser
-      - run: bunx playwright install --with-deps chromium
+      # webkit too: e2e/phone.e2e.ts runs in the engine an iphone runs
+      - run: bunx playwright install --with-deps chromium webkit
       - run: bunx playwright test
 
       # A backup nobody has restored is a hope. What the probes just wrote is dumped as

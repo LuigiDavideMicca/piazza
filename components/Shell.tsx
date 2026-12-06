@@ -1,6 +1,7 @@
 import { Shortcuts } from "@/components/Shortcuts";
 import { parts, useT } from "@/lib/i18n";
 import { subscribePush } from "@/lib/push";
+import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch, subscribe, type Session } from "borgo-framework";
@@ -51,7 +52,7 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
     if (c) location.assign(`/w/${slug}/c/${c.id}`);
   };
   return (
-    <div className="profile-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="profile-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="switcher" role="dialog" aria-label={t("Go to a room or a person")}>
         <input
           value={query}
@@ -296,6 +297,9 @@ export function Shell({
   const self = members.find((m) => m.id === me.userId);
   const shown = card ? members.find((m) => m.id === card) : undefined;
   const dmWith = new Map(channels.filter((c) => c.kind === "dm").map((c) => [c.peerId, c]));
+
+  // on a phone the app is as tall as what the keyboard leaves of the screen
+  useVisualViewport();
 
   return (
     <ProfileContext.Provider value={setCard}>
