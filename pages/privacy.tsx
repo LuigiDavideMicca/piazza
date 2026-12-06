@@ -85,8 +85,8 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <h2>In your browser</h2>
         <p>
           Two cookies at most, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects
-          forms against forgery. Neither is set while you only read the public pages: the first comes when you sign in, the second
-          with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the
+          forms against forgery. Neither is set while you read the public pages without being signed in: the sign-in cookie comes
+          when you sign in, the other with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the
           square to, the emoji you used lately and whether you want notifications.
         </p>
 

@@ -6,8 +6,8 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 Built on borgo 1.2. Nothing to configure, no migration.
 
-- **The public pages are in your language around their text.** The landing page, About, Privacy and Terms are cached, one copy for everybody, and so were English from the first line to the last. They are now kept in each of the nine languages: the header, the footer and the language the document declares follow what the browser asks for. The text of these pages is still written in English only, and is marked as English for a screen reader.
-- **No cookie for a visitor who only reads.** The cookie that protects forms was set by every page, the landing page included. It is now set with the first page that has a form. The privacy page says so.
+- **The public pages follow your browser's language.** The landing page, About, Privacy and Terms are cached, one copy for everybody, and so were English from the first line to the last. They are now kept in each of the nine languages: the footer and the language the document declares follow what the browser asks for, and so does the header on About, Privacy and Terms. The text of these pages is still written in English only, and is marked as English for a screen reader.
+- **No cookie for a visitor who only reads, without being signed in.** The cookie that protects forms was set by every page, the landing page included. It is now set with the first page that has a form. The privacy page says so.
 - **A form posted from another site is refused whether or not the browser holds a cookie**, on pages and on the api. Before, a visitor who had never opened a page of this server was not covered.
 
 ## 0.4.1
