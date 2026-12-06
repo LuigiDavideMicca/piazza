@@ -4,11 +4,13 @@ import { ConfirmButton } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { parts, useT } from "@/lib/i18n";
 
-// The workspace's own emoji, kept by its admins: a small picture and the
-// name it is typed by.
+// The workspace's own emoji, kept by its admins, or by every member where
+// the workspace says so: a small picture and the name it is typed by. An
+// admin removes any; whoever else may add them takes back their own.
 export function EmojiShelf() {
   const t = useT();
-  const { view } = useFrame();
+  const { view, me } = useFrame();
+  const admin = view.workspace.role === "owner" || view.workspace.role === "admin";
   const [name, setName] = useState("");
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,14 +52,16 @@ export function EmojiShelf() {
           {pictures.map((e) => (
             <li key={e.name}>
               <img src={e.url} alt="" width={28} height={28} loading="lazy" /> <code>:{e.name}:</code>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  remove(e.name);
-                }}
-              >
-                <ConfirmButton sure={t("yes, remove {name}", { name: `:${e.name}:` })}>{t("remove")}</ConfirmButton>
-              </form>
+              {(admin || e.by === me.userId) && (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    remove(e.name);
+                  }}
+                >
+                  <ConfirmButton sure={t("yes, remove {name}", { name: `:${e.name}:` })}>{t("remove")}</ConfirmButton>
+                </form>
+              )}
             </li>
           ))}
         </ul>
