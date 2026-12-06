@@ -46,13 +46,13 @@ The button beside the clock is *Ask the room*: a question and two to ten choices
 - `@name` mentions one person. Start typing after the `@` and pick from the list with the arrows and `Enter` or `Tab`.
 - `@channel` mentions everybody in the room.
 - `@here` mentions those of them who are around right now.
-- `@handle` mentions a [group](#groups): each of its people who reads the room.
+- `@handle` mentions a [group](#groups): each of its people who is in the room.
 
 The list offers all four. In a direct conversation it offers the people only.
 
 A mention shows as a count on the room and on *Waiting for you*, rings in a room set to ring *only when you are named*, and becomes a browser notification if you allowed those. If you are not around at all and your address is confirmed, it reaches you as an email: one per room every quarter of an hour at most, with what was said and a link to it. The same goes for a direct message. Settings has the switch.
 
-A guest can mention the people in the room by name, but cannot call the whole room.
+A guest can mention the people in the room by name, but cannot call the whole room. A workspace can keep `@channel` and `@here` for its admins, and so can one room for itself. Written by somebody who may not call the room, the message is still sent: the two words stay plain words in it, nobody is called, and its writer is told so under the composer. The people it names one by one are named all the same. An address that writes in a room is treated as a member would be.
 
 ### Words that call you
 
@@ -155,6 +155,10 @@ What opens over the page - a menu, a picker, a thread, a picture - holds the key
 
 An admin can archive a room, which stops anything more being said in it and keeps it readable, and delete an archived one, which takes away everything said in it for good.
 
+**Leaving a public room, and joining one.** The gear in a public room's header has *leave this room*. Leaving takes the room off your list and stops its noise: no unread count, no ring, no `@channel` or `@here`, no group or word that calls you, no answer in a conversation you followed there. It does not take the room away. A public room is read by every member, so you can still open it, search it and find its files; you read it from outside, and write, react, vote and pin in it again once you are back in. *All rooms* lists it under *Rooms you are not in*, with *Join* beside it; joined again, it counts from that moment. One thing still reaches you from a room you left: a message that names you, `@you`, which waits under *Waiting for you* like any other. The room everybody starts in, `general`, is the one room nobody leaves. A private room and a direct conversation are as they were: leaving a private room is leaving it, and there is no reading it from outside.
+
+**Where newcomers start.** An admin marks a public room from its gear: *start newcomers in this room*. While no room is marked, whoever joins the workspace starts in every public room. Once any is marked, a newcomer starts in `general` and the marked rooms, and finds the others under *All rooms*; marking `general` alone starts them in `general` and nothing else. A guest made a member starts the same way, and keeps the rooms they had been let into. Whoever is already in the workspace stays where they are: the marks are for arrivals. A guest still starts in no room at all.
+
 ## Conversations between several people
 
 A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
@@ -199,10 +203,12 @@ piazza speaks English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese,
 
 *Workspace settings* is open to its owner and admins.
 
+**Who may do what.** The owner decides, for six things, whether every member does them or only the admins: opening a public room, opening a private room, inviting people, calling a whole room with `@channel` and `@here`, pinning messages, adding emoji. Each starts where it always was - members open public rooms, call a room and pin; admins open private rooms, invite and add emoji - so nothing changes until the owner changes it. A guest does none of them at either setting, and an owner all of them. A member who may invite writes invites for members and guests, reads and takes back their own, and an invite of theirs stops opening the door the moment the setting is taken back. A member who may add emoji takes back their own, and reaches the shelf from *Workspace emoji*. The pages hide what you may not do; the server is what refuses. Admins read the settings and do not change them.
+
 **Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing; a reaction is still one of the standard emoji. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
 
 **Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. [Bots and webhooks](integrations.md) is the guide.
 
-**What was done here.** A record of who joined, left and was removed, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, and what was decided about how long things are kept. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
+**What was done here.** A record of who joined, left and was removed, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, what was decided about how long things are kept, who may do what, who calls a room and where newcomers start. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
 
 **How long things are kept.** The owner chooses how long messages are kept: for good, or 7, 30, 90 or 180 days, a year, or two years. Past that time a message is deleted with its files, for everybody and for good. It starts the moment the choice is saved, which is why the button asks first, and then runs every hour. A pinned message stays: pinning is how something is said to matter past its day. A workspace that chose nothing keeps everything.

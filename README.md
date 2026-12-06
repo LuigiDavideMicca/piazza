@@ -21,8 +21,8 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 
 ## What it does
 
-- **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else.
-- **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
+- **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else. Its owner decides whether members or only admins open rooms, invite, call a whole room, pin and add emoji, and which rooms a newcomer starts in.
+- **Rooms**: public ones every member reads, and may leave and join again, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
 - **Groups**: `@handle` names several people at once, those of them who read the room.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
 - **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; answers that quote what they answer; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
@@ -117,6 +117,7 @@ bun probes/instance.ts    http://localhost:3000   # mail, resets, limits, mute, 
 bun probes/talk.ts        http://localhost:3000   # conversations of several, the three dots, following a conversation
 bun probes/later.ts       http://localhost:3000   # messages sent later, reminders, questions with choices
 bun probes/rooms.ts       http://localhost:3000   # how a room rings, announcements, private and open, quiet hours, groups
+bun probes/perms.ts       http://localhost:3000   # what a workspace lets its members do, leaving and joining a room, where newcomers start
 bun probes/find.ts        http://localhost:3000   # search filters, the list of files
 bun probes/guard.ts       http://localhost:3000   # the second step at sign-in, the browsers signed in
 bun probes/record.ts      http://localhost:3000   # the record of a workspace, how long it keeps what is said
@@ -134,10 +135,10 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 
 - `pages/` - the routes. `index` (the landing), `about`, `privacy`, `terms`, `login`, `signup`, `forgot`, `reset/[token]`, `verify/[token]`, `invite/[token]`, `app` (your workspaces), `settings` (you), `admin` (the instance), and under `w/[slug]/`: `c/[channel]` (a room), `rooms`, `people`, `search`, `inbox` (waiting for you), `saved` (kept for later), `later`, `files`, `settings`.
 - `components/` - `Shell` is the frame around every workspace page, `Room` and `Composer` the conversation, `Skyline` the horizon, `EmojiPicker`, `GifPicker`, `ProfileCard`, `MessageMore` (the three dots), `ComposerPanels` (send later, ask the room), `Poll`, `TwoStep`, `Integrations`, `EmojiShelf`, `Shortcuts`.
-- `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
+- `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, and a permission decided, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.
 - `db/` - `database/sql` over pgx and a migration runner.
-- `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
+- `access/`, `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: who may do what and who is in a room, the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
 - `e2e/` - the browser tests.
 - `deploy/` - the installer, and the backup and restore scripts.
 - `probes/` - the checks above.
