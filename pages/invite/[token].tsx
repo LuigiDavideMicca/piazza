@@ -1,10 +1,11 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { InviteInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
-export const head = { title: "You are invited · piazza" };
+export const head = titled<{ invite: InviteInfo | null }>(({ t }, { invite }) => invite?.workspace ?? t("This door is closed"));
 
 export async function loader({ params, api, session }: LoaderContext) {
   try {

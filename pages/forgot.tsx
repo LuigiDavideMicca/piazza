@@ -1,10 +1,11 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { instanceOf, refusal } from "@/lib/server";
 
-export const head = { title: "Forgot your password · piazza" };
+export const head = titled(({ t }) => t("Forgot your password?"));
 
 export async function loader(context: LoaderContext) {
   if (context.session) return redirect("/settings");

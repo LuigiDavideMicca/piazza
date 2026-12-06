@@ -1,11 +1,12 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
-export const head = { title: "Create an account · piazza" };
+export const head = titled(({ t }) => t("Create an account"));
 
 // the invite link somebody followed here, if that is where they are headed
 // back to: on an invite-only server it is what lets the account be created

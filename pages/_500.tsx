@@ -1,7 +1,8 @@
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 
-export const head = { title: "Something broke · piazza" };
+export const head = titled(({ t }) => t("The bell cracked"));
 
 export default function ServerError() {
   const t = useT();

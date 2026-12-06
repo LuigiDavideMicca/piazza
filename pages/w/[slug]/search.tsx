@@ -4,10 +4,11 @@ import { Tile } from "@/components/bits";
 import { FileRows } from "@/components/FileRows";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { frame } from "@/lib/server";
 
-export const head = (props: { q: string }) => ({ title: props.q ? `"${props.q}" · search` : "Search · piazza" });
+export const head = titled<{ q: string }>(({ t }, props) => (props.q ? `"${props.q}" · ${t("Search")}` : t("Search")), { in: "workspace" });
 
 export async function loader(context: LoaderContext) {
   const asked = new URL(context.request.url).searchParams;

@@ -1,10 +1,11 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { ResetInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { refusal } from "@/lib/server";
 
-export const head = { title: "Choose a new password · piazza" };
+export const head = titled(({ t }) => t("Choose a new password"));
 
 export async function loader({ params, api }: LoaderContext) {
   try {

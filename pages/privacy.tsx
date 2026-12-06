@@ -1,6 +1,7 @@
 import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -10,7 +11,8 @@ import { instanceOf } from "@/lib/server";
 // backup somewhere else owes their people a sentence about it, and
 // docs/hosting-for-others.md says where to put one.
 export const revalidate = 3600;
-export const head = { title: "Privacy · piazza" };
+// a cached page, one copy for everybody: written in English, title and all
+export const head = titled(() => "Privacy");
 
 export async function loader(context: LoaderContext) {
   return { instance: await instanceOf(context) };

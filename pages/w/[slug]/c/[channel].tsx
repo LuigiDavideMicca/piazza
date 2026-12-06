@@ -1,17 +1,15 @@
-import { ApiError, CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
+import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
 import { useFrame } from "@/components/Shell";
-import { workspaceName } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[] };
 
-export const head = ({ detail }: Props, context: HeadContext) => ({
-  title: `${detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`} · ${workspaceName(context)}`,
-});
+export const head = titled<Props>((_, { detail }) => (detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`), { in: "workspace" });
 
 export async function loader(context: LoaderContext) {
   const { api, params } = context;

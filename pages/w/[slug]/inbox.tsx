@@ -1,11 +1,11 @@
-import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { Found } from "@/.borgo/api-types";
 import { FoundList } from "@/components/FoundList";
-import { workspaceName } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Waiting for you · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Waiting for you"), { in: "workspace" });
 
 // where this person was named, called with a room or by one of their words,
 // or answered in a conversation they follow, and has not read yet: one list

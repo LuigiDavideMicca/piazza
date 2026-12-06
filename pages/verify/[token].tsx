@@ -1,9 +1,10 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
-export const head = { title: "Confirm your address · piazza" };
+export const head = titled(({ t }) => t("Is this address yours?"));
 
 // Opening the link confirms nothing: a mail scanner opens links too, and it
 // would confirm an address its owner never saw. The button does.

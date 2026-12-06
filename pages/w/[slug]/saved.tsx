@@ -1,10 +1,10 @@
-import type { HeadContext, LoaderContext } from "borgo-framework";
+import type { LoaderContext } from "borgo-framework";
 import type { Found } from "@/.borgo/api-types";
 import { FoundList } from "@/components/FoundList";
-import { workspaceName } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Kept for later · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Kept for later"), { in: "workspace" });
 
 export async function loader({ api, params }: LoaderContext) {
   const { items } = await api("GET /api/w/{workspace}/saved", { params: { workspace: params.slug } });

@@ -6,11 +6,12 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { LOCALES, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
-export const head = { title: "You · piazza" };
+export const head = titled(({ t }) => t("You"));
 
 export async function loader(context: LoaderContext) {
   const [profile, instance, signedIn] = await Promise.all([context.api("GET /api/profile"), instanceOf(context), context.api("GET /api/profile/sessions")]);

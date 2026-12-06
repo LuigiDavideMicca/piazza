@@ -1,11 +1,12 @@
-import type { HeadContext, LoaderContext } from "borgo-framework";
+import type { LoaderContext } from "borgo-framework";
 import type { FileEntry } from "@/.borgo/api-types";
 import { FileRows } from "@/components/FileRows";
 import { useFrame } from "@/components/Shell";
-import { useHydrated, workspaceName } from "@/lib/format";
+import { useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Files · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Files"), { in: "workspace" });
 
 // every file said in a room this person can read, newest first; ?room= for
 // those of one

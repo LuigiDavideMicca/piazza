@@ -1,7 +1,8 @@
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 
-export const head = { title: "Not on this square · piazza" };
+export const head = titled(({ t }) => t("No such street"));
 
 export default function NotFound() {
   const t = useT();

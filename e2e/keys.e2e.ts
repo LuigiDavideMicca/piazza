@@ -137,6 +137,18 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   }
   expect(wrong).toEqual([]);
 
+  // and before any script has run: what the server sent says its language
+  // and has its title in it, for a screen reader and for the browser's tab
+  const sent = async (path: string) => (await olga.context.request.get(`http://localhost:5100${path}`)).text();
+  const people = await sent(`/w/${slug}/people`);
+  expect(people.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);
+  expect(people).toContain("<title>Persone · Chiavi</title>");
+  expect(await sent("/settings")).toContain("<title>Tu · piazza</title>");
+  // a cached public page is one copy for everybody, written in English: it says so
+  const privacy = await sent("/privacy");
+  expect(privacy.slice(0, 200)).toMatch(/<html[^>]* lang="en"/);
+  expect(privacy).toContain("<title>Privacy · piazza</title>");
+
   // a few of the words, where they are
   await page.goto(room);
   await expect(page.locator("nav.portico")).toContainText("Ti aspetta");

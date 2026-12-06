@@ -1,6 +1,7 @@
 import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -8,7 +9,8 @@ import { instanceOf } from "@/lib/server";
 // default an operator starts from: docs/hosting-for-others.md says what to
 // check before opening a server to strangers.
 export const revalidate = 3600;
-export const head = { title: "Terms · piazza" };
+// a cached page, one copy for everybody: written in English, title and all
+export const head = titled(() => "Terms");
 
 export async function loader(context: LoaderContext) {
   return { instance: await instanceOf(context) };

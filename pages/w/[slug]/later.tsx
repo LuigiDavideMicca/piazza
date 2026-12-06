@@ -1,11 +1,12 @@
-import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { Reminder, Scheduled } from "@/.borgo/api-types";
 import { useFrame } from "@/components/Shell";
-import { dateTime, useHydrated, workspaceName } from "@/lib/format";
+import { dateTime, useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Later · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Later"), { in: "workspace" });
 
 // what waits for its time: messages to be said, and what this person asked
 // to be told again

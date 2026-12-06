@@ -1,10 +1,11 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
-export const head = { title: "Log in · piazza" };
+export const head = titled(({ t }) => t("Log in"));
 
 // what brought somebody here from another page of the app
 const NOTES: Record<string, string> = {

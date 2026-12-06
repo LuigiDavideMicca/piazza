@@ -1,6 +1,7 @@
 import type { LoaderContext } from "borgo-framework";
 import type { Instance, Stats } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -9,10 +10,10 @@ import { instanceOf } from "@/lib/server";
 export const revalidate = 300;
 export const tags = ["stats"];
 
-export const head = {
-  title: "About · piazza",
-  meta: [{ name: "description", content: "piazza is open-source workspace chat you can host yourself, built on borgo by Luigi Micca." }],
-};
+// a cached page, one copy for everybody: written in English, title and all
+export const head = titled(() => "About", {
+  more: () => ({ meta: [{ name: "description", content: "piazza is open-source workspace chat you can host yourself, built on borgo by Luigi Micca." }] }),
+});
 
 export async function loader(context: LoaderContext) {
   const [stats, instance] = await Promise.all([context.api("GET /api/stats"), instanceOf(context)]);

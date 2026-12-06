@@ -3,10 +3,11 @@ import type { Instance, Profile, Workspace } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
-export const head = { title: "Your workspaces · piazza" };
+export const head = titled(({ t }) => t("Your workspaces"));
 
 export async function loader(context: LoaderContext) {
   const { api, session, request } = context;

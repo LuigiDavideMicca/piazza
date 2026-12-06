@@ -1,14 +1,15 @@
-import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Action, Integrations as IntegrationList, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
 import { useFrame } from "@/components/Shell";
-import { dateTime, fileSize, useHydrated, workspaceName } from "@/lib/format";
+import { dateTime, fileSize, useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { fields, frame, refusal } from "@/lib/server";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Settings · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Workspace settings"), { in: "workspace" });
 
 // the workspace as its keepers see it: what it holds, what it is called,
 // how to take it away and how to close it

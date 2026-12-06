@@ -1,12 +1,12 @@
-import { CsrfField, redirect, type ActionContext, type HeadContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type Session } from "borgo-framework";
 import type { WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { workspaceName } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `Rooms · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("Rooms"), { in: "workspace" });
 
 export async function action(context: ActionContext) {
   const { api, params } = context;

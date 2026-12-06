@@ -5,10 +5,11 @@ import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
-export const head = { title: "Admin · piazza" };
+export const head = titled(({ t }) => t("Admin"));
 
 // The instance's own page: who is here, what it weighs, and what to do
 // about an account or a workspace that should not be. The api answers 404

@@ -1,12 +1,13 @@
-import { CsrfField, redirect, type ActionContext, type HeadContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Invite, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { ROLES, dateTime, useHydrated, workspaceName } from "@/lib/format";
+import { ROLES, dateTime, useHydrated } from "@/lib/format";
+import { titled } from "@/lib/head";
 import { parts, useT } from "@/lib/i18n";
 import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
-export const head = (_: unknown, context: HeadContext) => ({ title: `People · ${workspaceName(context)}` });
+export const head = titled(({ t }) => t("People"), { in: "workspace" });
 
 const rank = (role: string) => ROLES.length - ROLES.indexOf(role as (typeof ROLES)[number]);
 
