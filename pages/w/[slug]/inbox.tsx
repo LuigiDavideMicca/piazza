@@ -7,9 +7,10 @@ import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Waiting for you"), { in: "workspace" });
 
-// where this person was named, called with a room or by one of their words,
-// or answered in a conversation they follow, and has not read yet: one list
-// for all rooms
+// where this person was named, or called with a room or by one of their
+// words, and has not read yet: one list for all rooms and their threads. An
+// answer that names nobody, in a conversation they follow, waits under
+// Threads and not here
 export async function loader({ api, params }: LoaderContext) {
   const where = { params: { workspace: params.slug } };
   const [{ items }, { words }] = await Promise.all([api("GET /api/w/{workspace}/inbox", where), api("GET /api/w/{workspace}/keywords", where)]);
@@ -37,8 +38,8 @@ export default function Inbox({ items, words, actionData }: { items: Found[]; wo
       <h1>{t("Waiting for you")}</h1>
       <p className="quiet">
         {items.length === 0
-          ? t("Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.")
-          : t("Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.")}
+          ? t("Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.")
+          : t("Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.")}
       </p>
       <FoundList items={items} />
       <details className="together" open={words.length > 0 || Boolean(actionData?.error)}>
