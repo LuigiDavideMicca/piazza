@@ -1045,6 +1045,7 @@ declare module "borgo-framework" {
     "GET /api/gifs": { response: GifResults };
     "GET /api/gifs/{id}/{size}": { response: unknown };
     "POST /api/hooks/{token}": { response: HookDone; request: HookPost$Request };
+    "POST /api/hooks/{token}/slack": { response: HookDone; request: HookPost$Request };
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
