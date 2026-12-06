@@ -19,7 +19,7 @@ Everything piazza can be told is an environment variable. With Docker they live 
 | `PUBLIC_URL` | unset | The address people reach the instance at, with scheme and no trailing slash: `https://chat.example.com`. Links in emails and the landing page's social card are built from it, and from nothing a request says. **Mail stays off without it.** |
 | `SESSION_SECURE` | `0` | `1` behind https: the cookies get the Secure attribute. |
 | `PIAZZA_DOMAIN` | unset | Compose, https profile: the domain Caddy gets a certificate for. |
-| `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in its own volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
+| `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in its own volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
 | `PIAZZA_BIND`, `PIAZZA_PORT` | `0.0.0.0`, `3000` | Compose: the interface and port the app is published on. `127.0.0.1` once a proxy is in front. |
 | `PIAZZA_IMAGE` | `ghcr.io/luigidavidemicca/piazza:latest` | Compose: the image to run. Pin a version here. |
 | `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept. A volume. |
