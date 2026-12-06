@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { apiFetch, subscribe } from "borgo-framework";
+import { apiFetch, CsrfField, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
@@ -69,7 +69,9 @@ function Body({ message, usernames, me }: { message: Message; usernames: Set<str
   const t = useT();
   const { view } = useFrame();
   const pictures = useMemo(() => new Map((view.emoji ?? []).map((e) => [e.name, e.url])), [view.emoji]);
-  const blocks = rich(message.body, usernames, me, pictures);
+  // a call from somebody who may not call the room is the plain words it is
+  const named = useMemo(() => (message.callRefused ? new Set([...usernames].filter((name) => !CALLS.has(name))) : usernames), [message.callRefused, usernames]);
+  const blocks = rich(message.body, named, me, pictures);
   return (
     <div className="body">
       {blocks.map((block, i) =>
@@ -692,7 +694,10 @@ export function Room({
         catching = false;
       }
     };
-    const room = subscribe(`channel:${channel.id}`, (event, data) => {
+    // read from outside, a room is a page: what is said in it as it is said
+    // is for the people in it, and the api would refuse the topic
+    const listen: typeof subscribe = channel.left ? () => ({ close() {} }) as ReturnType<typeof subscribe> : subscribe;
+    const room = listen(`channel:${channel.id}`, (event, data) => {
       if (event === "message") {
         if (past.current) {
           // appended here it would sit after a gap the page does not hold.
@@ -937,8 +942,8 @@ export function Room({
     names,
     meId: me.userId,
     meName: me.username,
-    locked: channel.archived,
-    canPin: role !== "guest" && !channel.archived,
+    locked: channel.archived || channel.left,
+    canPin: detail.canPin,
     canManage: detail.canManage,
     // an answer is written in the thread of what it answers
     onReply: (message) => openThread(message.threadRoot || message.id),
@@ -988,6 +993,7 @@ export function Room({
           people={readers.filter((p) => p.id !== me.userId)}
           maxUploadMb={maxUploadMb}
           canWrite={canWrite && !channel.archived}
+          live={!channel.left}
           onClose={() => setThread(null)}
         />
       )}
@@ -1081,6 +1087,17 @@ export function Room({
         <p className="archived-note">
           <Icon name="archive" size={16} /> {t("This room is archived: it can be read, and nothing more is said in it.")}
         </p>
+      ) : channel.left ? (
+        <form method="post" className="archived-note join-note">
+          <CsrfField />
+          <input type="hidden" name="intent" value="join" />
+          <span>
+            <Icon name="door" size={16} /> {t("You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.")}
+          </span>
+          <button type="submit" className="button small">
+            {t("Join {room}", { room: title })}
+          </button>
+        </form>
       ) : !canWrite ? (
         <p className="archived-note">
           <Icon name="shield" size={16} /> {t("A room of announcements: its admins write here, and everybody reads and reacts.")}
@@ -1092,7 +1109,8 @@ export function Room({
           placeholder={channel.kind === "dm" ? t("Write to {name}", { name: title }) : t("Say something in #{room}", { room: title })}
           people={[
             ...readers.filter((p) => p.id !== me.userId),
-            ...(channel.kind === "dm" ? [] : CALL_PEOPLE.map((p) => ({ ...p, displayName: t(p.displayName) }))),
+            // offered only to whoever the workspace, and this room, let call it
+            ...(channel.kind === "dm" || !detail.canCall ? [] : CALL_PEOPLE.map((p) => ({ ...p, displayName: t(p.displayName) }))),
             ...(channel.kind === "dm"
               ? []
               : (view.groups ?? []).map((g) => ({ ...CALL_PEOPLE[0], id: -100 - g.id, username: g.handle, displayName: `${g.name} (${(g.userIds ?? []).length})` }))),

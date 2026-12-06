@@ -1853,6 +1853,37 @@ span.row {
   color: var(--ink-soft);
 }
 
+// a room read from outside: what it is, and the way back in, on one line
+.join-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+// a public room one is not in, on the list of all rooms: the room, and the way in
+.room-list li.outside {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+// who may do what: a line for each thing, and who does it
+.permissions {
+  display: grid;
+  gap: 0.6rem;
+
+  .permission {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 0;
+  }
+}
+
 // --- what a message is made of -------------------------------------------------------------
 
 .face,

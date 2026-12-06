@@ -15,7 +15,8 @@ export async function loader(context: LoaderContext) {
   const { view } = await frame(context);
   let invites: Invite[] = [];
   let mail = false;
-  if (rank(view.workspace.role) >= rank("admin")) {
+  // whoever the workspace lets invite: its admins, or every member
+  if (view.can.invite) {
     const [list, instance] = await Promise.all([
       context.api("GET /api/w/{workspace}/invites", { params: { workspace: context.params.slug } }),
       instanceOf(context),
@@ -291,9 +292,10 @@ export default function People({
             </dt>
             <dd>{t("Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.")}</dd>
           </dl>
+          <p className="quiet">{t("An owner can move some of these between the members and the admins, from the workspace settings.")}</p>
         </details>
 
-        {admin && (
+        {view.can.invite && (
           <section className="panel">
             <h2>{t("Invite somebody")}</h2>
             <p className="quiet">

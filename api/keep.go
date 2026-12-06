@@ -9,6 +9,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/thread"
 )
@@ -88,13 +89,15 @@ type FoundList struct {
 }
 
 // across rooms means across the rooms this person can read today: the same
-// rule as readableChannel, as a join
+// rule as readableChannel, as a join. A public room they left is among
+// them - what was kept, a file, a word searched for, a reminder are found
+// wherever they may still be read
 const readableJoin = `
   join channels c on c.id = m.channel_id and c.workspace_id = $1
   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2`
 
-const readableWhere = ` m.deleted_at is null and ((c.kind = 'public' and mem.role <> 'guest') or cm.user_id is not null)`
+const readableWhere = ` m.deleted_at is null and ` + access.ReadableSQL
 
 func foundList(ctx context.Context, query string, args ...any) ([]Found, error) {
 	rows, err := db.DB.QueryContext(ctx, query, args...)

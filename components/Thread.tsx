@@ -25,6 +25,7 @@ export function ThreadPlace({
   people,
   maxUploadMb,
   canWrite,
+  live,
   onClose,
 }: {
   base: string;
@@ -35,6 +36,9 @@ export function ThreadPlace({
   people: Person[];
   maxUploadMb: number;
   canWrite: boolean;
+  // false when the room is read from outside: its threads are pages too,
+  // and the api would refuse their topic
+  live: boolean;
   onClose: () => void;
 }) {
   const t = useT();
@@ -119,7 +123,8 @@ export function ThreadPlace({
       setHasNewer(found.hasNewer);
       markRead();
     };
-    const wire = subscribe(
+    const listen: typeof subscribe = live ? subscribe : () => ({ close() {} }) as ReturnType<typeof subscribe>;
+    const wire = listen(
       `thread:${rootId}`,
       (event, data) => {
         if (event === "message") {

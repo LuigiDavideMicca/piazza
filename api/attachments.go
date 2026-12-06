@@ -46,6 +46,9 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
+	if !takesPart(w, c) {
+		return
+	}
 	if !throttleUser(w, me.UserID, "upload", 40, time.Minute, "that is a lot of files at once") {
 		return
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // Four kinds of topic, each held by whoever the same question over http
-// would answer: a channel by who may read it, a thread by who may read the
+// would answer: a channel by who is in it, a thread by who is in the
 // channel it is in, a workspace by its members, and user:<id> by that user
 // alone. Decided at the handshake.
 func init() {
@@ -49,11 +49,15 @@ func init() {
 			).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
 				return false
 			}
-			_, err = readableChannel(r.Context(), id, m)
-			return err == nil
+			// what is said on a room's topic is its noise as it happens - a
+			// message, a line that somebody is typing: for the people in it.
+			// Whoever left a public room reads it as a page, and asks again
+			c, err := readableChannel(r.Context(), id, m)
+			return err == nil && !c.Left
 		case "thread":
-			// a thread is held by whoever may read the room its message is
-			// in: the same question, asked of that room
+			// a thread is held by whoever holds the room its message is in:
+			// the same question, asked of that room. From outside a public
+			// room one has left, a thread is read as a page too
 			var m Membership
 			var channelID int64
 			if err := db.DB.QueryRowContext(r.Context(),
@@ -64,8 +68,8 @@ func init() {
 			).Scan(&m.WorkspaceID, &m.UserID, &m.Role, &channelID); err != nil {
 				return false
 			}
-			_, err = readableChannel(r.Context(), channelID, m)
-			return err == nil
+			c, err := readableChannel(r.Context(), channelID, m)
+			return err == nil && !c.Left
 		}
 		return false
 	})

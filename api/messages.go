@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/linkpreview"
 )
@@ -61,6 +61,9 @@ type Message struct {
 	Poll *Poll `json:"poll"`
 	// what the pages it links to say of themselves
 	Previews []linkpreview.Preview `json:"previews"`
+	// it says @channel or @here, and whoever wrote it may not call the room:
+	// it rang nobody, and is shown as the plain words it is
+	CallRefused bool `json:"callRefused"`
 	// set on the line a call leaves in its room: api/voice.go
 	Voice *VoiceNote `json:"voice"`
 }
@@ -161,7 +164,7 @@ func isEmoji(s string) bool {
 const messageColumns = `m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
        coalesce(u.display_name, 'deleted user'), coalesce(u.avatar, ''), m.body, m.created_at, m.edited_at,
        m.pinned_at is not null, coalesce(p.id, 0), coalesce(pu.display_name, 'deleted user'), coalesce(left(p.body, 160), ''),
-       m.fwd_author, m.fwd_body, m.fwd_room, coalesce(m.thread_root, 0), m.also_in_room, m.deleted_at is not null`
+       m.fwd_author, m.fwd_body, m.fwd_room, coalesce(m.thread_root, 0), m.also_in_room, m.deleted_at is not null, m.call_refused`
 
 const messageJoins = `
   from messages m
@@ -176,7 +179,7 @@ func scanMessage(row interface{ Scan(...any) error }, m *Message, more ...any) e
 	var f Forwarded
 	if err := row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Avatar, &m.Body,
 		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body, &f.Author, &f.Body, &f.Room,
-		&m.ThreadRoot, &m.AlsoInRoom, &m.Deleted}, more...)...); err != nil {
+		&m.ThreadRoot, &m.AlsoInRoom, &m.Deleted, &m.CallRefused}, more...)...); err != nil {
 		return err
 	}
 	// a deleted message is read only as the place its thread hangs from:
@@ -353,7 +356,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
-		out.Unread = unreadAmong(r.Context(), me.UserID, out.Messages)
+		out.Unread = unreadAmong(r.Context(), c, me.UserID, out.Messages)
 		borgo.JSON(w, http.StatusOK, out)
 		return
 	}
@@ -408,11 +411,11 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
-	out.Unread = unreadAmong(r.Context(), me.UserID, out.Messages)
+	out.Unread = unreadAmong(r.Context(), c, me.UserID, out.Messages)
 	borgo.JSON(w, http.StatusOK, out)
 }
 
-var mentionRe = regexp.MustCompile(`(?:^|[^a-z0-9._@-])@([a-z0-9][a-z0-9._-]{1,30})`)
+var mentionRe = access.MentionRe
 
 // the readers of the channel a body names with @username. Somebody who
 // cannot read the channel is not mentioned, however their name is spelled
@@ -457,42 +460,110 @@ func messagesAround(ctx context.Context, channelID, around int64, limit int) (Me
 	return out, decorate(ctx, out.Messages)
 }
 
-// @channel is everybody who reads the room, @here whoever of them is around
-// now. A room's own member may call the room; a guest, let into it for one
-// conversation, may not. A person who carries one of the two words as a
-// username keeps it: the name is theirs before it is a call.
-func called(body string, readers map[int64]string, role Role, workspaceID int64) map[int64]bool {
-	out := map[int64]bool{}
-	if !role.atLeast(RoleMember) {
-		return out
-	}
+// calling is what a message does to a whole room: who it rings, and
+// whether it asked to ring and was not let. @channel is everybody in the
+// room, @here whoever of them is around now. Who may call is the
+// workspace's to say and the room's to tighten: access.CallRoom, asked of
+// may like every other permission. A guest, let into a room for one
+// conversation, never may.
+//
+// From somebody who may not, the message is still said: refusing it would
+// lose what they wrote over one word. It rings nobody for the call, it is
+// marked, the pages show the word as plain text, and its author is told.
+// The people it names one by one are named all the same.
+func calling(ctx context.Context, c Channel, author Membership, body string, readers, inside map[int64]string) (who map[int64]bool, refused bool, err error) {
+	who = map[int64]bool{}
 	taken := map[string]bool{}
 	for _, username := range readers {
 		taken[username] = true
 	}
-	everyone, here := false, false
-	for _, match := range mentionRe.FindAllStringSubmatch(strings.ToLower(body), -1) {
-		switch name := strings.TrimRight(match[1], "._-"); {
-		case name == "channel" && !taken[name]:
-			everyone = true
-		case name == "here" && !taken[name]:
-			here = true
-		}
+	everyone, here := access.Calls(body, taken)
+	if !everyone && !here {
+		return who, false, nil
+	}
+	ok, err := may(ctx, author, access.CallRoom, &c)
+	if err != nil {
+		return nil, false, err
+	}
+	if !ok {
+		return who, true, nil
 	}
 	if everyone {
-		for id := range readers {
-			out[id] = true
+		for id := range inside {
+			who[id] = true
 		}
-		return out
+		return who, false, nil
 	}
-	if here {
-		for _, id := range presence.online(workspaceID) {
-			if _, reads := readers[id]; reads {
-				out[id] = true
-			}
+	for _, id := range presence.online(c.WorkspaceID) {
+		if _, in := inside[id]; in {
+			who[id] = true
 		}
 	}
-	return out
+	return who, false, nil
+}
+
+// heard is who a message is for, and what it is to each of them. named are
+// the people a letter may go to; who is everybody it counts as a mention
+// for; hear is everybody told that something was said.
+type heard struct {
+	named, who  map[int64]bool
+	hear        map[int64]string
+	callRefused bool
+}
+
+// hearers decides all of it in one place, for a new message and for an
+// edited one.
+//
+// A room's noise is for the people in it: the count of what is unread, the
+// call to the whole room, a group's name, a word somebody asked to be
+// called by, an answer in a conversation they follow. Somebody who left a
+// public room gets none of those from it. One thing still reaches them: a
+// message that names them, @username, written by somebody who wanted
+// them. They may read the room, so it is not a way in; and a person asked
+// for by name is not noise.
+//
+// apart says the message is an answer that stays in its thread. There the
+// two words that call a room are words, whoever writes them: an answer is
+// for the people of the conversation, and they hear of it already. Said in
+// the room as well, it is a message of the room, and its call is asked of
+// may like any other.
+func hearers(ctx context.Context, c Channel, author Membership, body string, apart bool) (heard, error) {
+	var h heard
+	reads, err := readers(ctx, c)
+	if err != nil {
+		return h, err
+	}
+	in, err := inside(ctx, c)
+	if err != nil {
+		return h, err
+	}
+	// by name: these are the people a letter may go to. A call to the whole
+	// room rings in the room and writes to nobody
+	h.named = mentioned(body, reads)
+	// a group's name names each of its people who is in the room
+	for id := range groupMentioned(ctx, c.WorkspaceID, body, in) {
+		h.named[id] = true
+	}
+	// and so does a word somebody asked to be called by
+	for id := range keywordCalled(ctx, c.WorkspaceID, body, in) {
+		h.named[id] = true
+	}
+	delete(h.named, author.UserID)
+	h.who = map[int64]bool{}
+	if !apart {
+		if h.who, h.callRefused, err = calling(ctx, c, author, body, reads, in); err != nil {
+			return h, err
+		}
+	}
+	h.hear = map[int64]string{}
+	for id, username := range in {
+		h.hear[id] = username
+	}
+	for id := range h.named {
+		h.who[id] = true
+		h.hear[id] = reads[id]
+	}
+	return h, nil
 }
 
 func mentioned(body string, readers map[int64]string) map[int64]bool {
@@ -611,22 +682,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	if len(in.Attachments) > maxAttachments {
 		return no(http.StatusBadRequest, "attachments", "up to 10 files on a message")
 	}
-	readers, err := audience(ctx, c)
-	if err != nil {
-		return no(http.StatusInternalServerError, "", broke)
-	}
-	// by name: these are the people a letter may go to. A call to the whole
-	// room rings in the room and writes to nobody
-	named := mentioned(body, readers)
-	// a group's name names each of its people who reads the room
-	for id := range groupMentioned(ctx, c.WorkspaceID, body, readers) {
-		named[id] = true
-	}
-	// and so does a word somebody asked to be called by
-	for id := range keywordCalled(ctx, c.WorkspaceID, body, readers) {
-		named[id] = true
-	}
-	delete(named, me.UserID)
+	var err error
 	var replyTo, threadRoot *int64
 	var answered threadRef
 	if in.ReplyTo != 0 {
@@ -642,16 +698,11 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	}
 	// stays in its thread: the room does not hear of it
 	apart := threadRoot != nil && !in.AlsoInRoom
-	// a call to the whole room is one when it is said in the room. In a
-	// thread the two words are words: an answer rings for the people of the
-	// conversation, and they hear of it already
-	who := map[int64]bool{}
-	if !apart {
-		who = called(body, readers, role, c.WorkspaceID)
+	to, err := hearers(ctx, c, Membership{WorkspaceID: c.WorkspaceID, UserID: me.UserID, Role: role}, body, apart)
+	if err != nil {
+		return no(http.StatusInternalServerError, "", broke)
 	}
-	for id := range named {
-		who[id] = true
-	}
+	named, who, hear := to.named, to.who, to.hear
 
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -666,9 +717,9 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	}
 	var id int64
 	if err := tx.QueryRowContext(ctx,
-		`insert into messages (channel_id, user_id, body, reply_to, thread_root, also_in_room, fwd_author, fwd_body, fwd_room)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-		c.ID, me.UserID, body, replyTo, threadRoot, threadRoot != nil && in.AlsoInRoom, fwd.Author, fwd.Body, fwd.Room).Scan(&id); err != nil {
+		`insert into messages (channel_id, user_id, body, reply_to, thread_root, also_in_room, fwd_author, fwd_body, fwd_room, call_refused)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+		c.ID, me.UserID, body, replyTo, threadRoot, threadRoot != nil && in.AlsoInRoom, fwd.Author, fwd.Body, fwd.Room, to.callRefused).Scan(&id); err != nil {
 		return no(http.StatusInternalServerError, "", broke)
 	}
 	// whoever follows the thread, the people this answer brings to it
@@ -679,7 +730,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		brought := named
 		if c.Kind == "dm" {
 			brought = map[int64]bool{}
-			for id := range readers {
+			for id := range hear {
 				brought[id] = id != me.UserID
 			}
 		}
@@ -737,12 +788,15 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 				rung[id] = true
 			}
 			if c.Kind == "dm" {
-				for id := range readers {
+				for id := range hear {
 					rung[id] = true
 				}
 			}
 		}
-		tellThread(ctx, c, slug, msg, me, readers, followers, named, apart, rung)
+		// hear is who a thread may tell anything: the people in the room, and
+		// whoever the answer names from outside it. A follower who walked out
+		// of a public room hears no more of its threads than of the room
+		tellThread(ctx, c, slug, msg, me, hear, followers, named, apart, rung)
 	}
 	if apart {
 		if !in.NoPreview {
@@ -760,12 +814,13 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
 		log.Printf("push message: %v", err)
 	}
-	ids := make([]int64, 0, len(readers))
-	for reader := range readers {
+	// whoever is in the room, and whoever it names: nobody else is told
+	ids := make([]int64, 0, len(hear))
+	for reader := range hear {
 		ids = append(ids, reader)
 	}
 	quiet := quietAmong(ctx, ids)
-	for reader := range readers {
+	for reader := range hear {
 		if reader == me.UserID {
 			continue
 		}
@@ -778,7 +833,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	for id := range quiet {
 		delete(named, id)
 	}
-	notifyAbsent(c, c.WorkspaceID, slug, msg, me, readers, named, quiet)
+	notifyAbsent(c, c.WorkspaceID, slug, msg, me, hear, named, quiet)
 	// and the closed browsers of the same people: named, or written to, not
 	// here, and not asking for quiet
 	here := map[int64]bool{}
@@ -786,7 +841,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		here[id] = true
 	}
 	var away []int64
-	for reader := range readers {
+	for reader := range hear {
 		if reader != me.UserID && !here[reader] && !quiet[reader] && (named[reader] || c.Kind == "dm") {
 			away = append(away, reader)
 		}
@@ -833,24 +888,15 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
 		return
 	}
-	readers, err := audience(r.Context(), c)
+	// an edit is read by the same rules as what it replaces: a call written
+	// in afterwards by somebody who may not call is as plain as one written
+	// at first
+	to, err := hearers(r.Context(), c, m, body, msg.ThreadRoot != 0 && !msg.AlsoInRoom)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not edit the message")
 		return
 	}
-	who := mentioned(body, readers)
-	for id := range groupMentioned(r.Context(), c.WorkspaceID, body, readers) {
-		who[id] = true
-	}
-	for id := range keywordCalled(r.Context(), c.WorkspaceID, body, readers) {
-		who[id] = true
-	}
-	// the two words that call a room call nobody from inside a thread
-	if msg.ThreadRoot == 0 || msg.AlsoInRoom {
-		for id := range called(body, readers, m.Role, c.WorkspaceID) {
-			who[id] = true
-		}
-	}
+	who := to.who
 	delete(who, me.UserID)
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -865,7 +911,7 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := tx.ExecContext(r.Context(),
-		`update messages set body = $1, edited_at = now() where id = $2`, body, msg.ID); err == nil {
+		`update messages set body = $1, edited_at = now(), call_refused = $3 where id = $2`, body, msg.ID, to.callRefused); err == nil {
 		err = saveMentions(r.Context(), tx, msg.ID, who)
 	}
 	// a name written into an answer afterwards brings its person to the thread too
@@ -960,6 +1006,9 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "this channel is archived")
 		return
 	}
+	if !takesPart(w, c) {
+		return
+	}
 	msg, ok := messageParam(w, r, c)
 	if !ok {
 		return
@@ -999,7 +1048,8 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, update)
 }
 
-// pinning is for whoever takes part in the room as a member: not a guest's
+// pinning is for whoever takes part in the room as a member, or for its
+// admins, as the workspace says: never a guest's
 //
 //borgo:route POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin
 func pinMessage(w http.ResponseWriter, r *http.Request) {
@@ -1014,8 +1064,14 @@ func pinMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !m.Role.atLeast(RoleMember) || c.Archived {
-		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+	if !permit(w, r, m, access.Pin, &c) {
+		return
+	}
+	if c.Archived {
+		fail(w, http.StatusForbidden, "this channel is archived")
+		return
+	}
+	if !takesPart(w, c) {
 		return
 	}
 	in, err := borgo.Bind[PinToggle](r)
@@ -1076,6 +1132,9 @@ func typing(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Archived {
 		fail(w, http.StatusForbidden, "this channel is archived")
+		return
+	}
+	if !takesPart(w, c) {
 		return
 	}
 	// the page says it once every three seconds while somebody writes

@@ -324,4 +324,47 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "これより前のものはありません。",
   "No file has been said here yet.": "ここにはまだファイルがありません。",
   "Earlier files": "以前のファイル",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "ワークスペースの絵文字",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "送信しました。ここでは @channel と @here は管理者だけが使えます。このメッセージでは通常の文字として扱われ、誰にも通知されていません。",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "このルームには参加していません。公開ルームなので読むことはできます。書き込んだり一覧に表示したりするには参加してください。",
+  "Join {room}": "{room} に参加",
+  Join: "参加",
+  "not joined": "未参加",
+  "let @channel and @here be used here by whoever the workspace lets": "ワークスペースで許可されているユーザーがここで @channel と @here を使えるようにする",
+  "keep @channel and @here for admins in this room": "このルームでは @channel と @here を管理者だけが使えるようにする",
+  "start newcomers in this room": "新しいメンバーをこのルームに最初から参加させる",
+  "stop starting newcomers in this room": "新しいメンバーをこのルームに最初から参加させるのをやめる",
+  "leave this room": "このルームから退出する",
+  "yes, leave: I can still read it, and join again from All rooms": "はい、退出する（引き続き読めて、「すべてのルーム」から再参加できます）",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "公開ルームは引き続きメンバー全員が読めます。退出すると一覧から外れ、未読数と通知が止まります。自分へのメンションは引き続き届きます。",
+  "newcomers start here": "新メンバーの初期ルーム",
+  "Rooms you are not in": "参加していないルーム",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "退出した、または最初から参加していない公開ルームです。公開ルームはメンバー全員が読めます。参加すると一覧に表示され、未読数と通知が有効になります。",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "新しいメンバー用のルームが指定されていません。ワークスペースに参加したユーザーは、すべての公開ルームに最初から参加します。ルーム設定で指定すると、新しいメンバーは general と指定したルームだけに参加します。",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
+    "新しいメンバーは general と次のルームに最初から参加します：{rooms}。ほかの公開ルームはここで見つけられます。",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.": "このワークスペースでは、ルームを作成できるのは管理者だけです。必要なルームは管理者に依頼してください。",
+  "Who may do what": "権限",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "メンバーがここでできることと、管理者だけに限ることを決めます。ゲストはどれもできず、オーナーはすべてできます。ルーム設定で、@channel と @here を管理者だけに限ることもできます。",
+  "The owner of the workspace decides these.": "これらはワークスペースのオーナーが決めます。",
+  "Open a public room": "公開ルームの作成",
+  "Open a private room": "プライベートルームの作成",
+  "Invite people": "ユーザーの招待",
+  "Call a whole room with @channel and @here": "@channel と @here でルーム全体に通知",
+  "Pin messages": "メッセージのピン留め",
+  "Add emoji": "絵文字の追加",
+  "every member": "メンバー全員",
+  "admins only": "管理者のみ",
+  "An owner can move some of these between the members and the admins, from the workspace settings.":
+    "これらの一部は、オーナーがワークスペース設定でメンバーと管理者のどちらに許可するかを変更できます。",
+  "could not join the room": "ルームに参加できませんでした",
+  "Set who may do what": "権限を設定",
 };

@@ -419,6 +419,9 @@ export interface Channel {
   peerAvatar: string;
   group: boolean;
   posting: string;
+  calling: string;
+  default: boolean;
+  left: boolean;
   starred: boolean;
   notify: string;
 }
@@ -446,6 +449,16 @@ export interface UserGroup {
 export interface CustomEmoji {
   name: string;
   url: string;
+  by: number;
+}
+
+export interface Can {
+  openPublicRoom: boolean;
+  openPrivateRoom: boolean;
+  invite: boolean;
+  callRoom: boolean;
+  pin: boolean;
+  addEmoji: boolean;
 }
 
 export interface ThreadCounts {
@@ -461,6 +474,8 @@ export interface WorkspaceView {
   groups: Array<UserGroup> | null;
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
+  can: Can;
+  namedElsewhere: number;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
@@ -522,6 +537,8 @@ export interface ChannelDetail {
   channel: Channel;
   members: Array<Person> | null;
   canManage: boolean;
+  canCall: boolean;
+  canPin: boolean;
 }
 
 // ChannelPatch as encoding/json reads it, which is not
@@ -534,6 +551,8 @@ export interface ChannelPatch$Request {
   archived?: boolean | null;
   posting?: string | null;
   kind?: string | null;
+  calling?: string | null;
+  default?: boolean | null;
 }
 
 // AttachmentForm as encoding/json reads it, which is not
@@ -634,6 +653,7 @@ export interface Message {
   forward: Forwarded | null;
   poll: Poll | null;
   previews: Array<Preview> | null;
+  callRefused: boolean;
   voice: VoiceNote | null;
 }
 
@@ -1048,6 +1068,25 @@ export interface NewOutgoing$Request {
   trigger?: string | null;
 }
 
+export interface PermissionSetting {
+  permission: string;
+  level: string;
+  default: string;
+}
+
+export interface PermissionList {
+  permissions: Array<PermissionSetting> | null;
+}
+
+// PermissionChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PermissionChange$Request {
+  permission?: string | null;
+  level?: string | null;
+}
+
 export interface Presence {
   online: Array<number> | null;
 }
@@ -1318,6 +1357,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/channels/{channel}": { response: ChannelDetail };
     "PATCH /api/w/{workspace}/channels/{channel}": { response: __app_Channel; request: ChannelPatch$Request };
     "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment; request: AttachmentForm$Request; multipart: true };
+    "POST /api/w/{workspace}/channels/{channel}/join": { response: __app_Channel };
     "POST /api/w/{workspace}/channels/{channel}/members": { response: Person; request: ChannelInvite$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/members/{user}": { response: Done };
     "GET /api/w/{workspace}/channels/{channel}/messages": { response: MessageList };
@@ -1370,12 +1410,15 @@ declare module "borgo-framework" {
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
     "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
+    "GET /api/w/{workspace}/permissions": { response: PermissionList };
+    "PUT /api/w/{workspace}/permissions": { response: PermissionSetting; request: PermissionChange$Request };
     "POST /api/w/{workspace}/presence": { response: Presence };
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
     "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
     "GET /api/w/{workspace}/retention": { response: Retention };
     "PUT /api/w/{workspace}/retention": { response: Retention; request: Retention$Request };
+    "GET /api/w/{workspace}/rooms/left": { response: ChannelList };
     "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };

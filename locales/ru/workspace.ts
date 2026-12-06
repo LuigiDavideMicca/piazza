@@ -322,4 +322,49 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "Более ранних нет.",
   "No file has been said here yet.": "Здесь пока не отправляли файлов.",
   "Earlier files": "Более ранние файлы",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "Эмодзи пространства",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "Отправлено. Здесь @channel и @here доступны только администраторам: в вашем сообщении это обычные слова, и никто не получил уведомления.",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "Вы не состоите в этой комнате. Она открытая, поэтому читать её можно; вступите, чтобы писать в ней и видеть её в своём списке.",
+  "Join {room}": "Вступить в {room}",
+  Join: "Вступить",
+  "not joined": "вы не в комнате",
+  "let @channel and @here be used here by whoever the workspace lets": "разрешить @channel и @here здесь всем, кому это разрешает пространство",
+  "keep @channel and @here for admins in this room": "оставить @channel и @here в этой комнате только администраторам",
+  "start newcomers in this room": "добавлять новичков в эту комнату",
+  "stop starting newcomers in this room": "больше не добавлять новичков в эту комнату",
+  "leave this room": "покинуть эту комнату",
+  "yes, leave: I can still read it, and join again from All rooms":
+    "да, покинуть: я по-прежнему смогу её читать и вступить снова через «Все комнаты»",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "Открытую комнату по-прежнему может читать каждый участник. После выхода она исчезает из вашего списка, счётчики непрочитанного и уведомления прекращаются; сообщение с упоминанием вас всё равно дойдёт.",
+  "newcomers start here": "для новичков",
+  "Rooms you are not in": "Комнаты, в которых вас нет",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "Открытые комнаты, которые вы покинули или в которые не были добавлены с самого начала. Открытую комнату может читать каждый участник; после вступления она появится в вашем списке — со счётчиками непрочитанного и уведомлениями.",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "Ни одна комната не отмечена для новичков: каждый, кто присоединяется к пространству, сразу оказывается во всех открытых комнатах. Отметьте комнату в её настройках — и новички будут попадать только в general и в отмеченные комнаты.",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
+    "Новички попадают в general и в комнаты: {rooms}. Остальные открытые комнаты они найдут здесь.",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.":
+    "В этом пространстве комнаты создают администраторы. Попросите кого-нибудь из них создать нужную вам комнату.",
+  "Who may do what": "Кто что может",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "Что здесь может делать участник, а что остаётся за администраторами. Гостю недоступно ничего из этого, владельцу — всё. Комната может оставить @channel и @here только администраторам в собственных настройках.",
+  "The owner of the workspace decides these.": "Это решает владелец пространства.",
+  "Open a public room": "Создавать открытые комнаты",
+  "Open a private room": "Создавать закрытые комнаты",
+  "Invite people": "Приглашать людей",
+  "Call a whole room with @channel and @here": "Обращаться ко всей комнате через @channel и @here",
+  "Pin messages": "Закреплять сообщения",
+  "Add emoji": "Добавлять эмодзи",
+  "every member": "все участники",
+  "admins only": "только администраторы",
+  "An owner can move some of these between the members and the admins, from the workspace settings.":
+    "Владелец может передать часть этого от участников администраторам и обратно — в настройках пространства.",
+  "could not join the room": "не удалось вступить в комнату",
+  "Set who may do what": "Задать, кто что может",
 };

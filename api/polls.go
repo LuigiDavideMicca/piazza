@@ -190,6 +190,9 @@ func votePoll(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "this question is closed")
 		return
 	}
+	if !takesPart(w, c) {
+		return
+	}
 	in, err := borgo.Bind[Vote](r)
 	if err != nil {
 		borgo.BindError(w, err)

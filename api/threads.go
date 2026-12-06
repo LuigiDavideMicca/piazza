@@ -11,6 +11,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/thread"
 )
@@ -38,6 +39,13 @@ import (
 // Where it waits: an answer that names somebody waits for them in "Waiting
 // for you"; any other answer in a thread they follow waits in "Threads".
 // Never both, and opening the thread clears either.
+//
+// A thread is of its room in this too: whoever walked out of a public room
+// reads its threads, as they read the room, and hears nothing of them. A
+// thread they follow there counts nothing and is not on their page of
+// threads; its topic is not theirs to hold. What still reaches them is what
+// reaches them from the room: an answer that names them, @username, which
+// waits where they are named.
 //
 // A message deleted with answers under it stays as the place they hang
 // from: without its words, its files or its author, for as long as one
@@ -169,11 +177,14 @@ func threadMark(ctx context.Context, root int64) (ThreadMark, error) {
 	return ThreadMark{RootID: root, Answers: m.Answers, LastAnswerAt: m.LastAnswerAt, Faces: m.Faces}, nil
 }
 
-// unreadAmong is which of these messages hold a thread the reader follows
-// and has not read to the end. A failure is an empty answer, as for what
-// they kept
-func unreadAmong(ctx context.Context, userID int64, messages []Message) []ThreadUnread {
+// unreadAmong is which of these messages of a room hold a thread the reader
+// follows and has not read to the end: none, read from outside the room. A
+// failure is an empty answer, as for what they kept
+func unreadAmong(ctx context.Context, c Channel, userID int64, messages []Message) []ThreadUnread {
 	out := []ThreadUnread{}
+	if c.Left {
+		return out
+	}
 	var roots []int64
 	for _, m := range messages {
 		if m.Answers > 0 {
@@ -419,8 +430,10 @@ func roomLevels(ctx context.Context, channelID int64, ids []int64) map[int64]str
 // tellThread is called after an answer is written. The thread hears the
 // answer; the room hears that the count under one of its messages moved,
 // and nothing of what was said; the people who follow the thread, and the
-// people the answer names, are told that it waits for them - if they may
-// read the room, as everything here. Nobody else is told anything.
+// people the answer names, are told that it waits for them - if they are
+// among readers, which is who say found may be told of it: the people in
+// the room, and whoever it names by name from outside a public room they
+// left. Nobody else is told anything.
 //
 // apart says the answer stays in its thread. One that was also said in the
 // room has rung there for the people it names: rung is who, and they are
@@ -520,7 +533,8 @@ func viewThread(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	if out.Following {
+	// read from outside the room, nothing in it is counted as waiting
+	if out.Following && !c.Left {
 		if err := db.DB.QueryRowContext(r.Context(),
 			`select count(*), coalesce(min(id), 0) from messages
 			  where thread_root = $1 and deleted_at is null and id > $2 and user_id is distinct from $3`,
@@ -674,8 +688,8 @@ const followedThreads = `
 // and not their own
 const unreadAnswers = `a.thread_root = tf.root_id and a.deleted_at is null and a.id > tf.read_upto and a.user_id is distinct from $2`
 
-// The threads one person follows across a workspace, those with something
-// unread first, each with its last answers.
+// The threads one person follows across a workspace, in the rooms they
+// are in, those with something unread first, each with its last answers.
 //
 //borgo:route GET /api/w/{workspace}/threads
 func listThreads(w http.ResponseWriter, r *http.Request) {
@@ -687,7 +701,7 @@ func listThreads(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select t.root_id, t.name, t.kind, t.unread from (
 		     select tf.root_id, c.name, c.kind, m.id as last,
-		            (select count(*) from messages a where `+unreadAnswers+`) as unread`+followedThreads+` and tf.following) t
+		            (select count(*) from messages a where `+unreadAnswers+`) as unread`+followedThreads+` and tf.following and `+access.InSQL+`) t
 		  order by (t.unread > 0) desc, t.last desc limit 100`, m.WorkspaceID, me.UserID)
 	if err != nil {
 		log.Printf("threads: %v", err)
@@ -788,13 +802,14 @@ func readThreads(w http.ResponseWriter, r *http.Request) {
 // threadCounts is what waits for one person in the threads of a workspace:
 // beside the rooms' own counts, never inside them. An answer is counted
 // once: where this person is named if it names them, among the threads if
-// it does not.
+// it does not. Among the threads only in a room they are in; where they are
+// named, in any room they may read.
 func threadCounts(ctx context.Context, m Membership) (ThreadCounts, error) {
 	var out ThreadCounts
 	err := db.DB.QueryRowContext(ctx,
 		`select coalesce(sum(t.unread), 0), coalesce(sum(t.named), 0) from (
 		     select (select count(*) from messages a
-		              where `+unreadAnswers+` and tf.following
+		              where `+unreadAnswers+` and tf.following and `+access.InSQL+`
 		                and (a.also_in_room or not exists (select 1 from mentions mt where mt.message_id = a.id and mt.user_id = $2))) as unread,
 		            (select count(*) from messages a join mentions mt on mt.message_id = a.id and mt.user_id = $2
 		              where `+unreadAnswers+` and not a.also_in_room) as named`+followedThreads+` and c.archived_at is null) t`,

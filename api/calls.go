@@ -12,6 +12,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/query"
 )
@@ -26,7 +27,7 @@ type Keywords struct {
 }
 
 // keywordCalled is who a message calls by a word they asked to be called
-// by, among the people who read the room
+// by, among the people in the room
 func keywordCalled(ctx context.Context, workspaceID int64, body string, readers map[int64]string) map[int64]bool {
 	out := map[int64]bool{}
 	ids := make([]int64, 0, len(readers))
@@ -258,7 +259,7 @@ func sendDigests(ctx context.Context) {
 }
 
 // waitingFor counts, room by room, what a person has not read of what was
-// said since a moment, in the rooms they read and have not told to be silent
+// said since a moment, in the rooms they are in and have not told to be silent
 func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, int, error) {
 	rows, err := db.DB.QueryContext(ctx,
 		`select w.name, w.slug, c.id, c.name, c.kind, count(*)
@@ -270,7 +271,7 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, i
 		  where m.deleted_at is null and m.user_id is distinct from $1
 		    and (m.thread_root is null or m.also_in_room)
 		    and c.archived_at is null
-		    and ((c.kind = 'public' and mem.role <> 'guest') or cm.user_id is not null)
+		    and `+access.InSQL+`
 		    and coalesce(cm.notify, 'all') <> 'nothing'
 		    and m.created_at > greatest(coalesce(cm.last_read_at, mem.created_at), $2)
 		    and m.created_at < now() - $3::interval

@@ -47,6 +47,8 @@ export function Composer({
   const [uploading, setUploading] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // said quietly, where the hint is: nothing went wrong, something is to be known
+  const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
   const { view } = useFrame();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
@@ -174,7 +176,10 @@ export function Composer({
         body: JSON.stringify({ body, attachments: files.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
       });
       if (res.ok) {
-        onSent(await res.json());
+        const message: Message = await res.json();
+        onSent(message);
+        // it was sent, and its call rang nobody: only its author is told
+        setNotice(message.callRefused ? t("Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.") : "");
         // what was typed while this one was on its way is the start of the
         // next message, not something to clear with the one that was sent
         setDraft((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
@@ -364,6 +369,10 @@ export function Composer({
         {error ? (
           <p className="error" role="alert">
             {error}
+          </p>
+        ) : notice ? (
+          <p className="hint notice-quiet" role="status">
+            {notice}
           </p>
         ) : (
           <p className="hint">

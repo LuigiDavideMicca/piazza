@@ -56,6 +56,15 @@ export async function action(context: ActionContext) {
       case "kind":
         await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { kind: field("kind") } });
         return redirect(here);
+      case "calling":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { calling: field("calling") } });
+        return redirect(here);
+      case "default":
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { default: field("default") === "yes" } });
+        return redirect(here);
+      case "join":
+        await api("POST /api/w/{workspace}/channels/{channel}/join", { params: where });
+        return redirect(here);
       case "add":
         await api("POST /api/w/{workspace}/channels/{channel}/members", { params: where, body: { userId: Number(field("userId")) } });
         return redirect(here);
@@ -95,7 +104,10 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
   const addable = everyone.filter((p) => !inside.some((m) => m.id === p.id) && (channel.kind !== "public" || p.role === "guest"));
   const amInside = inside.some((m) => m.id === me.userId);
   const unread = (view.channels ?? []).find((c) => c.id === channel.id)?.unread ?? 0;
-  const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest");
+  // a public room is walked out of by any member in it, but for the one
+  // room nobody leaves
+  const mayLeave = channel.kind === "public" && view.workspace.role !== "guest" && channel.slug !== "general" && !channel.left;
+  const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave);
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
   // somebody alone in a workspace they can invite into is told how
   const alone = everyone.length < 2 && (view.workspace.role === "owner" || view.workspace.role === "admin");
@@ -109,13 +121,15 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
             <h1>{channel.kind === "dm" ? channel.peerName : channel.name}</h1>
             {channel.archived && <span className="role role-guest">{t("archived")}</span>}
             {channel.posting === "admins" && <span className="role role-guest">{t("announcements")}</span>}
+            {channel.left && <span className="role role-guest">{t("not joined")}</span>}
           </div>
           <p className="room-topic">
             {channel.kind === "dm" ? t("face to face") : channel.topic || (canManage ? t("no topic yet: give it one from the door") : "")}
             {channel.kind === "private" && ` · ${inside.length === 1 ? t("1 inside") : t("{n} inside", { n: inside.length })}`}
             {channel.kind === "public" && ` · ${readers.length === 1 ? t("1 reader") : t("{n} readers", { n: readers.length })}`}
           </p>
-          <div className="room-rings">
+          {/* how a room rings is asked of a room one is in */}
+          <div className="room-rings" style={channel.left ? { display: "none" } : undefined}>
           {view.voice && (
             <VoiceButton room={{ slug: view.workspace.slug, channelId: channel.id, title, kind: channel.kind, max: view.voiceMax }} meId={me.userId} archived={channel.archived} />
           )}
@@ -228,6 +242,34 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                     </button>
                   </form>
                 )}
+                {canManage && !channel.archived && (
+                  <form method="post">
+                    <Hidden intent="calling" calling={channel.calling === "admins" ? "everyone" : "admins"} />
+                    <button type="submit" className="ghost">
+                      <Icon name="bell" size={16} />{" "}
+                      {channel.calling === "admins" ? t("let @channel and @here be used here by whoever the workspace lets") : t("keep @channel and @here for admins in this room")}
+                    </button>
+                  </form>
+                )}
+                {canManage && !channel.archived && channel.kind === "public" && (
+                  <form method="post">
+                    <Hidden intent="default" default={channel.default ? "no" : "yes"} />
+                    <button type="submit" className="ghost">
+                      <Icon name="door" size={16} /> {channel.default ? t("stop starting newcomers in this room") : t("start newcomers in this room")}
+                    </button>
+                  </form>
+                )}
+                {mayLeave && (
+                  <form method="post">
+                    <Hidden intent="remove" userId={me.userId} />
+                    <ConfirmButton sure={t("yes, leave: I can still read it, and join again from All rooms")}>
+                      <Icon name="door" size={16} /> {t("leave this room")}
+                    </ConfirmButton>
+                    <p className="quiet">
+                      {t("A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.")}
+                    </p>
+                  </form>
+                )}
                 {canManage && !channel.archived && channel.slug !== "general" && (
                   // keyed by what the room is: the question asked to close it must
                   // not still be standing, already answered once, on the button that opens it
@@ -287,7 +329,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
           initialWaits={waits}
           unread={unread}
           role={view.workspace.role}
-          canWrite={channel.posting !== "admins" || view.workspace.role === "owner" || view.workspace.role === "admin"}
+          canWrite={!channel.left && (channel.posting !== "admins" || view.workspace.role === "owner" || view.workspace.role === "admin")}
           readers={readers}
           me={me}
           maxUploadMb={view.maxUploadMb}

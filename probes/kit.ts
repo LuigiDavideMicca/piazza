@@ -106,9 +106,11 @@ export function socket(c: Client, topic: string) {
     ws.addEventListener("open", () => resolve(true));
     ws.addEventListener("close", () => resolve(false));
   });
+  // the code it was closed with: 4403 is the api refusing the topic
+  const closed = new Promise<number>((resolve) => ws.addEventListener("close", (e) => resolve(e.code)));
   ws.addEventListener("message", (e) => events.push(JSON.parse(String(e.data))));
   const heard = (event: string) => events.filter((e) => e.event === event);
-  return { ws, events, opened, heard };
+  return { ws, events, opened, closed, heard };
 }
 
 const failures: string[] = [];

@@ -26,8 +26,8 @@ import (
 // lines two browsers need to find each other. It never receives a sound or
 // a picture, and could not read one if it did.
 //
-// Who may join is who may read the room, asked of the database on every
-// request as every other route asks it. Who is passed a signal is who sits
+// Who may join is who may read the room and is in it, asked of the database
+// on every request as every other route asks it. Who is passed a signal is who sits
 // in the same call at that instant, and nobody else.
 
 var voiceConfig = readVoice(env.Must())
@@ -325,7 +325,7 @@ func joinVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if why := voice.Admit(voice.Door{
-		Kind: c.Kind, Role: string(m.Role), Inside: insideChannel(r.Context(), c.ID, me.UserID), Archived: c.Archived, Script: me.Script,
+		Kind: c.Kind, Role: string(m.Role), Inside: insideChannel(r.Context(), c.ID, me.UserID), Left: c.Left, Archived: c.Archived, Script: me.Script,
 	}); why != "" {
 		fail(w, http.StatusForbidden, why)
 		return
@@ -395,9 +395,10 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
 		log.Printf("push message: %v", err)
 	}
-	readers, err := audience(ctx, c)
+	// told to the people in the room: whoever left it hears of no call there
+	readers, err := inside(ctx, c)
 	if err != nil {
-		log.Printf("voice: audience: %v", err)
+		log.Printf("voice: who is in the room: %v", err)
 		return
 	}
 	ids := make([]int64, 0, len(readers))
@@ -694,8 +695,9 @@ func declineVoice(w http.ResponseWriter, r *http.Request) {
 
 // --- who loses the room loses the call ---------------------------------------
 
-// may this person still sit in a call in this room: the reading rule again,
-// asked now, of an account that is not suspended and a room not archived
+// may this person still sit in a call in this room: the room's rule again -
+// they read it and are in it - asked now, of an account that is not
+// suspended and a room not archived
 func mayStayInVoice(ctx context.Context, channelID, userID int64) bool {
 	var m Membership
 	if err := db.DB.QueryRowContext(ctx,
@@ -707,8 +709,8 @@ func mayStayInVoice(ctx context.Context, channelID, userID int64) bool {
 		channelID, userID).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
 		return false
 	}
-	_, err := readableChannel(ctx, channelID, m)
-	return err == nil
+	c, err := readableChannel(ctx, channelID, m)
+	return err == nil && !c.Left
 }
 
 // recheckVoice is called wherever access was just taken away, beside the

@@ -24,7 +24,12 @@ import (
 // mayNotWrite is why this person may not write in a room they can read, or
 // "" when they may. A room of announcements is written in by its keepers
 // and read by everybody; answering with a reaction is still everybody's.
+// A public room one has left is read from outside: nothing is written in
+// it, by any role, until they are back in.
 func mayNotWrite(ctx context.Context, c Channel, m Membership) string {
+	if c.Left {
+		return leftWords
+	}
 	if c.Posting == "admins" && !m.Role.atLeast(RoleAdmin) {
 		return "only the admins of the workspace write in this room"
 	}
@@ -257,7 +262,7 @@ func groupsFor(ctx context.Context, workspaceID int64) ([]UserGroup, error) {
 }
 
 // groupMentioned is who a message calls through a group's name, among the
-// people who read the room: a group is a way to name them, not a way in
+// people in the room: a group is a way to name them, not a way in
 func groupMentioned(ctx context.Context, workspaceID int64, body string, readers map[int64]string) map[int64]bool {
 	out := map[int64]bool{}
 	if !strings.Contains(body, "@") {

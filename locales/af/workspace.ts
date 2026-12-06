@@ -322,4 +322,48 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "Niks vroeërs nie.",
   "No file has been said here yet.": "Geen lêer is nog hier gestuur nie.",
   "Earlier files": "Vroeëre lêers",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "Werkruimte-emoji's",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "Gestuur. @channel en @here is hier net vir administrateurs: in jou boodskap is dit gewone woorde, en dit het vir niemand gelui nie.",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "Jy is nie in hierdie kamer nie. Dit is openbaar, so jy kan dit lees; sluit aan om daarin te skryf en dit op jou lys te hê.",
+  "Join {room}": "Sluit aan by {room}",
+  Join: "Sluit aan",
+  "not joined": "nie aangesluit nie",
+  "let @channel and @here be used here by whoever the workspace lets": "laat @channel en @here hier gebruik deur wie die werkruimte toelaat",
+  "keep @channel and @here for admins in this room": "hou @channel en @here in hierdie kamer vir administrateurs",
+  "start newcomers in this room": "laat nuwelinge in hierdie kamer begin",
+  "stop starting newcomers in this room": "hou op om nuwelinge in hierdie kamer te laat begin",
+  "leave this room": "verlaat hierdie kamer",
+  "yes, leave: I can still read it, and join again from All rooms": "ja, verlaat: ek kan dit steeds lees, en weer aansluit vanaf Alle kamers",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "'n Openbare kamer bly leesbaar vir elke lid. As jy dit verlaat, verdwyn dit van jou lys en hou sy ongelees-tellings en sy lui op; 'n boodskap wat jou noem, bereik jou steeds.",
+  "newcomers start here": "nuwelinge begin hier",
+  "Rooms you are not in": "Kamers waarin jy nie is nie",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "Openbare kamers wat jy verlaat het, of waarin jy nie begin het nie. Elke lid kan 'n openbare kamer lees; as jy aansluit, kom dit op jou lys, met sy ongelees-tellings en sy lui.",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "Geen kamer is vir nuwelinge gemerk nie: wie by die werkruimte aansluit, begin in elke openbare kamer. Merk een vanuit sy instellings, en nuwelinge begin net in general en die gemerkte kamers.",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
+    "Nuwelinge begin in general en in: {rooms}. Die ander openbare kamers kry hulle hier.",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.":
+    "In hierdie werkruimte word kamers deur sy administrateurs oopgemaak. Vra een van hulle vir die kamer wat jy nodig het.",
+  "Who may do what": "Wie mag wat doen",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "Wat 'n lid hier mag doen, en wat vir die administrateurs gehou word. 'n Gas doen niks hiervan nie, en 'n eienaar alles. 'n Kamer kan @channel en @here uit sy eie instellings vir sy administrateurs hou.",
+  "The owner of the workspace decides these.": "Die eienaar van die werkruimte besluit hieroor.",
+  "Open a public room": "'n Openbare kamer oopmaak",
+  "Open a private room": "'n Privaat kamer oopmaak",
+  "Invite people": "Mense nooi",
+  "Call a whole room with @channel and @here": "'n Hele kamer roep met @channel en @here",
+  "Pin messages": "Boodskappe vaspen",
+  "Add emoji": "Emoji's byvoeg",
+  "every member": "elke lid",
+  "admins only": "net administrateurs",
+  "An owner can move some of these between the members and the admins, from the workspace settings.":
+    "'n Eienaar kan sommige hiervan tussen die lede en die administrateurs skuif, vanuit die werkruimte-instellings.",
+  "could not join the room": "kon nie by die kamer aansluit nie",
+  "Set who may do what": "Stel wie wat mag doen",
 };

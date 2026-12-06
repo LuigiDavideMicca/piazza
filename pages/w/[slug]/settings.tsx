@@ -1,5 +1,5 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, Integrations as IntegrationList, PermissionSetting, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
@@ -16,16 +16,28 @@ export const head = titled(({ t }) => t("Workspace settings"), { in: "workspace"
 export async function loader(context: LoaderContext) {
   const { view } = await frame(context);
   const role = view.workspace.role;
-  if (role !== "owner" && role !== "admin") return redirect(`/w/${context.params.slug}`);
+  if (role !== "owner" && role !== "admin") {
+    // a member the workspace lets add emoji has that shelf, and nothing else of this page
+    if (view.can.addEmoji) return { limited: true as const };
+    return redirect(`/w/${context.params.slug}`);
+  }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations] = await Promise.all([
+  const [usage, retention, record, integrations, allowed] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
     context.api("GET /api/w/{workspace}/integrations", where),
+    context.api("GET /api/w/{workspace}/permissions", where),
   ]);
-  return { usage, retention: retention.days, actions: record.actions ?? [], moreActions: record.hasMore, integrations };
+  return {
+    usage,
+    retention: retention.days,
+    actions: record.actions ?? [],
+    moreActions: record.hasMore,
+    integrations,
+    permissions: allowed.permissions ?? [],
+  };
 }
 
 export async function action(context: ActionContext) {
@@ -41,6 +53,14 @@ export async function action(context: ActionContext) {
       case "retention":
         await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
         return { done: "retention" };
+      case "permission":
+        // one form holds them all: each is sent, and the api writes and
+        // records only the ones that moved
+        for (const permission of Object.keys(MAY)) {
+          const level = field(`level:${permission}`);
+          if (level) await api("PUT /api/w/{workspace}/permissions", { params: { workspace }, body: { permission, level } });
+        }
+        return { done: "permission" };
       case "delete":
         await api("DELETE /api/w/{workspace}", { params: { workspace }, body: { confirm: field("confirm") } });
         return redirect("/app");
@@ -73,23 +93,45 @@ const DID: Record<string, string> = {
   "group-changed": "changed the group",
   "group-removed": "removed a group:",
   retention: "decided that",
+  permission: "decided that",
 };
 
-export default function WorkspaceSettings({
-  usage,
-  retention,
-  actions,
-  moreActions,
-  integrations,
-  actionData,
-}: {
+// each thing a workspace decides for itself, as the page asks it
+// (the names are the api's: access.All)
+const MAY: Record<string, string> = {
+  "open-public-room": "Open a public room",
+  "open-private-room": "Open a private room",
+  invite: "Invite people",
+  "call-room": "Call a whole room with @channel and @here",
+  pin: "Pin messages",
+  "add-emoji": "Add emoji",
+};
+const WHO: Record<string, string> = { members: "every member", admins: "admins only" };
+
+type Full = {
   integrations: IntegrationList;
   usage: Usage;
   retention: number;
   actions: Action[];
   moreActions: boolean;
+  permissions: PermissionSetting[];
   actionData?: Data;
-}) {
+};
+
+export default function Settings(props: Full | { limited: true }) {
+  const t = useT();
+  if ("limited" in props) {
+    return (
+      <main className="page">
+        <h1>{t("Workspace emoji")}</h1>
+        <EmojiShelf />
+      </main>
+    );
+  }
+  return <WorkspaceSettings {...props} />;
+}
+
+function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, actionData }: Full) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
@@ -130,6 +172,53 @@ export default function WorkspaceSettings({
           ) : (
             <p>
               {parts(t("{size} of files. This server sets no limit."), { size: <strong>{fileSize(usage.storageBytes)}</strong> })}
+            </p>
+          )}
+        </section>
+
+        <section className="panel" id="permissions">
+          <h2>{t("Who may do what")}</h2>
+          <p className="quiet">
+            {t("What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.")}{" "}
+            {!owner && t("The owner of the workspace decides these.")}
+          </p>
+          {owner ? (
+            // one form and one button: six that each sent themselves would
+            // race each other when two are changed in a breath
+            <form method="post" className="permissions">
+              <CsrfField />
+              <input type="hidden" name="intent" value="permission" />
+              {permissions.map((p) => (
+                <div className="permission" key={p.permission}>
+                  <label htmlFor={`may-${p.permission}`}>{t(MAY[p.permission] ?? p.permission)}</label>
+                  <select id={`may-${p.permission}`} name={`level:${p.permission}`} defaultValue={p.level} key={p.level}>
+                    {Object.keys(WHO).map((level) => (
+                      <option key={level} value={level}>
+                        {t(WHO[level])}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+              <div>
+                <button type="submit" className="button small">
+                  {t("Set who may do what")}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="permissions">
+              {permissions.map((p) => (
+                <p className="permission" key={p.permission}>
+                  <span>{t(MAY[p.permission] ?? p.permission)}</span> <strong>{t(WHO[p.level] ?? p.level)}</strong>
+                </p>
+              ))}
+            </div>
+          )}
+          {actionData?.done === "permission" && <p role="status">{t("Saved.")}</p>}
+          {wrong("permission") && (
+            <p className="error" role="alert">
+              {t(actionData?.error ?? "")}
             </p>
           )}
         </section>

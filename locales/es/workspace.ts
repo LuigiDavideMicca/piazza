@@ -322,4 +322,48 @@ export const workspace: Record<string, string> = {
   "Nothing earlier.": "Nada anterior.",
   "No file has been said here yet.": "Aquí todavía no se ha enviado ningún archivo.",
   "Earlier files": "Archivos anteriores",
+
+  // who may do what, leaving a room and joining it, where newcomers start
+  "Workspace emoji": "Emojis del espacio de trabajo",
+  "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
+    "Enviado. Aquí @channel y @here están reservados a los administradores: en tu mensaje son palabras normales y no han avisado a nadie.",
+  "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
+    "No estás en esta sala. Es pública, así que puedes leerla; únete para escribir en ella y tenerla en tu lista.",
+  "Join {room}": "Unirse a {room}",
+  Join: "Unirse",
+  "not joined": "sin unirte",
+  "let @channel and @here be used here by whoever the workspace lets": "permitir @channel y @here aquí a quien el espacio de trabajo se lo permita",
+  "keep @channel and @here for admins in this room": "reservar @channel y @here a los administradores en esta sala",
+  "start newcomers in this room": "hacer que los recién llegados empiecen en esta sala",
+  "stop starting newcomers in this room": "dejar de hacer que los recién llegados empiecen en esta sala",
+  "leave this room": "salir de esta sala",
+  "yes, leave: I can still read it, and join again from All rooms": "sí, salir: podré seguir leyéndola y volver a unirme desde Todas las salas",
+  "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
+    "Una sala pública sigue siendo legible para todos los miembros. Al salir desaparece de tu lista y dejan de llegarte sus no leídos y sus avisos; un mensaje que te mencione te sigue llegando.",
+  "newcomers start here": "los recién llegados empiezan aquí",
+  "Rooms you are not in": "Salas en las que no estás",
+  "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
+    "Salas públicas de las que saliste o en las que no empezaste. Cualquier miembro puede leer una sala pública; al unirte aparece en tu lista, con sus no leídos y sus avisos.",
+  "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
+    "Ninguna sala está marcada para los recién llegados: quien se une al espacio de trabajo empieza en todas las salas públicas. Marca una desde su configuración y los recién llegados empezarán solo en general y en las salas marcadas.",
+  "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
+    "Los recién llegados empiezan en general y en: {rooms}. Las demás salas públicas las encuentran aquí.",
+  "In this workspace rooms are opened by its admins. Ask one of them for the room you need.":
+    "En este espacio de trabajo las salas las crean los administradores. Pídele a uno de ellos la sala que necesitas.",
+  "Who may do what": "Quién puede hacer qué",
+  "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
+    "Lo que un miembro puede hacer aquí y lo que queda reservado a los administradores. Un invitado no puede hacer nada de esto, y un propietario todo. Una sala puede reservar @channel y @here a sus administradores desde su propia configuración.",
+  "The owner of the workspace decides these.": "Lo decide el propietario del espacio de trabajo.",
+  "Open a public room": "Crear una sala pública",
+  "Open a private room": "Crear una sala privada",
+  "Invite people": "Invitar a personas",
+  "Call a whole room with @channel and @here": "Avisar a toda una sala con @channel y @here",
+  "Pin messages": "Fijar mensajes",
+  "Add emoji": "Añadir emojis",
+  "every member": "todos los miembros",
+  "admins only": "solo los administradores",
+  "An owner can move some of these between the members and the admins, from the workspace settings.":
+    "Un propietario puede pasar algunas de estas cosas de los miembros a los administradores, o al revés, desde la configuración del espacio de trabajo.",
+  "could not join the room": "no se pudo entrar en la sala",
+  "Set who may do what": "Establecer quién puede hacer qué",
 };

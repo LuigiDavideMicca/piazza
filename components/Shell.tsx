@@ -134,6 +134,8 @@ export function Shell({
   const t = useT();
   const slug = view.workspace.slug;
   const [channels, setChannels] = useState(view.channels ?? []);
+  // named in a public room this person left: on no row of the list below
+  const [elsewhere, setElsewhere] = useState(view.namedElsewhere ?? 0);
   const [members, setMembers] = useState(view.members ?? []);
   const [online, setOnline] = useState<number[]>(view.online ?? []);
   // what waits in the threads this person follows: beside the rooms, not in them
@@ -151,6 +153,7 @@ export function Shell({
   useEffect(() => {
     setChannels(view.channels ?? []);
     setMembers(view.members ?? []);
+    setElsewhere(view.namedElsewhere ?? 0);
     setThreads(view.threads ?? { unread: 0, mentions: 0 });
     setOnline((now) => (now.length ? now : (view.online ?? [])));
   }, [view]);
@@ -193,9 +196,9 @@ export function Shell({
     if (active === "later") setRung(0);
   }, [active]);
   // where this person was named or called and has not read yet, in a room
-  // or in a thread. An answer that names nobody waits among the threads: an
+  // - one they left too, where only their name reaches them - or in a thread. An answer that names nobody waits among the threads: an
   // answer is counted in one of the two, never in both
-  const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0) + threads.mentions;
+  const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0) + threads.mentions + elsewhere;
   const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0) + threads.unread + threads.mentions;
   useEffect(() => {
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
@@ -214,6 +217,7 @@ export function Shell({
       const fresh: WorkspaceView = await res.json();
       setChannels(fresh.channels ?? []);
       setMembers(fresh.members ?? []);
+      setElsewhere(fresh.namedElsewhere ?? 0);
       setThreads(fresh.threads ?? { unread: 0, mentions: 0 });
     };
     const ring = () => {
@@ -249,7 +253,12 @@ export function Shell({
           } catch {}
         }
       }
-      if (event === "read") setChannels((list) => list.map((c) => (c.id === data.channelId ? { ...c, unread: 0, mentions: 0 } : c)));
+      if (event === "read") {
+        // a room that is not on the list was read from outside: what named
+        // this person there is asked again
+        if (!channelsRef.current.some((c) => c.id === data.channelId)) refresh();
+        setChannels((list) => list.map((c) => (c.id === data.channelId ? { ...c, unread: 0, mentions: 0 } : c)));
+      }
       // a thread was read, here or in another tab: what waits is asked again
       if (event === "thread-read" && data.workspace === slug) refresh();
       if (event === "thread-activity" && data.workspace === slug) {
@@ -408,10 +417,17 @@ export function Shell({
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> {t("People")}
           </a>
-          {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
+          {view.workspace.role === "owner" || view.workspace.role === "admin" ? (
             <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
               <Icon name="gear" size={16} /> {t("Workspace settings")}
             </a>
+          ) : (
+            // the one thing on that page a member may be let do
+            view.can.addEmoji && (
+              <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
+                <Icon name="smile" size={16} /> {t("Workspace emoji")}
+              </a>
+            )
           )}
         </div>
 

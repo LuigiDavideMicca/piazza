@@ -12,6 +12,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 )
 
@@ -124,6 +125,16 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 			`delete from channel_members cm using channels c
 			  where c.id = cm.channel_id and c.workspace_id = $1 and c.kind = 'public' and cm.user_id = $2`,
 			m.WorkspaceID, target.UserID)
+		if err == nil {
+			// and what they walked out of as a member is forgotten: a guest is
+			// in the rooms they are let into, and nothing else is asked
+			err = forgetLeft(r.Context(), tx, m.WorkspaceID, target.UserID)
+		}
+	}
+	if err == nil && target.Role == RoleGuest && in.Role != RoleGuest {
+		// a guest made a member arrives among the members: in the rooms a
+		// newcomer starts in, and the ones they were already let into
+		err = land(r.Context(), tx, m.WorkspaceID, target.UserID)
 	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, "could not change the role")
@@ -189,9 +200,14 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	}
 	// the rooms go with the membership: a row left behind would let them
 	// back into every private channel the day they are invited again
-	if _, err := tx.ExecContext(r.Context(),
+	_, err = tx.ExecContext(r.Context(),
 		`delete from channel_members cm using channels c
-		  where c.id = cm.channel_id and c.workspace_id = $1 and cm.user_id = $2`, m.WorkspaceID, id); err == nil {
+		  where c.id = cm.channel_id and c.workspace_id = $1 and cm.user_id = $2`, m.WorkspaceID, id)
+	if err == nil {
+		// invited again, they arrive as a newcomer does, not as they left
+		err = forgetLeft(r.Context(), tx, m.WorkspaceID, id)
+	}
+	if err == nil {
 		_, err = tx.ExecContext(r.Context(),
 			`delete from memberships where workspace_id = $1 and user_id = $2`, m.WorkspaceID, id)
 	}
@@ -235,13 +251,42 @@ const inviteLife = 7 * 24 * time.Hour
 
 // An invite carries its writer's standing, and is worth what that is worth
 // today: one that makes an admin needs its writer still an owner, any other
-// needs them still an admin. Demoted, removed or gone, they leave no doors
-// open behind them. For "invites i".
+// needs them still an admin - or still a member, where the workspace lets
+// its members invite, and for as long as it does. Demoted, removed or gone,
+// or the setting taken back, they leave no doors open behind them. For
+// "invites i".
 const inviteAlive = `i.used_at is null and i.expires_at > now()
 	and exists (
 		select 1 from memberships o
 		 where o.workspace_id = i.workspace_id and o.user_id = i.created_by
-		   and (o.role = 'owner' or (o.role = 'admin' and i.role <> 'admin')))`
+		   and ` + access.InviteStandsSQL + `)`
+
+// The rooms a newcomer starts in. While the workspace has marked none, that
+// is every public room, as it always was, and nothing is written here. Once
+// it has marked any, it is those and the commons: the newcomer is written
+// out of every other public room, as if they had left it - they read it,
+// find it under all rooms, and walk in when they like. A room they already
+// hold a row in is one they were let into as a guest, and stays theirs.
+// Who is already a member is not touched by what the defaults become.
+func land(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`insert into channel_left (channel_id, user_id)
+		 select c.id, $2 from channels c
+		  where c.workspace_id = $1 and c.kind = 'public' and c.slug <> $3 and not c.is_default
+		    and not exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2)
+		    and exists (select 1 from channels d
+		                 where d.workspace_id = $1 and d.kind = 'public' and d.is_default and d.archived_at is null)
+		 on conflict do nothing`, workspaceID, userID, access.Commons)
+	return err
+}
+
+// forgetLeft takes away what a person walked out of in one workspace
+func forgetLeft(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`delete from channel_left gone using channels c
+		  where c.id = gone.channel_id and c.workspace_id = $1 and gone.user_id = $2`, workspaceID, userID)
+	return err
+}
 
 // MAX_MEMBERS, asked where a person is about to be let in
 func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {
@@ -257,10 +302,16 @@ func fullWords() string {
 	return "this workspace has " + strconv.Itoa(instance.maxMembers) + " people, which is as many as one holds on this server"
 }
 
+// Who writes invites is the workspace's to say: its admins, as it ships,
+// or every member. For whom is not: access.MayInviteAs.
+//
 //borgo:route POST /api/w/{workspace}/invites
 func createInvite(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
+		return
+	}
+	if !permit(w, r, m, access.Invite, nil) {
 		return
 	}
 	in, err := borgo.Bind[NewInvite](r)
@@ -276,7 +327,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "role", "an invite is for an admin, a member or a guest")
 		return
 	}
-	if in.Role == RoleAdmin && !m.Role.atLeast(RoleOwner) {
+	if !access.MayInviteAs(string(m.Role), string(in.Role)) {
 		fail(w, http.StatusForbidden, "only an owner can invite an admin")
 		return
 	}
@@ -321,18 +372,23 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route GET /api/w/{workspace}/invites
 func listInvites(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
 		return
 	}
+	if !permit(w, r, m, access.Invite, nil) {
+		return
+	}
 	// the link is the invite: an admin who could read an owner's invite for
-	// an admin could hand it to anybody, themselves included
+	// an admin could hand it to anybody, themselves included. And a member
+	// who may invite reads the ones they wrote: an admin's are an admin's
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left'), coalesce(i.email, '')
 		   from invites i left join users u on u.id = i.created_by
 		  where i.workspace_id = $1 and i.claimed_by is null and `+inviteAlive+`
 		    and (i.role <> 'admin' or $2 = 'owner')
-		  order by i.expires_at desc`, m.WorkspaceID, string(m.Role))
+		    and ($3 or i.created_by = $4)
+		  order by i.expires_at desc`, m.WorkspaceID, string(m.Role), m.Role.atLeast(RoleAdmin), me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the invites")
 		return
@@ -352,15 +408,25 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route DELETE /api/w/{workspace}/invites/{token}
 func revokeInvite(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
 		return
 	}
-	if _, err := db.DB.ExecContext(r.Context(),
-		`delete from invites where token = $1 and workspace_id = $2 and used_at is null`,
-		r.PathValue("token"), m.WorkspaceID,
-	); err != nil {
+	if !permit(w, r, m, access.Invite, nil) {
+		return
+	}
+	// an admin takes back any; a member who may invite, their own
+	res, err := db.DB.ExecContext(r.Context(),
+		`delete from invites where token = $1 and workspace_id = $2 and used_at is null and ($3 or created_by = $4)`,
+		r.PathValue("token"), m.WorkspaceID, m.Role.atLeast(RoleAdmin), me.UserID,
+	)
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not revoke the invite")
+		return
+	}
+	// nothing was taken back: nothing is written of it
+	if n, _ := res.RowsAffected(); n == 0 {
+		borgo.JSON(w, http.StatusOK, Done{OK: true})
 		return
 	}
 	noted(r, m.WorkspaceID, "invite-revoked", "")
@@ -453,6 +519,13 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		refuse(w, http.StatusConflict, ErrorBody{Error: "you are already in " + ws.Name, Field: ws.Slug})
 		return
+	}
+	// a guest is in no room until somebody lets them into one
+	if ws.Role != RoleGuest {
+		if err := land(r.Context(), tx, ws.ID, me.UserID); err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
 	}
 	if _, err := tx.ExecContext(r.Context(),
 		`update invites set used_at = now(), used_by = $2 where token = $1`, r.PathValue("token"), me.UserID,
