@@ -21,6 +21,14 @@ export const env = defineEnv({
         return raw;
       },
     },
+    // the key the secrets kept in the database are sealed with (sealed/):
+    // 32 bytes or more, in hex or base64. try: openssl rand -base64 32.
+    // Unset, the key is derived from SESSION_SECRET. The go half reads both
+    // of these itself and refuses a short or malformed one at boot; they are
+    // declared here so that every variable is. The second is the keys that
+    // sealed before, comma separated: they still open, and never seal
+    DATA_KEY: { optional: true },
+    DATA_KEY_PREVIOUS: { optional: true },
     // read by the go half too, from env/env.gen.go: one contract, refused in
     // the same words on both sides (F4, closed on 0.30)
     DATABASE_URL: { type: "url" },
@@ -65,6 +73,16 @@ export const env = defineEnv({
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },
+    // who must have a second step at sign-in: "off" (nobody must: each
+    // account decides for itself), instance "admins", or "everyone". An
+    // account it asks and that has none signs in and is taken to set one
+    // up: until it has, nothing else is open to it
+    REQUIRE_TWO_STEP: { default: "off" },
+    // whose the second step is for somebody who came through the identity
+    // provider: the "provider"'s, and piazza asks nothing more, or
+    // "piazza"'s, which then asks its own code after the provider and holds
+    // those accounts to REQUIRE_TWO_STEP like the others
+    SSO_SECOND_STEP: { default: "provider" },
     // where an outgoing webhook may post: "public" addresses only, "any"
     // address (for a server that belongs to the organisation whose services
     // it calls), or "off"
@@ -72,6 +90,26 @@ export const env = defineEnv({
     // the card under a link is read by this server from the page linked.
     // false, and the server makes no request a message asked for
     LINK_PREVIEWS: { type: "boolean", default: true },
+
+    // -- calls -----------------------------------------------------------------
+    // voice, video and a shared screen, between the browsers of the people
+    // in a room: "on" or "off". The server introduces them and carries
+    // nothing of what they say
+    VOICE: { default: "on" },
+    // how many people one call holds, 2 to 12. Every browser sends to every
+    // other; a larger call needs a media server, which piazza does not have
+    VOICE_MAX: { type: "number", default: 6 },
+    // comma separated, stun:host:port. Empty, and no browser asks anybody
+    // outside the call for its address: a STUN server learns the address
+    // of everybody who calls, so naming one is the operator's decision
+    VOICE_STUN_URLS: { optional: true },
+    // a relay of your own, for calls across networks that will not connect
+    // directly: comma separated, turn:host:port or turns:host:port, and the
+    // secret it shares with piazza (coturn's static-auth-secret). Browsers
+    // get a credential made from the secret that lasts six hours, never
+    // the secret
+    VOICE_TURN_URLS: { optional: true },
+    VOICE_TURN_SECRET: { optional: true },
 
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by

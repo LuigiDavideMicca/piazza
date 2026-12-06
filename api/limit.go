@@ -128,11 +128,16 @@ func throttleUser(w http.ResponseWriter, userID int64, name string, most int, pe
 
 // The api's one middleware. It stands in front of the two routes that are
 // borgo's own handlers, where a limit cannot be the handler's first line
-// (every other limit is), and it turns a token into its bot: api/middleware.go.
+// (every other limit is), it turns a token into its bot: api/middleware.go,
+// and it holds at the door an account that owes this server a second step:
+// api/secondstep.go.
 var Matcher = []string{"/api/*"}
 
 func Middleware(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !secondStepGate(w, r) {
+			return
+		}
 		if r.Method == http.MethodPost {
 			switch path.Clean(r.URL.Path) {
 			case "/api/login":

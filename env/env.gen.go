@@ -17,6 +17,12 @@ type Server struct {
 	// checked by its validator in env.ts, optional: nil when unset
 	SESSION_SECRET *string
 
+	// a string, optional: nil when unset
+	DATA_KEY *string
+
+	// a string, optional: nil when unset
+	DATA_KEY_PREVIOUS *string
+
 	// a url
 	DATABASE_URL string
 
@@ -71,11 +77,32 @@ type Server struct {
 	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
 
+	// a string, default "off"
+	REQUIRE_TWO_STEP string
+
+	// a string, default "provider"
+	SSO_SECOND_STEP string
+
 	// a string, default "public"
 	OUTGOING_HOOKS string
 
 	// a boolean, default true
 	LINK_PREVIEWS bool
+
+	// a string, default "on"
+	VOICE string
+
+	// a number, default 6
+	VOICE_MAX float64
+
+	// a string, optional: nil when unset
+	VOICE_STUN_URLS *string
+
+	// a string, optional: nil when unset
+	VOICE_TURN_URLS *string
+
+	// a string, optional: nil when unset
+	VOICE_TURN_SECRET *string
 
 	// a string, optional: nil when unset
 	SMTP_HOST *string
@@ -110,6 +137,8 @@ type Server struct {
 
 var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
+	{Name: "DATA_KEY", Type: "string", Optional: true},
+	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
 	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
@@ -128,8 +157,15 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_CLIENT_SECRET", Type: "string", Optional: true},
 	{Name: "OIDC_NAME", Type: "string", Default: "single sign-on"},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
+	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
+	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
 	{Name: "OUTGOING_HOOKS", Type: "string", Default: "public"},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
+	{Name: "VOICE", Type: "string", Default: "on"},
+	{Name: "VOICE_MAX", Type: "number", Default: float64(6)},
+	{Name: "VOICE_STUN_URLS", Type: "string", Optional: true},
+	{Name: "VOICE_TURN_URLS", Type: "string", Optional: true},
+	{Name: "VOICE_TURN_SECRET", Type: "string", Optional: true},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
 	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
@@ -151,6 +187,12 @@ func Load() (Server, error) {
 	var s Server
 	if x, ok := v["SESSION_SECRET"].(string); ok {
 		s.SESSION_SECRET = &x
+	}
+	if x, ok := v["DATA_KEY"].(string); ok {
+		s.DATA_KEY = &x
+	}
+	if x, ok := v["DATA_KEY_PREVIOUS"].(string); ok {
+		s.DATA_KEY_PREVIOUS = &x
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
@@ -190,8 +232,21 @@ func Load() (Server, error) {
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}
+	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
+	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
 	s.OUTGOING_HOOKS = v["OUTGOING_HOOKS"].(string)
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
+	s.VOICE = v["VOICE"].(string)
+	s.VOICE_MAX = v["VOICE_MAX"].(float64)
+	if x, ok := v["VOICE_STUN_URLS"].(string); ok {
+		s.VOICE_STUN_URLS = &x
+	}
+	if x, ok := v["VOICE_TURN_URLS"].(string); ok {
+		s.VOICE_TURN_URLS = &x
+	}
+	if x, ok := v["VOICE_TURN_SECRET"].(string); ok {
+		s.VOICE_TURN_SECRET = &x
+	}
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x
 	}

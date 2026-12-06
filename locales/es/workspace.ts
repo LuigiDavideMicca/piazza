@@ -236,6 +236,8 @@ export const workspace: Record<string, string> = {
   "Addresses that write in a room": "Direcciones que escriben en una sala",
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "Todo lo que se envíe a la dirección como {json} se dice en su sala, en su nombre. Quien tenga la dirección puede escribir allí: dásela al servicio que deba hacerlo, y a nadie más.",
+  "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
+    "Las herramientas que hablan el formato de webhooks de Slack pueden enviar a la misma dirección tal cual; con {slack} añadido al final, todo lo que se envíe allí se lee como formato de Slack.",
   "{name} writes in #{room}": "{name} escribe en #{room}",
   Called: "Nombre",
   "Make the address": "Crear la dirección",

@@ -23,6 +23,7 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 
 - **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else. Its owner decides whether members or only admins open rooms, invite, call a whole room, pin and add emoji, and which rooms a newcomer starts in.
 - **Rooms**: public ones every member reads, and may leave and join again, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
+- **Talking aloud**: a call in a conversation face to face or in a room - voice, a camera, a shared screen - for up to six people (twelve at most). The browsers connect to each other and encrypt what they send between themselves: the server introduces them and receives no sound and no picture. Face to face the other person is rung; a room only says a call is on, and whoever likes joins. Folded to a bar, it goes on while you read. No third party's server is contacted unless you name one; a relay of your own is one compose profile away. [What connects, and what does not](docs/self-hosting.md#calls).
 - **Groups**: `@handle` names several people at once, those of them who read the room.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
 - **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; answers that quote what they answer; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
@@ -36,7 +37,7 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 - **Search** over exactly the rooms the searcher may read, a page at a time, with `from:`, `in:`, `has:file`, `has:link`, `before:` and `after:` among the words.
 - **What waits**: one list, across rooms, of where you were named, called or answered and have not read yet; words of your own that call you as your name does.
 - **Not being rung**: quiet hours on the clock of the place you name, quiet from now for a while, a status that ends by itself.
-- **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
+- **Accounts**: sign in by username or address, or through an identity provider; a second step at sign-in with any authenticator app, set up from a QR code drawn in the browser; the list of browsers you are signed in with, signed out one at a time; a password reset by mail, or by a link the admin hands over where there is no mail; a confirmed address; a password change that signs every other browser out.
 - **For whoever keeps a workspace**: a record of what was done to it, a say in how long messages are kept, and [bots and webhooks](docs/integrations.md).
 - **Yours to leave**: an account exports everything it wrote and deletes itself; an owner exports a workspace's rooms and closes it. No form, nobody to ask.
 - **Around it**: `Ctrl K` to go anywhere, drafts kept per room, a line above what is new, browser notifications for mentions and direct messages, with every tab closed too, an email for the ones you missed and a letter a day about what waits, `?` for the list of keys, a count in the tab's title, a layout that fits a phone and installs to its home screen. The interface is in nine languages - English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans - chosen in settings, or else the first of them the browser asks for.
@@ -67,8 +68,9 @@ How to write, mention somebody, follow a thread, find things again and get aroun
 
 One image serves a family server and a public one; the difference is the `.env`. [Configuration](docs/configuration.md) lists every variable.
 
-- **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only. `SIGNUP_DOMAINS` keeps new accounts to addresses at some domains, and `OIDC_ISSUER` with its client id and secret adds sign-in through an identity provider.
+- **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only. `SIGNUP_DOMAINS` keeps new accounts to addresses at some domains, and `OIDC_ISSUER` with its client id and secret adds sign-in through an identity provider. `REQUIRE_TWO_STEP` asks a second step at sign-in of the `admins` or of `everyone`, and `SSO_SECOND_STEP` says whether it is asked after the provider too.
 - **What the server reaches**: it fetches the pages messages link to unless `LINK_PREVIEWS=false`, and `OUTGOING_HOOKS` says where a workspace's webhooks may post - the public internet only, by default.
+- **Calls**: `VOICE=off` for none; `VOICE_MAX` people in one; and whether browsers are told about a STUN server or a relay (`VOICE_STUN_URLS`, `VOICE_TURN_URLS` with `VOICE_TURN_SECRET`) - none, as shipped.
 - **What it may hold**: megabytes per file and per workspace, people per workspace, workspaces per account.
 - **Mail**: any SMTP relay. With one, resets and confirmations go by letter; without, the admin page writes reset links by hand.
 - **The admin page**, `/admin`: who is here and what each workspace weighs; suspend or delete an account, write a reset link, take the second step off an account whose phone and codes are lost, close a workspace. It counts messages and never shows one.
@@ -123,11 +125,12 @@ bun probes/guard.ts       http://localhost:3000   # the second step at sign-in, 
 bun probes/record.ts      http://localhost:3000   # the record of a workspace, how long it keeps what is said
 bun probes/push.ts        http://localhost:3000   # the subscriptions of closed browsers
 bun probes/calls.ts       http://localhost:3000   # words that call somebody, the letter a day
-bun probes/sso.ts         http://localhost:3000   # signing in through an identity provider
+bun probes/sso.ts         http://localhost:3000   # signing in through an identity provider, and whose the second step is after it
+bun probes/owed.ts        http://localhost:3000   # a server that asks for a second step: who is held, and what stays open to them
 bun probes/bots.ts        http://localhost:3000   # bots, tokens and webhooks
 ```
 
-Beside them: `go test ./linkpreview ./oidc ./totp ./query ./webpush` for the packages that stand alone, `bun test lib` for the formatter and the highlighter, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
+Beside them: `go test ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./webpush` for the packages that stand alone, `bun test lib` for the formatter, the highlighter and the QR code, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
 
 They create many accounts from one address, so start the app with `RATE_LIMITS=0` for them. `realtime`, `square`, `talk`, `rooms` and `later` open sockets from bun, which does not send the `Origin` a browser would: add `BORGO_WS_ALLOW_NO_ORIGIN=1`. `identity` checks csrf, which `borgo dev` leaves off: run it against `bun run start`, or with `BORGO_CSRF=1`. `instance` runs its own mail relay and expects the limits named at the top of the file, and `calls` wants the app started the same way. `sso` plays the provider itself and `bots` the receiver: the top of each file names the variables the app is started with. `.github/workflows/ci.yml` is all of this, written down.
 
@@ -138,14 +141,14 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 - `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, and a permission decided, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.
 - `db/` - `database/sql` over pgx and a migration runner.
-- `access/`, `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: who may do what and who is in a room, the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
+- `access/`, `linkpreview/`, `oidc/`, `totp/`, `secondstep/`, `sealed/`, `query/`, `slackhook/`, `webpush/` - Go packages that stand alone, each with its tests: who may do what and who is in a room, the fetcher of linked pages, OpenID Connect, RFC 6238, who owes a second step and what stays open to them, the encryption of the secrets the database keeps, the search box's filters, what a tool posts to a webhook in Slack's format, and web push.
 - `e2e/` - the browser tests.
 - `deploy/` - the installer, and the backup and restore scripts.
 - `probes/` - the checks above.
 
 ## What it does not do
 
-Voice and video calls, native apps, a QR code for setting up the second step at sign-in (the authenticator app is given a link, or a key to type), and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed were checked against the example in the web push standard and not yet against the push services of real browsers on a deployed server.
+Calls of more than twelve people, recording a call, and calling from outside the workspace: a call is a mesh between browsers, with no media server. Native apps, and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed were checked against the example in the web push standard and not yet against the push services of real browsers on a deployed server.
 
 ## Also a stress test
 

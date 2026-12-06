@@ -73,6 +73,7 @@ Port 465 speaks TLS from the first byte; any other port upgrades with STARTTLS w
 ```ini
 SIGNUPS=invite              # open | invite | closed
 WORKSPACE_CREATION=admins   # anyone | admins
+REQUIRE_TWO_STEP=off        # off | admins | everyone
 ```
 
 A server for one team: create your account, open the workspace, set `SIGNUPS=invite` and invite everybody from the People page. Nobody else can make an account, and nobody but you opens a second workspace.
@@ -118,13 +119,13 @@ What happens to somebody who comes through the provider:
 - If no account has it, a new one is made only where `SIGNUPS=open` (or on an empty instance, where the first account is always let in). With `invite` or `closed` they are sent back with a line saying so. An invite link does not change this: an invited person makes their account with a password from the link, and can use the provider's button afterwards.
 - With `SIGNUP_DOMAINS` set, the first sign-in through the provider is refused for an address at another domain, even if an account with that address already exists.
 - An account made this way has no password until its owner sets one from "Forgot your password?", which needs mail.
-- A second step set in piazza is not asked of somebody who came through the provider. There, the second step is the provider's to ask.
+- A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's to ask. That is `SSO_SECOND_STEP=provider`, the default. With `SSO_SECOND_STEP=piazza`, an account that has a second step here is asked for its code after the provider too, and `REQUIRE_TWO_STEP` applies to whoever comes through the provider as it does to everybody else. piazza does not read what the provider's token says about how somebody signed in there (`amr`, `acr`): with `provider`, make the second step mandatory at the provider itself.
 
 piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
 
 ## What the server does by itself
 
-Three things in 0.4 make the server open connections of its own. Each can be switched off or narrowed.
+Three things in 0.4 make the server open connections of its own. (A call is not a fourth: the server opens no connection for one, and tells browsers about no other server unless you named it. See [calls](#calls).) Each can be switched off or narrowed.
 
 **The card under a link.** When a message carries a link, the server fetches that page once and keeps its title, a line of description and the site's name. No reader's browser fetches anything. The address is one a member typed, so it is treated as hostile: only `http` and `https` on ports 80 and 443, no name and password in the address, at most a quarter of a megabyte read, three redirects, two links per message, eight fetches at a time. An address that is not on the public internet - this machine, a private or link-local network, a cloud's metadata service - is never fetched, by any spelling, nor reached by a redirect: what a name resolves to is checked, and that address is the one dialled. The site at the other end sees your server's address and nothing about who reads the room.
 
@@ -134,11 +135,70 @@ LINK_PREVIEWS=false
 
 and the server fetches nothing a message asked for.
 
-**Notifications to a closed browser.** Web push needs nothing configured and no account anywhere. The first time a browser asks, the server makes a key pair, keeps it in the database, and uses it from then on; it is in every database backup, and a restore brings it back. Do not delete it: every browser is subscribed under that key, and with a new one no closed browser is reached until its person next opens piazza, when the browser subscribes again by itself. What is sent is encrypted for the one browser it is meant for and goes through that browser's own push service (Google's, Mozilla's, Apple's), so the server needs to reach those over https from where it runs. Browsers allow push only on a page served over https: on a plain `http://` address the switch in Settings says it cannot be done, and notifications keep working while a tab is open. `OPERATOR_EMAIL`, when set, is the address the push service is given for whoever runs this server; otherwise `PUBLIC_URL` is.
+**Notifications to a closed browser.** Web push needs nothing configured and no account anywhere. The first time a browser asks, the server makes a key pair, keeps it in the database - sealed, like every secret there, with the [key in `.env`](#the-key-that-is-not-in-the-backup) - and uses it from then on; it is in every database backup, and a restore beside the same `.env` brings it back. Do not delete it: every browser is subscribed under that key, and with a new one no closed browser is reached until its person next opens piazza, when the browser subscribes again by itself. What is sent is encrypted for the one browser it is meant for and goes through that browser's own push service (Google's, Mozilla's, Apple's), so the server needs to reach those over https from where it runs. Browsers allow push only on a page served over https: on a plain `http://` address the switch in Settings says it cannot be done, and notifications keep working while a tab is open. `OPERATOR_EMAIL`, when set, is the address the push service is given for whoever runs this server; otherwise `PUBLIC_URL` is.
 
 **Outgoing webhooks.** An admin of a workspace can have piazza post what is said in a room to an address. `OUTGOING_HOOKS` says where such an address may be: `public` (the default) for the public internet only, with the same checks as the cards; `any` for private addresses too, on a server that belongs to the organisation whose services it calls; `off` for none. [Bots and webhooks](integrations.md) has the rest.
 
 The `.env` the installer wrote before 0.4 has none of these names in it, and the installer keeps an existing `.env` as it is: add the lines you want by hand. `.env.example` lists them, and [configuration](configuration.md) has each of them.
+
+## Calls
+
+People talk aloud in piazza - voice, a camera, a shared screen - in a conversation face to face and in a room. A call is made between the browsers of the people in it: each connects to each of the others, and what they send is encrypted from one browser to the other (DTLS-SRTP). Your server introduces them and carries none of it. It needs no extra port for that, and no extra process.
+
+**What your server learns of a call:** who started it, in which room, when it began and ended, how many people were in it at most - kept beside the line the call leaves in the room, and deleted with it - and, while the call is being set up, the network addresses the browsers tell each other they can be reached at, which pass through the server's memory and are not written down. **What it does not:** the sound, the picture, the screen. Nothing is recorded, by the server or by the page.
+
+**How many.** Six people by default, `VOICE_MAX` up to twelve. In a call of six every browser sends its voice and picture five times; that is what a laptop and a home connection carry. Past twelve a call needs a server that receives everybody's media and forwards it (an SFU). piazza does not have one in this release.
+
+**Https.** Browsers give a page the microphone, the camera and the screen only over https, or on `localhost`. With the `https` profile, or a proxy of your own that passes WebSocket upgrades on `/ws`, nothing else is needed: signalling is ordinary requests to the app and events on the socket it already has. The shipped Caddyfile needs no change.
+
+### Which calls connect
+
+As shipped, **no browser is told about any server outside the call**: not a STUN server, not a relay. Nothing about who calls whom, and from which address, leaves your server and the browsers in the call. The price is that two browsers find each other only where one can reach the other's address directly:
+
+- on the same network - an office, a home, a VPN - always;
+- between machines with public addresses, or where one side's router lets the other in (IPv6 without a firewall in the way, a forwarded port): usually;
+- between two homes, two mobile networks, or a home and an office behind ordinary NAT: **no**. The two people see each other in the call, "connecting…", and after a few tries the page says their browsers could not reach each other.
+
+Two things widen that, and both are yours to decide.
+
+**A STUN server** tells a browser the public address its router gives it, which is enough for most home routers to let a call through. It sees the address of everybody who joins a call, and nothing else. Public ones exist; naming one tells its owner who uses your server, which is why piazza names none. Your own relay, below, answers STUN too.
+
+```ini
+VOICE_STUN_URLS=stun:turn.example.com:3478
+```
+
+**A relay (TURN)** carries a call between two browsers that cannot reach each other at all - strict NAT, a network that allows only the web. It carries it encrypted, as the browsers sent it: it sees the two addresses and how much goes through, and cannot hear or see the call. It costs bandwidth: a video call through it is one to three megabits a second for each pair of people.
+
+### A relay of your own: the `voice` profile
+
+The compose file runs [coturn](https://github.com/coturn/coturn) for you. In `.env`:
+
+```ini
+# openssl rand -hex 24
+VOICE_TURN_SECRET=...
+# the name or address browsers reach this machine at
+VOICE_TURN_URLS=turn:chat.example.com:3478,turn:chat.example.com:3478?transport=tcp
+VOICE_STUN_URLS=stun:chat.example.com:3478
+# only where the machine sits behind NAT and does not know its own public address:
+# VOICE_TURN_EXTERNAL_IP=203.0.113.7
+```
+
+then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after six hours, and a browser that has to reconnect later asks for a new one.
+
+**Ports to open** on the machine's firewall, and at your provider's:
+
+| Port | For |
+| --- | --- |
+| `3478` udp and tcp | STUN, and the way onto the relay |
+| `49160`-`49200` udp | the relayed calls themselves: two ports for each pair of people relayed. Forty-one ports are about twenty pairs at once; widen the range in `docker-compose.yml` for more |
+
+The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It refuses to relay to private addresses, so nobody uses it to reach your own network, and it starts only when `VOICE_TURN_SECRET` is set.
+
+Caddy is not in the path: the relay speaks its own protocol on its own port. A `turns:` address (TURN over TLS, port 5349, for networks that pass only TLS) needs a certificate given to coturn, which the profile does not set up; `turn:...?transport=tcp` on 3478 already passes most firewalls that block UDP.
+
+**Without the relay, and with nothing configured, calls work on the same network and between machines whose addresses reach each other, and fail across ordinary NAT.** Say so to the people you run it for, or run the relay.
+
+To have no calls at all: `VOICE=off`.
 
 ## Backups
 
@@ -157,6 +217,21 @@ sh backup.sh remote:my-bucket     # and off this machine
 Any S3-compatible bucket with a free tier is enough for a team's worth of chat.
 
 **Restore** with `deploy/restore.sh <dump> [files.tar.gz]`. It replaces what the database holds and asks before it does. Try it once on another machine before the day it matters: a backup nobody has restored is a hope.
+
+### The key that is not in the backup
+
+A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY` - and in no backup: whoever gets hold of a dump alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were.
+
+So a restore needs two things, the dump and the `.env` it was taken under, and they are kept apart on purpose. Copy `.env` once to where the backups are not - a password manager is the right size for it - and again whenever a key in it changes. Restored beside another key, piazza starts and works, and what was sealed is lost: [configuration](configuration.md#the-key-to-what-the-database-keeps-sealed) says what that means for each kind and how each is set right.
+
+**Changing the key**, because it leaked or because it is time:
+
+1. Make a new one: `openssl rand -base64 32`.
+2. In `.env`, in one change, move the current key to `DATA_KEY_PREVIOUS` and set the new one as `DATA_KEY`. On an instance that had no `DATA_KEY`, only add `DATA_KEY`: the key derived from `SESSION_SECRET` is still tried by itself.
+3. `docker compose up -d`. As it starts the app opens with the old key whatever that key sealed and seals it with the new one, and says how many in `docker compose logs app`: `... sealed again with the current key`.
+4. Take `DATA_KEY_PREVIOUS` out at the next change of `.env`, once that line of the log has been seen and no later line says a value `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
+
+A key that leaked together with a dump has given away what that dump held sealed, and changing the key does not take that back: have the second steps set up again and the outgoing webhooks made again.
 
 ## Updates
 

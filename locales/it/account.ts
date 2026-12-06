@@ -38,6 +38,13 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "Indirizzo confermato. Accedi per continuare.",
   "Your account and what was only yours are deleted. Arrivederci.": "Il tuo account e ciò che era soltanto tuo sono stati eliminati. Arrivederci.",
   "That sign-in did not complete. Try it again.": "L'accesso non è andato a buon fine. Riprova.",
+  "That sign-in ran out of time. Begin it again.": "Il tempo per completare l'accesso è scaduto. Ricomincia.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.":
+    "Il servizio di accesso ha confermato chi sei. Questo server chiede anche il tuo secondo passaggio.",
+  "Six digits, or one of the codes you kept for a lost phone.":
+    "Sei cifre, oppure uno dei codici che hai messo da parte per quando non hai il telefono.",
+  "this server asks for a second step at sign-in: set yours up to go on":
+    "questo server chiede un secondo passaggio all'accesso: configura il tuo per continuare",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "Il servizio di accesso non è raggiungibile. Riprova tra un momento, oppure usa la password.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +266,16 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "Attivo: dopo la password ti vengono chieste le sei cifre che mostra la tua app di autenticazione. Per disattivarlo serve la password.",
   "Turn it off": "Disattivalo",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "Nella tua app di autenticazione, aggiungi un account con {link}, oppure scrivendo questa chiave:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "Nella tua app di autenticazione, aggiungi un account inquadrando questo codice, con {link}, oppure scrivendo questa chiave:",
+  "QR code to scan with your authenticator app": "Codice QR da inquadrare con la tua app di autenticazione",
+  "This server asks for it: once it is off, you set it up again before anything else opens.":
+    "Questo server lo richiede: se lo disattivi, dovrai configurarlo di nuovo prima di poter fare altro.",
+  "Set up your second step": "Configura il tuo secondo passaggio",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Questo server chiede a ogni account un secondo passaggio all'accesso. Configura il tuo per continuare: fino ad allora, qui non si apre nient'altro.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Questo server chiede ai suoi amministratori un secondo passaggio all'accesso. Configura il tuo per continuare: fino ad allora, qui non si apre nient'altro.",
   "this link": "questo link",
   "The six digits it shows now": "Le sei cifre che mostra adesso",
   "Turn it on": "Attivalo",
@@ -308,6 +323,15 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "non attiva - riattiva RATE_LIMITS prima che chiunque altro possa raggiungere questo server",
   "Suspended accounts: {n}": "Account sospesi: {n}",
+  "Second step at sign-in: {state}": "Secondo passaggio all'accesso: {state}",
+  "asked of every account": "richiesto a ogni account",
+  "asked of instance admins": "richiesto agli amministratori dell'istanza",
+  "each account decides for itself": "ogni account decide per sé",
+  "accounts without one: {n}": "account che non ce l'hanno: {n}",
+  "After {sso}: {state}": "Dopo {sso}: {state}",
+  "piazza asks for its own second step too": "piazza chiede anche il proprio secondo passaggio",
+  "the second step is left to the sign-in service: piazza asks for none":
+    "il secondo passaggio è lasciato al servizio di accesso: piazza non ne chiede",
   "A reset link for @{username}.": "Un link di reimpostazione per @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "Consegnalo tu: funziona una volta sola, per un giorno, e chi lo ha in mano imposta la password.",

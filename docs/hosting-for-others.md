@@ -15,6 +15,7 @@ Running piazza for your own team is a technical job. Running it for strangers ma
 
 From 0.4 the privacy page says what 0.4 started to keep or to do: the browsers each person is signed in with, what a message said before an edit, the secret and the hashed codes of a second step, push subscriptions and the push service that carries them, the identity provider when one is configured, the linked pages the server reads, and the services a workspace's admins connect to a room. Two things it does not say, and they are yours to add:
 
+- (the page does say what a call makes the server know, and names the STUN server and the relay when you configured them; if the STUN server or the relay is somebody else's, say whose)
 - a workspace keeps a record of what its admins and members did to it - who joined, who was removed, which rooms changed - with their names;
 - a workspace's owner can set how long messages are kept, and past that they are deleted with their files.
 
@@ -35,6 +36,8 @@ HOSTED=1
 **Decide what the server may reach.** Keep `OUTGOING_HOOKS=public`, the default: the admins of a workspace you do not know can then point a webhook at the public internet and at nothing inside your network. `any` is for a server whose workspaces are all your own. `off` if you would rather it posted nowhere. The cards under links follow the same rule and never fetch a private address; `LINK_PREVIEWS=false` stops the fetching altogether, at the cost of the cards.
 
 **Decide who may have an account.** `SIGNUP_DOMAINS=example.com` keeps new accounts to addresses at the domains you name, whichever way they are made. An identity provider (`OIDC_ISSUER` and its two companions) lets an organisation sign in the way it already does; [self-hosting](self-hosting.md#signing-in-through-an-identity-provider) has the steps. One provider serves the whole instance, so this suits an instance run for one organisation more than one open to anybody.
+
+**Decide who owes a second step.** `REQUIRE_TWO_STEP=admins` asks it of the instance's admins - you, first of all: the admin page suspends accounts, closes workspaces and writes reset links, and a password alone should not open it. `everyone` asks it of every account, which suits an instance run for one organisation; on one open to strangers it is a wall in front of every newcomer. An account that is asked and has none signs in and is taken to set it up, with nothing else open until it has. Where people come through an identity provider, the default takes the provider's word for the second step and this rule does not hold them: `SSO_SECOND_STEP=piazza` makes piazza ask its own. Both are in [configuration](configuration.md#who-may-come-in).
 
 **Turn mail on.** Without it nobody can reset a password without writing to you, and an address is never proven. With it, an account confirms its address before it may open a workspace, which is most of what keeps throwaway signups out.
 

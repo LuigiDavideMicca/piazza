@@ -8,6 +8,8 @@ import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker";
 import { useFrame, useProfile } from "@/components/Shell";
+import { VoiceLine } from "@/components/Voice";
+import { noteRoom, readRoom } from "@/lib/voice";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -270,6 +272,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
         ) : (
           message.body && <Body message={message} usernames={shared.usernames} me={shared.meName} />
         )}
+        {message.voice && <VoiceLine note={message.voice} />}
         {message.poll && <PollView base={base} message={message} meId={meId} names={shared.names} locked={locked} mayClose={mine || shared.canManage} />}
         {(message.previews ?? []).map((p) => (
           <a key={p.url} className="preview" href={p.url} target="_blank" rel="noopener noreferrer nofollow">
@@ -754,6 +757,9 @@ export function Room({
         });
       } else if (event === "message-reactions") {
         setMessages((list) => list.map((m) => (m.id === data.id ? { ...m, reactions: data.reactions } : m)));
+      } else if (event === "voice") {
+        // a call began here, somebody joined it, it ended
+        noteRoom(data);
       } else if (event === "typing") {
         if (data.userId !== me.userId) setTyping((now) => ({ ...now, [data.userId]: { name: data.displayName, until: Date.now() + TYPING_FOR } }));
       } else {
@@ -767,6 +773,8 @@ export function Room({
       // said meanwhile is catchUp's, which runs beside this.
       onOpen: ({ reconnected }) => {
         if (reconnected) reread();
+        // and whether a call is on here: one may have ended with the server
+        if (reconnected) readRoom(slug, channel.id);
       },
     });
     const reread = async () => {

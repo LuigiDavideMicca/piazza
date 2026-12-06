@@ -38,11 +38,12 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp query webpush)"
-      # what does not need a running app: who may do what and who is in a room, the address
-      # checks of link previews, the two sign-in protocols, the search grammar, push encryption
-      # against the standard's own example
-      - run: go test ./access ./linkpreview ./oidc ./totp ./query ./webpush
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook webpush)"
+      # what does not need a running app: who may do what and who is in a room, the address checks
+      # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
+      # secrets, the search grammar, what a tool posts in Slack's format, push encryption against the
+      # standard's own example
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./webpush
       - run: bun run build
       - run: bunx tsc --noEmit -p .
       - run: bun test lib

@@ -18,6 +18,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/sealed"
 	"piazza/totp"
 )
 
@@ -171,16 +172,26 @@ func closeSession(w http.ResponseWriter, r *http.Request) {
 type loginProbe struct {
 	code   string
 	userID int64
+	// a second step is on for the account: a code is wanted
+	wanted bool
+	// what the authenticator shares, opened. "" when the stored one did
+	// not open: then no six digits can be checked, and only a code kept
+	// for a lost phone is taken
 	secret string
 	last   int64
 }
 
 type probeKey struct{}
 
-// noted by auth.Lookup, which is the one place the account is read
-func noteTwoStep(ctx context.Context, userID int64, secret string, enabled bool, last int64) {
-	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok && enabled && secret != "" {
-		p.userID, p.secret, p.last = userID, secret, last
+// noted by auth.Lookup, which is the one place the account is read. The
+// secret is opened here, for a sign-in and for nothing else that looks an
+// account up. One that does not open leaves the second step wanted and
+// unanswerable by the app: the door stays shut, it is not left ajar
+func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool, last int64) {
+	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok && enabled && stored != "" {
+		p.userID, p.wanted, p.last = userID, true, last
+		id := strconv.FormatInt(userID, 10)
+		p.secret, _ = openOr(sealTOTP, id, id, stored)
 	}
 }
 
@@ -227,7 +238,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 	held := &heldResponse{header: http.Header{}}
 	auth.LoginHandler(held, inner)
 	signedIn := held.status == 0 || held.status == http.StatusOK
-	if !signedIn || probe.secret == "" {
+	if !signedIn || !probe.wanted {
 		if signedIn {
 			noteSession(r, held)
 		}
@@ -270,14 +281,19 @@ func noteSession(r *http.Request, held *heldResponse) {
 }
 
 func secondStep(ctx context.Context, p *loginProbe) bool {
-	if counter, ok := totp.Verify(p.secret, p.code, time.Now(), p.last); ok {
-		// kept only if it is still ahead: two requests with one code, one wins
-		res, err := db.DB.ExecContext(ctx, `update users set totp_last = $1 where id = $2 and totp_last < $1`, counter, p.userID)
-		if err != nil {
-			return false
+	// with no secret to check against no six digits are right, and the
+	// check is not asked about an empty one. What is left is below: a code
+	// kept for a lost phone, which never depended on the secret
+	if p.secret != "" {
+		if counter, ok := totp.Verify(p.secret, p.code, time.Now(), p.last); ok {
+			// kept only if it is still ahead: two requests with one code, one wins
+			res, err := db.DB.ExecContext(ctx, `update users set totp_last = $1 where id = $2 and totp_last < $1`, counter, p.userID)
+			if err != nil {
+				return false
+			}
+			n, _ := res.RowsAffected()
+			return n == 1
 		}
-		n, _ := res.RowsAffected()
-		return n == 1
 	}
 	// not six digits from the app: one of the codes kept for a lost phone
 	res, err := db.DB.ExecContext(ctx, `delete from recovery_codes where user_id = $1 and hash = $2`, p.userID, recoveryHash(p.code))
@@ -340,10 +356,17 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not begin")
 		return
 	}
+	// what is kept is sealed for this account, and opens for no other
+	kept, err := sealed.Seal(sealFor(sealTOTP, me.UserID), secret)
+	if err != nil {
+		log.Printf("two-step: the secret of user %d was not sealed, and not kept: %v", me.UserID, err)
+		fail(w, http.StatusInternalServerError, "could not begin")
+		return
+	}
 	var email string
 	// a secret is written only while none is in use: turning it off comes first
 	err = db.DB.QueryRowContext(r.Context(),
-		`update users set totp_secret = $1 where id = $2 and totp_enabled_at is null returning email`, secret, me.UserID).Scan(&email)
+		`update users set totp_secret = $1 where id = $2 and totp_enabled_at is null returning email`, kept, me.UserID).Scan(&email)
 	if err != nil {
 		fail(w, http.StatusConflict, "a second step is already on: turn it off to set another")
 		return
@@ -366,10 +389,16 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	var secret string
+	var kept string
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select coalesce(totp_secret, '') from users where id = $1 and totp_enabled_at is null`, me.UserID).Scan(&secret); err != nil || secret == "" {
+		`select coalesce(totp_secret, '') from users where id = $1 and totp_enabled_at is null`, me.UserID).Scan(&kept); err != nil || kept == "" {
 		fail(w, http.StatusConflict, "begin first: there is no secret waiting to be confirmed")
+		return
+	}
+	id := strconv.FormatInt(me.UserID, 10)
+	secret, ok := openOr(sealTOTP, id, id, kept)
+	if !ok || secret == "" {
+		fail(w, http.StatusConflict, "begin again: the secret that was waiting can no longer be read")
 		return
 	}
 	// the app shows the right digits before it is trusted with the door
@@ -386,7 +415,7 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(r.Context(),
-		`update users set totp_enabled_at = now(), totp_last = $1 where id = $2 and totp_enabled_at is null and totp_secret = $3`, counter, me.UserID, secret)
+		`update users set totp_enabled_at = now(), totp_last = $1 where id = $2 and totp_enabled_at is null and totp_secret = $3`, counter, me.UserID, kept)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n != 1 {
 			fail(w, http.StatusConflict, "it was turned on from somewhere else in the meantime")
@@ -442,6 +471,9 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}
+	// where REQUIRE_TWO_STEP asks this account for one, its open sockets are
+	// asked again who may hold them, and hold nothing until it is back on
+	recheckSockets(me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -473,6 +505,7 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}
+	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

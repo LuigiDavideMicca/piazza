@@ -30,6 +30,13 @@ type AdminOverview struct {
 	Signups      string `json:"signups"`
 	Mail         bool   `json:"mail"`
 	RateLimits   bool   `json:"rateLimits"`
+	// REQUIRE_TWO_STEP and SSO_SECOND_STEP as this server read them, and the
+	// provider's name, "" where nobody signs in through one
+	RequireTwoStep string `json:"requireTwoStep"`
+	SSOSecondStep  string `json:"ssoSecondStep"`
+	SSO            string `json:"sso"`
+	// accounts of people, not suspended, that have no second step
+	WithoutTwoStep int `json:"withoutTwoStep"`
 }
 
 type AdminUser struct {
@@ -78,12 +85,16 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
-	o := AdminOverview{Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits}
+	o := AdminOverview{
+		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
+		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+	}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
 		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
-		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments)`,
-	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes)
+		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
+		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null)`,
+	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return

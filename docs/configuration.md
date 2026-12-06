@@ -8,9 +8,32 @@ Everything piazza can be told is an environment variable. With Docker they live 
 
 | Variable | What it is |
 | --- | --- |
-| `SESSION_SECRET` | Signs the session cookies. 32 characters or more: `openssl rand -base64 48`. Changing it signs everybody out. |
+| `SESSION_SECRET` | Signs the session cookies. 32 characters or more: `openssl rand -base64 48`. Changing it signs everybody out - and, on an instance with no `DATA_KEY`, strands [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed) unless the old value goes into `SESSION_SECRET_PREVIOUS`. |
 | `POSTGRES_PASSWORD` | Compose only: the database's password, used by the `db` service and put into `DATABASE_URL` for the app. |
 | `DATABASE_URL` | Without compose: `postgres://user:password@host:5432/dbname?sslmode=...`. |
+
+## The key to what the database keeps sealed
+
+Some things piazza must be able to read back, so a hash will not do: the secret an authenticator app shares for the second step, what an outgoing webhook signs its posts with, the server's own web push key, and what each browser gave to be written to. They are sealed in the database (AES-256-GCM, each value for its own column and row), and the key is here, in the environment. A dump of the database, a backup or a replica does not yield them without it.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DATA_KEY` | unset: derived from `SESSION_SECRET` | The key. 32 bytes or more, written in hex or base64: `openssl rand -base64 32`. One that is shorter, or neither hex nor base64, stops the boot and is named in the log. The installer writes one into a new `.env`. |
+| `DATA_KEY_PREVIOUS` | unset | The keys that sealed before `DATA_KEY`, comma separated. What one of them sealed is still opened, and none of them seals. Held to the same rule as `DATA_KEY`. |
+
+**With nothing set, nothing has to be.** An instance without `DATA_KEY` seals with a key derived from `SESSION_SECRET` (HKDF-SHA256, under a label of its own: it is not the key that signs the cookies) and says so in one line of the log at each start. An instance that upgrades from before 0.4.3 starts as it is: as it boots, it seals what it finds plain, a batch at a time, and says how many in the log.
+
+**Set one anyway.** While the key comes from `SESSION_SECRET`, that variable holds two things: replacing it without putting the old value in `SESSION_SECRET_PREVIOUS` no longer only signs everybody out, it strands what was sealed. Add a `DATA_KEY` to `.env` and start again: what the old key sealed is opened with it one last time and sealed with the new one, at that start, and from then on `SESSION_SECRET` is only what signs cookies.
+
+**What losing the key means.** Without the key a value was sealed with - `DATA_KEY` changed with the old one left out of `DATA_KEY_PREVIOUS`, a `.env` lost, a dump restored beside another `.env` - the value is not read again, by anybody:
+
+- an account with a second step is not let in with the app's code. A recovery code still works, and an instance admin can take the second step off from `/admin`; the person then sets it up again.
+- an outgoing webhook posts nothing. Remove it and make it again; the receiver gets a new secret.
+- no closed browser is reached until its person next opens piazza with notifications on, when the browser subscribes again. The server's own push key is not replaced by itself: delete its row (`delete from instance_secrets where name = 'vapid'; delete from push_subscriptions;`) and start again for a new one.
+
+Each of these is one line in the log that names what did not open and on which row, never the value. Nothing else is touched: messages, files, passwords and sessions do not depend on this key, and the app starts and runs.
+
+Changing the key without losing anything is in [self-hosting](self-hosting.md#the-key-that-is-not-in-the-backup).
 
 ## Where it lives
 
@@ -32,8 +55,10 @@ Everything piazza can be told is an environment variable. With Docker they live 
 | `WORKSPACE_CREATION` | `anyone` | `anyone` signed in opens a workspace, or instance `admins` only. |
 | `INSTANCE_ADMINS` | unset | Usernames, comma separated, who are instance admins besides the first account. The first account, and anyone made admin from `/admin`, need no entry here. |
 | `SIGNUP_DOMAINS` | unset | Comma separated, `example.com,example.org`: the domains an address must be at for a new account, by password or through the provider. Unset, any. Whoever already has an account goes on signing in with their password whatever their address. Through the provider, an account is found by its address the first time, and that first time is refused for an address at another domain. |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Sign-in through an identity provider that speaks OpenID Connect (Google Workspace, Microsoft Entra, Okta, Keycloak...). On when all three are set, and `PUBLIC_URL` with them: without it the app refuses to start. Register `PUBLIC_URL/api/sso/callback` with the provider as the redirect address. The issuer is written exactly as the provider writes it in its tokens, and is `https`; its tokens must be signed with RS256. Somebody the provider vouches for signs into the account that has their verified address, or gets a new one where `SIGNUPS` is `open`; an address the provider has not verified names no account. An account made this way has no password until its owner sets one from "Forgot your password?". A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's. [Step by step](self-hosting.md#signing-in-through-an-identity-provider). |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Sign-in through an identity provider that speaks OpenID Connect (Google Workspace, Microsoft Entra, Okta, Keycloak...). On when all three are set, and `PUBLIC_URL` with them: without it the app refuses to start. Register `PUBLIC_URL/api/sso/callback` with the provider as the redirect address. The issuer is written exactly as the provider writes it in its tokens, and is `https`; its tokens must be signed with RS256. Somebody the provider vouches for signs into the account that has their verified address, or gets a new one where `SIGNUPS` is `open`; an address the provider has not verified names no account. An account made this way has no password until its owner sets one from "Forgot your password?". Whether a second step set in piazza is asked of somebody who came through the provider is `SSO_SECOND_STEP`'s to say, below. [Step by step](self-hosting.md#signing-in-through-an-identity-provider). |
 | `OIDC_NAME` | `single sign-on` | What the button says after "Continue with". |
+| `REQUIRE_TWO_STEP` | `off` | Who must have a second step at sign-in. `off`: nobody must, and each account decides for itself. `admins`: instance admins - the first account, those made admin from `/admin`, those named in `INSTANCE_ADMINS`. `everyone`: every account. An account it asks and that has none still signs in with its password, and is taken to the page that sets the second step up: until it has, every other page leads back there, the api answers `403` to everything but setting it up, reading its own profile and signing out, and no socket is opened. Recovery codes work as they always did. Somebody the policy asks who turns the second step off, or has it taken off from `/admin`, is asked to set it up again on their next request. Bots are not asked: a token has no phone. Any other value is refused at boot. `/admin` says what is in force, and how many accounts have no second step. |
+| `SSO_SECOND_STEP` | `provider` | Whose the second step is for somebody who signs in through the identity provider. `provider`: the provider's. piazza asks for no code after it, even of an account that has a second step here, and `REQUIRE_TWO_STEP` does not hold somebody who came in that way - piazza takes the provider's word that it asked. `piazza`: piazza's own as well. An account with a second step is asked for its code (or a recovery code) after the provider, within five minutes and under the same limit of six tries, and `REQUIRE_TWO_STEP` holds the provider's people like everybody else. Any other value is refused at boot. With either value, the same account signing in with its password is asked what a password sign-in is asked. piazza does not read the `amr` or `acr` claims of the provider's token in this release: with `provider` it cannot tell a sign-in that had a second step there from one that had none, so require it at the provider, or set `piazza`. |
 
 ## Who runs it
 
@@ -50,6 +75,25 @@ Everything piazza can be told is an environment variable. With Docker they live 
 | --- | --- | --- |
 | `LINK_PREVIEWS` | `true` | Under a link, piazza shows the title and description the linked page declares, fetched once by the server and never by a reader's browser. `false`, and the server reads no page a message links to. Addresses that are not on the public internet - this machine, a private network, a cloud's metadata service - are never fetched, whatever name they hide behind, and only ports 80 and 443 are used. |
 | `OUTGOING_HOOKS` | `public` | Where a workspace's outgoing webhooks may post. `public`: addresses on the public internet only, on ports 80 and 443. `any`: private addresses and other ports too. `off`: none can be made, and none is called. A value that is none of the three is refused at boot. See [bots and webhooks](integrations.md#where-it-may-post). |
+
+## Calls
+
+Voice, video and a shared screen, in a conversation face to face or in a room. The browsers of the people in a call connect to each other, every one to every other, and encrypt what they send between themselves (DTLS-SRTP): the server introduces them and receives no sound and no picture. [Self-hosting](self-hosting.md#calls) says what that means for a network, and how to run a relay.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `VOICE` | `on` | `on` or `off`. Off, nobody sees a way to call, and every call route answers 404. Any other value is refused at boot. |
+| `VOICE_MAX` | `6` | How many people one call holds, 2 to 12; outside that the app does not start. One more is refused, and told why. Every browser sends its voice and picture to every other, so the work grows with the square of the people: larger calls need a media server, which piazza does not have. |
+| `VOICE_STUN_URLS` | unset | Comma separated, `stun:host:port`. **Unset, no browser asks any server outside the call for anything**: calls then connect between browsers on the same network, and between machines whose addresses reach each other. A STUN server lets a browser behind a home router learn its public address, and learns the address of everybody who calls: naming one, yours or somebody else's, is your decision, and the privacy page then says a STUN server is used. |
+| `VOICE_TURN_URLS` | unset | A relay for the calls that cannot connect directly. Comma separated, `turn:host:port`, `turns:host:port`, with `?transport=udp` or `tcp` if you like. Needs `VOICE_TURN_SECRET`; one without the other is refused at boot. |
+| `VOICE_TURN_SECRET` | unset | The secret the relay shares with piazza (coturn's `static-auth-secret`), 16 characters or more: `openssl rand -hex 24`. It never reaches a browser. Each person who joins a call is handed a credential made from it - a name that is the hour it stops being good and their user id, and that name signed with the secret (HMAC-SHA1, the "TURN REST API" scheme) - which the relay accepts for six hours. |
+| `BORGO_PERMISSIONS_POLICY` | compose: `camera=(self), microphone=(self), display-capture=(self)` | borgo's: the `Permissions-Policy` header. The shipped compose file sets it so that only piazza's own pages may ask for the microphone, the camera and the screen, and nothing embedded in them can. Without compose it is unset, and a browser's defaults apply, which are the same for these three. Calls need nothing added to the Content-Security-Policy: a connection between two browsers is not something `connect-src` governs, and what arrives is played from a stream, not fetched from an address. |
+
+The microphone, the camera and the screen are offered by browsers only on a page served over https (or on `localhost`). On a plain `http://` address a person can join a call and listen, and is told why nobody hears them.
+
+What the server keeps of a call is one row beside the line the call leaves in its room: who started it, when it began and ended, and how many were in it at most. Who else joined is not written. Deleting that line deletes the row. Who is in a call right now is held in memory: a restart ends every call, and each browser says so when it next asks.
+
+Signalling is limited to 300 requests in 10 seconds per person, whatever `RATE_LIMITS` says. Joining is limited to 20 a minute per account, under `RATE_LIMITS`.
 
 Notifications to a closed browser (web push) have no variable: the server makes its key the first time one is needed and keeps it in the database. They work only where piazza is reached over https.
 
@@ -94,7 +138,7 @@ Counted in the app's memory, per address for whoever is not signed in and per ac
 | Invites, rooms | 40, 30 an hour, per account |
 | Workspaces | 5 a day, per account |
 
-Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).
+Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account, after a password and after the identity provider together), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).
 
 Behind a proxy the address is the last public one in `X-Forwarded-For`, believed only when the connection comes from a private address: the proxy must write that header from the peer, as the shipped `Caddyfile` does.
 
@@ -106,7 +150,7 @@ Behind a proxy the address is the last public one in `X-Forwarded-For`, believed
 | `GIPHY_API_URL`, `GIPHY_MEDIA_URL` | Where the server asks GIPHY for a search and for a picture. Defaults `https://api.giphy.com` and `https://media.giphy.com/media`; nothing to change outside a test. The shipped compose file does not pass them to the app. |
 | `BACKUP_KEEP` | Compose, backup profile: how many nightly dumps, and as many tarballs of the files, are kept. Default 14. `deploy/backup.sh` reads the same name from the shell that runs it. |
 
-borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does.
+borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does. `SESSION_SECRET_PREVIOUS` matters twice on an instance without a `DATA_KEY`: the keys in it also open [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed).
 
 `PIAZZA_VERSION` is not for `.env`: the Dockerfile sets it in the image - to the tag in a released image, to `dev` in one built by hand - and the app reports it on `/admin` and `/api/instance`. Unset, the app says `0.4.2-dev`.
 

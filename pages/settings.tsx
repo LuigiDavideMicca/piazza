@@ -475,7 +475,7 @@ export default function Settings({
           </div>
           <PhaseSwitch />
         </div>
-        <TwoStep on={profile.twoStep} />
+        <TwoStep on={profile.twoStep} asked={instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin)} />
         <Browsers initial={sessions} />
         <div className="switch-row">
           <div>

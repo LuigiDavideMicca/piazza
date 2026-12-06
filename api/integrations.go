@@ -8,8 +8,10 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -24,6 +26,8 @@ import (
 	"piazza/db"
 	"piazza/env"
 	"piazza/linkpreview"
+	"piazza/sealed"
+	"piazza/slackhook"
 )
 
 // What is not a person and still speaks in a room.
@@ -72,7 +76,8 @@ type Integrations struct {
 	OutgoingTo string `json:"outgoingTo"`
 }
 
-// shown once, when it is made: only its hash is kept
+// shown once, when it is made: a token or a webhook's address is kept only
+// as its hash, and what an outgoing webhook signs with is kept sealed
 type Secret struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
@@ -418,22 +423,110 @@ func postWebhook(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "the room this writes in is archived")
 		return
 	}
-	in, err := borgo.Bind[HookPost](r)
-	if err != nil {
-		borgo.BindError(w, err)
+	text, slack, ok := slackSaid(w, r, bot.DisplayName)
+	if !ok {
 		return
 	}
-	text := in.Text
-	if text == "" {
-		text = in.Body
+	if !slack {
+		in, err := borgo.Bind[HookPost](r)
+		if err != nil {
+			borgo.BindError(w, err)
+			return
+		}
+		if text = in.Text; text == "" {
+			text = in.Body
+		}
 	}
-	msg, no := say(r.Context(), c, slug, bot, RoleMember, saying{Body: text, FromBot: true})
+	// no address a payload in Slack's format names is called, for a preview
+	// of its page either: such a payload is written by a monitor about the
+	// machines beside it
+	msg, no := say(r.Context(), c, slug, bot, RoleMember, saying{Body: text, FromBot: true, NoPreview: slack})
 	if no != nil {
+		if slack {
+			slackAnswer(w, no.status, no.message)
+			return
+		}
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
 	}
 	db.DB.ExecContext(r.Context(), `update webhooks set last_used_at = now() where id = $1`, hookID)
+	if slack {
+		// what Slack answers, for the tools that read it
+		slackAnswer(w, http.StatusOK, "ok")
+		return
+	}
 	borgo.JSON(w, http.StatusCreated, HookDone{OK: true, ID: msg.ID})
+}
+
+// The same address with /slack after it reads everything posted to it as
+// Slack's format. Without it a body is Slack's when it carries one of the
+// fields only Slack has, or comes as a form; one with nothing but "text" is
+// piazza's own, in piazza's formatting, and a tool that sends only that in
+// Slack's mrkdwn is given this address.
+//
+//borgo:route POST /api/hooks/{token}/slack
+func postSlackWebhook(w http.ResponseWriter, r *http.Request) {
+	postWebhook(w, r.WithContext(context.WithValue(r.Context(), slackAddress{}, true)))
+}
+
+type slackAddress struct{}
+
+// as much as borgo.Bind reads of a body
+const hookBody = 1 << 20
+
+// slackSaid reads a post in the format of Slack's incoming webhooks, which
+// is what nearly every tool that can notify a chat sends, and answers what
+// it says in piazza's formatting (slackhook). A post that is not in that
+// format is left unread, for the caller to bind as piazza's own; one that
+// is and cannot be said has been answered, and ok is false.
+//
+// The room a payload asks for is not looked at: a webhook writes where an
+// admin pointed it. Nothing it writes calls anybody, the room included.
+func slackSaid(w http.ResponseWriter, r *http.Request, own string) (text string, slack, ok bool) {
+	forced := r.Context().Value(slackAddress{}) != nil
+	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	form := kind == "application/x-www-form-urlencoded"
+	if !forced && !form && kind != "application/json" {
+		return "", false, true
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, hookBody))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		switch {
+		case !errors.As(err, &tooLarge):
+			fail(w, http.StatusBadRequest, "the body could not be read")
+		case forced || form:
+			slackAnswer(w, http.StatusRequestEntityTooLarge, "invalid_payload: larger than a megabyte")
+		default:
+			fail(w, http.StatusRequestEntityTooLarge, "the body is larger than a megabyte")
+		}
+		return "", false, false
+	}
+	if !forced && !form && !slackhook.Shaped(raw) {
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		return "", false, true
+	}
+	if form {
+		if raw, err = slackhook.FromForm(raw); err != nil {
+			slackAnswer(w, http.StatusBadRequest, err.Error())
+			return "", true, false
+		}
+	}
+	text, err = slackhook.Render(raw, maxBody, own)
+	if err != nil {
+		slackAnswer(w, http.StatusBadRequest, err.Error())
+		return "", true, false
+	}
+	return text, true, true
+}
+
+// Slack answers in plain words, and tools compare them
+func slackAnswer(w http.ResponseWriter, status int, text string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	io.WriteString(w, text)
 }
 
 // ---------------------------------------------------------------------------
@@ -527,10 +620,21 @@ func createOutgoing(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.ExecContext(r.Context(),
 			`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now()) on conflict do nothing`, c.ID, bot.UserID)
 	}
+	// the row's number is taken first: what it signs with is sealed for
+	// that row, and has to know it
 	if err == nil {
-		err = tx.QueryRowContext(r.Context(),
-			`insert into outgoing_hooks (workspace_id, channel_id, user_id, url, secret, trigger, created_by) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-			m.WorkspaceID, c.ID, bot.UserID, target.String(), secret, trigger, me.UserID).Scan(&id)
+		err = tx.QueryRowContext(r.Context(), `select nextval(pg_get_serial_sequence('outgoing_hooks', 'id'))`).Scan(&id)
+	}
+	var kept string
+	if err == nil {
+		if kept, err = sealed.Seal(sealFor(sealHook, id), secret); err != nil {
+			log.Printf("outgoing hook: its secret was not sealed, and the hook not made: %v", err)
+		}
+	}
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`insert into outgoing_hooks (id, workspace_id, channel_id, user_id, url, secret, trigger, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			id, m.WorkspaceID, c.ID, bot.UserID, target.String(), kept, trigger, me.UserID)
 	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -587,7 +691,15 @@ func tellHooks(c Channel, slug string, msg Message) {
 		var hooks []hook
 		for rows.Next() {
 			var h hook
-			if rows.Scan(&h.id, &h.url, &h.secret, &h.trigger, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName) == nil {
+			if rows.Scan(&h.id, &h.url, &h.secret, &h.trigger, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName) != nil {
+				continue
+			}
+			// a hook whose secret does not open posts nothing: what it sent
+			// could not be told from anybody's. Said in the log, and the
+			// hook is left as it is for the day the key is back
+			id := strconv.FormatInt(h.id, 10)
+			var ok bool
+			if h.secret, ok = openOr(sealHook, id, id, h.secret); ok && h.secret != "" {
 				hooks = append(hooks, h)
 			}
 		}

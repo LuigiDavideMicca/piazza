@@ -2,7 +2,7 @@
 
 Three ways for something that is not a person to take part in a room. All three are made by a workspace's owner or admins, in **Workspace settings → Bots and webhooks**, and each is recorded in the workspace's record.
 
-Whatever is made shows its secret once. piazza keeps a fingerprint of a bot's token and of an incoming address, not the secret; the secret of an outgoing webhook is kept, since each post is signed with it, and is not shown again. One that is lost is replaced, not looked up.
+Whatever is made shows its secret once. piazza keeps a fingerprint of a bot's token and of an incoming address, not the secret; the secret of an outgoing webhook is kept, since each post is signed with it - sealed with the instance's [`DATA_KEY`](configuration.md#the-key-to-what-the-database-keeps-sealed), not as it is - and is not shown again. One that is lost is replaced, not looked up.
 
 ## A bot and its token
 
@@ -40,6 +40,100 @@ curl https://chat.example.com/api/hooks/3f9a… \
 - It writes where an admin pointed it, a room of announcements included.
 - 60 posts a minute for each address.
 - It needs `PUBLIC_URL` to be set for the address shown to be complete.
+
+### Tools that speak Slack's format
+
+Nearly everything that can notify a chat can post to a Slack "incoming webhook": GitHub, GitLab, Grafana, Alertmanager, Sentry, uptime monitors, CI systems. The same address takes what they send, as they send it. Where a tool asks for a Slack webhook URL, give it the address of a piazza webhook:
+
+```sh
+curl https://chat.example.com/api/hooks/3f9a… \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "Deploys",
+    "icon_emoji": ":rocket:",
+    "text": "Version *1.4.2* is <https://example.com/releases/1.4.2|out>",
+    "attachments": [
+      {
+        "title": "Run 812",
+        "title_link": "https://ci.example.com/runs/812",
+        "fields": [{ "title": "Took", "value": "3m 12s", "short": true }],
+        "footer": "ci.example.com"
+      }
+    ]
+  }'
+```
+
+which is said in the room as
+
+```
+:rocket: **Deploys**
+Version **1.4.2** is out (https://example.com/releases/1.4.2)
+
+**Run 812** (https://ci.example.com/runs/812)
+
+**Took**: 3m 12s
+
+_ci.example.com_
+```
+
+**How a post is recognised.** A JSON body is Slack's when it has one of the fields only Slack's format has: `attachments`, `blocks`, `username`, `icon_emoji`, `icon_url`, `channel`, `mrkdwn`, `link_names`, `thread_ts`, `parse`, `unfurl_links` or `unfurl_media`. A body sent as a form (`application/x-www-form-urlencoded`) with the JSON in a `payload` field, which is what older tools and `curl --data-urlencode` send, is Slack's too, and so is a JSON object sent under a form's content type, which is what `curl -d` does when no type is named. A JSON body with nothing but `text` is piazza's own and is read in piazza's formatting, as it always was.
+
+**The address with `/slack` after it** (`https://chat.example.com/api/hooks/3f9a…/slack`) reads everything posted to it as Slack's, whatever its fields and its content type. Use it for a tool or a script that sends only `{"text": "…"}` written in Slack's mrkdwn. It is the same webhook: the same key, the same room, the same limits.
+
+**The answer** to a post in Slack's format is what Slack answers: `200`, `text/plain`, `ok`. A payload that cannot be said is answered `400` with a few plain words that begin `invalid_payload` or `no_text`; a body over one megabyte `413`; more than 60 posts a minute `429`.
+
+**What is read:**
+
+| Field | Said as |
+| --- | --- |
+| `text` | The message, its mrkdwn translated (below). With `blocks` that say something, the blocks are the message and `text` is left out, as in Slack. |
+| `username`, `icon_emoji` | A first line in bold with the emoji before it, unless the name is the webhook's own. The message is still the webhook's: a payload does not choose who speaks. |
+| `attachments[]` | `pretext`; `title` in bold, followed by `title_link`; `text`; each of `fields[]` as **title**: value; `footer` in italic; `blocks`. `fallback` is said only when an attachment has nothing else. The first 20 are read, and the first 20 fields of each. |
+| `blocks[]` | `section` (its `text`, then its `fields`, one to a line), `header` (a heading), `context` (its texts, on one line), `divider` (a line of `---`). The first 50 are read. |
+
+Slack's mrkdwn is written the way piazza renders it: `*bold*`, `_italic_`, `~struck~`, `` `code` ``, fenced code, `>` and `>>>` quotes and `•` bullets become piazza's own; `<https://example.com|label>` becomes `label (https://example.com)`, since piazza links addresses and has no labelled link; `&amp;`, `&lt;` and `&gt;` become `&`, `<` and `>`; `:shortcodes:` stay as they are. A message longer than 8000 characters is cut at 8000 and ends in `…`.
+
+**What is not, and why:**
+
+- **`channel`.** A webhook writes in the room its admin pointed it at, and in no other, whatever the payload asks. To write in another room, make another webhook.
+- **Mentions.** `<!channel>`, `<!here>`, `<!everyone>`, `<@U…>`, `<!subteam^…>` and any `@name` written out are said as words and call nobody: no one is rung, counted as mentioned or written a letter. An address handed to a tool must not be a way to ring a whole room. Words people asked to be called by still call them. A script that should name somebody posts in piazza's own format, or as a bot with a token.
+- **Pictures.** `icon_url`, `image_url`, `thumb_url`, `footer_icon` and `image` blocks are left out. Showing them would send every reader's browser, or the server, to an address the payload chose.
+- **Link previews.** The addresses in a message posted in Slack's format are links and nothing more: piazza fetches none of them, so a payload cannot make the server call anything.
+- **Buttons, menus and inputs** (`actions` blocks and attachment `actions`, `accessory`): there is nothing to answer them. **`color`**, `thread_ts`, `link_names`, `mrkdwn`, `parse`, `unfurl_*`, `ts`, `author_*`, and `rich_text` blocks are ignored. A field piazza does not know is ignored, never refused.
+- A payload nested more than 32 levels deep is refused.
+
+#### Grafana and Alertmanager
+
+In Grafana, under **Alerting → Contact points**, add a contact point with the integration **Slack** and paste the piazza address into **Webhook URL**; leave the token and the recipient empty. Grafana sends attachments, so the address works as it is.
+
+For Alertmanager, in `alertmanager.yml`:
+
+```yaml
+receivers:
+  - name: piazza
+    slack_configs:
+      - api_url: https://chat.example.com/api/hooks/3f9a…
+        send_resolved: true
+        title: '{{ .CommonLabels.alertname }} ({{ .Status }})'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+```
+
+`channel` in a `slack_config` can stay or go: piazza does not read it.
+
+#### A step of GitHub Actions
+
+Keep the address as a secret of the repository, here `PIAZZA_WEBHOOK`, with `/slack` at its end, since the step sends only `text`:
+
+```yaml
+- name: Tell the room
+  if: always()
+  env:
+    PIAZZA_WEBHOOK: ${{ secrets.PIAZZA_WEBHOOK }}
+    TEXT: "${{ github.workflow }} on `${{ github.ref_name }}`: *${{ job.status }}* (<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|run ${{ github.run_number }}>)"
+  run: |
+    jq -n --arg text "$TEXT" '{text: $text}' |
+      curl --fail --silent --show-error -H 'Content-Type: application/json' -d @- "$PIAZZA_WEBHOOK"
+```
 
 ## An address piazza posts to
 

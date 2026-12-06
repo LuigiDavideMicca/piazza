@@ -598,6 +598,36 @@ const dm = (await call(marco, "POST", `${W}/dms`, { userId: nina.id })).body;
 r = await call(marco, "DELETE", `${W}/channels/${dm.id}/members/${marco.id}`);
 expect(r.status === 403 && (await call(newer, "GET", `${W}/channels/${dm.id}`)).status === 404 && (await call(newer, "POST", `${W}/channels/${dm.id}/join`)).status === 404, `nor is a conversation left, joined or found by anybody else (${r.status})`);
 
+// --- a call in a room is for the people in it ---------------------------------------------------------
+// where this server lets people talk aloud: a seat in a call is held by the
+// same right as the room's topic
+if ((await view(olga)).voice) {
+  const hall = await room(olga, `hall-${run}`);
+  const H = `${W}/channels/${hall.id}`;
+  expect((await call(nina, "DELETE", `${H}/members/${nina.id}`)).status === 200, "nina leaves a room before a call starts in it");
+  const ninaOut = await bell(nina);
+  const marcoIn = await bell(marco);
+  r = await call(olga, "POST", `${H}/voice/join`);
+  expect(r.status === 200 && r.body.state.on === true, `a call starts in the room (${r.status})`);
+  const olgaSeat = r.body.peer as string;
+  await settle();
+  expect(marcoIn.rung(hall.id).length === 1 && ninaOut.rung(hall.id).length === 0, "whoever is in the room is told a call is on, whoever left it is not");
+  r = await call(nina, "POST", `${H}/voice/join`);
+  expect(r.status === 403 && /left this room/.test(r.body.error), `from outside the room she does not join its call (${r.status})`);
+  expect((await call(nina, "GET", `${H}/voice`)).status === 200, "though she may read that one is on, as she reads the room");
+  r = await call(marco, "POST", `${H}/voice/join`);
+  expect(r.status === 200 && r.body.state.people.length === 2, `whoever is in the room joins (${r.status})`);
+  await call(marco, "DELETE", `${H}/members/${marco.id}`);
+  await settle();
+  r = await call(olga, "GET", `${H}/voice`);
+  expect((r.body.people as any[]).length === 1 && r.body.people[0].userId === olga.id, `walking out of the room is walking out of its call (${r.body.people?.length})`);
+  expect((await call(nina, "POST", `${H}/join`)).status === 200 && (await call(nina, "POST", `${H}/voice/join`)).status === 200, "back in the room, she joins");
+  await call(olga, "POST", `${H}/voice/leave`, { peer: olgaSeat });
+  await call(marco, "POST", `${H}/join`);
+  ninaOut.ws.close();
+  marcoIn.ws.close();
+}
+
 // --- what was planned earlier, now that the clock has passed it -----------------------------------------
 // the clock looks every fifteen seconds
 await Bun.sleep(Math.max(0, plannedAt + 24_000 - Date.now()));

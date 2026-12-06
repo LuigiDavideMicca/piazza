@@ -38,6 +38,10 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "メールアドレスを確認しました。ログインして続けてください。",
   "Your account and what was only yours are deleted. Arrivederci.": "アカウントと、自分だけのものだったデータを削除しました。またいつか。",
   "That sign-in did not complete. Try it again.": "ログインが完了しませんでした。もう一度お試しください。",
+  "That sign-in ran out of time. Begin it again.": "ログインの制限時間が過ぎました。もう一度最初からやり直してください。",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.": "ログインサービスで本人確認が完了しました。このサーバーでは、さらに2段階認証が必要です。",
+  "Six digits, or one of the codes you kept for a lost phone.": "6桁の数字、またはスマートフォンが手元にないときのために控えておいたコードのいずれかを入力します。",
+  "this server asks for a second step at sign-in: set yours up to go on": "このサーバーではログイン時に2段階認証が必要です。続けるには設定してください",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "ログインサービスに接続できませんでした。しばらくしてからもう一度試すか、パスワードでログインしてください。",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -260,8 +264,15 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "有効：パスワードのあとに、認証アプリに表示される6桁の数字の入力が求められます。無効にするにはパスワードが必要です。",
   "Turn it off": "無効にする",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "認証アプリで、{link}を開くか、次のキーを入力してアカウントを追加してください：",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "認証アプリで、このQRコードを読み取るか、{link}を開くか、次のキーを入力してアカウントを追加してください：",
+  "QR code to scan with your authenticator app": "認証アプリで読み取るQRコード",
+  "This server asks for it: once it is off, you set it up again before anything else opens.": "このサーバーでは2段階認証が必須です。無効にすると、再設定するまでほかの操作はできません。",
+  "Set up your second step": "2段階認証を設定する",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "このサーバーでは、すべてのアカウントにログイン時の2段階認証が必要です。続けるには設定してください。設定が済むまで、ほかのページは開けません。",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "このサーバーでは、管理者にログイン時の2段階認証が必要です。続けるには設定してください。設定が済むまで、ほかのページは開けません。",
   "this link": "このリンク",
   "The six digits it shows now": "いま表示されている6桁の数字",
   "Turn it on": "有効にする",
@@ -309,6 +320,14 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "無効（ほかの人がこのサーバーにアクセスできるようになる前に、RATE_LIMITS を有効に戻してください）",
   "Suspended accounts: {n}": "停止中のアカウント：{n}",
+  "Second step at sign-in: {state}": "2段階認証：{state}",
+  "asked of every account": "すべてのアカウントに必須",
+  "asked of instance admins": "インスタンスの管理者に必須",
+  "each account decides for itself": "各アカウントの任意",
+  "accounts without one: {n}": "未設定のアカウント：{n}",
+  "After {sso}: {state}": "{sso} でのログイン後：{state}",
+  "piazza asks for its own second step too": "piazza の2段階認証も求める",
+  "the second step is left to the sign-in service: piazza asks for none": "2段階認証はログインサービスに任せ、piazza では求めない",
   "A reset link for @{username}.": "@{username} のパスワード再設定リンクです。",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "直接渡してください。1回だけ、1日間有効で、リンクを持っている人がパスワードを設定できます。",

@@ -1,0 +1,86 @@
+// Afrikaans: talking aloud - a call in a room, its stage and what it says when something goes wrong
+export const voice: Record<string, string> = {
+  "Show the call": "Wys die oproep",
+  "Join the call": "Sluit by die oproep aan",
+  "Start a call": "Begin 'n oproep",
+  "Talk aloud: call {name}": "Praat hardop: bel {name}",
+  "Talk aloud: start a call in this room": "Praat hardop: begin 'n oproep in hierdie kamer",
+  "A call is on here": "'n Oproep is hier aan die gang",
+  "1 in the call": "1 in die oproep",
+  "{n} in the call": "{n} in die oproep",
+  "It is full: {n} people at most.": "Dis vol: hoogstens {n} mense.",
+  "Join": "Sluit aan",
+  "Started a call. It is on now.": "Het 'n oproep begin. Dit is nou aan die gang.",
+  "Started a call that nobody joined.": "Het 'n oproep begin waarby niemand aangesluit het nie.",
+  "Started a call. It lasted {time}, with up to {n} people.": "Het 'n oproep begin. Dit het {time} geduur, met tot {n} mense.",
+  "{name}'s screen": "{name} se skerm",
+  "muted": "gedemp",
+  "connecting…": "verbind tans…",
+  "reconnecting…": "verbind tans weer…",
+  "could not connect": "kon nie verbind nie",
+  "What you are sending": "Wat jy stuur",
+  "Your microphone is on": "Jou mikrofoon is aan",
+  "You are muted": "Jy is gedemp",
+  "Your camera is on": "Jou kamera is aan",
+  "You are sharing your screen": "Jy deel jou skerm",
+  "Microphone and camera": "Mikrofoon en kamera",
+  "Microphone": "Mikrofoon",
+  "the browser's choice": "die blaaier se keuse",
+  "Camera": "Kamera",
+  "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
+    "Klank en beeld gaan van blaaier na blaaier, tussen hulle geënkripteer. Die bediener ontvang dit nie, en niks word opgeneem nie.",
+  "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
+    "'n Oproep hou tot {n} mense: elke blaaier stuur na elke ander een. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
+  "Mute your microphone": "Demp jou mikrofoon",
+  "Unmute your microphone": "Ontdemp jou mikrofoon",
+  "Turn your camera off": "Skakel jou kamera af",
+  "Turn your camera on": "Skakel jou kamera aan",
+  "Stop sharing your screen": "Hou op om jou skerm te deel",
+  "Share your screen": "Deel jou skerm",
+  "Leave the call": "Verlaat die oproep",
+  "Talking aloud": "Hardop praat",
+  "Make the call small": "Maak die oproep klein",
+  "Joining the call…": "Sluit tans by die oproep aan…",
+  "Waiting for an answer…": "Wag dat iemand antwoord…",
+  "Nobody else is here yet. Whoever reads the room can join.": "Nog niemand anders is hier nie. Elkeen wat die kamer lees, kan aansluit.",
+  "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
+    "Jou blaaier en die ander persoon s'n kon mekaar nie bereik nie. 'n Oproep gaan van blaaier na blaaier, en sommige netwerke laat dit nie deur nie.",
+  "This server has no relay for such networks.": "Hierdie bediener het geen relay vir sulke netwerke nie.",
+  "Open the call": "Maak die oproep oop",
+  "{name} is calling you": "{name} bel jou",
+  "Not now": "Nie nou nie",
+  "You are no longer in this room, so you left its call.": "Jy is nie meer in hierdie kamer nie, dus het jy sy oproep verlaat.",
+  "You joined this call from another tab or device.": "Jy het vanaf 'n ander oortjie of toestel by hierdie oproep aangesluit.",
+  "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
+    "Die oproep is afgesny: die bediener het dit verloor, soos gebeur wanneer dit herbegin. Begin dit weer.",
+  "The browser was not allowed to use the microphone. You can listen, and nobody hears you. Allow the microphone for this site in the browser, then press the microphone button.":
+    "Die blaaier is nie toegelaat om die mikrofoon te gebruik nie. Jy kan luister, en niemand hoor jou nie. Laat die mikrofoon vir hierdie webwerf in die blaaier toe, en druk dan die mikrofoonknoppie.",
+  "No microphone was found. You can listen, and nobody hears you.": "Geen mikrofoon is gevind nie. Jy kan luister, en niemand hoor jou nie.",
+  "The microphone and the camera need a secure connection (https), which this page does not have. You can listen, and nobody hears you.":
+    "Die mikrofoon en die kamera het 'n veilige verbinding (https) nodig, wat hierdie bladsy nie het nie. Jy kan luister, en niemand hoor jou nie.",
+  "You are already in a call. Leave it first.": "Jy is reeds in 'n oproep. Verlaat dit eers.",
+  "This browser cannot make calls.": "Hierdie blaaier kan nie oproepe maak nie.",
+  "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
+    "Hierdie oproep is vol: {n} mense is die meeste wat 'n oproep hier hou. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
+  "Could not join the call.": "Kon nie by die oproep aansluit nie.",
+  "The server stopped hearing from this browser, and you left the call.": "Die bediener het niks meer van hierdie blaaier gehoor nie, en jy het die oproep verlaat.",
+  "They cannot talk right now.": "Die ander persoon kan nie nou praat nie.",
+  "The browser was not allowed to use the camera. Allow it for this site in the browser, then press the camera button.":
+    "Die blaaier is nie toegelaat om die kamera te gebruik nie. Laat dit vir hierdie webwerf in die blaaier toe, en druk dan die kameraknoppie.",
+  "No camera was found.": "Geen kamera is gevind nie.",
+  "Somebody is already sharing a screen: one at a time.": "Iemand deel reeds 'n skerm: een op 'n slag.",
+  "The screen was not shared.": "Die skerm is nie gedeel nie.",
+  "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
+    "{label}: wie dit begin het, in watter kamer, wanneer dit begin en geëindig het, en hoeveel mense hoogstens daarin was. Dit word bewaar saam met die reël wat die oproep in die kamer laat, en saam met daardie reël geskrap. Wie nog aangesluit het, word in die geheue gehou solank die oproep duur en word nooit neergeskryf nie.",
+  "That a call took place": "Dat 'n oproep plaasgevind het",
+  "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
+    "{label} bereik nooit hierdie bediener nie: klank, beeld en 'n gedeelde skerm gaan van blaaier na blaaier, tussen hulle geënkripteer (DTLS-SRTP). Niks word opgeneem nie.",
+  "What is said and shown in a call": "Wat in 'n oproep gesê en gewys word",
+  "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
+    "{label}: om te verbind, sê die blaaiers in 'n oproep vir mekaar by watter netwerkadresse hulle bereik kan word. Daardie adresse gaan deur hierdie bediener, wat hulle aangee en nie bewaar nie, en die blaaiers van die ander mense in die oproep ontvang hulle.",
+  "Network addresses in a call": "Netwerkadresse in 'n oproep",
+  "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
+    "Wanneer jy by 'n oproep aansluit, vra jou blaaier vir 'n STUN-bediener, gekies deur wie ook al hierdie bediener bedryf, by watter adres dit gesien word. Daardie STUN-bediener sien jou adres, en niks van die oproep nie.",
+  "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
+    "'n Oproep tussen blaaiers wat mekaar nie direk kan bereik nie, gaan deur 'n relay (TURN) wat vir hierdie bediener opgestel is. Dit sien die adresse van die twee blaaiers en hoeveel tussen hulle deurgaan. Wat deurgaan, is tussen die blaaiers geënkripteer: die relay kan dit nie hoor of sien nie.",
+};

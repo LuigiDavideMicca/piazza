@@ -159,6 +159,18 @@ An admin can archive a room, which stops anything more being said in it and keep
 
 **Where newcomers start.** An admin marks a public room from its gear: *start newcomers in this room*. While no room is marked, whoever joins the workspace starts in every public room. Once any is marked, a newcomer starts in `general` and the marked rooms, and finds the others under *All rooms*; marking `general` alone starts them in `general` and nothing else. A guest made a member starts the same way, and keeps the rooms they had been let into. Whoever is already in the workspace stays where they are: the marks are for arrivals. A guest still starts in no room at all.
 
+## Talking aloud
+
+The telephone in a room's header starts a call there: your voice first, and from inside the call your camera and your screen. The browser asks for the microphone when you join, and for the camera or the screen when you press their buttons, not before; all three are let go the moment you leave. If you refuse the microphone you are in the call and hear it, and the call says nobody hears you.
+
+**Face to face**, the other person is rung: a card with *Answer* and *Not now*, a notification if they are not looking, and their closed browser if they asked to be reached there. It rings for forty-five seconds. **In a room** nobody is rung: the room says *A call is on here*, with who is in it and a *Join* button, for whoever likes. One call per room at a time. Where only admins write, only an admin starts one; anybody who reads the room joins it.
+
+In the call: mute, camera, share your screen (one person at a time; it is shown large, the faces beside it), the gear to choose which microphone and camera, and the red button to leave. With up to four people everybody is the same size; with more, whoever is speaking is the large one. Press any picture to keep it large. The arrow at the top folds the call into a bar above the page: you go on reading and writing anywhere in the workspace, the bar shows who is in and whether your microphone, camera or screen is on, and mutes or leaves without opening it. Leaving the workspace, or closing the tab, leaves the call.
+
+A call leaves one line in its room: that it started, and when it is over, how long it lasted and how many were in it. Deleting the line deletes what the server kept about the call.
+
+A call holds up to six people unless whoever runs the server says otherwise, and never more than twelve: the browsers send to each other directly, each to every other. That is also why what you say never reaches the server - and why, on a server with no relay, two people on two different home networks may see each other "connecting…" and never connect. That is the network, not you; whoever runs the server can add a relay.
+
 ## Conversations between several people
 
 A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
@@ -185,15 +197,17 @@ The place you name is also shown on your profile card as the time it is where yo
 
 ## Signing in
 
-**A second step at sign-in.** In Settings, *A second step at sign-in* → *Set it up* shows a link and a key. In your authenticator app, add an account by following the link on the device the app is on, or by typing the key; there is no QR code to scan. Type the six digits the app shows and *Turn it on*. From then on the digits are asked after your password, and the other browsers you were signed in with are signed out.
+**A second step at sign-in.** In Settings, *A second step at sign-in* → *Set it up* shows a QR code, a link and a key. In your authenticator app, add an account by scanning the code, by following the link on the device the app is on, or by typing the key. The code is drawn in your browser: the secret in it goes to no other server. Type the six digits the app shows and *Turn it on*. From then on the digits are asked after your password, and the other browsers you were signed in with are signed out.
 
 Turning it on shows ten codes for the day the phone is not with you. Each signs you in once, in place of the app's digits. They are shown once and never again: keep them somewhere that is not that computer. At sign-in, after the password, the form comes back asking for *The code your authenticator shows*: type the six digits, or one of the ten codes, and your password again with it. The same six digits are not taken twice, and six codes may be tried in five minutes: past that, the account waits.
 
 Turning it off takes your password. If the phone and the codes are both gone, whoever runs the server can take the second step off your account; your password then signs you in alone.
 
+A server can ask for the second step: of its admins, or of every account. If it asks you and you have none, signing in takes you to a page that sets it up, and says why; nothing else opens until it is on. Turn it off later, and you are taken back there.
+
 **Where you are signed in** lists each browser signed in as you: what it says it is, the address it came from, when it signed in and when it was last here. *sign it out* closes one, and from its next request that browser is nobody. *Signed in somewhere you should not be?*, further down, signs out every browser but this one.
 
-**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask.
+**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask - unless whoever runs the server set it to ask piazza's own too, and then the code, or one of your ten codes, is asked on a page of its own after the provider sends you back.
 
 ## The language
 

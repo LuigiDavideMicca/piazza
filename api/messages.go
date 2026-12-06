@@ -55,6 +55,8 @@ type Message struct {
 	// it says @channel or @here, and whoever wrote it may not call the room:
 	// it rang nobody, and is shown as the plain words it is
 	CallRefused bool `json:"callRefused"`
+	// set on the line a call leaves in its room: api/voice.go
+	Voice *VoiceNote `json:"voice"`
 }
 
 // what a carried message said where it was said, as it was then
@@ -254,6 +256,9 @@ func decorate(ctx context.Context, messages []Message) error {
 		return err
 	}
 	if err := pollsFor(ctx, at, ids); err != nil {
+		return err
+	}
+	if err := voiceNotes(ctx, at, ids); err != nil {
 		return err
 	}
 	return pagePreviews(ctx, at, ids)
@@ -627,6 +632,8 @@ type saying struct {
 	Poll        *pollDraft
 	// said by an integration: it wakes no outgoing webhook
 	FromBot bool
+	// the pages it links to are not fetched for a preview
+	NoPreview bool
 }
 
 type sayRefusal struct {
@@ -770,7 +777,9 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 	}
 	pushAbsent(c, slug, msg, me, away)
-	previewLinks(c, msg)
+	if !in.NoPreview {
+		previewLinks(c, msg)
+	}
 	if !in.FromBot {
 		tellHooks(c, slug, msg)
 	}
@@ -890,7 +899,8 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
-	for _, table := range []string{"attachments", "reactions", "mentions"} {
+	// a call's line takes with it what was kept of the call
+	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
 		if err == nil {
 			_, err = tx.ExecContext(r.Context(), `delete from `+table+` where message_id = $1`, msg.ID)
 		}

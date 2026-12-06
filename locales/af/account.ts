@@ -38,6 +38,12 @@ export const account: Record<string, string> = {
   "Address confirmed. Log in to carry on.": "Adres bevestig. Teken in om voort te gaan.",
   "Your account and what was only yours are deleted. Arrivederci.": "Jou rekening en alles wat net joune was, is geskrap. Arrivederci.",
   "That sign-in did not complete. Try it again.": "Die intekening is nie voltooi nie. Probeer weer.",
+  "That sign-in ran out of time. Begin it again.": "Die tyd vir hierdie intekening het verstryk. Begin weer.",
+  "The sign-in service has confirmed who you are. This server asks for your second step as well.":
+    "Die intekendiens het bevestig wie jy is. Hierdie bediener vra ook jou tweede stap.",
+  "Six digits, or one of the codes you kept for a lost phone.": "Ses syfers, of een van die kodes wat jy gebêre het vir wanneer jou foon weg is.",
+  "this server asks for a second step at sign-in: set yours up to go on":
+    "hierdie bediener vra 'n tweede stap by intekening: stel joune op om voort te gaan",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
     "Die intekendiens kon nie bereik word nie. Probeer oor 'n oomblik weer, of gebruik jou wagwoord.",
   "The sign-in service has not confirmed your email address, so it names no account here.":
@@ -259,8 +265,16 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "Aan: ná jou wagwoord word die ses syfers gevra wat jou verifikasietoep wys. Om dit af te skakel, het jy jou wagwoord nodig.",
   "Turn it off": "Skakel dit af",
-  "In your authenticator app, add an account by {link}, or by typing this key:":
-    "Voeg in jou verifikasietoep 'n rekening by met {link}, of deur hierdie sleutel in te tik:",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
+    "Voeg in jou verifikasietoep 'n rekening by deur hierdie kode te skandeer, met {link}, of deur hierdie sleutel in te tik:",
+  "QR code to scan with your authenticator app": "QR-kode om met jou verifikasietoep te skandeer",
+  "This server asks for it: once it is off, you set it up again before anything else opens.":
+    "Hierdie bediener vereis dit: as jy dit afskakel, moet jy dit weer opstel voordat enigiets anders oopmaak.",
+  "Set up your second step": "Stel jou tweede stap op",
+  "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Hierdie bediener vra van elke rekening 'n tweede stap by intekening. Stel joune op om voort te gaan: tot dan maak niks anders hier oop nie.",
+  "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
+    "Hierdie bediener vra van sy administrateurs 'n tweede stap by intekening. Stel joune op om voort te gaan: tot dan maak niks anders hier oop nie.",
   "this link": "hierdie skakel",
   "The six digits it shows now": "Die ses syfers wat dit nou wys",
   "Turn it on": "Skakel dit aan",
@@ -308,6 +322,14 @@ export const account: Record<string, string> = {
   "off - switch RATE_LIMITS back on before anybody else can reach this server":
     "af - skakel RATE_LIMITS weer aan voordat enigiemand anders hierdie bediener kan bereik",
   "Suspended accounts: {n}": "Opgeskorte rekeninge: {n}",
+  "Second step at sign-in: {state}": "Tweede stap by intekening: {state}",
+  "asked of every account": "gevra van elke rekening",
+  "asked of instance admins": "gevra van administrateurs van die instansie",
+  "each account decides for itself": "elke rekening besluit self",
+  "accounts without one: {n}": "rekeninge daarsonder: {n}",
+  "After {sso}: {state}": "Ná {sso}: {state}",
+  "piazza asks for its own second step too": "piazza vra ook sy eie tweede stap",
+  "the second step is left to the sign-in service: piazza asks for none": "die tweede stap word aan die intekendiens oorgelaat: piazza vra geen nie",
   "A reset link for @{username}.": "'n Herstelskakel vir @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "Oorhandig dit self: dit werk een keer, 'n dag lank, en wie dit ook al het, stel die wagwoord.",

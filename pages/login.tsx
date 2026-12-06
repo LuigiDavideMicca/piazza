@@ -13,6 +13,7 @@ const NOTES: Record<string, string> = {
   verified: "Address confirmed. Log in to carry on.",
   gone: "Your account and what was only yours are deleted. Arrivederci.",
   "sso-failed": "That sign-in did not complete. Try it again.",
+  "sso-expired": "That sign-in ran out of time. Begin it again.",
   "sso-down": "The sign-in service could not be reached. Try again in a moment, or use your password.",
   "sso-unverified": "The sign-in service has not confirmed your email address, so it names no account here.",
   "sso-domain": "Accounts on this server are for other addresses than the one you signed in with.",

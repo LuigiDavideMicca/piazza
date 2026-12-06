@@ -89,6 +89,34 @@ export default function Privacy({ instance }: { instance: Instance }) {
             })}
           </li>
           <li>{parts(t("{label} is held in memory while your tab is open and is never written down."), { label: label(t("Who is around")) })}</li>
+          {instance.voice && (
+            <>
+              <li>
+                {parts(
+                  t(
+                    "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.",
+                  ),
+                  { label: label(t("That a call took place")) },
+                )}
+              </li>
+              <li>
+                {parts(
+                  t(
+                    "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.",
+                  ),
+                  { label: label(t("What is said and shown in a call")) },
+                )}
+              </li>
+              <li>
+                {parts(
+                  t(
+                    "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.",
+                  ),
+                  { label: label(t("Network addresses in a call")) },
+                )}
+              </li>
+            </>
+          )}
           <li>
             {parts(t("{label}: the server, and any proxy in front of it, may record requests with the address they came from, to keep the service running and to stop abuse."), {
               label: label(t("Access logs")),
@@ -119,6 +147,16 @@ export default function Privacy({ instance }: { instance: Instance }) {
           {instance.sso && (
             <li>
               {t("Signing in with {sso} is answered by that provider: it tells this server who you are and your email address, and learns that you signed in here.", { sso: instance.sso })}
+            </li>
+          )}
+          {instance.voice && instance.voiceStun && (
+            <li>{t("When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.")}</li>
+          )}
+          {instance.voice && instance.voiceRelay && (
+            <li>
+              {t(
+                "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.",
+              )}
             </li>
           )}
           <li>

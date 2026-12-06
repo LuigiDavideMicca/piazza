@@ -53,6 +53,7 @@ func init() {
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/edits", listEdits)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread", viewThread)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/pins", listPins)
+	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/voice", readVoiceState)
 	borgo.Handle("GET /api/w/{workspace}/export", exportWorkspace)
 	borgo.Handle("GET /api/w/{workspace}/files", listFiles)
 	borgo.Handle("GET /api/w/{workspace}/inbox", inbox)
@@ -77,6 +78,7 @@ func init() {
 	borgo.Handle("POST /api/admin/users/{user}/suspend", adminSuspend)
 	borgo.Handle("POST /api/admin/users/{user}/two-step-off", adminOffTwoStep)
 	borgo.Handle("POST /api/hooks/{token}", postWebhook)
+	borgo.Handle("POST /api/hooks/{token}/slack", postSlackWebhook)
 	borgo.Handle("POST /api/invites/{token}/accept", acceptInvite)
 	borgo.Handle("POST /api/password/forgot", forgotPassword)
 	borgo.Handle("POST /api/password/reset/{token}", resetPassword)
@@ -90,6 +92,7 @@ func init() {
 	borgo.Handle("POST /api/profile/two-step/off", offTwoStep)
 	borgo.Handle("POST /api/profile/verify", resendVerification)
 	borgo.Handle("POST /api/push/subscriptions", subscribePush)
+	borgo.Handle("POST /api/sso/second-step", ssoSecondStep)
 	borgo.Handle("POST /api/verify/{token}", verifyEmail)
 	borgo.Handle("POST /api/w/{workspace}/bots", createBot)
 	borgo.Handle("POST /api/w/{workspace}/bots/{id}/token", rollBotToken)
@@ -113,6 +116,13 @@ func init() {
 	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/scheduled", scheduleMessage)
 	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/star", starChannel)
 	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/typing", typing)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/beat", beatVoice)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/decline", declineVoice)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/ice", voiceIce)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/join", joinVoice)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/leave", leaveVoice)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/show", showVoice)
+	borgo.Handle("POST /api/w/{workspace}/channels/{channel}/voice/signal", signalVoice)
 	borgo.Handle("POST /api/w/{workspace}/dms", openDM)
 	borgo.Handle("POST /api/w/{workspace}/emoji", addEmoji)
 	borgo.Handle("POST /api/w/{workspace}/groups", createGroup)
@@ -145,5 +155,19 @@ func init() {
 			return nil, borgo.ExportArgument("WorkspaceRole", 1, borgoErr)
 		}
 		return WorkspaceRole(borgoCtx, borgoA0, borgoA1)
+	})
+	borgo.Export("SecondStepPending", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
+		if len(borgoArgs) != 2 {
+			return nil, borgo.ExportArity("SecondStepPending", 2, len(borgoArgs))
+		}
+		var borgoA0 int64
+		if borgoErr := borgojson.Unmarshal(borgoArgs[0], &borgoA0); borgoErr != nil {
+			return nil, borgo.ExportArgument("SecondStepPending", 0, borgoErr)
+		}
+		var borgoA1 bool
+		if borgoErr := borgojson.Unmarshal(borgoArgs[1], &borgoA1); borgoErr != nil {
+			return nil, borgo.ExportArgument("SecondStepPending", 1, borgoErr)
+		}
+		return SecondStepPending(borgoCtx, borgoA0, borgoA1)
 	})
 }

@@ -4,5 +4,6 @@ import { workspace } from "./workspace";
 import { account } from "./account";
 import { site } from "./site";
 import { pages } from "./pages";
+import { voice } from "./voice";
 
-export const it: Record<string, string> = { ...pages, ...site, ...account, ...workspace, ...chat };
+export const it: Record<string, string> = { ...pages, ...site, ...account, ...workspace, ...chat, ...voice };

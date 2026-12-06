@@ -116,6 +116,11 @@ type WorkspaceView struct {
 	// where this person was named and has not read yet, in public rooms
 	// they left: those are in no list, and their names still reach them
 	NamedElsewhere int `json:"namedElsewhere"`
+	// whether people may talk aloud on this instance, how many one call
+	// holds, and whether a call that cannot connect directly has a relay
+	Voice      bool `json:"voice"`
+	VoiceMax   int  `json:"voiceMax"`
+	VoiceRelay bool `json:"voiceRelay"`
 }
 
 type ChannelDetail struct {
@@ -405,7 +410,8 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20)}
+	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20),
+		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay()}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -878,6 +884,10 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 				log.Printf("close room: its closer was not let in: %v", err)
 			}
 		}
+	}
+	if c.Archived {
+		// nothing more is said in an archived room, aloud either
+		recheckVoiceTopic(topicOf("channel:", c.ID))
 	}
 	if was != c.Kind {
 		// closed: whoever was listening and is not among its people is sent

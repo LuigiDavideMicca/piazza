@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"sync"
@@ -14,6 +15,7 @@ import (
 
 	"piazza/db"
 	"piazza/linkpreview"
+	"piazza/sealed"
 	"piazza/webpush"
 )
 
@@ -30,10 +32,13 @@ var pushKeys struct {
 	err  error
 }
 
-// the key is made the first time it is asked for and kept: a browser
-// subscribes to a key, and one that changed would strand every browser
+// the key is made the first time it is asked for and kept, sealed: a
+// browser subscribes to a key, and one that changed would strand every
+// browser. One that does not open is an error and not a reason to make
+// another: the next start with the right DATA_KEY finds it as it was
 func pushIdentity(ctx context.Context) (*webpush.Keys, error) {
 	pushKeys.once.Do(func() {
+		purpose := sealed.Purpose(sealInstance, "vapid")
 		var kept string
 		err := db.DB.QueryRowContext(ctx, `select value from instance_secrets where name = 'vapid'`).Scan(&kept)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -42,9 +47,14 @@ func pushIdentity(ctx context.Context) (*webpush.Keys, error) {
 				pushKeys.err = err
 				return
 			}
+			box, err := sealed.Seal(purpose, fresh.Export())
+			if err != nil {
+				pushKeys.err = fmt.Errorf("%s of row vapid was not sealed, and not kept: %w", sealInstance, err)
+				return
+			}
 			// two instances starting together: one key wins, both read it back
 			if _, err := db.DB.ExecContext(ctx,
-				`insert into instance_secrets (name, value) values ('vapid', $1) on conflict (name) do nothing`, fresh.Export()); err != nil {
+				`insert into instance_secrets (name, value) values ('vapid', $1) on conflict (name) do nothing`, box); err != nil {
 				pushKeys.err = err
 				return
 			}
@@ -57,7 +67,12 @@ func pushIdentity(ctx context.Context) (*webpush.Keys, error) {
 			pushKeys.err = err
 			return
 		}
-		pushKeys.keys, pushKeys.err = webpush.ParseKeys(kept)
+		exported, err := sealed.Open(purpose, kept)
+		if err != nil {
+			pushKeys.err = fmt.Errorf("%s of row vapid cannot be opened: %w", sealInstance, err)
+			return
+		}
+		pushKeys.keys, pushKeys.err = webpush.ParseKeys(exported)
 	})
 	return pushKeys.keys, pushKeys.err
 }
@@ -129,6 +144,18 @@ func subscribePush(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "endpoint", "that is not a subscription a browser makes")
 		return
 	}
+	// what the browser gave to be written to with is kept sealed, for the
+	// address it came with
+	key, err := sealed.Seal(sealed.Purpose(sealPushKey, sub.Endpoint), sub.P256dh)
+	var secret string
+	if err == nil {
+		secret, err = sealed.Seal(sealed.Purpose(sealPushAuth, sub.Endpoint), sub.Auth)
+	}
+	if err != nil {
+		log.Printf("push: a subscription of user %d was not sealed, and not kept: %v", me.UserID, err)
+		fail(w, http.StatusInternalServerError, "could not keep the subscription")
+		return
+	}
 	// the browser is its person's: one that signs in as somebody else is
 	// theirs from then on. Ten for one person, the oldest giving way
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -139,7 +166,7 @@ func subscribePush(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback()
 	_, err = tx.ExecContext(r.Context(),
 		`insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ($1, $2, $3, $4)
-		 on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4`, sub.Endpoint, me.UserID, sub.P256dh, sub.Auth)
+		 on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4`, sub.Endpoint, me.UserID, key, secret)
 	if err == nil {
 		_, err = tx.ExecContext(r.Context(),
 			`delete from push_subscriptions where user_id = $1 and endpoint not in (
@@ -183,6 +210,22 @@ type pushNote struct {
 // who is not here: the same people a letter would go to, and sooner. It
 // returns at once.
 func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
+	title := author.DisplayName + " in #" + c.Name
+	if c.Kind == "dm" {
+		title = author.DisplayName + " wrote to you"
+	}
+	said := excerpt(msg.Body)
+	if said == "" {
+		said = "(a file)"
+	}
+	pushNoteTo(c, to, pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}, 12*time.Hour)
+}
+
+// pushNoteTo sends a few words about a room to the closed browsers of
+// these people, and returns at once. The push service keeps them for a
+// browser that is off for as long as life says: half a day for a message,
+// a minute for a call that is ringing now.
+func pushNoteTo(c Channel, to []int64, words pushNote, life time.Duration) {
 	if len(to) == 0 {
 		return
 	}
@@ -203,7 +246,16 @@ func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
 		var subs []webpush.Subscription
 		for rows.Next() {
 			var s webpush.Subscription
-			if rows.Scan(&s.Endpoint, &s.P256dh, &s.Auth) == nil {
+			if rows.Scan(&s.Endpoint, &s.P256dh, &s.Auth) != nil {
+				continue
+			}
+			// a subscription that does not open is written to by nobody,
+			// and kept: it is the key that is missing, not the browser
+			var opened, ok bool
+			if s.P256dh, opened = openOr(sealPushKey, s.Endpoint, endpointName(s.Endpoint), s.P256dh); opened {
+				s.Auth, ok = openOr(sealPushAuth, s.Endpoint, endpointName(s.Endpoint), s.Auth)
+			}
+			if ok {
 				subs = append(subs, s)
 			}
 		}
@@ -216,22 +268,14 @@ func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
 			log.Printf("push: %v", err)
 			return
 		}
-		title := author.DisplayName + " in #" + c.Name
-		if c.Kind == "dm" {
-			title = author.DisplayName + " wrote to you"
-		}
-		said := excerpt(msg.Body)
-		if said == "" {
-			said = "(a file)"
-		}
-		note, _ := json.Marshal(pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)})
+		note, _ := json.Marshal(words)
 		for _, sub := range subs {
 			select {
 			case pushSlots <- struct{}{}:
 			case <-ctx.Done():
 				return
 			}
-			err := keys.Send(ctx, pushClient, sub, note, pushSubject(), 12*time.Hour)
+			err := keys.Send(ctx, pushClient, sub, note, pushSubject(), life)
 			<-pushSlots
 			if errors.Is(err, webpush.ErrGone) {
 				// the browser unsubscribed, or was reset: it is nobody's now

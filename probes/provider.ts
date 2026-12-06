@@ -1,0 +1,53 @@
+// An identity provider for the probes that sign in through one: it answers on
+// 127.0.0.1:5190 for as long as the probe runs, and says of each person what
+// the probe tells it to. The app is started with
+//   OIDC_ISSUER=http://127.0.0.1:5190 OIDC_CLIENT_ID=piazza OIDC_CLIENT_SECRET=s3cret
+import { call, run, type Client } from "./kit";
+
+export const issuer = "http://127.0.0.1:5190";
+
+export async function startProvider() {
+  const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const b64 = (data: string | ArrayBuffer) => Buffer.from(typeof data === "string" ? data : new Uint8Array(data)).toString("base64url");
+  // what the next code stands for
+  const codes = new Map<string, Record<string, unknown>>();
+  const sign = async (claims: Record<string, unknown>) => {
+    const head = b64(JSON.stringify({ alg: "RS256", kid: "probe", typ: "JWT" }));
+    const body = b64(JSON.stringify(claims));
+    const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
+    return `${head}.${body}.${b64(sig)}`;
+  };
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 5190,
+    async fetch(req) {
+      const url = new URL(req.url);
+      if (url.pathname === "/.well-known/openid-configuration") {
+        return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/keys` });
+      }
+      if (url.pathname === "/keys") return Response.json({ keys: [{ ...jwk, kid: "probe", use: "sig", alg: "RS256" }] });
+      if (url.pathname === "/token") {
+        const form = new URLSearchParams(await req.text());
+        const claims = codes.get(form.get("code") ?? "");
+        if (!claims || form.get("client_secret") !== "s3cret" || !form.get("code_verifier")) return Response.json({ error: "invalid_grant" }, { status: 400 });
+        codes.delete(form.get("code")!);
+        return Response.json({ id_token: await sign(claims), access_token: "x", token_type: "Bearer" });
+      }
+      return new Response("no", { status: 404 });
+    },
+  });
+  // one walk through the provider: who it says the person is, and what comes back
+  let serial = 0;
+  async function walk(c: Client, who: Record<string, unknown>, tamper: (q: URLSearchParams) => void = () => {}) {
+    const start = await call(c, "GET", "/api/sso/start?next=/app");
+    const to = new URL(start.location ?? "http://none");
+    const code = `code-${run}-${++serial}`;
+    codes.set(code, { iss: issuer, aud: "piazza", exp: Math.floor(Date.now() / 1000) + 300, iat: Math.floor(Date.now() / 1000), nonce: to.searchParams.get("nonce"), ...who });
+    const back = new URLSearchParams({ code, state: to.searchParams.get("state") ?? "" });
+    tamper(back);
+    const end = await call(c, "GET", `/api/sso/callback?${back}`);
+    return { start, to, end };
+  }
+  return { codes, walk, stop: () => server.stop(true) };
+}
