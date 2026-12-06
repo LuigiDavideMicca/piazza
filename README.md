@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 That needs a machine with Docker. It writes a `piazza/` directory with a compose file and a `.env` holding fresh secrets, starts the app on port 3000 with its database and a nightly backup, and tells you where to go. The first account you create is the instance's admin. With a domain: `... | PIAZZA_DOMAIN=chat.example.com sh` and it comes up on https with a certificate. [Self-hosting](docs/self-hosting.md) is the whole story.
 
-piazza is built on [borgo](https://github.com/LuigiDavideMicca/borgo), a framework with React pages and a Go server, by [Luigi Micca](https://luigimicca.com). It is free software under the [AGPL-3.0](LICENSE).
+piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React pages and a Go server, by [Luigi Micca](https://luigimicca.com). It is free software under the [AGPL-3.0](LICENSE).
 
 ## What it does
 
