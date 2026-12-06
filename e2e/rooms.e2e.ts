@@ -25,7 +25,9 @@ test("a room is starred, told how to ring, made a room of announcements, and clo
   await olga.page.goto(room);
   await olga.page.getByLabel("Room settings").click();
   await olga.page.getByRole("button", { name: /make it a room of announcements/ }).click();
-  await expect(olga.page.locator(".room-head")).toContainText("announcements");
+  // the mark beside its name, which is there once it is one: the button
+  // just pressed says the word too, before anything has happened
+  await expect(olga.page.locator(".room-title")).toContainText("announcements");
   await expect(olga.page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".archived-note")).toContainText("A room of announcements");
