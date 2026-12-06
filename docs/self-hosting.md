@@ -124,7 +124,7 @@ piazza believes a token only if the provider signed it with RS256. A provider se
 
 ## What the server does by itself
 
-Three things in 0.4 make the server open connections of its own. Each can be switched off or narrowed.
+Three things in 0.4 make the server open connections of its own. (A call is not a fourth: the server opens no connection for one, and tells browsers about no other server unless you named it. See [calls](#calls).) Each can be switched off or narrowed.
 
 **The card under a link.** When a message carries a link, the server fetches that page once and keeps its title, a line of description and the site's name. No reader's browser fetches anything. The address is one a member typed, so it is treated as hostile: only `http` and `https` on ports 80 and 443, no name and password in the address, at most a quarter of a megabyte read, three redirects, two links per message, eight fetches at a time. An address that is not on the public internet - this machine, a private or link-local network, a cloud's metadata service - is never fetched, by any spelling, nor reached by a redirect: what a name resolves to is checked, and that address is the one dialled. The site at the other end sees your server's address and nothing about who reads the room.
 
@@ -139,6 +139,65 @@ and the server fetches nothing a message asked for.
 **Outgoing webhooks.** An admin of a workspace can have piazza post what is said in a room to an address. `OUTGOING_HOOKS` says where such an address may be: `public` (the default) for the public internet only, with the same checks as the cards; `any` for private addresses too, on a server that belongs to the organisation whose services it calls; `off` for none. [Bots and webhooks](integrations.md) has the rest.
 
 The `.env` the installer wrote before 0.4 has none of these names in it, and the installer keeps an existing `.env` as it is: add the lines you want by hand. `.env.example` lists them, and [configuration](configuration.md) has each of them.
+
+## Calls
+
+People talk aloud in piazza - voice, a camera, a shared screen - in a conversation face to face and in a room. A call is made between the browsers of the people in it: each connects to each of the others, and what they send is encrypted from one browser to the other (DTLS-SRTP). Your server introduces them and carries none of it. It needs no extra port for that, and no extra process.
+
+**What your server learns of a call:** who started it, in which room, when it began and ended, how many people were in it at most - kept beside the line the call leaves in the room, and deleted with it - and, while the call is being set up, the network addresses the browsers tell each other they can be reached at, which pass through the server's memory and are not written down. **What it does not:** the sound, the picture, the screen. Nothing is recorded, by the server or by the page.
+
+**How many.** Six people by default, `VOICE_MAX` up to twelve. In a call of six every browser sends its voice and picture five times; that is what a laptop and a home connection carry. Past twelve a call needs a server that receives everybody's media and forwards it (an SFU). piazza does not have one in this release.
+
+**Https.** Browsers give a page the microphone, the camera and the screen only over https, or on `localhost`. With the `https` profile, or a proxy of your own that passes WebSocket upgrades on `/ws`, nothing else is needed: signalling is ordinary requests to the app and events on the socket it already has. The shipped Caddyfile needs no change.
+
+### Which calls connect
+
+As shipped, **no browser is told about any server outside the call**: not a STUN server, not a relay. Nothing about who calls whom, and from which address, leaves your server and the browsers in the call. The price is that two browsers find each other only where one can reach the other's address directly:
+
+- on the same network - an office, a home, a VPN - always;
+- between machines with public addresses, or where one side's router lets the other in (IPv6 without a firewall in the way, a forwarded port): usually;
+- between two homes, two mobile networks, or a home and an office behind ordinary NAT: **no**. The two people see each other in the call, "connecting…", and after a few tries the page says their browsers could not reach each other.
+
+Two things widen that, and both are yours to decide.
+
+**A STUN server** tells a browser the public address its router gives it, which is enough for most home routers to let a call through. It sees the address of everybody who joins a call, and nothing else. Public ones exist; naming one tells its owner who uses your server, which is why piazza names none. Your own relay, below, answers STUN too.
+
+```ini
+VOICE_STUN_URLS=stun:turn.example.com:3478
+```
+
+**A relay (TURN)** carries a call between two browsers that cannot reach each other at all - strict NAT, a network that allows only the web. It carries it encrypted, as the browsers sent it: it sees the two addresses and how much goes through, and cannot hear or see the call. It costs bandwidth: a video call through it is one to three megabits a second for each pair of people.
+
+### A relay of your own: the `voice` profile
+
+The compose file runs [coturn](https://github.com/coturn/coturn) for you. In `.env`:
+
+```ini
+# openssl rand -hex 24
+VOICE_TURN_SECRET=...
+# the name or address browsers reach this machine at
+VOICE_TURN_URLS=turn:chat.example.com:3478,turn:chat.example.com:3478?transport=tcp
+VOICE_STUN_URLS=stun:chat.example.com:3478
+# only where the machine sits behind NAT and does not know its own public address:
+# VOICE_TURN_EXTERNAL_IP=203.0.113.7
+```
+
+then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after six hours, and a browser that has to reconnect later asks for a new one.
+
+**Ports to open** on the machine's firewall, and at your provider's:
+
+| Port | For |
+| --- | --- |
+| `3478` udp and tcp | STUN, and the way onto the relay |
+| `49160`-`49200` udp | the relayed calls themselves: two ports for each pair of people relayed. Forty-one ports are about twenty pairs at once; widen the range in `docker-compose.yml` for more |
+
+The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It refuses to relay to private addresses, so nobody uses it to reach your own network, and it starts only when `VOICE_TURN_SECRET` is set.
+
+Caddy is not in the path: the relay speaks its own protocol on its own port. A `turns:` address (TURN over TLS, port 5349, for networks that pass only TLS) needs a certificate given to coturn, which the profile does not set up; `turn:...?transport=tcp` on 3478 already passes most firewalls that block UDP.
+
+**Without the relay, and with nothing configured, calls work on the same network and between machines whose addresses reach each other, and fail across ordinary NAT.** Say so to the people you run it for, or run the relay.
+
+To have no calls at all: `VOICE=off`.
 
 ## Backups
 

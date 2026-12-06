@@ -23,6 +23,7 @@ piazza is built on [borgo](https://borgo.luigimicca.com), a framework with React
 
 - **Workspaces**, any number per person, each with four roles: owner, admin, member, guest. A guest sees the rooms they were let into, and the people in them, and nothing else.
 - **Rooms**: public ones every member reads, private ones an admin opens and fills, and conversations face to face or between up to nine people. Topics, archiving, a directory. Each reader keeps a room at the top of their own list and tells it how to ring: for everything, only when they are named, or never. A room of announcements is written in by the admins and read by everybody; a room can be made private, or opened again.
+- **Talking aloud**: a call in a conversation face to face or in a room - voice, a camera, a shared screen - for up to six people (twelve at most). The browsers connect to each other and encrypt what they send between themselves: the server introduces them and receives no sound and no picture. Face to face the other person is rung; a room only says a call is on, and whoever likes joins. Folded to a bar, it goes on while you read. No third party's server is contacted unless you name one; a relay of your own is one compose profile away. [What connects, and what does not](docs/self-hosting.md#calls).
 - **Groups**: `@handle` names several people at once, those of them who read the room.
 - **Invites**: single-use links per role, good for a week, revocable, sent by email when the server has a relay.
 - **Messages**: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, fenced blocks coloured by the language they name, `>` quotes, lists, headings and `:shortcodes:`; a workspace's own emoji; answers that quote what they answer; edits (`↑` reaches for your last one) that keep what was said before; deletion by the author or an admin; pins; any emoji as a reaction; `@mentions` with completion.
@@ -69,6 +70,7 @@ One image serves a family server and a public one; the difference is the `.env`.
 
 - **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only. `SIGNUP_DOMAINS` keeps new accounts to addresses at some domains, and `OIDC_ISSUER` with its client id and secret adds sign-in through an identity provider.
 - **What the server reaches**: it fetches the pages messages link to unless `LINK_PREVIEWS=false`, and `OUTGOING_HOOKS` says where a workspace's webhooks may post - the public internet only, by default.
+- **Calls**: `VOICE=off` for none; `VOICE_MAX` people in one; and whether browsers are told about a STUN server or a relay (`VOICE_STUN_URLS`, `VOICE_TURN_URLS` with `VOICE_TURN_SECRET`) - none, as shipped.
 - **What it may hold**: megabytes per file and per workspace, people per workspace, workspaces per account.
 - **Mail**: any SMTP relay. With one, resets and confirmations go by letter; without, the admin page writes reset links by hand.
 - **The admin page**, `/admin`: who is here and what each workspace weighs; suspend or delete an account, write a reset link, take the second step off an account whose phone and codes are lost, close a workspace. It counts messages and never shows one.
@@ -144,7 +146,7 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 
 ## What it does not do
 
-Voice and video calls, native apps, a QR code for setting up the second step at sign-in (the authenticator app is given a link, or a key to type), and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed were checked against the example in the web push standard and not yet against the push services of real browsers on a deployed server.
+Calls of more than twelve people, recording a call, and calling from outside the workspace: a call is a mesh between browsers, with no media server. Native apps, a QR code for setting up the second step at sign-in (the authenticator app is given a link, or a key to type), and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed were checked against the example in the web push standard and not yet against the push services of real browsers on a deployed server.
 
 ## Also a stress test
 

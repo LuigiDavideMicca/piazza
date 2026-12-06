@@ -9,6 +9,8 @@
 #   docker compose --profile https up -d     the same behind caddy, with a
 #                                            certificate for PIAZZA_DOMAIN
 #   docker compose --profile backup up -d    and a dump of the database every night
+#   docker compose --profile voice up -d     and a relay for the calls that cannot
+#                                            connect browser to browser
 #
 # the image is pulled from the registry; `docker compose up -d --build`
 # builds it from this checkout instead.
@@ -67,6 +69,16 @@ services:
       # empty value is not the same as none. piazza's own first, then borgo's
       LINK_PREVIEWS:
       OUTGOING_HOOKS:
+      # calls: on as shipped, with no STUN server and no relay named. The
+      # relay's secret is the one the `voice` profile below starts coturn with
+      VOICE:
+      VOICE_MAX:
+      VOICE_STUN_URLS:
+      VOICE_TURN_URLS:
+      VOICE_TURN_SECRET:
+      # only piazza's own pages may ask for the microphone, the camera and
+      # the screen; nothing embedded in them can
+      BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"
       OIDC_ISSUER:
       OIDC_CLIENT_ID:
       OIDC_CLIENT_SECRET:
@@ -118,6 +130,50 @@ services:
       - caddy_config:/config
     depends_on:
       - app
+    restart: unless-stopped
+
+  # a relay of your own for calls (TURN, and STUN on the same port): two
+  # browsers that cannot reach each other send what they say through here,
+  # still encrypted between the two of them. It is let onto by a credential
+  # the app makes for each person from VOICE_TURN_SECRET, good for six hours.
+  # On the host's network: a relay hands out ports of this machine, and must
+  # see the addresses it talks to. Open 3478 udp+tcp and 49160-49200 udp.
+  # docs/self-hosting.md#calls
+  turn:
+    profiles: ["voice"]
+    image: coturn/coturn:4.6
+    network_mode: host
+    environment:
+      # compose reads these lines even when the profile is off, so neither
+      # can be a required one: the relay itself refuses to start without a secret
+      VOICE_TURN_SECRET: "${VOICE_TURN_SECRET:-}"
+      VOICE_TURN_REALM: "${PIAZZA_DOMAIN:-piazza}"
+      # set where this machine is behind NAT and does not know its public address
+      VOICE_TURN_EXTERNAL_IP: "${VOICE_TURN_EXTERNAL_IP:-}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ "$${#VOICE_TURN_SECRET}" -lt 16 ]; then
+          echo "turn: VOICE_TURN_SECRET is not set, or shorter than 16 characters: openssl rand -hex 24" >&2
+          exit 1
+        fi
+        exec turnserver -n --log-file=stdout --no-cli \
+          --listening-port=3478 --min-port=49160 --max-port=49200 \
+          --fingerprint --use-auth-secret --static-auth-secret="$$VOICE_TURN_SECRET" \
+          --realm="$$VOICE_TURN_REALM" \
+          $${VOICE_TURN_EXTERNAL_IP:+--external-ip="$$VOICE_TURN_EXTERNAL_IP"} \
+          --no-tls --no-dtls --no-multicast-peers \
+          --user-quota=24 --total-quota=240 \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 \
+          --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=100.64.0.0-100.127.255.255 \
+          --denied-peer-ip=127.0.0.0-127.255.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 \
+          --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=::1 \
+          --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
     restart: unless-stopped
 
   # every night into ./backups: a compressed dump of the database and a
