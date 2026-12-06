@@ -81,6 +81,10 @@ services:
       BORGO_LOG_FORMAT:
       BORGO_SHUTDOWN_DELAY:
       SESSION_SECRET_PREVIOUS:
+      # the key to what the database keeps sealed, and the ones before it.
+      # Unset, the key is derived from SESSION_SECRET
+      DATA_KEY:
+      DATA_KEY_PREVIOUS:
     volumes:
       - attachments:/data/uploads
     depends_on:

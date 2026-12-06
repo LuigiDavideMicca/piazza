@@ -2,7 +2,7 @@
 
 Three ways for something that is not a person to take part in a room. All three are made by a workspace's owner or admins, in **Workspace settings → Bots and webhooks**, and each is recorded in the workspace's record.
 
-Whatever is made shows its secret once. piazza keeps a fingerprint of a bot's token and of an incoming address, not the secret; the secret of an outgoing webhook is kept, since each post is signed with it, and is not shown again. One that is lost is replaced, not looked up.
+Whatever is made shows its secret once. piazza keeps a fingerprint of a bot's token and of an incoming address, not the secret; the secret of an outgoing webhook is kept, since each post is signed with it - sealed with the instance's [`DATA_KEY`](configuration.md#the-key-to-what-the-database-keeps-sealed), not as it is - and is not shown again. One that is lost is replaced, not looked up.
 
 ## A bot and its token
 

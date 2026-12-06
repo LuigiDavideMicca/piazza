@@ -8,9 +8,32 @@ Everything piazza can be told is an environment variable. With Docker they live 
 
 | Variable | What it is |
 | --- | --- |
-| `SESSION_SECRET` | Signs the session cookies. 32 characters or more: `openssl rand -base64 48`. Changing it signs everybody out. |
+| `SESSION_SECRET` | Signs the session cookies. 32 characters or more: `openssl rand -base64 48`. Changing it signs everybody out - and, on an instance with no `DATA_KEY`, strands [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed) unless the old value goes into `SESSION_SECRET_PREVIOUS`. |
 | `POSTGRES_PASSWORD` | Compose only: the database's password, used by the `db` service and put into `DATABASE_URL` for the app. |
 | `DATABASE_URL` | Without compose: `postgres://user:password@host:5432/dbname?sslmode=...`. |
+
+## The key to what the database keeps sealed
+
+Some things piazza must be able to read back, so a hash will not do: the secret an authenticator app shares for the second step, what an outgoing webhook signs its posts with, the server's own web push key, and what each browser gave to be written to. They are sealed in the database (AES-256-GCM, each value for its own column and row), and the key is here, in the environment. A dump of the database, a backup or a replica does not yield them without it.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DATA_KEY` | unset: derived from `SESSION_SECRET` | The key. 32 bytes or more, written in hex or base64: `openssl rand -base64 32`. One that is shorter, or neither hex nor base64, stops the boot and is named in the log. The installer writes one into a new `.env`. |
+| `DATA_KEY_PREVIOUS` | unset | The keys that sealed before `DATA_KEY`, comma separated. What one of them sealed is still opened, and none of them seals. Held to the same rule as `DATA_KEY`. |
+
+**With nothing set, nothing has to be.** An instance without `DATA_KEY` seals with a key derived from `SESSION_SECRET` (HKDF-SHA256, under a label of its own: it is not the key that signs the cookies) and says so in one line of the log at each start. An instance that upgrades from before 0.4.3 starts as it is: as it boots, it seals what it finds plain, a batch at a time, and says how many in the log.
+
+**Set one anyway.** While the key comes from `SESSION_SECRET`, that variable holds two things: replacing it without putting the old value in `SESSION_SECRET_PREVIOUS` no longer only signs everybody out, it strands what was sealed. Add a `DATA_KEY` to `.env` and start again: what the old key sealed is opened with it one last time and sealed with the new one, at that start, and from then on `SESSION_SECRET` is only what signs cookies.
+
+**What losing the key means.** Without the key a value was sealed with - `DATA_KEY` changed with the old one left out of `DATA_KEY_PREVIOUS`, a `.env` lost, a dump restored beside another `.env` - the value is not read again, by anybody:
+
+- an account with a second step is not let in with the app's code. A recovery code still works, and an instance admin can take the second step off from `/admin`; the person then sets it up again.
+- an outgoing webhook posts nothing. Remove it and make it again; the receiver gets a new secret.
+- no closed browser is reached until its person next opens piazza with notifications on, when the browser subscribes again. The server's own push key is not replaced by itself: delete its row (`delete from instance_secrets where name = 'vapid'; delete from push_subscriptions;`) and start again for a new one.
+
+Each of these is one line in the log that names what did not open and on which row, never the value. Nothing else is touched: messages, files, passwords and sessions do not depend on this key, and the app starts and runs.
+
+Changing the key without losing anything is in [self-hosting](self-hosting.md#the-key-that-is-not-in-the-backup).
 
 ## Where it lives
 
@@ -106,7 +129,7 @@ Behind a proxy the address is the last public one in `X-Forwarded-For`, believed
 | `GIPHY_API_URL`, `GIPHY_MEDIA_URL` | Where the server asks GIPHY for a search and for a picture. Defaults `https://api.giphy.com` and `https://media.giphy.com/media`; nothing to change outside a test. The shipped compose file does not pass them to the app. |
 | `BACKUP_KEEP` | Compose, backup profile: how many nightly dumps, and as many tarballs of the files, are kept. Default 14. `deploy/backup.sh` reads the same name from the shell that runs it. |
 
-borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does.
+borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does. `SESSION_SECRET_PREVIOUS` matters twice on an instance without a `DATA_KEY`: the keys in it also open [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed).
 
 `PIAZZA_VERSION` is not for `.env`: the Dockerfile sets it in the image - to the tag in a released image, to `dev` in one built by hand - and the app reports it on `/admin` and `/api/instance`. Unset, the app says `0.4.2-dev`.
 

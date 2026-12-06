@@ -134,7 +134,7 @@ LINK_PREVIEWS=false
 
 and the server fetches nothing a message asked for.
 
-**Notifications to a closed browser.** Web push needs nothing configured and no account anywhere. The first time a browser asks, the server makes a key pair, keeps it in the database, and uses it from then on; it is in every database backup, and a restore brings it back. Do not delete it: every browser is subscribed under that key, and with a new one no closed browser is reached until its person next opens piazza, when the browser subscribes again by itself. What is sent is encrypted for the one browser it is meant for and goes through that browser's own push service (Google's, Mozilla's, Apple's), so the server needs to reach those over https from where it runs. Browsers allow push only on a page served over https: on a plain `http://` address the switch in Settings says it cannot be done, and notifications keep working while a tab is open. `OPERATOR_EMAIL`, when set, is the address the push service is given for whoever runs this server; otherwise `PUBLIC_URL` is.
+**Notifications to a closed browser.** Web push needs nothing configured and no account anywhere. The first time a browser asks, the server makes a key pair, keeps it in the database - sealed, like every secret there, with the [key in `.env`](#the-key-that-is-not-in-the-backup) - and uses it from then on; it is in every database backup, and a restore beside the same `.env` brings it back. Do not delete it: every browser is subscribed under that key, and with a new one no closed browser is reached until its person next opens piazza, when the browser subscribes again by itself. What is sent is encrypted for the one browser it is meant for and goes through that browser's own push service (Google's, Mozilla's, Apple's), so the server needs to reach those over https from where it runs. Browsers allow push only on a page served over https: on a plain `http://` address the switch in Settings says it cannot be done, and notifications keep working while a tab is open. `OPERATOR_EMAIL`, when set, is the address the push service is given for whoever runs this server; otherwise `PUBLIC_URL` is.
 
 **Outgoing webhooks.** An admin of a workspace can have piazza post what is said in a room to an address. `OUTGOING_HOOKS` says where such an address may be: `public` (the default) for the public internet only, with the same checks as the cards; `any` for private addresses too, on a server that belongs to the organisation whose services it calls; `off` for none. [Bots and webhooks](integrations.md) has the rest.
 
@@ -157,6 +157,21 @@ sh backup.sh remote:my-bucket     # and off this machine
 Any S3-compatible bucket with a free tier is enough for a team's worth of chat.
 
 **Restore** with `deploy/restore.sh <dump> [files.tar.gz]`. It replaces what the database holds and asks before it does. Try it once on another machine before the day it matters: a backup nobody has restored is a hope.
+
+### The key that is not in the backup
+
+A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY` - and in no backup: whoever gets hold of a dump alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were.
+
+So a restore needs two things, the dump and the `.env` it was taken under, and they are kept apart on purpose. Copy `.env` once to where the backups are not - a password manager is the right size for it - and again whenever a key in it changes. Restored beside another key, piazza starts and works, and what was sealed is lost: [configuration](configuration.md#the-key-to-what-the-database-keeps-sealed) says what that means for each kind and how each is set right.
+
+**Changing the key**, because it leaked or because it is time:
+
+1. Make a new one: `openssl rand -base64 32`.
+2. In `.env`, in one change, move the current key to `DATA_KEY_PREVIOUS` and set the new one as `DATA_KEY`. On an instance that had no `DATA_KEY`, only add `DATA_KEY`: the key derived from `SESSION_SECRET` is still tried by itself.
+3. `docker compose up -d`. As it starts the app opens with the old key whatever that key sealed and seals it with the new one, and says how many in `docker compose logs app`: `... sealed again with the current key`.
+4. Take `DATA_KEY_PREVIOUS` out at the next change of `.env`, once that line of the log has been seen and no later line says a value `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
+
+A key that leaked together with a dump has given away what that dump held sealed, and changing the key does not take that back: have the second steps set up again and the outgoing webhooks made again.
 
 ## Updates
 

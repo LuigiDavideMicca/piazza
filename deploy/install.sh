@@ -144,6 +144,9 @@ else
   chmod 600 .env
   set_var SESSION_SECRET "$(secret 32)"
   set_var POSTGRES_PASSWORD "$(secret 24)"
+  # a key of its own for what the database keeps sealed, from the first day:
+  # the example has the line commented, for the installs that came before it
+  sed "s|^# DATA_KEY=.*|DATA_KEY=$(secret 32)|" .env > .env.tmp && mv .env.tmp .env
   if [ -n "$DOMAIN" ]; then
     set_var PIAZZA_DOMAIN "$DOMAIN"
     set_var PUBLIC_URL "https://$DOMAIN"
