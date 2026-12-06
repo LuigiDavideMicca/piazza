@@ -72,10 +72,15 @@ func recheckSockets(users ...int64) {
 	for _, id := range users {
 		touched[id] = true
 	}
+	// a seat in a call is held by the same right as a socket on the room:
+	// whoever lost one loses the other, now. First, so that the word of it
+	// goes out on a socket that is still there
+	recheckVoiceUsers(touched)
 	borgo.Disconnect(func(me Me, _ []string) bool { return touched[me.UserID] })
 }
 
 // the same for everybody holding one topic: a workspace that closed
 func recheckTopic(topic string) {
+	recheckVoiceTopic(topic)
 	borgo.Disconnect(func(_ Me, topics []string) bool { return slices.Contains(topics, topic) })
 }

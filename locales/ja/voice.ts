@@ -1,0 +1,86 @@
+// Japanese: talking aloud - a call in a room, its stage and what it says when something goes wrong
+export const voice: Record<string, string> = {
+  "Show the call": "通話を表示",
+  "Join the call": "通話に参加",
+  "Start a call": "通話を開始",
+  "Talk aloud: call {name}": "声で話す：{name} さんに発信",
+  "Talk aloud: start a call in this room": "声で話す：このルームで通話を開始",
+  "A call is on here": "ここで通話中です",
+  "1 in the call": "1人が通話中",
+  "{n} in the call": "{n}人が通話中",
+  "It is full: {n} people at most.": "満員です。最大{n}人までです。",
+  "Join": "参加",
+  "Started a call. It is on now.": "通話を開始しました。現在通話中です。",
+  "Started a call that nobody joined.": "通話を開始しましたが、誰も参加しませんでした。",
+  "Started a call. It lasted {time}, with up to {n} people.": "通話を開始しました。通話時間は {time}、参加者は最大{n}人でした。",
+  "{name}'s screen": "{name} さんの画面",
+  "muted": "ミュート中",
+  "connecting…": "接続中…",
+  "reconnecting…": "再接続中…",
+  "could not connect": "接続できませんでした",
+  "What you are sending": "自分が送信しているもの",
+  "Your microphone is on": "マイクはオンです",
+  "You are muted": "ミュート中です",
+  "Your camera is on": "カメラはオンです",
+  "You are sharing your screen": "画面を共有しています",
+  "Microphone and camera": "マイクとカメラ",
+  "Microphone": "マイク",
+  "the browser's choice": "ブラウザーに任せる",
+  "Camera": "カメラ",
+  "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
+    "音声と映像は、ブラウザーからブラウザーへ、その間で暗号化されて送られます。サーバーはそれらを受け取らず、何も録音・録画されません。",
+  "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
+    "1つの通話に参加できるのは{n}人までです。それぞれのブラウザーが、ほかのすべてのブラウザーに送信するためです。それより大きな通話にはメディアサーバーが必要ですが、この piazza にはありません。",
+  "Mute your microphone": "マイクをミュート",
+  "Unmute your microphone": "マイクのミュートを解除",
+  "Turn your camera off": "カメラをオフにする",
+  "Turn your camera on": "カメラをオンにする",
+  "Stop sharing your screen": "画面共有を停止",
+  "Share your screen": "画面を共有",
+  "Leave the call": "通話から退出",
+  "Talking aloud": "声で話す",
+  "Make the call small": "通話を小さく表示",
+  "Joining the call…": "通話に参加中…",
+  "Waiting for an answer…": "応答を待っています…",
+  "Nobody else is here yet. Whoever reads the room can join.": "まだほかに誰もいません。このルームを読める人なら誰でも参加できます。",
+  "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
+    "あなたのブラウザーと相手のブラウザーが、互いに接続できませんでした。通話はブラウザーからブラウザーへ直接送られますが、ネットワークによってはそれを通しません。",
+  "This server has no relay for such networks.": "このサーバーには、そのようなネットワークのためのリレーがありません。",
+  "Open the call": "通話を開く",
+  "{name} is calling you": "{name} さんから着信です",
+  "Not now": "今は出ない",
+  "You are no longer in this room, so you left its call.": "このルームのメンバーではなくなったため、ルームの通話から退出しました。",
+  "You joined this call from another tab or device.": "別のタブまたはデバイスから、この通話に参加しました。",
+  "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
+    "通話が切断されました。サーバーが通話を見失ったためで、サーバーの再起動時に起こります。もう一度通話を開始してください。",
+  "The browser was not allowed to use the microphone. You can listen, and nobody hears you. Allow the microphone for this site in the browser, then press the microphone button.":
+    "ブラウザーにマイクの使用が許可されませんでした。聞くことはできますが、あなたの声は誰にも聞こえません。ブラウザーでこのサイトにマイクを許可してから、マイクのボタンを押してください。",
+  "No microphone was found. You can listen, and nobody hears you.": "マイクが見つかりませんでした。聞くことはできますが、あなたの声は誰にも聞こえません。",
+  "The microphone and the camera need a secure connection (https), which this page does not have. You can listen, and nobody hears you.":
+    "マイクとカメラには安全な接続（https）が必要ですが、このページは安全な接続ではありません。聞くことはできますが、あなたの声は誰にも聞こえません。",
+  "You are already in a call. Leave it first.": "すでに別の通話に参加しています。先にその通話から退出してください。",
+  "This browser cannot make calls.": "このブラウザーでは通話できません。",
+  "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
+    "この通話は満員です。ここでは1つの通話に参加できるのは{n}人までです。それより大きな通話にはメディアサーバーが必要ですが、この piazza にはありません。",
+  "Could not join the call.": "通話に参加できませんでした。",
+  "The server stopped hearing from this browser, and you left the call.": "サーバーにこのブラウザーからの応答が届かなくなったため、通話から退出しました。",
+  "They cannot talk right now.": "相手は今、通話できません。",
+  "The browser was not allowed to use the camera. Allow it for this site in the browser, then press the camera button.":
+    "ブラウザーにカメラの使用が許可されませんでした。ブラウザーでこのサイトにカメラを許可してから、カメラのボタンを押してください。",
+  "No camera was found.": "カメラが見つかりませんでした。",
+  "Somebody is already sharing a screen: one at a time.": "すでに誰かが画面を共有しています。共有できるのは一度に1人です。",
+  "The screen was not shared.": "画面は共有されませんでした。",
+  "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
+    "{label}：誰が開始したか、どのルームか、いつ始まりいつ終わったか、最大で何人が参加していたか。これらは、通話がルームに残す1行とともに保存され、その行とともに削除されます。ほかに誰が参加したかは、通話が続いている間だけメモリーに保持され、どこにも書き込まれません。",
+  "That a call took place": "通話があったという事実",
+  "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
+    "{label}は、このサーバーには一切届きません。音声、映像、共有された画面は、ブラウザーからブラウザーへ、その間で暗号化されて（DTLS-SRTP）送られます。何も録音・録画されません。",
+  "What is said and shown in a call": "通話で話したことと見せたもの",
+  "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
+    "{label}：接続のために、通話中のブラウザーは、自分に接続できるネットワークアドレスを互いに伝えます。これらのアドレスはこのサーバーを経由しますが、サーバーは受け渡すだけで保存しません。通話に参加しているほかの人のブラウザーが、それらを受け取ります。",
+  "Network addresses in a call": "通話中のネットワークアドレス",
+  "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
+    "通話に参加するとき、あなたのブラウザーは、このサーバーの運営者が選んだ STUN サーバーに、自分が外からどのアドレスに見えているかを問い合わせます。その STUN サーバーにはあなたのアドレスが見えますが、通話の内容は何も見えません。",
+  "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
+    "互いに直接接続できないブラウザー同士の通話は、このサーバー用に設定されたリレー（TURN）を経由します。リレーには、2つのブラウザーのアドレスと、その間を流れるデータの量が見えます。流れる内容はブラウザー間で暗号化されており、リレーには聞くことも見ることもできません。",
+};

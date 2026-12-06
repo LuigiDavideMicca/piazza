@@ -91,6 +91,26 @@ export const env = defineEnv({
     // false, and the server makes no request a message asked for
     LINK_PREVIEWS: { type: "boolean", default: true },
 
+    // -- calls -----------------------------------------------------------------
+    // voice, video and a shared screen, between the browsers of the people
+    // in a room: "on" or "off". The server introduces them and carries
+    // nothing of what they say
+    VOICE: { default: "on" },
+    // how many people one call holds, 2 to 12. Every browser sends to every
+    // other; a larger call needs a media server, which piazza does not have
+    VOICE_MAX: { type: "number", default: 6 },
+    // comma separated, stun:host:port. Empty, and no browser asks anybody
+    // outside the call for its address: a STUN server learns the address
+    // of everybody who calls, so naming one is the operator's decision
+    VOICE_STUN_URLS: { optional: true },
+    // a relay of your own, for calls across networks that will not connect
+    // directly: comma separated, turn:host:port or turns:host:port, and the
+    // secret it shares with piazza (coturn's static-auth-secret). Browsers
+    // get a credential made from the secret that lasts six hours, never
+    // the secret
+    VOICE_TURN_URLS: { optional: true },
+    VOICE_TURN_SECRET: { optional: true },
+
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by
     // email are on when SMTP_HOST, MAIL_FROM and PUBLIC_URL are all set.

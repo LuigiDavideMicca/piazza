@@ -141,6 +141,13 @@ type Instance struct {
 	// after the identity provider: "provider" when the second step is its
 	// to ask, "piazza" when piazza asks its own too
 	SSOSecondStep string `json:"ssoSecondStep"`
+	// calls between browsers: whether they are on, how many people one
+	// holds, and whether the operator runs a relay or named a STUN server.
+	// The privacy page says what each of those means for an address
+	Voice      bool `json:"voice"`
+	VoiceMax   int  `json:"voiceMax"`
+	VoiceRelay bool `json:"voiceRelay"`
+	VoiceStun  bool `json:"voiceStun"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -173,6 +180,10 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		SSOSecondStep:     string(instance.ssoSecondStep),
+		Voice:             voiceConfig.On,
+		VoiceMax:          voiceConfig.Max,
+		VoiceRelay:        voiceConfig.Relay(),
+		VoiceStun:         len(voiceConfig.Stun) > 0,
 	})
 }
 

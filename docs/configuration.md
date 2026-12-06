@@ -76,6 +76,25 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | `LINK_PREVIEWS` | `true` | Under a link, piazza shows the title and description the linked page declares, fetched once by the server and never by a reader's browser. `false`, and the server reads no page a message links to. Addresses that are not on the public internet - this machine, a private network, a cloud's metadata service - are never fetched, whatever name they hide behind, and only ports 80 and 443 are used. |
 | `OUTGOING_HOOKS` | `public` | Where a workspace's outgoing webhooks may post. `public`: addresses on the public internet only, on ports 80 and 443. `any`: private addresses and other ports too. `off`: none can be made, and none is called. A value that is none of the three is refused at boot. See [bots and webhooks](integrations.md#where-it-may-post). |
 
+## Calls
+
+Voice, video and a shared screen, in a conversation face to face or in a room. The browsers of the people in a call connect to each other, every one to every other, and encrypt what they send between themselves (DTLS-SRTP): the server introduces them and receives no sound and no picture. [Self-hosting](self-hosting.md#calls) says what that means for a network, and how to run a relay.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `VOICE` | `on` | `on` or `off`. Off, nobody sees a way to call, and every call route answers 404. Any other value is refused at boot. |
+| `VOICE_MAX` | `6` | How many people one call holds, 2 to 12; outside that the app does not start. One more is refused, and told why. Every browser sends its voice and picture to every other, so the work grows with the square of the people: larger calls need a media server, which piazza does not have. |
+| `VOICE_STUN_URLS` | unset | Comma separated, `stun:host:port`. **Unset, no browser asks any server outside the call for anything**: calls then connect between browsers on the same network, and between machines whose addresses reach each other. A STUN server lets a browser behind a home router learn its public address, and learns the address of everybody who calls: naming one, yours or somebody else's, is your decision, and the privacy page then says a STUN server is used. |
+| `VOICE_TURN_URLS` | unset | A relay for the calls that cannot connect directly. Comma separated, `turn:host:port`, `turns:host:port`, with `?transport=udp` or `tcp` if you like. Needs `VOICE_TURN_SECRET`; one without the other is refused at boot. |
+| `VOICE_TURN_SECRET` | unset | The secret the relay shares with piazza (coturn's `static-auth-secret`), 16 characters or more: `openssl rand -hex 24`. It never reaches a browser. Each person who joins a call is handed a credential made from it - a name that is the hour it stops being good and their user id, and that name signed with the secret (HMAC-SHA1, the "TURN REST API" scheme) - which the relay accepts for six hours. |
+| `BORGO_PERMISSIONS_POLICY` | compose: `camera=(self), microphone=(self), display-capture=(self)` | borgo's: the `Permissions-Policy` header. The shipped compose file sets it so that only piazza's own pages may ask for the microphone, the camera and the screen, and nothing embedded in them can. Without compose it is unset, and a browser's defaults apply, which are the same for these three. Calls need nothing added to the Content-Security-Policy: a connection between two browsers is not something `connect-src` governs, and what arrives is played from a stream, not fetched from an address. |
+
+The microphone, the camera and the screen are offered by browsers only on a page served over https (or on `localhost`). On a plain `http://` address a person can join a call and listen, and is told why nobody hears them.
+
+What the server keeps of a call is one row beside the line the call leaves in its room: who started it, when it began and ended, and how many were in it at most. Who else joined is not written. Deleting that line deletes the row. Who is in a call right now is held in memory: a restart ends every call, and each browser says so when it next asks.
+
+Signalling is limited to 300 requests in 10 seconds per person, whatever `RATE_LIMITS` says. Joining is limited to 20 a minute per account, under `RATE_LIMITS`.
+
 Notifications to a closed browser (web push) have no variable: the server makes its key the first time one is needed and keeps it in the database. They work only where piazza is reached over https.
 
 ## Mail

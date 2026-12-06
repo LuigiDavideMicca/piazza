@@ -52,6 +52,8 @@ type Message struct {
 	Poll *Poll `json:"poll"`
 	// what the pages it links to say of themselves
 	Previews []linkpreview.Preview `json:"previews"`
+	// set on the line a call leaves in its room: api/voice.go
+	Voice *VoiceNote `json:"voice"`
 }
 
 // what a carried message said where it was said, as it was then
@@ -251,6 +253,9 @@ func decorate(ctx context.Context, messages []Message) error {
 		return err
 	}
 	if err := pollsFor(ctx, at, ids); err != nil {
+		return err
+	}
+	if err := voiceNotes(ctx, at, ids); err != nil {
 		return err
 	}
 	return pagePreviews(ctx, at, ids)
@@ -850,7 +855,8 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
-	for _, table := range []string{"attachments", "reactions", "mentions"} {
+	// a call's line takes with it what was kept of the call
+	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
 		if err == nil {
 			_, err = tx.ExecContext(r.Context(), `delete from `+table+` where message_id = $1`, msg.ID)
 		}

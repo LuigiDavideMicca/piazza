@@ -2,6 +2,7 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, 
 import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
+import { VoiceBanner, VoiceButton } from "@/components/Voice";
 import { useFrame } from "@/components/Shell";
 import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
@@ -115,6 +116,9 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
             {channel.kind === "public" && ` · ${readers.length === 1 ? t("1 reader") : t("{n} readers", { n: readers.length })}`}
           </p>
           <div className="room-rings">
+          {view.voice && (
+            <VoiceButton room={{ slug: view.workspace.slug, channelId: channel.id, title, kind: channel.kind, max: view.voiceMax }} meId={me.userId} archived={channel.archived} />
+          )}
           <form method="post" className="mute-form">
             <Hidden intent="star" starred={channel.starred ? "no" : "yes"} />
             <button
@@ -266,6 +270,13 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
             </details>
           )}
         </header>
+        {view.voice && (
+          <VoiceBanner
+            room={{ slug: view.workspace.slug, channelId: channel.id, title, kind: channel.kind, max: view.voiceMax }}
+            meId={me.userId}
+            names={new Map(everyone.map((p) => [p.id, p.displayName]))}
+          />
+        )}
         <Room
           key={channel.id}
           slug={view.workspace.slug}

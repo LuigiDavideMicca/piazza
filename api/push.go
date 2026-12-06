@@ -210,6 +210,22 @@ type pushNote struct {
 // who is not here: the same people a letter would go to, and sooner. It
 // returns at once.
 func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
+	title := author.DisplayName + " in #" + c.Name
+	if c.Kind == "dm" {
+		title = author.DisplayName + " wrote to you"
+	}
+	said := excerpt(msg.Body)
+	if said == "" {
+		said = "(a file)"
+	}
+	pushNoteTo(c, to, pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}, 12*time.Hour)
+}
+
+// pushNoteTo sends a few words about a room to the closed browsers of
+// these people, and returns at once. The push service keeps them for a
+// browser that is off for as long as life says: half a day for a message,
+// a minute for a call that is ringing now.
+func pushNoteTo(c Channel, to []int64, words pushNote, life time.Duration) {
 	if len(to) == 0 {
 		return
 	}
@@ -252,22 +268,14 @@ func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
 			log.Printf("push: %v", err)
 			return
 		}
-		title := author.DisplayName + " in #" + c.Name
-		if c.Kind == "dm" {
-			title = author.DisplayName + " wrote to you"
-		}
-		said := excerpt(msg.Body)
-		if said == "" {
-			said = "(a file)"
-		}
-		note, _ := json.Marshal(pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)})
+		note, _ := json.Marshal(words)
 		for _, sub := range subs {
 			select {
 			case pushSlots <- struct{}{}:
 			case <-ctx.Done():
 				return
 			}
-			err := keys.Send(ctx, pushClient, sub, note, pushSubject(), 12*time.Hour)
+			err := keys.Send(ctx, pushClient, sub, note, pushSubject(), life)
 			<-pushSlots
 			if errors.Is(err, webpush.ErrGone) {
 				// the browser unsubscribed, or was reset: it is nobody's now

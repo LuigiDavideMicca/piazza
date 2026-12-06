@@ -15,6 +15,7 @@ Running piazza for your own team is a technical job. Running it for strangers ma
 
 From 0.4 the privacy page says what 0.4 started to keep or to do: the browsers each person is signed in with, what a message said before an edit, the secret and the hashed codes of a second step, push subscriptions and the push service that carries them, the identity provider when one is configured, the linked pages the server reads, and the services a workspace's admins connect to a room. Two things it does not say, and they are yours to add:
 
+- (the page does say what a call makes the server know, and names the STUN server and the relay when you configured them; if the STUN server or the relay is somebody else's, say whose)
 - a workspace keeps a record of what its admins and members did to it - who joined, who was removed, which rooms changed - with their names;
 - a workspace's owner can set how long messages are kept, and past that they are deleted with their files.
 

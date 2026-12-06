@@ -155,6 +155,18 @@ What opens over the page - a menu, a picker, a thread, a picture - holds the key
 
 An admin can archive a room, which stops anything more being said in it and keeps it readable, and delete an archived one, which takes away everything said in it for good.
 
+## Talking aloud
+
+The telephone in a room's header starts a call there: your voice first, and from inside the call your camera and your screen. The browser asks for the microphone when you join, and for the camera or the screen when you press their buttons, not before; all three are let go the moment you leave. If you refuse the microphone you are in the call and hear it, and the call says nobody hears you.
+
+**Face to face**, the other person is rung: a card with *Answer* and *Not now*, a notification if they are not looking, and their closed browser if they asked to be reached there. It rings for forty-five seconds. **In a room** nobody is rung: the room says *A call is on here*, with who is in it and a *Join* button, for whoever likes. One call per room at a time. Where only admins write, only an admin starts one; anybody who reads the room joins it.
+
+In the call: mute, camera, share your screen (one person at a time; it is shown large, the faces beside it), the gear to choose which microphone and camera, and the red button to leave. With up to four people everybody is the same size; with more, whoever is speaking is the large one. Press any picture to keep it large. The arrow at the top folds the call into a bar above the page: you go on reading and writing anywhere in the workspace, the bar shows who is in and whether your microphone, camera or screen is on, and mutes or leaves without opening it. Leaving the workspace, or closing the tab, leaves the call.
+
+A call leaves one line in its room: that it started, and when it is over, how long it lasted and how many were in it. Deleting the line deletes what the server kept about the call.
+
+A call holds up to six people unless whoever runs the server says otherwise, and never more than twelve: the browsers send to each other directly, each to every other. That is also why what you say never reaches the server - and why, on a server with no relay, two people on two different home networks may see each other "connecting…" and never connect. That is the network, not you; whoever runs the server can add a relay.
+
 ## Conversations between several people
 
 A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
