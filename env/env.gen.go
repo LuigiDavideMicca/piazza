@@ -17,6 +17,12 @@ type Server struct {
 	// checked by its validator in env.ts, optional: nil when unset
 	SESSION_SECRET *string
 
+	// a string, optional: nil when unset
+	DATA_KEY *string
+
+	// a string, optional: nil when unset
+	DATA_KEY_PREVIOUS *string
+
 	// a url
 	DATABASE_URL string
 
@@ -110,6 +116,8 @@ type Server struct {
 
 var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
+	{Name: "DATA_KEY", Type: "string", Optional: true},
+	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
 	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
@@ -151,6 +159,12 @@ func Load() (Server, error) {
 	var s Server
 	if x, ok := v["SESSION_SECRET"].(string); ok {
 		s.SESSION_SECRET = &x
+	}
+	if x, ok := v["DATA_KEY"].(string); ok {
+		s.DATA_KEY = &x
+	}
+	if x, ok := v["DATA_KEY_PREVIOUS"].(string); ok {
+		s.DATA_KEY_PREVIOUS = &x
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)

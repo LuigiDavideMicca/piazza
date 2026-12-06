@@ -21,6 +21,14 @@ export const env = defineEnv({
         return raw;
       },
     },
+    // the key the secrets kept in the database are sealed with (sealed/):
+    // 32 bytes or more, in hex or base64. try: openssl rand -base64 32.
+    // Unset, the key is derived from SESSION_SECRET. The go half reads both
+    // of these itself and refuses a short or malformed one at boot; they are
+    // declared here so that every variable is. The second is the keys that
+    // sealed before, comma separated: they still open, and never seal
+    DATA_KEY: { optional: true },
+    DATA_KEY_PREVIOUS: { optional: true },
     // read by the go half too, from env/env.gen.go: one contract, refused in
     // the same words on both sides (F4, closed on 0.30)
     DATABASE_URL: { type: "url" },
