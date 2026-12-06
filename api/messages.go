@@ -667,10 +667,19 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		c.ID, me.UserID, body, replyTo, threadRoot, threadRoot != nil && in.AlsoInRoom, fwd.Author, fwd.Body, fwd.Room).Scan(&id); err != nil {
 		return no(http.StatusInternalServerError, "", broke)
 	}
-	// whoever follows the thread, the people this answer brings to it included
+	// whoever follows the thread, the people this answer brings to it
+	// included: those it names, and in a direct conversation everybody in
+	// it - between two people, or a few, an answer is for the others
 	var followers map[int64]bool
 	if threadRoot != nil {
-		if followers, err = joinThread(ctx, tx, answered, me.UserID, id, named); err != nil {
+		brought := named
+		if c.Kind == "dm" {
+			brought = map[int64]bool{}
+			for id := range readers {
+				brought[id] = id != me.UserID
+			}
+		}
+		if followers, err = joinThread(ctx, tx, answered, me.UserID, id, brought); err != nil {
 			return no(http.StatusInternalServerError, "", broke)
 		}
 	}

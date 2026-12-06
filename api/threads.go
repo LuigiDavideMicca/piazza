@@ -32,7 +32,8 @@ import (
 // it was answered, or asked to; what they chose - to follow, or to stop -
 // is kept. For a follower, the answers after the last one they read are
 // unread until they open the thread. The room is not made unread by an
-// answer that stays in its thread.
+// answer that stays in its thread. In a direct conversation everybody in it
+// follows its threads: there is nobody else an answer could be for.
 //
 // Where it waits: an answer that names somebody waits for them in "Waiting
 // for you"; any other answer in a thread they follow waits in "Threads".
@@ -250,16 +251,19 @@ func follow(ctx context.Context, tx *sql.Tx, root, answer int64, why map[int64]t
 }
 
 // joinThread is called as an answer is written: its author, the people it
-// names and whoever said the message it hangs under come to follow the
-// thread, and everybody who follows it now is returned - the author aside,
-// who does not hear of their own answer.
-func joinThread(ctx context.Context, tx *sql.Tx, ref threadRef, me, answer int64, named map[int64]bool) (map[int64]bool, error) {
+// brings to the thread - those it names; in a direct conversation, the
+// others in it - and whoever said the message it hangs under come to follow
+// the thread, and everybody who follows it now is returned - the author
+// aside, who does not hear of their own answer.
+func joinThread(ctx context.Context, tx *sql.Tx, ref threadRef, me, answer int64, brought map[int64]bool) (map[int64]bool, error) {
 	why := map[int64]thread.Cause{}
 	if ref.starter != 0 {
 		why[ref.starter] = thread.Started
 	}
-	for id := range named {
-		why[id] = thread.Named
+	for id, is := range brought {
+		if is {
+			why[id] = thread.Named
+		}
 	}
 	why[me] = thread.Wrote
 	if err := follow(ctx, tx, ref.root, answer, why); err != nil {
