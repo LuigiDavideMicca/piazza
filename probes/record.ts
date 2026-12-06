@@ -75,8 +75,12 @@ expect(r.status === 200 && r.body.days === 30, `the owner asks for thirty days (
 await settle(2500);
 r = await call(olga, "GET", `${G}/messages`);
 const ids = (r.body.messages as any[]).map((m) => m.id);
-expect(!ids.includes(old.id) && !ids.includes(withFile.id), "what is older is gone");
-expect(ids.includes(recent.id) && ids.includes(answer.id), "what is newer stays, an answer to something gone included");
+const left = (r.body.messages as any[]).find((m) => m.id === old.id);
+expect(!ids.includes(withFile.id) && left?.deleted === true && left.body === "", "what is older is gone: of a message answers still hang under, only the place they hang from is left");
+expect(ids.includes(recent.id), "what is newer stays");
+r = await call(olga, "GET", `${G}/messages/${answer.id}/thread`);
+expect(r.body.root.deleted === true && (r.body.answers as any[]).some((m) => m.id === answer.id), "an answer to something gone included, in its thread");
+r = await call(olga, "GET", `${G}/messages`);
 expect(ids.includes(kept.id), "and what was pinned stays past its day");
 r = await call(olga, "GET", `/api/attachments/${fileId}`);
 expect(r.status === 404, `the file of a message that went is gone with it (${r.status})`);

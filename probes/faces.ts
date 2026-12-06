@@ -137,8 +137,8 @@ await call(ada, "POST", `${M}/${hello.id}/pin`, { pinned: false });
 r = await call(bob, "GET", `${W}/channels/${general.id}/pins`);
 expect(r.body.messages.length === 0, "unpinned, it is off the list");
 await call(ada, "DELETE", `${M}/${hello.id}`);
-r = await call(bob, "GET", M);
-expect(r.body.messages.find((m: any) => m.id === answer.id)?.replyTo === null, "an answer outlives what it answered, without the quote");
+r = await call(bob, "GET", `${M}/${answer.id}/thread`);
+expect(r.body.answers?.find((m: any) => m.id === answer.id)?.replyTo === null && r.body.root.deleted === true && r.body.root.body === "", "an answer outlives what it answered, without the quote, under what is left of it");
 for (const emoji of ["🎉", "👍🏽", "🏳️‍🌈", "❤️", "🫶", "☕"]) {
   r = await call(bob, "POST", `${M}/${answer.id}/reactions`, { emoji });
   expect(r.status === 200, `${emoji} is a reaction (${r.status})`);
