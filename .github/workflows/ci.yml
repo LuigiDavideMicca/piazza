@@ -58,7 +58,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments realtime square faces talk rooms perms find guard record push later; do
+          for probe in identity attachments realtime square faces talk rooms perms find guard record push later voice; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -103,6 +103,34 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
+          kill "$(cat app.pid)"; sleep 3
+      # a server that asks every account for a second step, and one that asks its admins
+      - name: probes, as a server that asks for a second step
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+          INSTANCE_ADMINS: owedadmin
+        run: |
+          for rule in everyone admins; do
+            REQUIRE_TWO_STEP=$rule bun run start > app7.log 2>&1 & echo $! > app.pid
+            for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+            bun probes/owed.ts http://localhost:3000
+            kill "$(cat app.pid)"; sleep 3
+          done
+      # the provider again, with piazza asking its own second step after it
+      - name: probes, as a server that asks its own second step after the provider
+        env:
+          RATE_LIMITS: "0"
+          PUBLIC_URL: http://localhost:3000
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          SIGNUP_DOMAINS: example.test
+          SSO_SECOND_STEP: piazza
+        run: |
+          bun run start > app8.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/sso.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       # every boot above turns the limits off, or the probes' own accounts
       # would trip them: this one leaves them on and asks for the 429s
@@ -159,4 +187,4 @@ jobs:
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log || true
