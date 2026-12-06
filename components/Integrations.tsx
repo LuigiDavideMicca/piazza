@@ -58,6 +58,11 @@ export function Integrations({ list }: { list: List }) {
       </select>
     </label>
   );
+  // said where an incoming address is explained, and again where a new one is shown
+  const slackToo = parts(
+    t("Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's."),
+    { slack: <code>/slack</code> },
+  );
   const used = (at: string | null) => (at ? t("last used {when}", { when: dateTime(at, local) }) : t("never used"));
   return (
     <section className="panel integrations" id="integrations">
@@ -75,6 +80,7 @@ export function Integrations({ list }: { list: List }) {
             })}
           </p>
           <CopyField value={made.url || made.secret} label={t(made.what)} />
+          {made.what === "Its address" && <p className="quiet">{slackToo}</p>}
           <button type="button" className="ghost" onClick={() => setMade(null)}>
             {t("I have kept it")}
           </button>
@@ -135,7 +141,8 @@ export function Integrations({ list }: { list: List }) {
         {parts(
           t("Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else."),
           { json: <code>{`{"text": "…"}`}</code> },
-        )}
+        )}{" "}
+        {slackToo}
       </p>
       <ul className="later-list">
         {(list.webhooks ?? []).map((h) => (

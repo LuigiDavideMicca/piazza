@@ -75,6 +75,7 @@ func init() {
 	borgo.Handle("POST /api/admin/users/{user}/suspend", adminSuspend)
 	borgo.Handle("POST /api/admin/users/{user}/two-step-off", adminOffTwoStep)
 	borgo.Handle("POST /api/hooks/{token}", postWebhook)
+	borgo.Handle("POST /api/hooks/{token}/slack", postSlackWebhook)
 	borgo.Handle("POST /api/invites/{token}/accept", acceptInvite)
 	borgo.Handle("POST /api/password/forgot", forgotPassword)
 	borgo.Handle("POST /api/password/reset/{token}", resetPassword)

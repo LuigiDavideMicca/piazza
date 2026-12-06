@@ -126,7 +126,7 @@ bun probes/sso.ts         http://localhost:3000   # signing in through an identi
 bun probes/bots.ts        http://localhost:3000   # bots, tokens and webhooks
 ```
 
-Beside them: `go test ./linkpreview ./oidc ./totp ./query ./webpush` for the packages that stand alone, `bun test lib` for the formatter and the highlighter, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
+Beside them: `go test ./linkpreview ./oidc ./totp ./query ./slackhook ./webpush` for the packages that stand alone, `bun test lib` for the formatter and the highlighter, and `bunx playwright test`, which builds piazza, starts it on this machine and drives the interface in a real browser.
 
 They create many accounts from one address, so start the app with `RATE_LIMITS=0` for them. `realtime`, `square`, `talk`, `rooms` and `later` open sockets from bun, which does not send the `Origin` a browser would: add `BORGO_WS_ALLOW_NO_ORIGIN=1`. `identity` checks csrf, which `borgo dev` leaves off: run it against `bun run start`, or with `BORGO_CSRF=1`. `instance` runs its own mail relay and expects the limits named at the top of the file, and `calls` wants the app started the same way. `sso` plays the provider itself and `bots` the receiver: the top of each file names the variables the app is started with. `.github/workflows/ci.yml` is all of this, written down.
 
@@ -137,7 +137,7 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 - `api/` - the Go routes: `users`, `account` (resets, confirmation, export, deletion), `profile`, `channels`, `workspace`, `members`, `messages`, `attachments`, `gifs`, `presence`, `admin`, and `realtime.go`, which says who may hold a topic; and what 0.4 added: `keep` (kept, unread, carried, followed), `later`, `polls`, `preview`, `rooms` (how a room rings, quiet hours, groups), `files`, `emoji`, `security` (the second step, the browsers signed in), `sso`, `record` (the record and retention), `integrations` and `middleware` (bots, tokens, webhooks), `calls` (words that call, the letter a day), `push`. `perm.go` is the one place a role is read, `instance.go` what the operator decided, `limit.go` the attempt limits, `mail.go` the letters.
 - `middleware.ts` - who reaches `/app`, `/settings`, `/admin` and a workspace's pages.
 - `db/` - `database/sql` over pgx and a migration runner.
-- `linkpreview/`, `oidc/`, `totp/`, `query/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, and web push.
+- `linkpreview/`, `oidc/`, `totp/`, `query/`, `slackhook/`, `webpush/` - Go packages that stand alone, each with its tests: the fetcher of linked pages, OpenID Connect, RFC 6238, the search box's filters, what a tool posts to a webhook in Slack's format, and web push.
 - `e2e/` - the browser tests.
 - `deploy/` - the installer, and the backup and restore scripts.
 - `probes/` - the checks above.

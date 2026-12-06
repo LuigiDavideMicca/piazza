@@ -565,6 +565,8 @@ type saying struct {
 	Poll        *pollDraft
 	// said by an integration: it wakes no outgoing webhook
 	FromBot bool
+	// the pages it links to are not fetched for a preview
+	NoPreview bool
 }
 
 type sayRefusal struct {
@@ -720,7 +722,9 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 	}
 	pushAbsent(c, slug, msg, me, away)
-	previewLinks(c, msg)
+	if !in.NoPreview {
+		previewLinks(c, msg)
+	}
 	if !in.FromBot {
 		tellHooks(c, slug, msg)
 	}

@@ -237,6 +237,8 @@ export const workspace: Record<string, string> = {
   "Addresses that write in a room": "ルームに投稿できるアドレス",
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "このアドレスに {json} の形式で送られた内容が、その名前でルームに投稿されます。アドレスを知っていれば誰でも投稿できるので、連携するサービス以外には渡さないでください。",
+  "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
+    "Slack の Webhook 形式に対応したツールは、同じアドレスにそのまま送信できます。末尾に {slack} を付けると、送られた内容はすべて Slack 形式として読み取られます。",
   "{name} writes in #{room}": "{name}：#{room} に投稿",
   Called: "名前",
   "Make the address": "アドレスを作成",
