@@ -77,6 +77,21 @@ type Server struct {
 	// a boolean, default true
 	LINK_PREVIEWS bool
 
+	// a string, default "on"
+	VOICE string
+
+	// a number, default 6
+	VOICE_MAX float64
+
+	// a string, optional: nil when unset
+	VOICE_STUN_URLS *string
+
+	// a string, optional: nil when unset
+	VOICE_TURN_URLS *string
+
+	// a string, optional: nil when unset
+	VOICE_TURN_SECRET *string
+
 	// a string, optional: nil when unset
 	SMTP_HOST *string
 
@@ -130,6 +145,11 @@ var vars = []borgo.EnvVar{
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "OUTGOING_HOOKS", Type: "string", Default: "public"},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
+	{Name: "VOICE", Type: "string", Default: "on"},
+	{Name: "VOICE_MAX", Type: "number", Default: float64(6)},
+	{Name: "VOICE_STUN_URLS", Type: "string", Optional: true},
+	{Name: "VOICE_TURN_URLS", Type: "string", Optional: true},
+	{Name: "VOICE_TURN_SECRET", Type: "string", Optional: true},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
 	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
@@ -192,6 +212,17 @@ func Load() (Server, error) {
 	}
 	s.OUTGOING_HOOKS = v["OUTGOING_HOOKS"].(string)
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
+	s.VOICE = v["VOICE"].(string)
+	s.VOICE_MAX = v["VOICE_MAX"].(float64)
+	if x, ok := v["VOICE_STUN_URLS"].(string); ok {
+		s.VOICE_STUN_URLS = &x
+	}
+	if x, ok := v["VOICE_TURN_URLS"].(string); ok {
+		s.VOICE_TURN_URLS = &x
+	}
+	if x, ok := v["VOICE_TURN_SECRET"].(string); ok {
+		s.VOICE_TURN_SECRET = &x
+	}
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x
 	}

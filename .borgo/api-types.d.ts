@@ -134,6 +134,10 @@ export interface Instance {
   gifs: boolean;
   sso: string;
   signupDomains: Array<string> | null;
+  voice: boolean;
+  voiceMax: number;
+  voiceRelay: boolean;
+  voiceStun: boolean;
 }
 
 export interface InviteInfo {
@@ -438,6 +442,9 @@ export interface WorkspaceView {
   groups: Array<UserGroup> | null;
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
+  voice: boolean;
+  voiceMax: number;
+  voiceRelay: boolean;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -570,6 +577,14 @@ export interface Preview {
   site: string;
 }
 
+export interface VoiceNote {
+  sessionId: number;
+  startedAt: string;
+  endedAt: string | null;
+  seconds: number;
+  peak: number;
+}
+
 export interface Message {
   id: number;
   channelId: number;
@@ -588,6 +603,7 @@ export interface Message {
   forward: Forwarded | null;
   poll: Poll | null;
   previews: Array<Preview> | null;
+  voice: VoiceNote | null;
 }
 
 export interface MessageList {
@@ -754,6 +770,95 @@ export interface StarToggle$Request {
 
 export interface StarToggle {
   starred: boolean;
+}
+
+export interface VoicePerson {
+  userId: number;
+  sitting: number;
+  muted: boolean;
+  camera: boolean;
+  screen: boolean;
+}
+
+export interface VoiceState {
+  channelId: number;
+  on: boolean;
+  sessionId: number;
+  startedBy: number;
+  startedAt: string | null;
+  people: Array<VoicePerson> | null;
+  max: number;
+  rev: number;
+}
+
+// VoicePeer as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface VoicePeer$Request {
+  peer?: string | null;
+}
+
+export interface VoiceIceServer {
+  urls: Array<string> | null;
+  username?: string;
+  credential?: string;
+}
+
+export interface VoiceIce {
+  ice: Array<VoiceIceServer> | null;
+}
+
+export interface VoiceSeat {
+  peer: string;
+  state: VoiceState;
+  ice: Array<VoiceIceServer> | null;
+  relay: boolean;
+  beat: number;
+}
+
+// VoiceShow as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface VoiceShow$Request {
+  peer?: string | null;
+  muted?: boolean | null;
+  camera?: boolean | null;
+  screen?: boolean | null;
+}
+
+// VoiceCandidate as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface VoiceCandidate$Request {
+  candidate?: string | null;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
+// VoiceSignal as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface VoiceSignal$Request {
+  kind?: string | null;
+  sdp?: string | null;
+  main?: string | null;
+  screen?: string | null;
+  candidate?: VoiceCandidate$Request | null;
+}
+
+// VoiceSignals as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface VoiceSignals$Request {
+  peer?: string | null;
+  to?: number | null;
+  signals?: Array<VoiceSignal$Request> | null;
 }
 
 // NewDM as encoding/json reads it, which is not
@@ -1024,6 +1129,47 @@ export interface ReadMark {
   channelId: number;
 }
 
+export interface VoiceLeft {
+  channelId: number;
+  peer: string;
+  reason: string;
+}
+
+export interface VoiceRing {
+  workspace: string;
+  channelId: number;
+  from: number;
+  fromName: string;
+  ringing: boolean;
+}
+
+export interface VoiceCandidate {
+  candidate: string;
+  sdpMid: string;
+  sdpMLineIndex: number | null;
+  usernameFragment: string;
+}
+
+export interface VoiceSignal {
+  kind: string;
+  sdp: string;
+  main: string;
+  screen: string;
+  candidate: VoiceCandidate | null;
+}
+
+export interface VoiceSignalled {
+  channelId: number;
+  from: number;
+  sitting: number;
+  signals: Array<VoiceSignal> | null;
+}
+
+export interface VoiceDeclined {
+  channelId: number;
+  userId: number;
+}
+
 type __app_Channel = Channel;
 
 declare module "borgo-framework" {
@@ -1118,6 +1264,14 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
     "POST /api/w/{workspace}/channels/{channel}/star": { response: StarToggle; request: StarToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
+    "GET /api/w/{workspace}/channels/{channel}/voice": { response: VoiceState };
+    "POST /api/w/{workspace}/channels/{channel}/voice/beat": { response: VoiceState; request: VoicePeer$Request };
+    "POST /api/w/{workspace}/channels/{channel}/voice/decline": { response: Done };
+    "POST /api/w/{workspace}/channels/{channel}/voice/ice": { response: VoiceIce; request: VoicePeer$Request };
+    "POST /api/w/{workspace}/channels/{channel}/voice/join": { response: VoiceSeat };
+    "POST /api/w/{workspace}/channels/{channel}/voice/leave": { response: Done; request: VoicePeer$Request };
+    "POST /api/w/{workspace}/channels/{channel}/voice/show": { response: VoiceState; request: VoiceShow$Request };
+    "POST /api/w/{workspace}/channels/{channel}/voice/signal": { response: Done; request: VoiceSignals$Request };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
@@ -1159,10 +1313,15 @@ declare module "borgo-framework" {
     [k: `channel:${string}/message-edited`]: Message;
     [k: `channel:${string}/message-reactions`]: ReactionUpdate;
     [k: `channel:${string}/typing`]: Typing;
+    [k: `channel:${string}/voice`]: VoiceState;
     [k: `user:${string}/activity`]: Activity;
     [k: `user:${string}/changed`]: Changed;
     [k: `user:${string}/read`]: ReadMark;
     [k: `user:${string}/reminder`]: Rang;
+    [k: `user:${string}/voice-declined`]: VoiceDeclined;
+    [k: `user:${string}/voice-left`]: VoiceLeft;
+    [k: `user:${string}/voice-ring`]: VoiceRing;
+    [k: `user:${string}/voice-signal`]: VoiceSignalled;
     [k: `workspace:${string}/changed`]: Changed;
     [k: `workspace:${string}/presence`]: Presence;
   }

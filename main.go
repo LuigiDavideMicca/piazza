@@ -19,6 +19,7 @@ func main() {
 	}
 	api.StartSweeper()
 	api.StartClock()
+	api.StartVoice()
 	// /healthz says the processes are up; /readyz says piazza can do its
 	// work, and that is a database that answers
 	borgo.Ready("postgres", func(ctx context.Context) error { return db.DB.PingContext(ctx) })

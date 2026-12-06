@@ -121,6 +121,13 @@ type Instance struct {
 	SSO string `json:"sso"`
 	// where an address must be for a new account, empty for anywhere
 	SignupDomains []string `json:"signupDomains"`
+	// calls between browsers: whether they are on, how many people one
+	// holds, and whether the operator runs a relay or named a STUN server.
+	// The privacy page says what each of those means for an address
+	Voice      bool `json:"voice"`
+	VoiceMax   int  `json:"voiceMax"`
+	VoiceRelay bool `json:"voiceRelay"`
+	VoiceStun  bool `json:"voiceStun"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -151,6 +158,10 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
 		SignupDomains:     domainList(),
+		Voice:             voiceConfig.On,
+		VoiceMax:          voiceConfig.Max,
+		VoiceRelay:        voiceConfig.Relay(),
+		VoiceStun:         len(voiceConfig.Stun) > 0,
 	})
 }
 
