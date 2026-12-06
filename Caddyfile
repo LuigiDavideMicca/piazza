@@ -1,6 +1,47 @@
 # https for piazza: `docker compose --profile https up -d`
 # caddy obtains and renews the certificate for PIAZZA_DOMAIN by itself.
+
+# An access log, for whoever wants to count visits: off as shipped, on with
+# PIAZZA_ACCESS_LOG=on in .env. Who came and what they asked for, with the
+# address cut to its network, what follows a "?" removed, and the headers
+# that identify a person dropped: enough to count, not enough to follow
+# anyone. A new file every day, none kept longer than thirty days. Whoever
+# turns it on for other people says so in their privacy page.
+(access_log_on) {
+	log {
+		output file /data/logs/access.log {
+			roll_interval 24h
+			roll_size 10MiB
+			roll_keep 40
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>uri regexp "\?.*" "?REDACTED"
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Forwarded-For delete
+				resp_headers>Set-Cookie delete
+				request>tls delete
+			}
+		}
+	}
+}
+(access_log_off) {
+}
+
 {$PIAZZA_DOMAIN} {
+	# any other value than on or off stops caddy at start, with its name
+	import access_log_{$PIAZZA_ACCESS_LOG:off}
 	# the largest request the app reads is one file: MAX_UPLOAD_MB and a
 	# little room for the form around it. Raise them together, with
 	# PIAZZA_MAX_BODY here and BORGO_MAX_BODY in the app

@@ -8,7 +8,7 @@ Running piazza for your own team is a technical job. Running it for strangers ma
 
 **Read `/privacy` and `/terms` on your own instance.** They describe the software as it ships. Anything you add around it is yours to add to them - `pages/privacy.tsx` and `pages/terms.tsx` are plain pages:
 
-- a proxy, CDN or host that keeps access logs: who they are, how long;
+- a proxy, CDN or host that keeps access logs: who they are, how long. That includes piazza's own Caddy when you set `PIAZZA_ACCESS_LOG=on`: it then keeps, for thirty days, the time, the address cut to its network, the path without what follows a `?`, the status and the browser's headers less its cookies;
 - where the server and the backups physically are;
 - any analytics, error tracker or support widget;
 - your company details, VAT number and governing law, if you charge.

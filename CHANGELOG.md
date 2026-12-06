@@ -2,6 +2,13 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.4.1
+
+Not released yet.
+
+- **An access log an operator may turn on.** `PIAZZA_ACCESS_LOG=on` makes the Caddy of the https profile keep one, in its own volume: addresses cut to their network, what follows a `?` removed, cookies dropped, a new file every day and none older than thirty days. Off as shipped. [Hosting for others](docs/hosting-for-others.md) says what a privacy page owes its readers once it is on.
+- **borgo is linked by its site**, [borgo.luigimicca.com](https://borgo.luigimicca.com), on the landing page, the about page, the footer and the README.
+
 ## 0.4.0
 
 The version piazza is used all day in: what is done with a message besides answering it, what waits for whom, rooms that ring as loudly as each reader wants, a second step at sign-in, an identity provider, bots, and an interface in nine languages.
