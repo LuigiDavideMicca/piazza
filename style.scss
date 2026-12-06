@@ -3514,16 +3514,194 @@ a.me {
   }
 }
 
-.thread {
-  .thread-root {
-    padding-bottom: 0.4rem;
-    margin-bottom: 0.4rem;
-    border-bottom: 1px solid var(--line);
+// what a message says of the thread under it: whose answers, how many, when
+// the last, and how many wait for the reader
+.answers {
+  flex-wrap: wrap;
+
+  .faces {
+    display: inline-flex;
+
+    &:empty {
+      display: none;
+    }
+
+    .tile {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      font-size: 0.5rem;
+      box-shadow: 0 0 0 1.5px var(--paper);
+
+      + .tile {
+        margin-left: -5px;
+      }
+    }
   }
 
-  ul {
-    max-height: min(60vh, 28rem);
-    overflow-y: auto;
+  strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+
+  .badge {
+    margin-left: 0.2rem;
+    background: var(--accent-strong);
+    color: var(--on-accent);
+  }
+
+  &.unread {
+    border-color: var(--accent);
+  }
+}
+
+// what is left of a message deleted with answers under it
+.message.gone .gone-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+// --- a thread, as a place beside the room ---------------------------------------------------
+// The room gives it the right of its width; on a screen too narrow for two
+// columns it stands over the room, and on a phone it is a sheet as tall as
+// what is visible (the rules of a hand, at the end of this file)
+.room {
+  --thread-width: min(28rem, 44%);
+}
+
+.room:has(> .thread-place) {
+  padding-right: var(--thread-width);
+
+  .room-tools {
+    right: calc(var(--thread-width) + clamp(4rem, 6vw, 5.4rem));
+  }
+}
+
+.thread-place {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 8;
+  width: var(--thread-width);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  animation: arrive 0.14s ease-out;
+
+  .pad {
+    padding: 1rem 1.1rem;
+    margin: 0;
+  }
+
+  // the field of a thread says less about itself: there is less room
+  .composer {
+    flex: none;
+    margin: 0 0.7rem 0.8rem;
+  }
+
+  .composer-bar .hint {
+    display: none;
+  }
+}
+
+.thread-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.7rem 0.7rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+}
+
+.thread-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: 0.6rem 0 0.4rem;
+}
+
+.thread-root {
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.thread-follow {
+  margin: 0;
+  padding: 0.45rem 1.1rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.also-in-room {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.3rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 1180px) {
+  .room:has(> .thread-place) {
+    padding-right: 0;
+
+    .room-tools {
+      right: clamp(4rem, 6vw, 5.4rem);
+    }
+  }
+
+  .thread-place {
+    width: min(28rem, 100%);
+    box-shadow: -18px 0 44px -22px rgba(0, 0, 0, 0.45);
+  }
+}
+
+// the page of threads: each with its last answers under it
+.thread-list {
+  > li.unread > a {
+    border-color: var(--accent);
+  }
+
+  .hit-meta .badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    background: var(--accent-strong);
+    color: var(--on-accent);
+  }
+
+  .thread-last {
+    display: grid;
+    gap: 0.15rem;
+    margin-top: 0.45rem;
+    padding-left: 0.7rem;
+    border-left: 2px solid var(--line);
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+
+    li {
+      overflow-wrap: anywhere;
+    }
+
+    strong {
+      color: var(--ink);
+    }
+  }
+
+  > li > form {
+    margin: 0.15rem 0 0.3rem 0.5rem;
   }
 }
 
@@ -4413,8 +4591,46 @@ html {
     max-height: min(15rem, calc(var(--vv-height, 100dvh) - 14rem));
   }
 
-  .thread ul {
-    max-height: none;
+  // ---- a thread is a sheet as tall as what is visible, with its field at
+  // the bottom of it: above the keyboard when there is one, as the room's is
+  .thread-place {
+    position: fixed;
+    inset: var(--vv-top, 0px) 0 auto 0;
+    z-index: 55;
+    width: auto;
+    height: var(--vv-height, 100dvh);
+    padding-top: env(safe-area-inset-top, 0px);
+    border-left: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+    animation: thread-up 0.18s ease-out;
+
+    .composer {
+      margin: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  .keyboard-open .thread-place {
+    padding-top: 0;
+
+    .composer {
+      margin-bottom: 0.4rem;
+    }
+  }
+
+  .thread-head .ghost {
+    min-width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+
+  .thread-scroll {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .also-in-room {
+    min-height: 40px;
   }
 
   // what is asked in the middle of the screen keeps clear of the edges and
@@ -4443,6 +4659,13 @@ html {
   // and clear of the home bar
   .stage > :last-child {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@keyframes thread-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
   }
 }
 

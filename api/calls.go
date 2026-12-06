@@ -268,6 +268,7 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, i
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $1
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $1
 		  where m.deleted_at is null and m.user_id is distinct from $1
+		    and (m.thread_root is null or m.also_in_room)
 		    and c.archived_at is null
 		    and ((c.kind = 'public' and mem.role <> 'guest') or cm.user_id is not null)
 		    and coalesce(cm.notify, 'all') <> 'nothing'

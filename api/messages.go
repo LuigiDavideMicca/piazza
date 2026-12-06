@@ -41,10 +41,20 @@ type Message struct {
 	EditedAt    *time.Time `json:"editedAt"`
 	Pinned      bool       `json:"pinned"`
 	ReplyTo     *Quote     `json:"replyTo"`
-	// how many messages answer this one directly: what "3 answers" under it counts
-	Answers     int          `json:"answers"`
-	Attachments []Attachment `json:"attachments"`
-	Reactions   []Reaction   `json:"reactions"`
+	// set on an answer: the message its thread hangs under
+	ThreadRoot int64 `json:"threadRoot"`
+	// an answer its author also said in the room: shown in the room's flow too
+	AlsoInRoom bool `json:"alsoInRoom"`
+	// what is left of a message that was deleted with answers under it: no
+	// words and no author, only the place its thread hangs from
+	Deleted bool `json:"deleted"`
+	// how many answers its thread holds, when the last was written, and the
+	// last few people who wrote one: what "3 answers" under it says
+	Answers      int          `json:"answers"`
+	LastAnswerAt *time.Time   `json:"lastAnswerAt"`
+	Faces        []Face       `json:"faces"`
+	Attachments  []Attachment `json:"attachments"`
+	Reactions    []Reaction   `json:"reactions"`
 	// set on a message carried here from another room
 	Forward *Forwarded `json:"forward"`
 	// set on a message that asks a question with choices
@@ -71,12 +81,18 @@ type MessageList struct {
 	HasNewer bool `json:"hasNewer"`
 	// which of these the reader has kept for later
 	Saved []int64 `json:"saved"`
+	// the threads among these the reader follows and has not read to the end
+	Unread []ThreadUnread `json:"unread"`
 }
 
 type NewMessage struct {
 	Body        string   `json:"body"`
 	Attachments []string `json:"attachments"`
-	ReplyTo     int64    `json:"replyTo"`
+	// a message of this room: what is written is an answer in its thread,
+	// and stays there
+	ReplyTo int64 `json:"replyTo"`
+	// with replyTo: the answer is said in the room as well
+	AlsoInRoom bool `json:"alsoInRoom"`
 }
 
 type PinToggle struct {
@@ -145,7 +161,7 @@ func isEmoji(s string) bool {
 const messageColumns = `m.id, m.channel_id, coalesce(m.user_id, 0), coalesce(u.username, 'deleted'),
        coalesce(u.display_name, 'deleted user'), coalesce(u.avatar, ''), m.body, m.created_at, m.edited_at,
        m.pinned_at is not null, coalesce(p.id, 0), coalesce(pu.display_name, 'deleted user'), coalesce(left(p.body, 160), ''),
-       m.fwd_author, m.fwd_body, m.fwd_room`
+       m.fwd_author, m.fwd_body, m.fwd_room, coalesce(m.thread_root, 0), m.also_in_room, m.deleted_at is not null`
 
 const messageJoins = `
   from messages m
@@ -159,8 +175,15 @@ func scanMessage(row interface{ Scan(...any) error }, m *Message, more ...any) e
 	var q Quote
 	var f Forwarded
 	if err := row.Scan(append([]any{&m.ID, &m.ChannelID, &m.UserID, &m.Username, &m.DisplayName, &m.Avatar, &m.Body,
-		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body, &f.Author, &f.Body, &f.Room}, more...)...); err != nil {
+		&m.CreatedAt, &m.EditedAt, &m.Pinned, &q.ID, &q.DisplayName, &q.Body, &f.Author, &f.Body, &f.Room,
+		&m.ThreadRoot, &m.AlsoInRoom, &m.Deleted}, more...)...); err != nil {
 		return err
+	}
+	// a deleted message is read only as the place its thread hangs from:
+	// who said it went with what it said
+	if m.Deleted {
+		m.UserID, m.Username, m.DisplayName, m.Avatar, m.Body, m.EditedAt, m.Pinned = 0, "", "", "", "", nil, false
+		return nil
 	}
 	if f.Author != "" {
 		m.Forward = &f
@@ -182,7 +205,7 @@ func decorate(ctx context.Context, messages []Message) error {
 	ids := make([]int64, 0, len(messages))
 	for i := range messages {
 		messages[i].Attachments, messages[i].Reactions = []Attachment{}, []Reaction{}
-		messages[i].Previews = []linkpreview.Preview{}
+		messages[i].Previews, messages[i].Faces = []linkpreview.Preview{}, []Face{}
 		at[messages[i].ID] = &messages[i]
 		ids = append(ids, messages[i].ID)
 	}
@@ -205,22 +228,7 @@ func decorate(ctx context.Context, messages []Message) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	answers, err := db.DB.QueryContext(ctx,
-		`select reply_to, count(*) from messages
-		  where reply_to = any($1) and deleted_at is null group by reply_to`, ids)
-	if err != nil {
-		return err
-	}
-	defer answers.Close()
-	for answers.Next() {
-		var mid int64
-		var n int
-		if err := answers.Scan(&mid, &n); err != nil {
-			return err
-		}
-		at[mid].Answers = n
-	}
-	if err := answers.Err(); err != nil {
+	if err := threadMarks(ctx, at, ids); err != nil {
 		return err
 	}
 	reacts, err := db.DB.QueryContext(ctx,
@@ -261,9 +269,13 @@ func decorate(ctx context.Context, messages []Message) error {
 }
 
 func loadMessage(ctx context.Context, channelID, id int64) (Message, error) {
+	return loadMessageWhere(ctx, channelID, id, ` and m.deleted_at is null`)
+}
+
+func loadMessageWhere(ctx context.Context, channelID, id int64, where string) (Message, error) {
 	var m Message
 	err := scanMessage(db.DB.QueryRowContext(ctx,
-		messageSelect+` where m.id = $1 and m.channel_id = $2 and m.deleted_at is null`, id, channelID), &m)
+		messageSelect+` where m.id = $1 and m.channel_id = $2`+where, id, channelID), &m)
 	if err != nil {
 		return Message{}, err
 	}
@@ -341,6 +353,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
+		out.Unread = unreadAmong(r.Context(), me.UserID, out.Messages)
 		borgo.JSON(w, http.StatusOK, out)
 		return
 	}
@@ -350,15 +363,15 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case hasAfter:
 		rows, err = db.DB.QueryContext(r.Context(),
-			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id > $2 order by m.id limit $3`,
+			messageSelect+` where m.channel_id = $1 and`+inRoom+` and m.id > $2 order by m.id limit $3`,
 			c.ID, after, limit+1)
 	case hasBefore:
 		rows, err = db.DB.QueryContext(r.Context(),
-			messageSelect+` where m.channel_id = $1 and m.deleted_at is null and m.id < $2 order by m.id desc limit $3`,
+			messageSelect+` where m.channel_id = $1 and`+inRoom+` and m.id < $2 order by m.id desc limit $3`,
 			c.ID, before, limit+1)
 	default:
 		rows, err = db.DB.QueryContext(r.Context(),
-			messageSelect+` where m.channel_id = $1 and m.deleted_at is null order by m.id desc limit $2`,
+			messageSelect+` where m.channel_id = $1 and`+inRoom+` order by m.id desc limit $2`,
 			c.ID, limit+1)
 	}
 	if err != nil {
@@ -395,6 +408,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Saved = savedAmong(r.Context(), me.UserID, out.Messages)
+	out.Unread = unreadAmong(r.Context(), me.UserID, out.Messages)
 	borgo.JSON(w, http.StatusOK, out)
 }
 
@@ -422,7 +436,7 @@ func messagesAround(ctx context.Context, channelID, around int64, limit int) (Me
 		return page, rows.Err()
 	}
 	// the message itself is the last of the older half
-	back, err := read(` where m.channel_id = $1 and m.deleted_at is null and m.id <= $2 order by m.id desc limit $3`, channelID, around, older+1)
+	back, err := read(` where m.channel_id = $1 and`+inRoom+` and m.id <= $2 order by m.id desc limit $3`, channelID, around, older+1)
 	if err != nil {
 		return out, err
 	}
@@ -432,7 +446,7 @@ func messagesAround(ctx context.Context, channelID, around int64, limit int) (Me
 	for i := len(back) - 1; i >= 0; i-- {
 		out.Messages = append(out.Messages, back[i])
 	}
-	ahead, err := read(` where m.channel_id = $1 and m.deleted_at is null and m.id > $2 order by m.id limit $3`, channelID, around, newer+1)
+	ahead, err := read(` where m.channel_id = $1 and`+inRoom+` and m.id > $2 order by m.id limit $3`, channelID, around, newer+1)
 	if err != nil {
 		return out, err
 	}
@@ -549,7 +563,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo,
+	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo, AlsoInRoom: in.AlsoInRoom,
 		// what a script says wakes no hook, or two of them answer each other for ever
 		FromBot: me.Script})
 	if no != nil {
@@ -564,9 +578,12 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 type saying struct {
 	Body        string
 	Attachments []string
-	ReplyTo     int64
-	Forward     *Forwarded
-	Poll        *pollDraft
+	// the message answered: what is said goes into its thread
+	ReplyTo int64
+	// and into the room as well
+	AlsoInRoom bool
+	Forward    *Forwarded
+	Poll       *pollDraft
 	// said by an integration: it wakes no outgoing webhook
 	FromBot bool
 	// the pages it links to are not fetched for a preview
@@ -610,7 +627,28 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		named[id] = true
 	}
 	delete(named, me.UserID)
-	who := called(body, readers, role, c.WorkspaceID)
+	var replyTo, threadRoot *int64
+	var answered threadRef
+	if in.ReplyTo != 0 {
+		// an answer is to something said in this room, and belongs to the
+		// thread that hangs under it - or under what it answered in its turn
+		if answered, err = threadOf(ctx, c.ID, in.ReplyTo); err != nil {
+			return no(http.StatusBadRequest, "replyTo", "the message answered is not in this room")
+		}
+		if in.Poll != nil || in.Forward != nil {
+			return no(http.StatusBadRequest, "replyTo", "a question, or a message carried from another room, is said in the room, not in a thread")
+		}
+		replyTo, threadRoot = &in.ReplyTo, &answered.root
+	}
+	// stays in its thread: the room does not hear of it
+	apart := threadRoot != nil && !in.AlsoInRoom
+	// a call to the whole room is one when it is said in the room. In a
+	// thread the two words are words: an answer rings for the people of the
+	// conversation, and they hear of it already
+	who := map[int64]bool{}
+	if !apart {
+		who = called(body, readers, role, c.WorkspaceID)
+	}
 	for id := range named {
 		who[id] = true
 	}
@@ -620,24 +658,6 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		return no(http.StatusInternalServerError, "", broke)
 	}
 	defer tx.Rollback()
-	var replyTo *int64
-	if in.ReplyTo != 0 {
-		// an answer is to something said in this room
-		if _, err := loadMessage(ctx, c.ID, in.ReplyTo); err != nil {
-			return no(http.StatusBadRequest, "replyTo", "the message answered is not in this room")
-		}
-		replyTo = &in.ReplyTo
-		// whoever follows what is being answered hears of it as if named
-		followers, err := threadFollowers(ctx, tx, c.ID, in.ReplyTo, me.UserID)
-		if err != nil {
-			return no(http.StatusInternalServerError, "", broke)
-		}
-		for id := range followers {
-			if _, reads := readers[id]; reads {
-				who[id], named[id] = true, true
-			}
-		}
-	}
 	delete(who, me.UserID)
 	delete(named, me.UserID)
 	fwd := Forwarded{}
@@ -646,10 +666,26 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	}
 	var id int64
 	if err := tx.QueryRowContext(ctx,
-		`insert into messages (channel_id, user_id, body, reply_to, fwd_author, fwd_body, fwd_room)
-		 values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-		c.ID, me.UserID, body, replyTo, fwd.Author, fwd.Body, fwd.Room).Scan(&id); err != nil {
+		`insert into messages (channel_id, user_id, body, reply_to, thread_root, also_in_room, fwd_author, fwd_body, fwd_room)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+		c.ID, me.UserID, body, replyTo, threadRoot, threadRoot != nil && in.AlsoInRoom, fwd.Author, fwd.Body, fwd.Room).Scan(&id); err != nil {
 		return no(http.StatusInternalServerError, "", broke)
+	}
+	// whoever follows the thread, the people this answer brings to it
+	// included: those it names, and in a direct conversation everybody in
+	// it - between two people, or a few, an answer is for the others
+	var followers map[int64]bool
+	if threadRoot != nil {
+		brought := named
+		if c.Kind == "dm" {
+			brought = map[int64]bool{}
+			for id := range readers {
+				brought[id] = id != me.UserID
+			}
+		}
+		if followers, err = joinThread(ctx, tx, answered, me.UserID, id, brought); err != nil {
+			return no(http.StatusInternalServerError, "", broke)
+		}
 	}
 	if len(in.Attachments) > 0 {
 		// only files this person uploaded to this channel and has not sent
@@ -679,14 +715,44 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	if err := saveMentions(ctx, tx, id, who); err != nil || tx.Commit() != nil {
 		return no(http.StatusInternalServerError, "", broke)
 	}
-	if err := touchRead(ctx, c.ID, me.UserID); err != nil {
-		log.Printf("touch read: %v", err)
+	// whoever writes in a room has read it; whoever writes in a thread has
+	// read the thread, which joinThread has noted, and maybe not the room
+	if !apart {
+		if err := touchRead(ctx, c.ID, me.UserID); err != nil {
+			log.Printf("touch read: %v", err)
+		}
 	}
 	msg, err := loadMessage(ctx, c.ID, id)
 	if err != nil {
 		return no(http.StatusInternalServerError, "", "posted, but could not be read back")
 	}
 	revalidateStats()
+
+	if threadRoot != nil {
+		// the thread hears the answer, the room that its count moved, and
+		// the people of the conversation that something waits for them
+		rung := map[int64]bool{}
+		if !apart {
+			for id := range named {
+				rung[id] = true
+			}
+			if c.Kind == "dm" {
+				for id := range readers {
+					rung[id] = true
+				}
+			}
+		}
+		tellThread(ctx, c, slug, msg, me, readers, followers, named, apart, rung)
+	}
+	if apart {
+		if !in.NoPreview {
+			previewLinks(c, msg)
+		}
+		if !in.FromBot {
+			tellHooks(c, slug, msg)
+		}
+		return msg, nil
+	}
 
 	// every open tab on this channel learns about it; who may hold the topic
 	// is api/realtime.go's answer
@@ -779,8 +845,11 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 	for id := range keywordCalled(r.Context(), c.WorkspaceID, body, readers) {
 		who[id] = true
 	}
-	for id := range called(body, readers, m.Role, c.WorkspaceID) {
-		who[id] = true
+	// the two words that call a room call nobody from inside a thread
+	if msg.ThreadRoot == 0 || msg.AlsoInRoom {
+		for id := range called(body, readers, m.Role, c.WorkspaceID) {
+			who[id] = true
+		}
 	}
 	delete(who, me.UserID)
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -799,6 +868,10 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		`update messages set body = $1, edited_at = now() where id = $2`, body, msg.ID); err == nil {
 		err = saveMentions(r.Context(), tx, msg.ID, who)
 	}
+	// a name written into an answer afterwards brings its person to the thread too
+	if err == nil && msg.ThreadRoot != 0 {
+		err = followNamed(r.Context(), tx, msg.ThreadRoot, msg.ID, who)
+	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, "could not edit the message")
 		return
@@ -808,10 +881,7 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "edited, but could not be read back")
 		return
 	}
-	//borgo:topic channel:{id}
-	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", edited); err != nil {
-		log.Printf("push edit: %v", err)
-	}
+	pushEdited(c, edited)
 	previewLinks(c, edited)
 	borgo.JSON(w, http.StatusOK, edited)
 }
@@ -872,10 +942,7 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	revalidateStats()
-	//borgo:topic channel:{id}
-	if err := borgo.Push(topicOf("channel:", c.ID), "message-deleted", MessageRef{ID: msg.ID}); err != nil {
-		log.Printf("push delete: %v", err)
-	}
+	toldDeleted(r.Context(), c, msg)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -928,10 +995,7 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	update := ReactionUpdate{ID: fresh.ID, Reactions: fresh.Reactions}
-	//borgo:topic channel:{id}
-	if err := borgo.Push(topicOf("channel:", c.ID), "message-reactions", update); err != nil {
-		log.Printf("push reactions: %v", err)
-	}
+	pushReactions(c, fresh, update)
 	borgo.JSON(w, http.StatusOK, update)
 }
 
@@ -967,10 +1031,7 @@ func pinMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	msg.Pinned = in.Pinned
-	//borgo:topic channel:{id}
-	if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", msg); err != nil {
-		log.Printf("push pin: %v", err)
-	}
+	pushEdited(c, msg)
 	borgo.JSON(w, http.StatusOK, msg)
 }
 
@@ -1001,89 +1062,6 @@ func listPins(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the pins")
 		return
 	}
-	borgo.JSON(w, http.StatusOK, out)
-}
-
-// A thread is a message, what it answers, and everything that answers it:
-// the conversation an answer belongs to, read in one place. The answers stay
-// in the room where they were said; this is the same messages, gathered.
-type Thread struct {
-	// the message the conversation started from
-	Root    Message   `json:"root"`
-	Answers []Message `json:"answers"`
-	// the thread is longer than what is returned
-	HasMore bool `json:"hasMore"`
-	// whether the reader hears of new answers here
-	Following bool    `json:"following"`
-	Saved     []int64 `json:"saved"`
-}
-
-const threadPage = 200
-
-// Asked of any message in it: the thread is found by walking up to what
-// started it and down from there. A deleted message ends the walk - what
-// answered it starts a thread of its own.
-//
-//borgo:route GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread
-func viewThread(w http.ResponseWriter, r *http.Request) {
-	me, _, c, ok := channelScope(w, r)
-	if !ok {
-		return
-	}
-	asked, ok := messageParam(w, r, c)
-	if !ok {
-		return
-	}
-	var rootID int64
-	if err := db.DB.QueryRowContext(r.Context(),
-		`with recursive up as (
-		     select id, reply_to, 0 as depth from messages where id = $1 and channel_id = $2
-		   union all
-		     select p.id, p.reply_to, up.depth + 1 from messages p join up on p.id = up.reply_to
-		      where p.channel_id = $2 and p.deleted_at is null and up.depth < 64)
-		 select id from up order by depth desc limit 1`, asked.ID, c.ID).Scan(&rootID); err != nil {
-		fail(w, http.StatusInternalServerError, "could not read the thread")
-		return
-	}
-	out := Thread{Root: asked, Answers: []Message{}}
-	if rootID != asked.ID {
-		root, err := loadMessage(r.Context(), c.ID, rootID)
-		if err != nil {
-			fail(w, http.StatusInternalServerError, "could not read the thread")
-			return
-		}
-		out.Root = root
-	}
-	rows, err := db.DB.QueryContext(r.Context(),
-		`with recursive down as (
-		     select id, 1 as depth from messages where reply_to = $1 and channel_id = $2 and deleted_at is null
-		   union all
-		     select a.id, down.depth + 1 from messages a join down on a.reply_to = down.id
-		      where a.channel_id = $2 and a.deleted_at is null and down.depth < 64)
-		 `+messageSelect+` where m.id in (select id from down) order by m.id limit $3`,
-		rootID, c.ID, threadPage+1)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not read the thread")
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var msg Message
-		if err := scanMessage(rows, &msg); err != nil {
-			fail(w, http.StatusInternalServerError, "could not read the thread")
-			return
-		}
-		out.Answers = append(out.Answers, msg)
-	}
-	if len(out.Answers) > threadPage {
-		out.Answers, out.HasMore = out.Answers[:threadPage], true
-	}
-	if err := decorate(r.Context(), out.Answers); err != nil {
-		fail(w, http.StatusInternalServerError, "could not read the thread")
-		return
-	}
-	out.Following = follows(r.Context(), rootID, out.Root.UserID, me.UserID)
-	out.Saved = savedAmong(r.Context(), me.UserID, append([]Message{out.Root}, out.Answers...))
 	borgo.JSON(w, http.StatusOK, out)
 }
 

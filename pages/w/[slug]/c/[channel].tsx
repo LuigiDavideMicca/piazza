@@ -1,5 +1,5 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { ChannelDetail, Message, WorkspaceView } from "@/.borgo/api-types";
+import type { ChannelDetail, Message, ThreadUnread, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
 import { VoiceBanner, VoiceButton } from "@/components/Voice";
@@ -8,7 +8,7 @@ import { titled } from "@/lib/head";
 import { useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
-type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[] };
+type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[]; waits: ThreadUnread[] };
 
 export const head = titled<Props>((_, { detail }) => (detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`), { in: "workspace" });
 
@@ -20,7 +20,7 @@ export async function loader(context: LoaderContext) {
       api("GET /api/w/{workspace}/channels/{channel}", { params: where }),
       api("GET /api/w/{workspace}/channels/{channel}/messages", { params: where }),
     ]);
-    return { detail, messages: page.messages ?? [], hasMore: page.hasMore, saved: page.saved ?? [] };
+    return { detail, messages: page.messages ?? [], hasMore: page.hasMore, saved: page.saved ?? [], waits: page.unread ?? [] };
   } catch (error) {
     // a room that closed, or never was one of theirs
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return redirect(`/w/${params.slug}/rooms`);
@@ -83,7 +83,7 @@ function Hidden({ intent, ...more }: { intent: string } & Record<string, string 
   );
 }
 
-export default function ChannelPage({ detail, messages, hasMore, saved, actionData }: Props & { actionData?: { error?: string } }) {
+export default function ChannelPage({ detail, messages, hasMore, saved, waits, actionData }: Props & { actionData?: { error?: string } }) {
   const t = useT();
   const { view, me } = useFrame();
   const { channel, canManage } = detail;
@@ -284,6 +284,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, actionDa
           initial={messages}
           initialHasMore={hasMore}
           initialSaved={saved}
+          initialWaits={waits}
           unread={unread}
           role={view.workspace.role}
           canWrite={channel.posting !== "admins" || view.workspace.role === "owner" || view.workspace.role === "admin"}

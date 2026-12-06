@@ -268,10 +268,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "기다리는 메시지",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "기다리는 메시지가 없어요. 내가 멘션되었거나 팔로우하는 스레드에 답글이 달리면, 그 채널을 읽을 때까지 여기에 표시돼요.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "각 채널을 마지막으로 읽은 뒤 내가 멘션되었거나 팔로우하는 스레드에 답글이 달린 메시지예요. 채널을 열면 그 채널의 메시지는 이 목록에서 빠져요.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "기다리는 메시지가 없어요. 내가 멘션된 메시지는 읽을 때까지 여기에 표시돼요. 팔로우하는 스레드의 답글은 스레드에서 볼 수 있어요.",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "내가 멘션되었고 아직 읽지 않은 메시지예요. 채널의 메시지는 그 채널을 마지막으로 읽은 뒤의 것이, 스레드의 메시지는 스레드를 열 때까지 표시돼요. 팔로우하는 스레드의 답글은 스레드에서 볼 수 있어요.",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "아직 팔로우하는 스레드가 없어요. 내가 답글을 달았거나 멘션되었거나 팔로우한 스레드가 새 답글과 함께 여기에 표시돼요.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "팔로우하는 스레드예요. 새 답글이 있는 스레드가 먼저 나와요. 스레드를 열면 읽은 것으로 표시되고, 나를 멘션한 답글은 기다리는 메시지에 표시돼요.",
+  "Mark all as read": "모두 읽음으로 표시",
+  "mark as read": "읽음으로 표시",
   "Words that call you": "내 키워드",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "이 키워드가 들어간 메시지는 나를 멘션한 것처럼 여기에 모여요. 최대 20개까지, 한 줄에 하나씩 쓰거나 쉼표로 구분해 주세요.",

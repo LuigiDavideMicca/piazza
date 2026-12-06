@@ -8,6 +8,7 @@ import { GifPicker } from "@/components/GifPicker";
 import { fileSize, plain } from "@/lib/format";
 import { parts, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
+import { byTouch } from "@/lib/viewport";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -24,6 +25,7 @@ export function Composer({
   replyingTo,
   onCancelReply,
   onSent,
+  thread = 0,
 }: {
   base: string;
   draftKey: string;
@@ -35,6 +37,9 @@ export function Composer({
   replyingTo: Message | null;
   onCancelReply: () => void;
   onSent: (message: Message) => void;
+  // the field of a thread: the message it hangs under. What is written is
+  // an answer there, and goes to the room as well only if its author says so
+  thread?: number;
 }) {
   const t = useT();
   const [draft, setDraft] = useState("");
@@ -46,6 +51,7 @@ export function Composer({
   const { view } = useFrame();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [panel, setPanel] = useState<"" | "emoji" | "gif" | "ask" | "later">("");
+  const [alsoInRoom, setAlsoInRoom] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
@@ -70,6 +76,11 @@ export function Composer({
   useEffect(() => {
     if (replyingTo) area.current?.focus();
   }, [replyingTo]);
+  // a thread is opened to be answered in. Under a finger the field is not
+  // given the focus unasked: it would bring the keyboard up over the thread
+  useEffect(() => {
+    if (thread && !byTouch()) area.current?.focus();
+  }, [thread]);
 
   const matches = suggest
     ? people.filter((p) => p.username.startsWith(suggest.query) || p.displayName.toLowerCase().startsWith(suggest.query)).slice(0, 6)
@@ -160,7 +171,7 @@ export function Composer({
       const res = await apiFetch(`${base}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body, attachments: files.map((f) => f.id), replyTo: replyingTo?.id ?? 0 }),
+        body: JSON.stringify({ body, attachments: files.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
       });
       if (res.ok) {
         onSent(await res.json());
@@ -169,6 +180,8 @@ export function Composer({
         setDraft((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
         setFiles([]);
         setError("");
+        // said in the room once, because it was asked for once
+        setAlsoInRoom(false);
         onCancelReply();
       } else {
         setError((await res.json().catch(() => null))?.error ?? t("that could not be sent"));
@@ -214,7 +227,8 @@ export function Composer({
     setDraft(e.target.value);
     track(e.target.value, e.target.selectionStart);
     const now = Date.now();
-    if (e.target.value.trim() && now - lastTyping.current > TYPING_EVERY) {
+    // who is writing is said to the room: an answer in a thread is not the room's
+    if (!thread && e.target.value.trim() && now - lastTyping.current > TYPING_EVERY) {
       lastTyping.current = now;
       apiFetch(`${base}/typing`, { method: "POST" }).catch(() => {});
     }
@@ -331,12 +345,22 @@ export function Composer({
         <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label={t("Gif")} aria-expanded={panel === "gif"}>
           GIF
         </button>
-        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label={t("Ask the room")} title={t("Ask the room a question with choices")} aria-expanded={panel === "ask"}>
-          <Icon name="poll" />
-        </button>
-        <button type="button" className="ghost tool" onClick={() => setPanel(panel === "later" ? "" : "later")} aria-label={t("Send later")} title={t("Send what is written at a time you choose")} aria-expanded={panel === "later"}>
-          <Icon name="clock" />
-        </button>
+        {/* a question is asked of the room, and what is sent later is said in it */}
+        {!thread && (
+          <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label={t("Ask the room")} title={t("Ask the room a question with choices")} aria-expanded={panel === "ask"}>
+            <Icon name="poll" />
+          </button>
+        )}
+        {!thread && (
+          <button type="button" className="ghost tool" onClick={() => setPanel(panel === "later" ? "" : "later")} aria-label={t("Send later")} title={t("Send what is written at a time you choose")} aria-expanded={panel === "later"}>
+            <Icon name="clock" />
+          </button>
+        )}
+        {thread > 0 && (
+          <label className="also-in-room">
+            <input type="checkbox" checked={alsoInRoom} onChange={(e) => setAlsoInRoom(e.target.checked)} /> {t("also say it in the room")}
+          </label>
+        )}
         {error ? (
           <p className="error" role="alert">
             {error}

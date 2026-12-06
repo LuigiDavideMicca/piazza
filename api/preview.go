@@ -2,10 +2,7 @@ package api
 
 import (
 	"context"
-	"log"
 	"time"
-
-	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
 	"piazza/env"
@@ -97,9 +94,6 @@ func previewLinks(c Channel, msg Message) {
 		if err != nil {
 			return
 		}
-		//borgo:topic channel:{id}
-		if err := borgo.Push(topicOf("channel:", c.ID), "message-edited", fresh); err != nil {
-			log.Printf("push preview: %v", err)
-		}
+		pushEdited(c, fresh)
 	}()
 }

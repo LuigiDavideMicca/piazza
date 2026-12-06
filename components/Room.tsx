@@ -3,13 +3,14 @@ import { apiFetch, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
-import type { Attachment, ChannelDetail, Message, MessageList, Person, Thread } from "@/.borgo/api-types";
+import type { Attachment, ChannelDetail, Message, MessageList, Person, ThreadUnread } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker";
 import { useFrame, useProfile } from "@/components/Shell";
 import { VoiceLine } from "@/components/Voice";
 import { noteRoom, readRoom } from "@/lib/voice";
+import { ThreadPlace } from "@/components/Thread";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -23,7 +24,7 @@ const INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const VIDEO = new Set(["video/mp4", "video/webm"]);
 const AUDIO = new Set(["audio/mpeg", "audio/wave", "audio/wav", "audio/x-wav", "audio/aiff", "audio/midi", "application/ogg"]);
 
-const merge = (list: Message[], more: Message[]) => {
+export const merge = (list: Message[], more: Message[]) => {
   const known = new Set(list.map((m) => m.id));
   const fresh = more.filter((m) => !known.has(m.id));
   return fresh.length ? [...list, ...fresh].sort((a, b) => a.id - b.id) : list;
@@ -121,7 +122,14 @@ function Body({ message, usernames, me }: { message: Message; usernames: Set<str
   );
 }
 
-type Shared = {
+export type Shared = {
+  // what comes before a message's number in its id on the page: the same
+  // answer can be shown in the room and in its thread
+  prefix: string;
+  // set where the answers of one thread are shown: the message it hangs under
+  inThread: number;
+  // the threads under the messages on the page that wait for the reader
+  waits: Map<number, number>;
   base: string;
   local: boolean;
   usernames: Set<string>;
@@ -134,7 +142,8 @@ type Shared = {
   onReply: (message: Message) => void;
   onProfile: (userId: number) => void;
   onJump: (id: number) => void;
-  onThread: (id: number) => void;
+  // opens the thread a message is in, at that message when one is given
+  onThread: (id: number, at?: number) => void;
   onZoom: (picture: Attachment) => void;
   // the message the composer asked to edit with the up arrow, and when
   edit: { id: number; tick: number };
@@ -146,7 +155,28 @@ type Shared = {
   onSaved: (id: number, saved: boolean) => void;
 };
 
-function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
+// what the room shows of a thread under one of its messages: whose faces,
+// how many answers, when the last one, and how many wait for the reader
+function ThreadNote({ message, shared }: { message: Message; shared: Shared }) {
+  const t = useT();
+  const waits = shared.waits.get(message.id) ?? 0;
+  const last = message.lastAnswerAt;
+  const today = last ? dayKey(last, shared.local) === dayKey(new Date().toISOString(), shared.local) : false;
+  return (
+    <button type="button" className={waits > 0 ? "answers unread" : "answers"} onClick={() => shared.onThread(message.id)}>
+      <span className="faces">
+        {(message.faces ?? []).map((f) => (
+          <Tile key={f.userId} id={f.userId} name={f.displayName} src={f.avatar} size="sm" />
+        ))}
+      </span>
+      <strong>{message.answers === 1 ? t("1 answer") : t("{n} answers", { n: message.answers })}</strong>
+      {last && <span className="last"> · {t("last at {time}", { time: today ? clockTime(last, shared.local) : dateTime(last, shared.local) })}</span>}
+      {waits > 0 && <span className="badge">{t("{n} new", { n: waits })}</span>}
+    </button>
+  );
+}
+
+export function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
   const t = useT();
   const { base, local, meId, locked } = shared;
   const mine = message.userId === meId;
@@ -190,10 +220,27 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
     if (await call(at, "PATCH", { body: text })) setEditing(false);
   };
   const who = () => shared.onProfile(message.userId);
+  // an answer shown in the room's flow leads to its thread
+  const fromThread = !shared.inThread && message.threadRoot > 0;
+
+  // what is left of a message deleted with answers under it: their place
+  if (message.deleted) {
+    return (
+      <li id={`${shared.prefix}${message.id}`} className={`message gone${flash ? " flash" : ""}`}>
+        <div className="gutter" />
+        <div className="said">
+          <p className="gone-note">
+            <Icon name="trash" size={14} /> {t("This message was deleted.")}
+          </p>
+          {!shared.inThread && message.answers > 0 && <ThreadNote message={message} shared={shared} />}
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li
-      id={`m-${message.id}`}
+      id={`${shared.prefix}${message.id}`}
       className={`message${compact ? " compact" : ""}${mine ? " mine" : ""}${flash ? " flash" : ""}${message.pinned ? " pinned" : ""}${shared.touched === message.id ? " touched" : ""}`}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a, button, textarea, input, form")) return;
@@ -220,8 +267,13 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             <Icon name="bookmark" size={13} /> {t("kept for later")}
           </p>
         )}
-        {message.replyTo && (
-          <button type="button" className="quote" onClick={() => shared.onJump(message.replyTo!.id)}>
+        {message.replyTo && message.replyTo.id !== shared.inThread && (
+          <button
+            type="button"
+            className="quote"
+            title={fromThread ? t("Open the thread") : undefined}
+            onClick={() => (fromThread ? shared.onThread(message.threadRoot, message.id) : shared.onJump(message.replyTo!.id))}
+          >
             <Icon name="reply" size={14} />
             <strong>{message.replyTo.displayName}</strong>
             <span>{plain(message.replyTo.body) || t("a file")}</span>
@@ -340,11 +392,7 @@ function MessageItem({ message, compact, flash, shared }: { message: Message; co
             )}
           </ul>
         )}
-        {message.answers > 0 && (
-          <button type="button" className="answers" onClick={() => shared.onThread(message.id)}>
-            <Icon name="reply" size={14} /> {message.answers === 1 ? t("1 answer") : t("{n} answers", { n: message.answers })}
-          </button>
-        )}
+        {!shared.inThread && message.answers > 0 && <ThreadNote message={message} shared={shared} />}
         {(message.reactions ?? []).length > 0 && (
           <ul className="reactions">
             {(message.reactions ?? []).map((r) => {
@@ -480,106 +528,6 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
   );
 }
 
-// Messages said since the page was read: merged in, and each one that
-// answers a message on the page is counted under it. Only for what is new -
-// an older page, or a window into the past, brings answers the counts
-// already include. A message that arrives twice (its own post's answer and
-// the socket's word of it) is counted once.
-function arrive(list: Message[], incoming: Message[]): Message[] {
-  const known = new Set(list.map((m) => m.id));
-  const more = new Map<number, number>();
-  for (const m of incoming) {
-    if (m.replyTo && !known.has(m.id)) more.set(m.replyTo.id, (more.get(m.replyTo.id) ?? 0) + 1);
-  }
-  const merged = merge(list, incoming);
-  return more.size === 0 ? merged : merged.map((m) => (more.has(m.id) && known.has(m.id) ? { ...m, answers: m.answers + more.get(m.id)! } : m));
-}
-
-// A thread: the message a conversation started from and everything that
-// answered it, gathered from the room where it was all said. Reading it here
-// does not move the room; a line taken from it does.
-function ThreadPanel({
-  base,
-  id,
-  local,
-  locked,
-  onJump,
-  onAnswer,
-  onClose,
-}: {
-  base: string;
-  id: number;
-  local: boolean;
-  locked: boolean;
-  onJump: (id: number) => void;
-  onAnswer: (message: Message) => void;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const ref = usePopover(onClose);
-  const [thread, setThread] = useState<Thread | null>(null);
-  const [gone, setGone] = useState(false);
-  const follow = async (following: boolean) => {
-    const res = await apiFetch(`${base}/messages/${id}/follow`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ following }),
-    }).catch(() => null);
-    if (res?.ok) setThread((t) => (t ? { ...t, following } : t));
-  };
-  useEffect(() => {
-    setThread(null);
-    setGone(false);
-    fetch(`${base}/messages/${id}/thread`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-      .then((found: Thread) => setThread(found))
-      .catch(() => setGone(true));
-  }, [base, id]);
-  const line = (m: Message, first: boolean) => (
-    <li key={m.id} className={first ? "thread-root" : undefined}>
-      <button type="button" onClick={() => (onJump(m.id), onClose())}>
-        <Tile id={m.userId} name={m.displayName} src={m.avatar} size="sm" />
-        <span>
-          <strong>{m.displayName}</strong> <small>{dateTime(m.createdAt, local)}</small>
-          <br />
-          {plain(m.body).slice(0, 280) || t("a file")}
-        </span>
-      </button>
-    </li>
-  );
-  return (
-    <div className="popover pins thread" ref={ref} role="dialog" aria-label={t("Thread")}>
-      <h2>{t("Thread")}</h2>
-      {gone ? (
-        <p className="quiet">{t("This conversation is no longer here.")}</p>
-      ) : thread === null ? (
-        <p className="quiet">{t("looking…")}</p>
-      ) : (
-        <>
-          <ul>
-            {line(thread.root, true)}
-            {(thread.answers ?? []).map((m) => line(m, false))}
-          </ul>
-          {thread.hasMore && <p className="quiet">{t("The thread goes on: the rest is in the room.")}</p>}
-          <p className="quiet">
-            {thread.following ? t("You hear of new answers here.") : t("New answers here do not reach you.")}{" "}
-            <button type="button" className="ghost" onClick={() => follow(!thread.following)}>
-              {thread.following ? t("stop following") : t("follow it")}
-            </button>
-          </p>
-          {!locked && (
-            <p>
-              <button type="button" className="button small" onClick={() => (onAnswer(thread.root), onClose())}>
-                {t("Answer in this thread")}
-              </button>
-            </p>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 // the two words that call a whole room, offered beside its people: the api
 // reads them in a message as it always has. Ids below zero, so they are
 // nobody's
@@ -624,6 +572,7 @@ export function Room({
   initial,
   initialHasMore,
   initialSaved,
+  initialWaits,
   unread,
   readers,
   role,
@@ -637,6 +586,8 @@ export function Room({
   initial: Message[];
   initialHasMore: boolean;
   initialSaved: number[];
+  // the threads on the first page that wait for the reader
+  initialWaits: ThreadUnread[];
   unread: number;
   readers: Person[];
   role: string;
@@ -660,9 +611,20 @@ export function Room({
   const [loading, setLoading] = useState(false);
   const [typing, setTyping] = useState<Record<number, { name: string; until: number }>>({});
   const [flash, setFlash] = useState(0);
-  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [showPins, setShowPins] = useState(false);
-  const [thread, setThread] = useState(0);
+  // the thread open beside the room: asked of any message of it, and at
+  // that message when a link led there
+  const [thread, setThread] = useState<{ id: number; at: number; tick: number } | null>(null);
+  const openThread = (id: number, at = 0) => setThread((now) => ({ id, at, tick: (now?.tick ?? 0) + 1 }));
+  const [waits, setWaits] = useState(() => new Map(initialWaits.map((w) => [w.rootId, w.unread])));
+  // each page read says which of its threads wait: what it says replaces what was known of them
+  const noteWaits = (page: MessageList) =>
+    setWaits((known) => {
+      const next = new Map(known);
+      for (const m of page.messages ?? []) next.delete(m.id);
+      for (const w of page.unread ?? []) next.set(w.rootId, w.unread);
+      return next;
+    });
   const [offline, setOffline] = useState(false);
   const [below, setBelow] = useState(0);
   const [away, setAway] = useState(false);
@@ -720,7 +682,8 @@ export function Room({
           const more = page.messages ?? [];
           if (more.length === 0) break;
           latest.current = more[more.length - 1].id;
-          setMessages((list) => arrive(list, more));
+          setMessages((list) => merge(list, more));
+          noteWaits(page);
           markRead();
           if (more.length < 200) break;
         }
@@ -738,18 +701,18 @@ export function Room({
           else setBelow((n) => n + 1);
           return;
         }
-        setMessages((list) => arrive(list, [data]));
+        setMessages((list) => merge(list, [data]));
         setTyping(({ [data.userId]: _, ...rest }) => rest);
         if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
         markRead();
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
       } else if (event === "message-deleted") {
-        setMessages((list) => {
-          const answered = list.find((m) => m.id === data.id)?.replyTo?.id;
-          const rest = list.filter((m) => m.id !== data.id);
-          return answered ? rest.map((m) => (m.id === answered ? { ...m, answers: Math.max(0, m.answers - 1) } : m)) : rest;
-        });
+        setMessages((list) => list.filter((m) => m.id !== data.id));
+      } else if (event === "thread") {
+        // a thread under a message of this room moved: how many answers,
+        // when the last, whose - not what was said
+        setMessages((list) => list.map((m) => (m.id === data.rootId ? { ...m, answers: data.answers, lastAnswerAt: data.lastAnswerAt, faces: data.faces } : m)));
       } else if (event === "message-reactions") {
         setMessages((list) => list.map((m) => (m.id === data.id ? { ...m, reactions: data.reactions } : m)));
       } else if (event === "voice") {
@@ -772,11 +735,18 @@ export function Room({
         if (reconnected) readRoom(slug, channel.id);
       },
     });
+    // which threads wait for this reader is said to them alone
+    const own = subscribe(`user:${me.userId}`, (event, data) => {
+      if (event === "thread-activity" && data.channelId === channel.id) setWaits((known) => new Map(known).set(data.rootId, (known.get(data.rootId) ?? 0) + 1));
+      if (event === "thread-read" && data.workspace === slug) setWaits((known) => (data.rootId ? new Map([...known].filter(([root]) => root !== data.rootId)) : new Map()));
+    });
     const reread = async () => {
       if (gone || past.current) return;
       const res = await fetch(`${base}/messages`).catch(() => null);
       if (!res?.ok || gone || past.current) return;
-      const fresh = ((await res.json()) as MessageList).messages ?? [];
+      const page: MessageList = await res.json();
+      const fresh = page.messages ?? [];
+      noteWaits(page);
       if (fresh.length === 0) return;
       // older than this page: untouched. Within it: as the server has it now
       setMessages((list) => merge(list.filter((m) => m.id < fresh[0].id), fresh));
@@ -805,12 +775,13 @@ export function Room({
       clearTimeout(reading);
       clearInterval(tick);
       room.close();
+      own.close();
       document.removeEventListener("visibilitychange", awake);
       window.removeEventListener("online", catchUp);
       window.removeEventListener("online", wire);
       window.removeEventListener("offline", wire);
     };
-  }, [base, channel.id, me.userId]);
+  }, [base, channel.id, me.userId, slug]);
 
   const show = (id: number, smooth: boolean) => {
     const target = document.getElementById(`m-${id}`);
@@ -823,7 +794,9 @@ export function Room({
   };
   // a message that is not on the page - older than what was loaded - is
   // fetched with what surrounds it, and the page becomes that window. One
-  // that has since been deleted is nowhere to land, and nothing moves
+  // that is not in the room's flow at all is an answer that stayed in its
+  // thread, and the thread opens at it; if it has since been deleted, the
+  // thread says so
   async function land(id: number) {
     if (loading) return;
     setLoading(true);
@@ -832,9 +805,10 @@ export function Room({
       if (!res.ok) return;
       const page: MessageList = await res.json();
       const found = page.messages ?? [];
-      if (!found.some((m) => m.id === id)) return;
+      if (!found.some((m) => m.id === id)) return openThread(id, id);
       pinned.current = false;
       landing.current = id;
+      noteWaits(page);
       setMessages(found);
       setHasMore(page.hasMore);
       setHasNewer(page.hasNewer);
@@ -860,6 +834,7 @@ export function Room({
       if (!res.ok) return;
       const page: MessageList = await res.json();
       pinned.current = true;
+      noteWaits(page);
       setMessages(page.messages ?? []);
       setHasMore(page.hasMore);
       setHasNewer(false);
@@ -868,10 +843,13 @@ export function Room({
   goLatest.current = toLatest;
 
   // arriving from a search hit lands on the message; with unread ones, on the
-  // line above them; otherwise on the newest
+  // line above them; otherwise on the newest. #t-<id> is the thread of a
+  // message, opened where its reader left it
   useEffect(() => {
     const wanted = /^#m-(\d+)$/.exec(location.hash);
     if (wanted && jump(Number(wanted[1]))) return;
+    const talk = /^#t-(\d+)$/.exec(location.hash);
+    if (talk) openThread(Number(talk[1]));
     const line = firstNew ? document.getElementById("new-line") : null;
     if (line) {
       pinned.current = false;
@@ -889,6 +867,8 @@ export function Room({
     const onHash = () => {
       const wanted = /^#m-(\d+)$/.exec(location.hash);
       if (wanted) jumpRef.current(Number(wanted[1]));
+      const talk = /^#t-(\d+)$/.exec(location.hash);
+      if (talk) openThread(Number(talk[1]));
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -918,6 +898,7 @@ export function Room({
         const page: MessageList = await res.json();
         const el = scroller.current;
         if (el) keep.current = el.scrollHeight - el.scrollTop;
+        noteWaits(page);
         setMessages((list) => merge(list, page.messages ?? []));
         setHasMore(page.hasMore);
       }
@@ -934,6 +915,7 @@ export function Room({
       const res = await fetch(`${base}/messages?after=${messages[messages.length - 1].id}`);
       if (res.ok) {
         const page: MessageList = await res.json();
+        noteWaits(page);
         setMessages((list) => merge(list, page.messages ?? []));
         setHasNewer(page.hasNewer);
       }
@@ -946,6 +928,9 @@ export function Room({
   const writers = Object.values(typing).map((t) => t.name);
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
   const shared: Shared = {
+    prefix: "m-",
+    inThread: 0,
+    waits,
     base,
     local,
     usernames,
@@ -955,10 +940,11 @@ export function Room({
     locked: channel.archived,
     canPin: role !== "guest" && !channel.archived,
     canManage: detail.canManage,
-    onReply: setReplyingTo,
+    // an answer is written in the thread of what it answers
+    onReply: (message) => openThread(message.threadRoot || message.id),
     onProfile,
     onJump: jump,
-    onThread: setThread,
+    onThread: openThread,
     onZoom: setZoom,
     edit,
     touched,
@@ -992,10 +978,19 @@ export function Room({
           <Icon name="pin" size={16} /> <span className="wide-only">{t("Pinned")}</span>
         </button>
         {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
-        {thread > 0 && (
-          <ThreadPanel base={base} id={thread} local={local} locked={channel.archived} onJump={jump} onAnswer={setReplyingTo} onClose={() => setThread(0)} />
-        )}
       </div>
+      {thread && (
+        <ThreadPlace
+          key={thread.id}
+          base={base}
+          open={thread}
+          room={shared}
+          people={readers.filter((p) => p.id !== me.userId)}
+          maxUploadMb={maxUploadMb}
+          canWrite={canWrite && !channel.archived}
+          onClose={() => setThread(null)}
+        />
+      )}
       <div
         className="messages"
         ref={scroller}
@@ -1104,12 +1099,12 @@ export function Room({
           ]}
           maxUploadMb={maxUploadMb}
           onEditLast={editLast}
-          replyingTo={replyingTo}
-          onCancelReply={() => setReplyingTo(null)}
+          replyingTo={null}
+          onCancelReply={() => {}}
           onSent={(message) => {
             pinned.current = true;
             setBelow(0);
-            setMessages((list) => arrive(list, [message]));
+            setMessages((list) => merge(list, [message]));
           }}
         />
       )}

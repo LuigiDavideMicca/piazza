@@ -38,12 +38,16 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go linkpreview oidc totp secondstep sealed query slackhook voice webpush)"
+      - run: test -z "$(gofmt -l api db main.go linkpreview oidc totp secondstep sealed query slackhook voice thread webpush)"
       # what does not need a running app: the address checks of link previews, the two sign-in
-      # protocols, who owes a second step, what seals the database's secrets, the search grammar and the statement it writes, how a migration
-      # that runs outside a transaction is cut, who may join a call, what a tool posts in
+      # protocols, who owes a second step, what seals the database's secrets, the search grammar and
+      # the statement it writes, who may join a call, the rules of a thread, what a tool posts in
       # Slack's format, push encryption against the standard's own example
-      - run: go test ./db ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./webpush
+      - run: go test ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush
+      # and what needs only the database: how a migration that runs outside a transaction is cut, and
+      # the migration that made chains of answers into threads, run over messages written the old way,
+      # in a schema of its own that it drops
+      - run: go test ./db
       - run: bun run build
       - run: bunx tsc --noEmit -p .
       - run: bun test lib

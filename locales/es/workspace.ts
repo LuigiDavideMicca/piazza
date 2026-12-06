@@ -268,10 +268,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "Lo que te espera",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "No hay nada esperándote. Los mensajes en los que te mencionan, o te responden en un hilo que sigues, aparecen aquí hasta que leas la sala.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "Los mensajes en los que te mencionaron, o te respondieron en un hilo que sigues, desde la última vez que leíste cada sala. Al abrir una sala, los suyos salen de esta lista.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "No hay nada esperándote. Los mensajes en los que te mencionan aparecen aquí hasta que los leas; las respuestas de los hilos que sigues están en Hilos.",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "Los mensajes en los que te mencionaron y que aún no has leído: en una sala, desde la última vez que la leíste; en un hilo, hasta que lo abras. Las respuestas de los hilos que sigues están en Hilos.",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "Todavía no sigues ningún hilo. Aquellos en los que respondes, te mencionan o pides seguir aparecen aquí, con sus novedades.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "Los hilos que sigues, primero los que tienen novedades. Al abrir uno queda leído; si una respuesta te menciona, la encuentras en Lo que te espera.",
+  "Mark all as read": "Marcar todo como leído",
+  "mark as read": "marcar como leído",
   "Words that call you": "Palabras que te llaman",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "Un mensaje que contenga una de estas palabras te espera como si te mencionara. Hasta veinte, una por línea o separadas por comas.",

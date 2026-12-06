@@ -268,10 +268,18 @@ export const workspace: Record<string, string> = {
 
   // waiting for you
   "Waiting for you": "Wag vir jou",
-  "Nothing is waiting. Where you are named, or answered in a conversation you follow, shows here until you have read the room.":
-    "Niks wag nie. Waar jy genoem word, of 'n antwoord kry in 'n draad wat jy volg, verskyn dit hier totdat jy die kamer gelees het.",
-  "Where you were named, or answered in a conversation you follow, since you last read each room. Opening a room takes its own out of this list.":
-    "Waar jy genoem is, of 'n antwoord gekry het in 'n draad wat jy volg, sedert jy elke kamer laas gelees het. Wanneer jy 'n kamer oopmaak, verdwyn wat daarin gewag het uit hierdie lys.",
+  "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
+    "Niks wag nie. Waar jy genoem word, verskyn dit hier totdat jy dit gelees het; die antwoorde in drade wat jy volg, is onder Drade.",
+  "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
+    "Waar jy genoem is en dit nog nie gelees het nie: in 'n kamer, sedert jy dit laas gelees het; in 'n draad, totdat jy dit oopmaak. Die antwoorde in drade wat jy volg, is onder Drade.",
+
+  // the conversations one follows
+  "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
+    "Nog geen draad om te volg nie. Dié waarin jy antwoord, genoem word of vra om te volg, verskyn hier, met wat nuut is.",
+  "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
+    "Die drade wat jy volg, eers dié met iets nuuts. Wanneer jy een oopmaak, is dit gelees; waar 'n antwoord jou noem, wag dit eerder in Wag vir jou.",
+  "Mark all as read": "Merk alles as gelees",
+  "mark as read": "merk as gelees",
   "Words that call you": "Woorde wat jou roep",
   "A message that says one of these waits for you as if it named you. Up to twenty, each on a line or with commas between.":
     "'n Boodskap wat een van hierdie woorde bevat, wag vir jou asof dit jou noem. Tot twintig, elkeen op sy eie reël of met kommas tussenin.",

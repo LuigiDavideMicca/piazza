@@ -132,14 +132,17 @@ func setRetention(w http.ResponseWriter, r *http.Request) {
 }
 
 // sweepOld takes away what is older than its workspace keeps: the message,
-// the reactions to it, and its files from the disk. What answered it stays,
-// as an answer to something that is gone. Up to 25,000 messages a pass: a
+// the reactions to it, and its files from the disk. A message that answers
+// still hang under goes as a deleted one does - its words and its files,
+// not its place - and is removed for good after the last of them: a thread
+// is never left without what it hangs from. Up to 25,000 messages a pass: a
 // workspace that sets a short time on a long history is emptied over a few
 // hours, not in one. A pinned
 // message stays: pinning is how something is said to matter past its day.
 // A batch at a time, so a workspace that just set a short time does not
 // hold the database for the length of its history.
 func sweepOld(ctx context.Context) {
+	emptyOldRoots(ctx)
 	for range 50 {
 		rows, err := db.DB.QueryContext(ctx,
 			`select m.id from messages m
@@ -147,6 +150,7 @@ func sweepOld(ctx context.Context) {
 			   join workspaces w on w.id = c.workspace_id
 			  where w.retention_days is not null and m.pinned_at is null
 			    and m.created_at < now() - make_interval(days => w.retention_days)
+			    and not exists (select 1 from messages a where a.thread_root = m.id)
 			  order by m.id limit 500`)
 		if err != nil {
 			log.Printf("retention: %v", err)
@@ -180,6 +184,54 @@ func sweepOld(ctx context.Context) {
 		if _, err := db.DB.ExecContext(ctx, `delete from messages where id = any($1)`, ids); err != nil {
 			log.Printf("retention: %v", err)
 			return
+		}
+	}
+}
+
+// emptyOldRoots takes the words and the files of messages past their time
+// that answers still hang under, and leaves the messages: what a person
+// deleting one would leave.
+func emptyOldRoots(ctx context.Context) {
+	rows, err := db.DB.QueryContext(ctx,
+		`update messages m set deleted_at = now(), body = ''
+		   from channels c join workspaces w on w.id = c.workspace_id
+		  where c.id = m.channel_id and w.retention_days is not null
+		    and m.pinned_at is null and m.deleted_at is null
+		    and m.created_at < now() - make_interval(days => w.retention_days)
+		    and exists (select 1 from messages a where a.thread_root = m.id)
+		returning m.id`)
+	if err != nil {
+		log.Printf("retention: threads: %v", err)
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if len(ids) == 0 {
+		return
+	}
+	files, err := db.DB.QueryContext(ctx, `delete from attachments where message_id = any($1) returning id`, ids)
+	if err != nil {
+		log.Printf("retention: files: %v", err)
+		return
+	}
+	for files.Next() {
+		var key string
+		if files.Scan(&key) == nil {
+			if err := uploads.Remove(key); err != nil {
+				log.Printf("retention: file %s: %v", key, err)
+			}
+		}
+	}
+	files.Close()
+	for _, table := range []string{"reactions", "mentions"} {
+		if _, err := db.DB.ExecContext(ctx, `delete from `+table+` where message_id = any($1)`, ids); err != nil {
+			log.Printf("retention: %s: %v", table, err)
 		}
 	}
 }
