@@ -9,6 +9,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/env"
 )
@@ -32,6 +33,8 @@ var emojiNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_+-]{1,29}$`)
 type CustomEmoji struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	// who added it, 0 once they are gone: theirs to take back
+	By int64 `json:"by"`
 }
 
 type EmojiForm struct {
@@ -40,7 +43,7 @@ type EmojiForm struct {
 }
 
 func emojiFor(ctx context.Context, workspaceID int64) ([]CustomEmoji, error) {
-	rows, err := db.DB.QueryContext(ctx, `select name, key from custom_emoji where workspace_id = $1 order by name`, workspaceID)
+	rows, err := db.DB.QueryContext(ctx, `select name, key, coalesce(created_by, 0) from custom_emoji where workspace_id = $1 order by name`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +52,7 @@ func emojiFor(ctx context.Context, workspaceID int64) ([]CustomEmoji, error) {
 	for rows.Next() {
 		var e CustomEmoji
 		var key string
-		if err := rows.Scan(&e.Name, &key); err != nil {
+		if err := rows.Scan(&e.Name, &key, &e.By); err != nil {
 			return nil, err
 		}
 		e.URL = "/api/emoji/" + key
@@ -58,10 +61,16 @@ func emojiFor(ctx context.Context, workspaceID int64) ([]CustomEmoji, error) {
 	return out, rows.Err()
 }
 
+// Who adds a picture to the workspace's own is the workspace's to say:
+// its admins, as it ships, or every member.
+//
 //borgo:route POST /api/w/{workspace}/emoji
 func addEmoji(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
+		return
+	}
+	if !permit(w, r, m, access.AddEmoji, nil) {
 		return
 	}
 	if !throttleUser(w, me.UserID, "emoji", 60, time.Hour, "that is a lot of pictures") {
@@ -112,18 +121,24 @@ func addEmoji(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "emoji-added", ":"+form.Name+":")
-	borgo.JSON(w, http.StatusCreated, CustomEmoji{Name: form.Name, URL: "/api/emoji/" + stored.Key})
+	borgo.JSON(w, http.StatusCreated, CustomEmoji{Name: form.Name, URL: "/api/emoji/" + stored.Key, By: me.UserID})
 }
 
+// An admin removes any; whoever else may add them takes back their own.
+//
 //borgo:route DELETE /api/w/{workspace}/emoji/{name}
 func removeEmoji(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleMember)
 	if !ok {
+		return
+	}
+	if !m.Role.atLeast(RoleAdmin) && !permit(w, r, m, access.AddEmoji, nil) {
 		return
 	}
 	var key string
 	if err := db.DB.QueryRowContext(r.Context(),
-		`delete from custom_emoji where workspace_id = $1 and name = $2 returning key`, m.WorkspaceID, r.PathValue("name")).Scan(&key); err != nil {
+		`delete from custom_emoji where workspace_id = $1 and name = $2 and ($3 or created_by = $4) returning key`,
+		m.WorkspaceID, r.PathValue("name"), m.Role.atLeast(RoleAdmin), me.UserID).Scan(&key); err != nil {
 		fail(w, http.StatusNotFound, "no such emoji")
 		return
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // Three kinds of topic, each held by whoever the same question over http
-// would answer: a channel by who may read it, a workspace by its members,
+// would answer: a channel by who is in it, a workspace by its members,
 // and user:<id> by that user alone. Decided at the handshake.
 func init() {
 	borgo.CanSubscribe(func(r *http.Request, topic string) bool {
@@ -43,8 +43,11 @@ func init() {
 			).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
 				return false
 			}
-			_, err = readableChannel(r.Context(), id, m)
-			return err == nil
+			// what is said on a room's topic is its noise as it happens - a
+			// message, a line that somebody is typing: for the people in it.
+			// Whoever left a public room reads it as a page, and asks again
+			c, err := readableChannel(r.Context(), id, m)
+			return err == nil && !c.Left
 		}
 		return false
 	})
