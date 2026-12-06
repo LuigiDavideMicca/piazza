@@ -152,13 +152,13 @@ export default function Privacy({ instance }: { instance: Instance }) {
                   t(
                     "{label}: for anything else - what is held, why, a correction, an objection - write to {operator} at {email}. Where the GDPR applies, the data is processed to provide the service you signed up for and to keep it secure, and you may also complain to your data protection authority.",
                   ),
-                  { label: label(t("Ask")), operator, email },
+                  { label: label(t("Ask us")), operator, email },
                 )
               : parts(
                   t(
                     "{label}: for anything else - what is held, why, a correction, an objection - write to {operator}. Where the GDPR applies, the data is processed to provide the service you signed up for and to keep it secure, and you may also complain to your data protection authority.",
                   ),
-                  { label: label(t("Ask")), operator },
+                  { label: label(t("Ask us")), operator },
                 )}
           </li>
         </ul>

@@ -197,7 +197,7 @@ export default function Landing({ instance }: { instance: Instance }) {
             </ul>
             <p className="quiet">
               {parts(t("Need more room, your own address, or a piazza installed and looked after for your team? {link}."), {
-                link: <a href={write}>{instance.operatorName ? t("Write to {name}", { name: instance.operatorName }) : t("Write to us")}</a>,
+                link: <a href={write}>{instance.operatorName ? t("Get in touch with {name}", { name: instance.operatorName }) : t("Write to us")}</a>,
               })}
             </p>
             {open && (
@@ -219,7 +219,7 @@ export default function Landing({ instance }: { instance: Instance }) {
             </p>
             <div className="cta">
               <a className="button small quiet-button" href={AUTHOR_URL}>
-                {t("Write to {name}", { name: AUTHOR })}
+                {t("Get in touch with {name}", { name: AUTHOR })}
               </a>
             </div>
           </article>
