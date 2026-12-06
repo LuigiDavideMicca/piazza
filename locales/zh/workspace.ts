@@ -342,4 +342,5 @@ export const workspace: Record<string, string> = {
   "admins only": "仅管理员",
   "An owner can move some of these between the members and the admins, from the workspace settings.": "所有者可以在工作区设置中调整其中一些权限归成员还是仅归管理员。",
   "could not join the room": "无法加入频道",
+  "Set who may do what": "设置权限",
 };

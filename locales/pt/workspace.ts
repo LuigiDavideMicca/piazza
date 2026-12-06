@@ -348,4 +348,5 @@ export const workspace: Record<string, string> = {
   "An owner can move some of these between the members and the admins, from the workspace settings.":
     "Um proprietário pode passar algumas destas coisas dos membros para os administradores, ou o contrário, nas configurações do espaço de trabalho.",
   "could not join the room": "não foi possível entrar na sala",
+  "Set who may do what": "Definir quem pode fazer o quê",
 };

@@ -127,16 +127,20 @@ test("the owner keeps things for the admins, and a member finds them disabled, h
   const panel = settings.locator("#permissions");
   await expect(panel.getByLabel("Open a public room", { exact: true })).toHaveValue("members");
   await expect(panel.getByLabel("Invite people", { exact: true })).toHaveValue("admins");
-  for (const what of ["Open a public room", "Pin messages", "Call a whole room with @channel and @here"]) {
-    // chosen is decided: the form sends itself
-    await panel.getByLabel(what, { exact: true }).selectOption("admins");
-    await expect(panel).toContainText("Saved.");
-    await expect(panel.getByLabel(what, { exact: true })).toHaveValue("admins");
-  }
+  const kept = ["Open a public room", "Pin messages", "Call a whole room with @channel and @here"];
+  for (const what of kept) await panel.getByLabel(what, { exact: true }).selectOption("admins");
+  await panel.getByRole("button", { name: "Set who may do what" }).click();
+  await expect(panel).toContainText("Saved.");
+  for (const what of kept) await expect(panel.getByLabel(what, { exact: true })).toHaveValue("admins");
+  await expect(panel.getByLabel("Open a private room", { exact: true })).toHaveValue("admins");
+  await expect(panel.getByLabel("Add emoji", { exact: true })).toHaveValue("admins");
   const record = settings.locator("#record");
   await expect(record).toContainText("decided that public rooms are opened by the admins");
   await expect(record).toContainText("decided that messages are pinned by the admins");
   await expect(record).toContainText("decided that @channel and @here are used by the admins");
+  // what was sent as it already was is not on the record
+  await expect(record).not.toContainText("private rooms are opened by");
+  await expect(record).not.toContainText("invites are written by");
 
   // the member: the form to open a room is there, disabled, and says whose it is
   await page.goto(`/w/${slug}/rooms`);

@@ -54,7 +54,12 @@ export async function action(context: ActionContext) {
         await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
         return { done: "retention" };
       case "permission":
-        await api("PUT /api/w/{workspace}/permissions", { params: { workspace }, body: { permission: field("permission"), level: field("level") } });
+        // one form holds them all: each is sent, and the api writes and
+        // records only the ones that moved
+        for (const permission of Object.keys(MAY)) {
+          const level = field(`level:${permission}`);
+          if (level) await api("PUT /api/w/{workspace}/permissions", { params: { workspace }, body: { permission, level } });
+        }
         return { done: "permission" };
       case "delete":
         await api("DELETE /api/w/{workspace}", { params: { workspace }, body: { confirm: field("confirm") } });
@@ -92,6 +97,7 @@ const DID: Record<string, string> = {
 };
 
 // each thing a workspace decides for itself, as the page asks it
+// (the names are the api's: access.All)
 const MAY: Record<string, string> = {
   "open-public-room": "Open a public room",
   "open-private-room": "Open a private room",
@@ -176,35 +182,39 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
             {t("What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.")}{" "}
             {!owner && t("The owner of the workspace decides these.")}
           </p>
-          <div className="permissions">
-            {permissions.map((p) =>
-              owner ? (
-                <form method="post" key={p.permission}>
-                  <CsrfField />
-                  <input type="hidden" name="intent" value="permission" />
-                  <input type="hidden" name="permission" value={p.permission} />
+          {owner ? (
+            // one form and one button: six that each sent themselves would
+            // race each other when two are changed in a breath
+            <form method="post" className="permissions">
+              <CsrfField />
+              <input type="hidden" name="intent" value="permission" />
+              {permissions.map((p) => (
+                <div className="permission" key={p.permission}>
                   <label htmlFor={`may-${p.permission}`}>{t(MAY[p.permission] ?? p.permission)}</label>
-                  {/* chosen is decided, as a room's ring is: no button to forget */}
-                  <select id={`may-${p.permission}`} name="level" defaultValue={p.level} key={p.level} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+                  <select id={`may-${p.permission}`} name={`level:${p.permission}`} defaultValue={p.level} key={p.level}>
                     {Object.keys(WHO).map((level) => (
                       <option key={level} value={level}>
                         {t(WHO[level])}
                       </option>
                     ))}
                   </select>
-                  <noscript>
-                    <button type="submit" className="ghost">
-                      {t("set")}
-                    </button>
-                  </noscript>
-                </form>
-              ) : (
+                </div>
+              ))}
+              <div>
+                <button type="submit" className="button small">
+                  {t("Set who may do what")}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="permissions">
+              {permissions.map((p) => (
                 <p className="permission" key={p.permission}>
                   <span>{t(MAY[p.permission] ?? p.permission)}</span> <strong>{t(WHO[p.level] ?? p.level)}</strong>
                 </p>
-              ),
-            )}
-          </div>
+              ))}
+            </div>
+          )}
           {actionData?.done === "permission" && <p role="status">{t("Saved.")}</p>}
           {wrong("permission") && (
             <p className="error" role="alert">

@@ -349,4 +349,5 @@ export const workspace: Record<string, string> = {
   "An owner can move some of these between the members and the admins, from the workspace settings.":
     "これらの一部は、オーナーがワークスペース設定でメンバーと管理者のどちらに許可するかを変更できます。",
   "could not join the room": "ルームに参加できませんでした",
+  "Set who may do what": "権限を設定",
 };

@@ -1875,12 +1875,12 @@ span.row {
   display: grid;
   gap: 0.6rem;
 
-  form,
   .permission {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: 0.8rem;
+    margin: 0;
   }
 }
 

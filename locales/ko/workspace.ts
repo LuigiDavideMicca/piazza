@@ -347,4 +347,5 @@ export const workspace: Record<string, string> = {
   "An owner can move some of these between the members and the admins, from the workspace settings.":
     "이 중 일부는 소유자가 워크스페이스 설정에서 멤버에게 허용할지 관리자에게만 허용할지 바꿀 수 있어요.",
   "could not join the room": "채널에 참여하지 못했어요",
+  "Set who may do what": "권한 설정",
 };
