@@ -55,8 +55,8 @@ export function SiteFooter() {
 }
 
 // the frame of every page outside a workspace: a card on the square
-// lang: the language of what is inside, when it is not the page's - the
-// pages written in English only, under a header in the reader's language
+// lang: the language of what is inside, when it is not the page's - a
+// page written in one language only, under a header in the reader's
 export function Plaza({ children, nav, wide = false, lang }: { children: ReactNode; nav?: ReactNode; wide?: boolean | "full"; lang?: string }) {
   return (
     <div className="plaza">

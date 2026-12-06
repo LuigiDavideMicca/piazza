@@ -145,8 +145,8 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   expect(people).toContain("<title>Persone · Chiavi</title>");
   expect(await sent("/settings")).toContain("<title>Tu · piazza</title>");
   // a cached public page is kept in each language, chosen by what the
-  // browser asks for and not by the session: the document and its footer are
-  // the reader's, and the text, written in English only, says so
+  // browser asks for and not by the session: the document, its footer and
+  // its text are the reader's, with nothing marked as another language
   const cachedIn = async (path: string, accept: string) => {
     const res = await olga.context.request.get(`http://localhost:5100${path}`, { headers: { "Accept-Language": accept } });
     return { html: await res.text(), spoken: res.headers()["content-language"] };
@@ -154,7 +154,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   const privacy = await cachedIn("/privacy", "it-IT,it;q=0.9");
   expect(privacy.spoken).toBe("it");
   expect(privacy.html.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);
-  expect(privacy.html).toMatch(/<main[^>]* lang="en"/);
+  expect(privacy.html).not.toMatch(/<main[^>]* lang=/);
   expect(privacy.html).toMatch(/<footer[^>]* lang="it"/);
   expect(privacy.html).toContain("locales/it.js");
   expect(privacy.html).toContain("<title>Privacy · piazza</title>");
@@ -167,7 +167,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   const landing = await cachedIn("/", "ja");
   expect(landing.spoken).toBe("ja");
   expect(landing.html.slice(0, 200)).toMatch(/<html[^>]* lang="ja"/);
-  expect(landing.html).toMatch(/<div class="landing" lang="en"/);
+  expect(landing.html).toContain('<div class="landing">');
 
   // a few of the words, where they are
   await page.goto(room);
