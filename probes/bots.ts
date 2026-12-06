@@ -75,6 +75,19 @@ expect(h.status === 201 && h.body.ok === true, `what is posted to it is said the
 r = await call(marco, "GET", `${G}/messages`);
 const said = (r.body.messages as any[]).find((m) => m.id === h.body.id);
 expect(said?.body === "build 812 is green" && said.displayName === "CI", "in the webhook's own name");
+// in a thread: the address answers under a message of its room, and the room's flow does not show it
+const under = (await call(marco, "POST", `${G}/messages`, { body: "how is the build?" })).body;
+h = await post(hook, { text: "green, in the thread", thread: under.id });
+r = await call(marco, "GET", `${G}/messages/${under.id}/thread`);
+const inThread = (r.body.answers as any[]).find((m) => m.body === "green, in the thread");
+expect(h.status === 201 && inThread?.threadRoot === under.id && inThread.displayName === "CI", `with a thread named, what is posted is an answer in it (${h.status})`);
+r = await call(marco, "GET", `${G}/messages`);
+expect(!(r.body.messages as any[]).some((m) => m.body === "green, in the thread"), "and stays out of the room");
+h = await post(hook, { text: "green, for everybody", thread: under.id, alsoInRoom: true });
+r = await call(marco, "GET", `${G}/messages`);
+expect(h.status === 201 && (r.body.messages as any[]).some((m) => m.body === "green, for everybody" && m.threadRoot === under.id), `unless the room is asked for as well (${h.status})`);
+h = await post(hook, { text: "under nothing", thread: 999999999 });
+expect(h.status === 400, `a thread that is not in its room is refused (${h.status})`);
 h = await post(hook, { body: "also under this name" });
 expect(h.status === 201, `text or body, either is taken (${h.status})`);
 h = await post(hook, { text: "" });
@@ -198,6 +211,16 @@ if (mode === "any") {
   await call(marco, "POST", `${G}/messages`, { body: "no word here" });
   await settle(1200);
   expect(got.length === before + 1 && got.at(-1)!.body.trigger === "", "a message without the word reaches only the hook that hears everything");
+  // in a thread: the address is told which, and what it answers stays there
+  const forecast = (await call(marco, "POST", `${G}/messages`, { body: "the week ahead" })).body;
+  const asking = (await call(marco, "POST", `${G}/messages`, { body: "/weather Bergen", replyTo: forecast.id })).body;
+  await settle(1500);
+  const heardThere = got.find((g) => g.body.trigger === "/weather" && g.body.message.id === asking.id);
+  expect(heardThere?.body.message.threadRoot === forecast.id && heardThere?.body.message.alsoInRoom === false && heard?.body.message.threadRoot === 0, "the address is told which thread a message is in, and 0 for one said in the room");
+  r = await call(marco, "GET", `${G}/messages/${forecast.id}/thread`);
+  const there = (r.body.answers as any[]).some((m) => m.body === "sunny in Bergen" && m.displayName === "Weather");
+  r = await call(marco, "GET", `${G}/messages`);
+  expect(there && !(r.body.messages as any[]).some((m) => m.body === "sunny in Bergen"), "and what it answers to a question asked in a thread stays in the thread");
   // what a bot says wakes no hook: an answer that begins with the word does not call the address again
   const mark = got.length;
   await call(marco, "POST", `${G}/messages`, { body: "loop" });

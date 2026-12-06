@@ -249,6 +249,11 @@ func TestRepliesBecomeThreads(t *testing.T) {
 	if len(want) < 100 {
 		t.Fatalf("the seed made only %d answers: not much of a test", len(want))
 	}
+	threads := map[int64]bool{}
+	for _, root := range got {
+		threads[root] = true
+	}
+	t.Logf("%d messages, %d of them answers, now in %d threads", len(is), len(got), len(threads))
 	for answer, root := range map[int64]int64{usual: lunch, closed: lunch, mine: lunch, then: lunch, because: why} {
 		if got[answer] != root {
 			t.Errorf("answer %d hangs under %d, not under %d", answer, got[answer], root)

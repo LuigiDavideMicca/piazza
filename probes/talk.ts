@@ -253,6 +253,18 @@ await settle();
 expect((await waiting(nina)).includes("@channel and in the room"), "said in the room as well, the call is a call");
 ninaFrame2.ws.close();
 
+// face to face, an answer is for the others: everybody in a direct conversation follows its threads
+const D = `${W}/channels/${trio}`;
+for (const who of [olga, marco, nina]) await call(who, "POST", `${D}/read`);
+await call(nina, "POST", `${W}/threads/read`);
+const aside = (await call(marco, "POST", `${D}/messages`, { body: "one more thing" })).body;
+await call(nina, "POST", `${D}/read`);
+await call(marco, "POST", `${D}/messages`, { body: "said to myself, under my own message", replyTo: aside.id });
+const ninaDm = await frame(nina);
+expect(ninaDm.threads.unread === 1 && ninaDm.channels.find((c: any) => c.id === trio).unread === 0, `in a direct conversation an answer waits for the others, whoever started the thread (${JSON.stringify(ninaDm.threads)})`);
+expect((await threadsOf(nina)).some((x) => x.root.id === aside.id && x.channelKind === "dm"), "and is among their threads");
+expect((await call(piero, "GET", T(aside.id, D))).status === 404, "which nobody outside the conversation opens");
+
 // what is done to an answer is done in its thread
 const seenInRoom = pieroRoom.events.length;
 r = await call(nina, "PATCH", `${G}/messages/${usual.id}`, { body: "the usual place, at one" });

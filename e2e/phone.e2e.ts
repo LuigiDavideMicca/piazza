@@ -99,22 +99,64 @@ test("a room in a hand: every layer opens on the screen, closes at a touch, and 
   await onScreen(page.locator(".composer"), "the field");
 
   // ---- the way back to the latest message stands above the field
-  const field = page.getByRole("textbox", { name: "Message" });
+  const field = page.locator(".room-foot").getByRole("textbox", { name: "Message" });
   const message = page.locator(`#m-${asked.id}`);
   await message.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  await message.locator(".body, .text, p").first().tap();
-  await message.getByRole("button", { name: "Answer", exact: true }).tap();
-  await expect(page.getByRole("button", { name: "Stop answering" })).toBeVisible();
-  await field.fill("An answer written on a phone, long enough to take the field to a second line and then a third one.");
-  const composer = await onScreen(page.locator(".composer"), "the field while answering");
+  await field.fill("A message written on a phone, long enough to take the field to a second line and then a third one.");
+  const composer = await onScreen(page.locator(".room-foot .composer"), "the field with three lines in it");
   const latest = page.locator(".to-latest");
   if (await latest.count()) {
     const pill = await box(latest);
     expect(pill.y + pill.height, "the way back to the latest message is above the field, not over it").toBeLessThanOrEqual(composer.y + 0.5);
   }
   await field.fill("");
-  await page.getByRole("button", { name: "Stop answering" }).tap();
+
+  // ---- a thread is a sheet as tall as the screen, with a field of its own at
+  // its foot: answering a message opens it, and the keyboard covers nothing of it
+  await message.locator(".body, .text, p").first().tap();
+  await message.getByRole("button", { name: "Answer", exact: true }).tap();
+  const thread = page.getByRole("dialog", { name: "Thread" });
+  await expect(thread).toBeVisible();
+  await page.waitForTimeout(260);
+  const whole = await onScreen(thread, "the thread");
+  expect(whole.height, "the thread takes the whole of what is visible").toBeGreaterThanOrEqual(HEIGHT - 1);
+  expect(await page.evaluate(() => document.activeElement?.tagName), "the thread: no field took the focus by itself").not.toMatch(/^(INPUT|TEXTAREA)$/);
+  await expect(thread).toContainText("Reading them now.");
+  await expect(page.locator(".messages")).not.toContainText("Reading them now.");
+  await onScreen(thread.locator(".composer"), "the field of the thread");
+  expect(
+    await thread.locator("textarea").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length),
+    "the field of the thread does not make ios zoom",
+  ).toBe(0);
+  const half = 330;
+  const threadField = thread.getByRole("textbox", { name: "Message" });
+  await threadField.tap();
+  await keyboard(page, half);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(1);
+  await threadField.fill("An answer written on a phone, long enough to take the field of the thread to a second line.");
+  await onScreen(thread, "the thread, as tall as what the keyboard leaves", half);
+  await onScreen(thread.locator(".composer"), "the field of the thread above the keyboard", half);
+  await onScreen(thread.getByLabel("also say it in the room"), "the choice to say it in the room, above the keyboard", half);
+  expect((await box(thread.locator(".thread-scroll"))).height, "the thread keeps room for its answers above the keyboard").toBeGreaterThan(80);
+  // a layer opened from the thread stands above it, and above the keyboard
+  await thread.locator(".composer").getByRole("button", { name: "Emoji", exact: true }).tap();
+  const threadPicker = page.getByRole("dialog", { name: "Pick an emoji" });
+  await expect(threadPicker).toBeVisible();
+  await page.waitForTimeout(260);
+  await onScreen(threadPicker, "the emoji of the thread above the keyboard", half);
+  await page.touchscreen.tap(24, 12);
+  await expect(threadPicker).toHaveCount(0);
+  await expect(thread, "closing a layer over the thread leaves the thread open").toBeVisible();
+  await thread.getByRole("button", { name: "Send" }).tap();
+  await expect(thread.locator(".thread-scroll")).toContainText("An answer written on a phone");
+  await keyboard(page, null);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(0);
+  await onScreen(thread.locator(".composer"), "the field of the thread, the keyboard gone");
+  await thread.getByRole("button", { name: "Close the thread" }).tap();
+  await expect(thread).toHaveCount(0);
+  await expect(page.locator(".messages")).not.toContainText("An answer written on a phone");
+  await expect(message.locator(".answers")).toContainText("2 answers");
 
   // ---- what a message opens: on the screen, and closed by a touch beside it
   const sheet = async (open: () => Promise<void>, dialog: string, what: string) => {
@@ -138,11 +180,15 @@ test("a room in a hand: every layer opens on the screen, closes at a touch, and 
     await sheet(async () => (await touch(), await at.getByRole("button", { name: "React", exact: true }).tap()), "Pick an emoji", `the emoji of message ${id}`);
     await sheet(async () => (await touch(), await at.getByRole("button", { name: "More", exact: true }).tap()), "More for this message", `the menu of message ${id}`);
   }
+  // the answers of a message open the same thread
   await message.scrollIntoViewIfNeeded();
-  await sheet(() => message.locator(".answers").tap(), "Thread", "the thread");
+  await message.locator(".answers").tap();
+  await expect(thread).toBeVisible();
+  await thread.getByRole("button", { name: "Close the thread" }).tap();
+  await expect(thread).toHaveCount(0);
 
   // ---- what the field opens
-  const bar = page.locator(".composer");
+  const bar = page.locator(".room-foot .composer");
   await sheet(() => bar.getByRole("button", { name: "Emoji", exact: true }).tap(), "Pick an emoji", "the emoji of the field");
   await sheet(() => bar.getByRole("button", { name: "Send later", exact: true }).tap(), "Send later", "send later");
   // a form is asked for: its first field may take the keyboard
@@ -201,7 +247,7 @@ test("the pages around the room, and the door, fit a phone", async () => {
   const slug = `tasca-${run}`;
   await api(eva, "POST", "/api/workspaces", { slug, name: "Una bottega dal nome lungo quanto una via" });
   const page = eva.page;
-  for (const path of [`/w/${slug}/rooms`, `/w/${slug}/people`, `/w/${slug}/inbox`, `/w/${slug}/later`, `/w/${slug}/saved`, `/w/${slug}/files`, `/w/${slug}/search?q=notes`, `/w/${slug}/settings`, "/settings", "/app"]) {
+  for (const path of [`/w/${slug}/rooms`, `/w/${slug}/people`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/saved`, `/w/${slug}/files`, `/w/${slug}/search?q=notes`, `/w/${slug}/settings`, "/settings", "/app"]) {
     await page.goto(path);
     await page.waitForLoadState("load");
     await page.waitForTimeout(250);
