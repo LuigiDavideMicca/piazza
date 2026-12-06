@@ -150,6 +150,9 @@ jobs:
           grep -q 'Accedi' login.it.html
           grep -Eq '<html[^>]* lang="it"' login.it.html
           grep -q '<title>Accedi · piazza</title>' login.it.html
+          # a cached public page is kept in each language: the document says the reader's
+          curl -fsS -H 'Accept-Language: it' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="it"'
+          curl -fsS -H 'Accept-Language: de' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()

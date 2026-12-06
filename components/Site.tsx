@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Sky, Skyline, type Villager } from "@/components/Skyline";
-import { parts, useT } from "@/lib/i18n";
+import { parts, useLocale, useT } from "@/lib/i18n";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
 
 // a village that is always a little awake, for the pages nobody is signed in on
@@ -39,8 +39,11 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
 // the two pages a visitor is owed before they hand over an address
 export function SiteFooter() {
   const t = useT();
+  // said again here: the footer is in the reader's language also under a
+  // page whose text is not
+  const locale = useLocale();
   return (
-    <footer className="site-foot">
+    <footer className="site-foot" lang={locale}>
       <p>
         <a href="/about">{t("About")}</a> · <a href="/privacy">{t("Privacy")}</a> · <a href="/terms">{t("Terms")}</a> · <a href={REPO}>{t("Source")}</a> · <a href={SPONSOR_URL}>{t("Support it")}</a>
       </p>
@@ -52,7 +55,9 @@ export function SiteFooter() {
 }
 
 // the frame of every page outside a workspace: a card on the square
-export function Plaza({ children, nav, wide = false }: { children: ReactNode; nav?: ReactNode; wide?: boolean | "full" }) {
+// lang: the language of what is inside, when it is not the page's - the
+// pages written in English only, under a header in the reader's language
+export function Plaza({ children, nav, wide = false, lang }: { children: ReactNode; nav?: ReactNode; wide?: boolean | "full"; lang?: string }) {
   return (
     <div className="plaza">
       <div className="plaza-sky">
@@ -60,7 +65,9 @@ export function Plaza({ children, nav, wide = false }: { children: ReactNode; na
         <Skyline people={TOWNSFOLK} />
       </div>
       <SiteHeader>{nav}</SiteHeader>
-      <main className={wide === "full" ? "card wide full" : wide ? "card wide" : "card"}>{children}</main>
+      <main className={wide === "full" ? "card wide full" : wide ? "card wide" : "card"} lang={lang}>
+        {children}
+      </main>
       <SiteFooter />
     </div>
   );

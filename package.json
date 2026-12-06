@@ -1,6 +1,6 @@
 {
   "name": "piazza",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Workspace chat you host yourself, built on borgo.",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -13,7 +13,7 @@
     "doctor": "borgo doctor"
   },
   "dependencies": {
-    "borgo-framework": "^1.1.0",
+    "borgo-framework": "^1.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

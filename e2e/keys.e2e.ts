@@ -144,10 +144,30 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   expect(people.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);
   expect(people).toContain("<title>Persone · Chiavi</title>");
   expect(await sent("/settings")).toContain("<title>Tu · piazza</title>");
-  // a cached public page is one copy for everybody, written in English: it says so
-  const privacy = await sent("/privacy");
-  expect(privacy.slice(0, 200)).toMatch(/<html[^>]* lang="en"/);
-  expect(privacy).toContain("<title>Privacy · piazza</title>");
+  // a cached public page is kept in each language, chosen by what the
+  // browser asks for and not by the session: the document and its footer are
+  // the reader's, and the text, written in English only, says so
+  const cachedIn = async (path: string, accept: string) => {
+    const res = await olga.context.request.get(`http://localhost:5100${path}`, { headers: { "Accept-Language": accept } });
+    return { html: await res.text(), spoken: res.headers()["content-language"] };
+  };
+  const privacy = await cachedIn("/privacy", "it-IT,it;q=0.9");
+  expect(privacy.spoken).toBe("it");
+  expect(privacy.html.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);
+  expect(privacy.html).toMatch(/<main[^>]* lang="en"/);
+  expect(privacy.html).toMatch(/<footer[^>]* lang="it"/);
+  expect(privacy.html).toContain("locales/it.js");
+  expect(privacy.html).toContain("<title>Privacy · piazza</title>");
+  // a browser that asks for a language piazza does not speak gets English
+  const other = await cachedIn("/privacy", "de-DE,de;q=0.9");
+  expect(other.spoken).toBe("en");
+  expect(other.html.slice(0, 200)).toMatch(/<html[^>]* lang="en"/);
+  expect(other.html).not.toContain("locales/");
+  // the landing page too, which sends no script of its own
+  const landing = await cachedIn("/", "ja");
+  expect(landing.spoken).toBe("ja");
+  expect(landing.html.slice(0, 200)).toMatch(/<html[^>]* lang="ja"/);
+  expect(landing.html).toMatch(/<div class="landing" lang="en"/);
 
   // a few of the words, where they are
   await page.goto(room);

@@ -2,6 +2,7 @@ import type { LoaderContext } from "borgo-framework";
 import type { Instance, Stats } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
+import { SPOKEN } from "@/lib/i18n";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -10,7 +11,10 @@ import { instanceOf } from "@/lib/server";
 export const revalidate = 300;
 export const tags = ["stats"];
 
-// a cached page, one copy for everybody: written in English, title and all
+// a cached page: one copy for each language piazza speaks, so the header,
+// the footer and the document's language are the reader's. The text of the
+// page itself is written in English only, and says so where it starts
+export const languages = SPOKEN;
 export const head = titled(() => "About", {
   more: () => ({ meta: [{ name: "description", content: "piazza is open-source workspace chat you can host yourself, built on borgo by Luigi Micca." }] }),
 });
@@ -28,7 +32,7 @@ export default function About({ stats, instance }: { stats: Stats; instance: Ins
     ["people", stats.people],
   ];
   return (
-    <Plaza wide>
+    <Plaza wide lang="en">
       <h1>About</h1>
       <p className="lead">
         piazza is workspace chat you can host yourself: rooms, private rooms, conversations face to face, files, search, and a

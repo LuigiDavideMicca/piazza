@@ -2,6 +2,7 @@ import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
+import { SPOKEN } from "@/lib/i18n";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -11,7 +12,10 @@ import { instanceOf } from "@/lib/server";
 // backup somewhere else owes their people a sentence about it, and
 // docs/hosting-for-others.md says where to put one.
 export const revalidate = 3600;
-// a cached page, one copy for everybody: written in English, title and all
+// a cached page: one copy for each language piazza speaks, so the header,
+// the footer and the document's language are the reader's. The text of the
+// page itself is written in English only, and says so where it starts
+export const languages = SPOKEN;
 export const head = titled(() => "Privacy");
 
 export async function loader(context: LoaderContext) {
@@ -21,7 +25,7 @@ export async function loader(context: LoaderContext) {
 export default function Privacy({ instance }: { instance: Instance }) {
   const operator = instance.operatorName || "the person or organisation that runs this server";
   return (
-    <Plaza wide>
+    <Plaza wide lang="en">
       <article className="prose">
         <h1>Privacy</h1>
         <p className="lead">What this server keeps about you, who can read it, and how you take it away. No trackers, no ads, no analytics.</p>
@@ -80,8 +84,9 @@ export default function Privacy({ instance }: { instance: Instance }) {
 
         <h2>In your browser</h2>
         <p>
-          Two cookies, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects forms
-          against forgery. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the
+          Two cookies at most, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects
+          forms against forgery. Neither is set while you only read the public pages: the first comes when you sign in, the second
+          with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the
           square to, the emoji you used lately and whether you want notifications.
         </p>
 

@@ -17,6 +17,10 @@ export const LOCALES = {
 } as const;
 export type Locale = keyof typeof LOCALES;
 
+// for a cached page: the languages it is kept in, one shared copy for each.
+// English first: it is what a browser that asks for none of them is given
+export const SPOKEN = Object.keys(LOCALES);
+
 // Where the words are. The server holds every language, handed over by
 // the root layout's loader - server-only code, so the tables stay out of
 // what a browser downloads. A browser holds one: the file its page loaded

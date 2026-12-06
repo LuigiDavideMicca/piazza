@@ -2,6 +2,7 @@ import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
+import { SPOKEN } from "@/lib/i18n";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -9,7 +10,10 @@ import { instanceOf } from "@/lib/server";
 // default an operator starts from: docs/hosting-for-others.md says what to
 // check before opening a server to strangers.
 export const revalidate = 3600;
-// a cached page, one copy for everybody: written in English, title and all
+// a cached page: one copy for each language piazza speaks, so the header,
+// the footer and the document's language are the reader's. The text of the
+// page itself is written in English only, and says so where it starts
+export const languages = SPOKEN;
 export const head = titled(() => "Terms");
 
 export async function loader(context: LoaderContext) {
@@ -25,7 +29,7 @@ export default function Terms({ instance }: { instance: Instance }) {
     `${instance.maxUploadMb} MB per file`,
   ].filter(Boolean);
   return (
-    <Plaza wide>
+    <Plaza wide lang="en">
       <article className="prose">
         <h1>Terms</h1>
         <p className="lead">The rules of this square, in the time it takes to drink a coffee.</p>

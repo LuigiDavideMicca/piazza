@@ -1,8 +1,10 @@
-import type { Head, LoaderContext } from "borgo-framework";
+import type { Head, HeadContext, LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { SiteFooter, SiteHeader, TOWNSFOLK } from "@/components/Site";
 import { Sky, Skyline } from "@/components/Skyline";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
+import { localeOf } from "@/lib/head";
+import { SPOKEN } from "@/lib/i18n";
 import { instanceOf } from "@/lib/server";
 
 // the landing page: rendered once and shared, with no javascript of the
@@ -12,14 +14,19 @@ import { instanceOf } from "@/lib/server";
 export const revalidate = 600;
 export const tags = ["stats"];
 export const hydrate = false;
+// a cached page: one copy for each language piazza speaks, so the header,
+// the footer and the document's language are the reader's. The text of the
+// page itself is written in English only, and says so where it starts
+export const languages = SPOKEN;
 
 const TITLE = "piazza — where the village talks";
 const PITCH = "Open-source workspace chat you host yourself: rooms, private rooms, direct messages, files, search and presence. One command to run, no seat pricing.";
 
 // a card for wherever the link is pasted. The picture needs an absolute
 // address, so it is there only where PUBLIC_URL says what this server's is
-export const head = ({ instance }: { instance: Instance }): Head => ({
+export const head = ({ instance }: { instance: Instance }, context: HeadContext): Head => ({
   title: TITLE,
+  lang: localeOf(context),
   meta: [
     { name: "description", content: PITCH },
     { name: "author", content: AUTHOR },
@@ -73,7 +80,8 @@ export default function Landing({ instance }: { instance: Instance }) {
   const write = instance.operatorEmail ? `mailto:${instance.operatorEmail}?subject=piazza` : AUTHOR_URL;
 
   return (
-    <div className="landing">
+    // written in English only, and says so: the footer says its own
+    <div className="landing" lang="en">
       <section className="hero">
         <Sky />
         <SiteHeader>
