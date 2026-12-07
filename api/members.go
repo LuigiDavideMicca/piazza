@@ -965,7 +965,7 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var ws Workspace
-	var inviteID, writer int64
+	var inviteID, writer, claims int64
 	var until *time.Time
 	var rooms string
 	// walking in changes who holds the workspace, so it waits its turn with
@@ -977,15 +977,20 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 		secret, hash).Scan(&ws.ID)
 	if err == nil {
 		err = tx.QueryRowContext(r.Context(),
-			`select w.id, w.slug, w.name, i.role, i.id, i.created_by, i.until, array_to_string(i.rooms, ',')
+			`select w.id, w.slug, w.name, i.role, i.id, i.created_by, i.until, array_to_string(i.rooms, ','), coalesce(i.claims, 0)
 			   from invites i join workspaces w on w.id = i.workspace_id
 			  where `+inviteIs+` and `+inviteAlive+`
 			    and (i.claimed_by is null or i.claimed_by = $3)
 			    for update of i`, secret, hash, me.UserID,
-		).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role, &inviteID, &writer, &until, &rooms)
+		).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role, &inviteID, &writer, &until, &rooms, &claims)
 	}
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
+		return
+	}
+	// an invite to claim what an import kept for somebody: api/claim.go
+	if claims != 0 {
+		acceptClaim(w, r, tx, me, ws, claims)
 		return
 	}
 	var inside, away bool

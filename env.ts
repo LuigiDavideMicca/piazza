@@ -51,6 +51,12 @@ export const env = defineEnv({
     SIGNUPS: { default: "open" },
     // who may open a workspace: "anyone" signed in, or instance "admins" only
     WORKSPACE_CREATION: { default: "anyone" },
+    // who may bring a workspace in from an archive - piazza's own or Slack's
+    // export: instance "admins" only, or whoever may open a workspace
+    // ("creators"). An admin's import finds the people it names among the
+    // accounts here by their address; anybody else's makes an account to be
+    // claimed for each of them but the one importing
+    WORKSPACE_IMPORT: { default: "admins" },
     // usernames, comma separated, who are instance admins beside the first
     // account: they reach /admin
     INSTANCE_ADMINS: { optional: true },
@@ -146,6 +152,9 @@ export const env = defineEnv({
     MAX_WORKSPACES_PER_USER: { type: "number", default: 0 },
     // people in one workspace
     MAX_MEMBERS: { type: "number", default: 0 },
+    // megabytes an archive brought in may weigh, as it is uploaded: what it
+    // unpacks to is held to ten times this
+    IMPORT_MAX_MB: { type: "number", default: 1024 },
     // the app's own attempt limits on signing up, signing in, resets,
     // messages and uploads. Off only for tests: a proxy does not know a
     // person from an address

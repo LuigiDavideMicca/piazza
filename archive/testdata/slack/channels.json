@@ -1,0 +1,7 @@
+[
+  {"id": "C0GEN0001", "name": "general", "created": 1600000000, "creator": "U0ADA0001", "is_general": true,
+   "members": ["U0ADA0001", "U0BRU0002"], "topic": {"value": "Where we &amp; everyone meet"}, "purpose": {"value": ""},
+   "pins": [{"id": "1600000100.000100", "type": "C"}]},
+  {"id": "C0RAN0002", "name": "random", "created": 1600000050, "creator": "U0BRU0002", "is_archived": true,
+   "members": ["U0BRU0002"], "topic": {"value": ""}, "purpose": {"value": "Anything at all"}}
+]

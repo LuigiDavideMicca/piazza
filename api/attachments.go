@@ -195,6 +195,7 @@ func StartSweeper() {
 			sweepEmailTokens(context.Background())
 			sweepOld(context.Background())
 			sweepSecurityLog(context.Background())
+			sweepTransfers(context.Background())
 			time.Sleep(time.Hour)
 		}
 	}()

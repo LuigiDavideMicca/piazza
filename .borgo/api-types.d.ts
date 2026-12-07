@@ -171,6 +171,68 @@ export interface HookDone {
   id: number;
 }
 
+export interface TransferProgress {
+  rooms: number;
+  roomsDone: number;
+  messages: number;
+  files: number;
+}
+
+export interface Skip {
+  code: string;
+  count: number;
+}
+
+export interface TransferReport {
+  workspace: string;
+  rooms: number;
+  messages: number;
+  files: number;
+  people: number;
+  matched: number;
+  placeholders: number;
+  skipped: Array<Skip> | null;
+}
+
+export interface Transfer {
+  id: string;
+  kind: string;
+  state: string;
+  address: string;
+  name: string;
+  size: number;
+  bytes: number;
+  progress: TransferProgress;
+  report: TransferReport | null;
+  error: string;
+  downloaded: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface ImportList {
+  may: boolean;
+  why: string;
+  maxBytes: number;
+  chunk: number;
+  imports: Array<Transfer> | null;
+}
+
+// NewImport as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewImport$Request {
+  source?: string | null;
+  address?: string | null;
+  name?: string | null;
+  size?: number | null;
+}
+
+export interface Received {
+  bytes: number;
+}
+
 export interface Instance {
   version: string;
   publicUrl: string;
@@ -994,6 +1056,10 @@ export interface EmojiForm$Request {
   file?: globalThis.Blob | null;
 }
 
+export interface ExportList {
+  exports: Array<Transfer> | null;
+}
+
 export interface FileEntry {
   file: Attachment;
   messageId: number;
@@ -1136,6 +1202,7 @@ export interface AwayMember {
   since: string;
   until: string | null;
   by: string;
+  claimEmail: string;
 }
 
 export interface AwayList {
@@ -1155,6 +1222,14 @@ export interface Membership {
   workspaceId: number;
   userId: number;
   role: "owner" | "admin" | "member" | "guest";
+}
+
+// ClaimInvite as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ClaimInvite$Request {
+  email?: string | null;
 }
 
 // Comeback as encoding/json reads it, which is not
@@ -1449,6 +1524,10 @@ declare module "borgo-framework" {
     "GET /api/gifs/{id}/{size}": { response: unknown };
     "POST /api/hooks/{token}": { response: HookDone; request: HookPost$Request };
     "POST /api/hooks/{token}/slack": { response: HookDone; request: HookPost$Request };
+    "GET /api/imports": { response: ImportList };
+    "POST /api/imports": { response: Transfer; request: NewImport$Request };
+    "PUT /api/imports/{id}": { response: Received };
+    "POST /api/imports/{id}/start": { response: Transfer };
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
@@ -1486,6 +1565,8 @@ declare module "borgo-framework" {
     "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
     "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
+    "GET /api/transfers/{id}": { response: Transfer };
+    "GET /api/transfers/{id}/download": { response: unknown };
     "POST /api/verify/{token}": { response: Done };
     "DELETE /api/w/{workspace}": { response: Done; request: WorkspaceDeletion$Request };
     "GET /api/w/{workspace}": { response: WorkspaceView };
@@ -1538,6 +1619,8 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
     "GET /api/w/{workspace}/export": { response: unknown };
+    "GET /api/w/{workspace}/exports": { response: ExportList };
+    "POST /api/w/{workspace}/exports": { response: Transfer };
     "GET /api/w/{workspace}/files": { response: FileList };
     "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
@@ -1554,6 +1637,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/members/away": { response: AwayList };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
+    "POST /api/w/{workspace}/members/{user}/claim": { response: Invite; request: ClaimInvite$Request };
     "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
     "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
     "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };

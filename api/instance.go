@@ -53,6 +53,10 @@ type instanceConfig struct {
 	signin      policy.Signin
 	sessions    policy.Sessions
 	passwordMin int
+	// who may bring a workspace in from an archive, "admins" or
+	// "creators", and the bytes the archive may weigh
+	workspaceImport string
+	importMaxBytes  int64
 }
 
 var instance = readInstance(env.Must())
@@ -87,6 +91,8 @@ func readInstance(e env.Server) instanceConfig {
 		maxMembers:        max(0, int(e.MAX_MEMBERS)),
 		rateLimits:        e.RATE_LIMITS,
 		securityLogDays:   int(e.SECURITY_LOG_DAYS),
+		workspaceImport:   strings.ToLower(strings.TrimSpace(e.WORKSPACE_IMPORT)),
+		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
 	}
 	// a value nobody recognises is refused by name at boot, like every other
 	// malformed variable: a typo in SIGNUPS must not read as "open"
@@ -99,6 +105,14 @@ func readInstance(e env.Server) instanceConfig {
 	case "anyone", "admins":
 	default:
 		log.Fatalf(`piazza: WORKSPACE_CREATION: expected "anyone" or "admins", got %q`, e.WORKSPACE_CREATION)
+	}
+	switch c.workspaceImport {
+	case "admins", "creators":
+	default:
+		log.Fatalf(`piazza: WORKSPACE_IMPORT: expected "admins" or "creators", got %q`, e.WORKSPACE_IMPORT)
+	}
+	if c.importMaxBytes == 0 {
+		log.Fatalf("piazza: IMPORT_MAX_MB: an archive needs a size limit, got %v", e.IMPORT_MAX_MB)
 	}
 	// "everyone" misread as "off" would leave the doors as they were, with
 	// nobody the wiser: these two are refused the same way

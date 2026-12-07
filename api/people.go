@@ -168,7 +168,7 @@ func reactivateMember(w http.ResponseWriter, r *http.Request) {
 	var role Role
 	var until *time.Time
 	if err := tx.QueryRowContext(r.Context(),
-		`select role, until from memberships_away where workspace_id = $1 and user_id = $2`, m.WorkspaceID, id).Scan(&role, &until); err != nil {
+		`select role, until from memberships_away where workspace_id = $1 and user_id = $2 and why <> 'unclaimed'`, m.WorkspaceID, id).Scan(&role, &until); err != nil {
 		fail(w, http.StatusNotFound, "no such member")
 		return
 	}
@@ -283,12 +283,16 @@ type AwayMember struct {
 	DisplayName string `json:"displayName"`
 	Avatar      string `json:"avatar"`
 	Role        Role   `json:"role"`
-	// "deactivated", or "expired": a guest whose last day passed
+	// "deactivated", "expired": a guest whose last day passed, or
+	// "unclaimed": somebody an import named, who has no account here yet
 	Why   string     `json:"why"`
 	Since time.Time  `json:"since"`
 	Until *time.Time `json:"until"`
 	// who deactivated them; "" for a guest whose day passed, or an account gone
 	By string `json:"by"`
+	// for somebody an import named and nobody has claimed yet ("unclaimed"):
+	// the address the archive gave them, "" when it gave none
+	ClaimEmail string `json:"claimEmail"`
 }
 
 type AwayList struct {
@@ -304,7 +308,8 @@ func listAway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select u.id, u.username, u.display_name, coalesce(u.avatar, ''), a.role, a.why, a.away_since, a.until, coalesce(b.display_name, '')
+		`select u.id, u.username, u.display_name, coalesce(u.avatar, ''), a.role, a.why, a.away_since, a.until, coalesce(b.display_name, ''),
+		        case when a.why = 'unclaimed' then u.claim_email else '' end
 		   from memberships_away a join users u on u.id = a.user_id
 		   left join users b on b.id = a.away_by
 		  where a.workspace_id = $1
@@ -317,7 +322,7 @@ func listAway(w http.ResponseWriter, r *http.Request) {
 	out := AwayList{People: []AwayMember{}}
 	for rows.Next() {
 		var p AwayMember
-		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Avatar, &p.Role, &p.Why, &p.Since, &p.Until, &p.By); err != nil {
+		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Avatar, &p.Role, &p.Why, &p.Since, &p.Until, &p.By, &p.ClaimEmail); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read who is away")
 			return
 		}
