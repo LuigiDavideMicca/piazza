@@ -383,6 +383,8 @@ test("piazza in a hand", async ({ request }) => {
     [`/w/${slug}/security`, "workspace-security"],
     // how long its people stay signed in, which the owner decides, in the middle of that page
     [`/w/${slug}/settings#sessions`, "workspace-sessions"],
+    // taking it with you: the export the owner prepares and downloads once
+    [`/w/${slug}/settings#export`, "workspace-export"],
     ["/settings", "account"],
     ["/app", "workspaces"],
     ["/admin", "admin"],
@@ -554,6 +556,18 @@ test("piazza in a hand", async ({ request }) => {
     report.push(`## ${file}`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
   }
   if (!root.page.url().includes("tab=security")) report.push("!! the instance admin was not let into the security log");
+
+  // bringing a workspace in, as the instance admin does it: the form, and a
+  // finger reaching its button
+  await root.page.goto("/import");
+  await root.page.waitForLoadState("load");
+  await root.page.waitForTimeout(500);
+  n += 1;
+  await root.page.screenshot({ path: `${OUT}/${String(n).padStart(2, "0")}-import.png`, fullPage: true });
+  report.push(`## ${String(n).padStart(2, "0")}-import`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  const bring = root.page.getByRole("button", { name: "Bring it in" });
+  await bring.scrollIntoViewIfNeeded().catch(() => {});
+  await reachable(bring, "the import's Bring it in button");
 
   // signed out
   const outside = await browser.newContext({ ...(({ defaultBrowserType: _, ...d }) => d)(DEVICE), baseURL: BASE, locale: "en-GB" });

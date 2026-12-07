@@ -69,7 +69,7 @@ async function put(c: Client, path: string, body: Uint8Array) {
   const headers: Record<string, string> = { origin, cookie: cookieHeader(c), "content-type": "application/octet-stream" };
   const csrf = c.cookies.get("borgo_csrf");
   if (csrf) headers["x-csrf-token"] = csrf;
-  const res = await fetch(base + path, { method: "PUT", headers, body });
+  const res = await fetch(base + path, { method: "PUT", headers, body: body as unknown as BodyInit });
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 

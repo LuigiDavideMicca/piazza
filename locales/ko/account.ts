@@ -542,4 +542,10 @@ export const account: Record<string, string> = {
   "only the sign-in service opens this server": "이 서버는 로그인 서비스로만 들어올 수 있습니다",
   "Who is in": "구성원",
   "Invites": "초대",
+  // 0.6: a workspace carried out and brought in
+  "Bring a workspace in": "워크스페이스 가져오기",
+  "from an export of piazza, or from Slack": "piazza 내보내기 파일 또는 Slack에서",
+  "asked for the export of the workspace": "워크스페이스 내보내기 요청",
+  "brought the workspace in from an archive": "압축 파일에서 워크스페이스 가져옴",
+  "claimed what an import kept for": "가져오기로 보관된 내용 받아 감:",
 };

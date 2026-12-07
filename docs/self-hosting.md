@@ -257,6 +257,32 @@ So a restore needs two things, the dump and the `.env` it was taken under, and t
 
 A key that leaked together with a dump has given away what that dump held sealed, and changing the key does not take that back: have the second steps set up again and the outgoing webhooks made again.
 
+## Moving a workspace
+
+A backup is the whole server. To move **one workspace** - to another piazza, or into a fresh one on this server - its owner takes its export and an instance admin brings it in.
+
+**The export.** *Workspace settings → Take it with you → Prepare the export*. The server writes it in the background, as a job on the same queue as letters and webhooks (one at a time, up to six hours), and the page offers *Download the export* when it is ready. The link is the owner's alone, works once and for a day, and the file is deleted from the server once it has gone out whole; a download cut off may be started again within the day. `GET /api/w/{workspace}/export` still answers at once for a workspace of up to 20,000 messages and 64 MB of files, for scripts.
+
+It is a zip: `workspace.json` (the rooms - public, private, archived - with who is in each, the people with their role, guests with their last day and whoever is deactivated, the groups, the workspace's own emoji, who may do what, how long things are kept), `rooms/<room>.jsonl` (each room's messages, one a line: threads and *also in the room*, reactions, earlier versions, polls with their votes, pins, what was carried in from another room), and `files/` and `emoji/`, the bytes themselves. It holds each person's address, which the pages of a workspace never show its owner: that is how an import finds them again, and it is why the file is to be kept as carefully as the addresses would be. Asking for it is written in the security log.
+
+**What it does not hold: conversations face to face, and between a few people.** They belong to the people in them, as they did in 0.5 - each takes their own from *You → Take your data*. Not an instance admin either: there is no setting that puts them in, because a workspace's export is something its owner takes and carries elsewhere, and the people in a conversation never agreed to that. Moving a whole server, conversations included, is a backup and a restore.
+
+A private room the owner is not in **is** in it: the export is the workspace, for whoever answers for it, and a restore that lost private rooms would not be one.
+
+**Bringing it in.** `/import`, linked from the list of workspaces and from `/admin` for whoever may (`WORKSPACE_IMPORT`: instance admins as it ships). Choose *A workspace exported from piazza*, the zip, a name and an address nobody holds. The archive goes up in pieces of 8 MB and resumes where a dropped connection left it; then the server reads it, in one transaction: the new workspace is there whole, or not at all. The page shows how far it is and, at the end, what came in and what was left out and why.
+
+- **Nothing is written into a workspace that exists.** An import makes the one it fills.
+- **People.** Whoever imports owns the new workspace and is themselves wherever the archive has their address. An instance admin's import finds everybody else by address among this server's accounts, with their role, and whoever was deactivated stays so. Somebody with no account here - and, when the importer is not an instance admin, everybody - is given a *placeholder*: what they wrote stays under their name, but nobody signs in to it. It is listed under *People → Deactivated* as brought in by an import; *invite to claim* writes an invite for it (mailed to the address the archive gave, where there is mail), and whoever accepts it, with a new account or one they had, is given what the placeholder held - messages, reactions, rooms, groups, role - and the placeholder goes. A placeholder holds no place against `MAX_MEMBERS`.
+- **Limits.** The archive is held to `IMPORT_MAX_MB`, and what it unpacks to to ten times that and 500,000 entries, counted as it is read and not as the zip claims. A file over `MAX_UPLOAD_MB` and the files past `MAX_STORAGE_MB` are left out; the people past `MAX_MEMBERS` come in deactivated. Each is counted in the report.
+- **A hostile archive is refused whole**: a name with `..`, an absolute path, a backslash, a name twice, or more unpacked than it says. Nothing is ever unpacked by a name the archive gives.
+- Unread marks start from the import: nothing imported is new to anybody, and nobody is rung.
+
+### From Slack
+
+Slack's export of a workspace (*Workspace settings → Import/Export data → Export* in Slack, a zip with `users.json`, `channels.json` and a folder per channel) comes in the same way: choose *Slack's export of a workspace*. Public channels become rooms, `groups.json` private rooms, and `dms.json` and `mpims.json` conversations between the same people when the export holds them; archived channels are archived rooms. Messages keep their time, their threads (answers sent to the channel too stay in the room as well), their reactions - those with a standard emoji; Slack's own and custom ones are counted and left out - their pins and their *edited* mark. Slack's formatting becomes piazza's, `<@U…>` becomes the person's `@name` here and `<#C…>` the room's `#address`. Slack's owners and admins become admins, its guests guests, and deleted accounts deactivated placeholders; people are found or given placeholders as above, and a bot that posted under a name is a placeholder of that name.
+
+**Files are not carried over.** In an export they are links to Slack's servers that open with a Slack token: piazza fetches nothing from anywhere and asks for no token. Each message that carried a file says so, with its name, and the report counts them. Joins, leaves and topic changes Slack wrote by itself are left out and counted.
+
 ## Updates
 
 ```bash

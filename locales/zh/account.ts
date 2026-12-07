@@ -531,4 +531,10 @@ export const account: Record<string, string> = {
   "only the sign-in service opens this server": "此服务器只能通过登录服务进入",
   "Who is in": "成员",
   "Invites": "邀请",
+  // 0.6: a workspace carried out and brought in
+  "Bring a workspace in": "导入工作区",
+  "from an export of piazza, or from Slack": "来自 piazza 的导出文件，或来自 Slack",
+  "asked for the export of the workspace": "请求导出工作区",
+  "brought the workspace in from an archive": "从压缩包导入了工作区",
+  "claimed what an import kept for": "认领了导入时为其保留的内容：",
 };

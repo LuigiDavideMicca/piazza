@@ -543,4 +543,10 @@ export const account: Record<string, string> = {
   "only the sign-in service opens this server": "このサーバーにはサインインサービスからのみ入れます",
   "Who is in": "メンバー",
   "Invites": "招待",
+  // 0.6: a workspace carried out and brought in
+  "Bring a workspace in": "ワークスペースを取り込む",
+  "from an export of piazza, or from Slack": "piazza のエクスポート、または Slack から",
+  "asked for the export of the workspace": "がワークスペースのエクスポートを要求",
+  "brought the workspace in from an archive": "がアーカイブからワークスペースを取り込み",
+  "claimed what an import kept for": "がインポートで保管されていた分を受け取り：",
 };
