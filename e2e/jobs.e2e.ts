@@ -26,6 +26,8 @@ test("an instance admin sees the work the server does after a request, and retri
   await api(boss, "POST", `${W}/outgoing`, { name: "Nowhere", channelId: general.id, url: "http://127.0.0.1:9/hooks/a-secret-in-the-path", trigger: "/nowhere" });
   const said = await api(boss, "POST", `${W}/channels/${general.id}/messages`, { body: "/nowhere a word for nobody" });
   const key = new RegExp(`^webhook:\\d+:${said.id}$`);
+  // as the page shows it, in a row with the rest of what is said of it
+  const shown = new RegExp(`webhook:\\d+:${said.id}(?!\\d)`);
   await expect.poll(async () => ((await api(boss, "GET", "/api/admin/jobs")).dead as any[]).some((d) => key.test(d.key)), { timeout: 15_000 }).toBe(true);
 
   const page = boss.page;
@@ -34,7 +36,7 @@ test("an instance admin sees the work the server does after a request, and retri
   await expect(page).toHaveURL(/tab=work/);
   await expect(page.getByRole("link", { name: "Work", exact: true })).toHaveAttribute("aria-current", "page");
   for (const kind of ["Letters", "Pushes to closed browsers", "Outgoing webhooks", "Link cards"]) await expect(page.locator(".admin-list strong", { hasText: kind }).first()).toBeVisible();
-  const row = page.locator(".admin-list li").filter({ hasText: key });
+  const row = page.locator(".admin-list li").filter({ hasText: shown });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("tried once");
   await expect(row.locator(".job-error")).toContainText("not fetched");
@@ -44,17 +46,17 @@ test("an instance admin sees the work the server does after a request, and retri
 
   // retried: all its attempts again, and refused again
   await row.getByRole("button", { name: "retry" }).click();
-  await expect(page.getByRole("status")).toContainText("Back in the queue, with all its attempts.");
+  await expect(page.getByRole("status").filter({ hasText: "Back in the queue, with all its attempts." })).toBeVisible();
   await expect.poll(async () => ((await api(boss, "GET", "/api/admin/jobs")).dead as any[]).some((d) => key.test(d.key)), { timeout: 15_000 }).toBe(true);
   await page.goto("/admin?tab=work");
-  const again = page.locator(".admin-list li").filter({ hasText: key });
+  const again = page.locator(".admin-list li").filter({ hasText: shown });
   await expect(again).toHaveCount(1);
 
   // thrown away, after being asked
   await again.getByRole("button", { name: "throw away" }).click();
   await again.getByRole("button", { name: "yes, throw it away" }).click();
-  await expect(page.getByRole("status")).toContainText("Thrown away.");
-  await expect(page.locator(".admin-list li").filter({ hasText: key })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Thrown away." })).toBeVisible();
+  await expect(page.locator(".admin-list li").filter({ hasText: shown })).toHaveCount(0);
 
   // the admin log says both
   await page.goto("/admin?tab=log");
