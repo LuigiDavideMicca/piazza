@@ -52,14 +52,14 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 		err := db.DB.QueryRowContext(r.Context(),
 			`select id, display_name from users where email = $1 and suspended_at is null`, email).Scan(&id, &name)
 		if err == nil {
-			if token, err := newEmailToken(r.Context(), id, "reset", email, resetLife); err != nil {
-				log.Printf("reset token: %v", err)
-			} else {
-				sendMail(email, "Reset your piazza password",
-					"Ciao "+name+",\n\n"+
-						"somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:\n\n"+
-						link("/reset/"+token)+"\n\n"+
-						"The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.")
+			if _, err := newEmailToken(r.Context(), id, "reset", email, resetLife, func(token string) (string, string) {
+				return "Reset your piazza password",
+					"Ciao " + name + ",\n\n" +
+						"somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:\n\n" +
+						link("/reset/"+token) + "\n\n" +
+						"The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is."
+			}); err != nil {
+				log.Printf("reset letter: %v", err)
 			}
 		}
 	}

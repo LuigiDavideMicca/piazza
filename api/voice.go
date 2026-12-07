@@ -430,7 +430,7 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 	}
 	// a call that rang a pocket an hour late is noise: the push service is
 	// told to drop it after a minute
-	pushNoteTo(c, away, pushNote{
+	pushNoteTo(ctx, db.DB, c.ID, away, "call:"+itoa(messageID), pushNote{
 		Title: me.DisplayName + " is calling you",
 		Body:  "Open piazza to answer",
 		URL:   "/w/" + slug + "/c/" + itoa(c.ID),

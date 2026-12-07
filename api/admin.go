@@ -402,7 +402,7 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// the token is tied to no address: opening it proves nothing about the inbox
-	token, err := newEmailToken(r.Context(), id, "reset", "", 24*time.Hour)
+	token, err := newEmailToken(r.Context(), id, "reset", "", 24*time.Hour, nil)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not write the link")
 		return

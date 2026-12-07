@@ -98,11 +98,12 @@ func excerpt(body string) string {
 	return string([]rune(body)[:400]) + "…"
 }
 
-// notifyAbsent writes to whoever a message was for and who is not here to
+// / notifyAbsent writes to whoever a message was for and who is not here to
 // see it: the people it mentions, and in a direct conversation the other
-// side. It returns at once; the letters go from a goroutine of their own,
-// which outlives the request that posted the message.
-func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author Me, readers map[int64]string, mentions map[int64]bool, quiet map[int64]bool) {
+// side. The letters are jobs, written before it returns: they are sent
+// after the request, and a relay that is down, or a restart, delays them
+// and loses none.
+func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string, msg Message, author Me, readers map[int64]string, mentions map[int64]bool, quiet map[int64]bool) {
 	if !mailEnabled() {
 		return
 	}
@@ -122,56 +123,65 @@ func notifyAbsent(c Channel, workspaceID int64, slug string, msg Message, author
 	if len(absent) == 0 {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var workspace string
-		if err := db.DB.QueryRowContext(ctx, `select name from workspaces where id = $1`, workspaceID).Scan(&workspace); err != nil {
-			return
+	// the request may be gone by now: what it said is still to be told
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	var workspace string
+	if err := db.DB.QueryRowContext(ctx, `select name from workspaces where id = $1`, workspaceID).Scan(&workspace); err != nil {
+		return
+	}
+	rows, err := db.DB.QueryContext(ctx,
+		`select u.id, u.email, coalesce(cm.muted, false), coalesce(cm.notify, 'all')
+		   from users u left join channel_members cm on cm.user_id = u.id and cm.channel_id = $2
+		  where u.id = any($1) and u.notify_email and u.email_verified_at is not null and u.suspended_at is null`,
+		absent, c.ID)
+	if err != nil {
+		log.Printf("notify: %v", err)
+		return
+	}
+	type reader struct {
+		id    int64
+		email string
+	}
+	var to []reader
+	now := time.Now()
+	for rows.Next() {
+		var r reader
+		var muted bool
+		var level string
+		if err := rows.Scan(&r.id, &r.email, &muted, &level); err != nil {
+			break
 		}
-		rows, err := db.DB.QueryContext(ctx,
-			`select u.id, u.email, coalesce(cm.muted, false), coalesce(cm.notify, 'all')
-			   from users u left join channel_members cm on cm.user_id = u.id and cm.channel_id = $2
-			  where u.id = any($1) and u.notify_email and u.email_verified_at is not null and u.suspended_at is null`,
-			absent, c.ID)
+		// a room told to ring for nothing writes no letters either
+		if level == "nothing" {
+			continue
+		}
+		// a muted room rings for nothing but a mention, here as in the tab
+		if muted && !mentions[r.id] {
+			continue
+		}
+		if !letters.due(r.id, c.ID, now) {
+			continue
+		}
+		to = append(to, r)
+	}
+	rows.Close()
+	where, subject := "#"+c.Name, author.DisplayName+" mentioned you in #"+c.Name
+	if c.Kind == "dm" {
+		where, subject = "a conversation with you", author.DisplayName+" wrote to you"
+	}
+	said := excerpt(msg.Body)
+	if said == "" {
+		said = "(a file)"
+	}
+	for _, r := range to {
+		err := sendMail(ctx, db.DB, "mention:"+itoa(msg.ID)+":"+itoa(r.id), r.email, subject+" · "+workspace,
+			author.DisplayName+", in "+where+":\n\n    "+said+"\n\n"+
+				"Read it and answer:\n"+link("/w/"+slug+"/c/"+itoa(c.ID)+"#m-"+itoa(msg.ID))+"\n\n"+
+				"You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.\n"+
+				"To stop them: "+link("/settings"))
 		if err != nil {
-			log.Printf("notify: %v", err)
-			return
+			log.Printf("notify: the letter about message %d to user %d was not written: %v", msg.ID, r.id, err)
 		}
-		defer rows.Close()
-		now := time.Now()
-		for rows.Next() {
-			var id int64
-			var email string
-			var muted bool
-			var level string
-			if err := rows.Scan(&id, &email, &muted, &level); err != nil {
-				return
-			}
-			// a room told to ring for nothing writes no letters either
-			if level == "nothing" {
-				continue
-			}
-			// a muted room rings for nothing but a mention, here as in the tab
-			if muted && !mentions[id] {
-				continue
-			}
-			if !letters.due(id, c.ID, now) {
-				continue
-			}
-			where, subject := "#"+c.Name, author.DisplayName+" mentioned you in #"+c.Name
-			if c.Kind == "dm" {
-				where, subject = "a conversation with you", author.DisplayName+" wrote to you"
-			}
-			said := excerpt(msg.Body)
-			if said == "" {
-				said = "(a file)"
-			}
-			sendMail(email, subject+" · "+workspace,
-				author.DisplayName+", in "+where+":\n\n    "+said+"\n\n"+
-					"Read it and answer:\n"+link("/w/"+slug+"/c/"+itoa(c.ID)+"#m-"+itoa(msg.ID))+"\n\n"+
-					"You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.\n"+
-					"To stop them: "+link("/settings"))
-		}
-	}()
+	}
 }

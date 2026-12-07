@@ -175,7 +175,9 @@ An outgoing webhook is tied to a room and hears either everything said there by 
 - **It hears the threads of its room too.** `threadRoot` is the message a thread hangs under when what was said is an answer in one, and `0` when it was said in the room; `alsoInRoom` says whether an answer was said in the room as well.
 - **An answer is said where the question was.** If the address answers `2xx` with `Content-Type: application/json` and `{"text": "…"}`, that is posted as an answer to the message, in the hook's name: in the message's thread, and in the room as well when the room is where the message was said. Anything else is taken as "received".
 - **What a bot or a webhook says wakes no hook**, so two of them cannot answer each other for ever.
-- A delivery waits six seconds at most and is not tried again. After twenty failures in a row a hook is stopped, and says so in the settings.
+- **A delivery that fails is tried again**, later each time: about five seconds after the first try, then ten, twenty, and so on up to an hour apart, ten tries in all, up to three quarters of an hour from first to last. Each try waits six seconds at most for an answer. A timeout, a refused connection, `408`, `429` and a `5xx` are tried again; any other `4xx`, a redirect, or an address the server may not post to is not, since it would be answered the same. A restart of the server loses none of them: they wait in the database.
+- **It may arrive twice.** If the address took a post but its answer was lost, the post is tried again. `X-Piazza-Delivery` is the same on every try of one post, and different for every other: keep the ones you have seen to do the work once.
+- After twenty deliveries in a row that failed - each one after all its tries, or refused for good - a hook is stopped, and says so in the settings. A post the server gave up on is listed, with the reason, on the instance's `/admin` page, where its admin can try it again or throw it away.
 - Redirects are not followed.
 
 ### Where it may post

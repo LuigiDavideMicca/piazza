@@ -20,6 +20,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/jobs"
 )
 
 // Mail goes out through whatever smtp relay the operator names. The standard
@@ -59,20 +60,27 @@ func mailEnabled() bool { return outbox != nil && instance.publicURL != "" }
 
 func link(path string) string { return instance.publicURL + path }
 
-func (m *mailer) send(to, subject, body string) error {
+// send writes one letter. key is the job's: the letter's Message-ID is
+// made from it, so that a letter sent again after its first sending was not
+// heard of is the same letter to whoever receives both
+func (m *mailer) send(ctx context.Context, to, subject, body, key string) error {
 	address := net.JoinHostPort(m.host, strconv.Itoa(m.port))
 	dialer := &net.Dialer{Timeout: 15 * time.Second}
 	var conn net.Conn
 	var err error
 	if m.port == 465 {
-		conn, err = tls.DialWithDialer(dialer, "tcp", address, &tls.Config{ServerName: m.host})
+		conn, err = (&tls.Dialer{NetDialer: dialer, Config: &tls.Config{ServerName: m.host}}).DialContext(ctx, "tcp", address)
 	} else {
-		conn, err = dialer.Dial("tcp", address)
+		conn, err = dialer.DialContext(ctx, "tcp", address)
 	}
 	if err != nil {
 		return err
 	}
-	conn.SetDeadline(time.Now().Add(45 * time.Second))
+	deadline := time.Now().Add(45 * time.Second)
+	if at, ok := ctx.Deadline(); ok && at.Before(deadline) {
+		deadline = at
+	}
+	conn.SetDeadline(deadline)
 	client, err := smtp.NewClient(conn, m.host)
 	if err != nil {
 		conn.Close()
@@ -101,7 +109,7 @@ func (m *mailer) send(to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(m.compose(to, subject, body)); err != nil {
+	if _, err := w.Write(m.compose(to, subject, body, key)); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {
@@ -110,9 +118,8 @@ func (m *mailer) send(to, subject, body string) error {
 	return client.Quit()
 }
 
-func (m *mailer) compose(to, subject, body string) []byte {
-	var id [12]byte
-	rand.Read(id[:])
+func (m *mailer) compose(to, subject, body, key string) []byte {
+	id := sha256.Sum256([]byte("piazza-letter:" + key))
 	domain := m.from.Address[strings.LastIndex(m.from.Address, "@")+1:]
 	var out bytes.Buffer
 	header := func(name, value string) { fmt.Fprintf(&out, "%s: %s\r\n", name, value) }
@@ -120,7 +127,7 @@ func (m *mailer) compose(to, subject, body string) []byte {
 	header("To", (&mail.Address{Address: to}).String())
 	header("Subject", mime.QEncoding.Encode("utf-8", subject))
 	header("Date", time.Now().Format(time.RFC1123Z))
-	header("Message-ID", "<"+hex.EncodeToString(id[:])+"@"+domain+">")
+	header("Message-ID", "<"+hex.EncodeToString(id[:12])+"@"+domain+">")
 	header("MIME-Version", "1.0")
 	header("Content-Type", `text/plain; charset="utf-8"`)
 	header("Content-Transfer-Encoding", "quoted-printable")
@@ -134,20 +141,19 @@ func (m *mailer) compose(to, subject, body string) []byte {
 	return out.Bytes()
 }
 
-// Sent after the request has answered: a relay that takes ten seconds must
-// not be something a visitor can time to learn whether an address has an
-// account here. A letter that fails is logged, with its subject and not its
-// body, which carries a link.
-func sendMail(to, subject, body string) {
+// sendMail writes a letter to be sent, as a job: kept until the relay has
+// taken it, tried again while it will not, and sent after the request has
+// answered - a relay that takes ten seconds must not be something a visitor
+// can time to learn whether an address has an account here. Written in a
+// transaction, it is sent if the transaction commits, and the caller wakes
+// the queue then. key says which event it is about; the same key is one
+// letter however many times it is written. It names rows, never a person.
+func sendMail(ctx context.Context, ex jobs.Execer, key, to, subject, body string) error {
 	if !mailEnabled() {
-		return
+		return nil
 	}
 	body += "\n\n--\n" + instance.publicURL + "\n"
-	go func() {
-		if err := outbox.send(to, subject, body); err != nil {
-			log.Printf("mail: %q to %s was not sent: %v", subject, to, err)
-		}
-	}()
+	return enqueue(ctx, ex, "mail", key, letterJob{To: to, Subject: subject, Body: body})
 }
 
 const (
@@ -161,8 +167,10 @@ func tokenHash(token string) string {
 }
 
 // a link that arrives by mail: 32 random bytes in the letter, their hash in
-// the database. Writing a new one of a kind withdraws the ones before it
-func newEmailToken(ctx context.Context, userID int64, kind, email string, life time.Duration) (string, error) {
+// the database. Writing a new one of a kind withdraws the ones before it.
+// letter, when there is one, is the letter that carries it, written in the
+// same transaction: the link and the letter are both kept or neither is
+func newEmailToken(ctx context.Context, userID int64, kind, email string, life time.Duration, letter func(token string) (subject, body string)) (string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
@@ -181,23 +189,34 @@ func newEmailToken(ctx context.Context, userID int64, kind, email string, life t
 		tokenHash(token), userID, kind, email, time.Now().Add(life)); err != nil {
 		return "", err
 	}
-	return token, tx.Commit()
+	if letter != nil {
+		subject, body := letter(token)
+		// the job is named by a piece of the token's hash, which opens nothing
+		if err := sendMail(ctx, tx, kind+":"+itoa(userID)+":"+tokenHash(token)[:16], email, subject, body); err != nil {
+			return "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	wakeWork()
+	return token, nil
 }
 
 func sendVerification(ctx context.Context, userID int64, email, displayName string) {
 	if !mailEnabled() {
 		return
 	}
-	token, err := newEmailToken(ctx, userID, "verify", email, verifyLife)
+	_, err := newEmailToken(ctx, userID, "verify", email, verifyLife, func(token string) (string, string) {
+		return "Confirm your address on piazza",
+			"Ciao " + displayName + ",\n\n" +
+				"confirm that this address is yours by opening this link:\n\n" +
+				link("/verify/"+token) + "\n\n" +
+				"It works for three days. If you did not create an account on piazza, ignore this letter: nothing happens without the link."
+	})
 	if err != nil {
-		log.Printf("verification token: %v", err)
-		return
+		log.Printf("verification letter: %v", err)
 	}
-	sendMail(email, "Confirm your address on piazza",
-		"Ciao "+displayName+",\n\n"+
-			"confirm that this address is yours by opening this link:\n\n"+
-			link("/verify/"+token)+"\n\n"+
-			"It works for three days. If you did not create an account on piazza, ignore this letter: nothing happens without the link.")
 }
 
 func sweepEmailTokens(ctx context.Context) {

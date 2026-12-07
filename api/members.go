@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -349,7 +350,14 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	invite := Invite{Token: hex.EncodeToString(raw), Role: in.Role, ExpiresAt: time.Now().Add(inviteLife), CreatedBy: me.DisplayName, Email: email}
-	if _, err := db.DB.ExecContext(r.Context(),
+	// the invite and the letter that carries it are kept together, or neither
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the invite")
+		return
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(r.Context(),
 		`insert into invites (token, workspace_id, role, created_by, expires_at, email) values ($1, $2, $3, $4, $5, nullif($6, ''))`,
 		invite.Token, m.WorkspaceID, string(invite.Role), me.UserID, invite.ExpiresAt, email,
 	); err != nil {
@@ -358,14 +366,24 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if email != "" && mailEnabled() {
 		var workspace string
-		if err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&workspace); err == nil {
-			sendMail(email, me.DisplayName+" invites you to "+workspace+" on piazza",
+		if err := tx.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&workspace); err == nil {
+			err = sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, me.DisplayName+" invites you to "+workspace+" on piazza",
 				me.DisplayName+" invites you to join "+workspace+", a workspace on piazza, as "+string(in.Role)+".\n\n"+
 					"Walk in through this link:\n\n"+link("/invite/"+invite.Token)+"\n\n"+
 					"It opens the door once, and for a week. If you do not know "+me.DisplayName+", ignore this letter.")
+			if err != nil {
+				log.Printf("invite letter: %v", err)
+				fail(w, http.StatusInternalServerError, "could not create the invite")
+				return
+			}
 			invite.Sent = true
 		}
 	}
+	if err := tx.Commit(); err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the invite")
+		return
+	}
+	wakeWork()
 	noted(r, m.WorkspaceID, "invited", strings.TrimSpace("as "+string(in.Role)+" "+email))
 	borgo.JSON(w, http.StatusCreated, invite)
 }

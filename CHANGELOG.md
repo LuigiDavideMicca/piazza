@@ -2,6 +2,14 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.6.0
+
+- **Work that survives a restart.** Letters, notifications to closed browsers, posts to outgoing webhooks and the cards under links were done after the request by the process alone: one that failed was a line in the log, and a restart lost whatever had not gone yet. Each is now a row in the database (migration `0037`), written with the change that causes it where it can be - a message and its webhook posts, a reset link and its letter, an invite and its letter, the day's digest and its claim, a reminder and its push - and done from there, by a few at a time for each kind. What fails is tried again later each time; what fails every time is given up and kept, with the reason, for thirty days. A stop lets what is running finish for ten seconds and puts back the rest; a process that died lets go of what it held after a minute or so. Two processes on one database never take the same job. Nothing to set. Not yet: the letter about a mention and the push about a message are written just after the message, not with it, so a crash in that instant still loses them.
+- **Admin, Work:** `/admin?tab=work` counts each kind of work by what it is doing and lists what was given up with its reason - addresses cut to their host, tokens taken out, nothing of what the job carries - with *retry* and *throw away*. Both are written in the admin page's record.
+- **Outgoing webhooks are tried again**: ten tries over up to three quarters of an hour, for a timeout, a refused connection, `408`, `429` or a `5xx`. A post carries `X-Piazza-Delivery`, the same on every try of it, so an address can tell a post it has already seen. A hook now stops after twenty *deliveries* in a row that failed, each after all its tries, rather than twenty tries.
+- **A reminder reaches a closed browser.** It rang only in open tabs; with no tab of the workspace open it is now also sent to the browsers you allowed to notify you, unless it is your quiet time.
+- **A letter sent twice is one letter**: a retry carries the same `Message-ID`. A letter the relay refuses for good is not tried again.
+
 ## 0.5.1
 
 A phone again. 0.5.0 said piazza worked in a hand, and on a real iPhone it did not: its checks ran in an engine that keeps nothing for a notch or a home bar, and closed every layer with a key no phone has. Nothing to migrate, nothing to set.

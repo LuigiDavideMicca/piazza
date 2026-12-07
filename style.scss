@@ -3220,6 +3220,16 @@ a.me {
       margin: 0;
     }
   }
+
+  // what went wrong with a job given up: the server's words, kept apart
+  // from the page's, and wrapped anywhere on a narrow screen
+  .job-error {
+    display: block;
+    margin-top: 0.3rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.85em;
+  }
 }
 
 // --- inside a room: mute, a picture closer, the first steps ---------------------------------------

@@ -13,6 +13,31 @@ export interface AdminActions {
   hasMore: boolean;
 }
 
+export interface WorkCount {
+  kind: string;
+  state: string;
+  n: number;
+}
+
+export interface DeadJob {
+  id: number;
+  kind: string;
+  key: string;
+  attempts: number;
+  lastError: string;
+  createdAt: string;
+  diedAt: string;
+}
+
+export interface AdminWork {
+  counts: Array<WorkCount> | null;
+  dead: Array<DeadJob> | null;
+}
+
+export interface Done {
+  ok: boolean;
+}
+
 export interface AdminOverview {
   version: string;
   people: number;
@@ -48,10 +73,6 @@ export interface AdminUser {
 export interface AdminUsers {
   users: Array<AdminUser> | null;
   total: number;
-}
-
-export interface Done {
-  ok: boolean;
 }
 
 // AdminGrant as encoding/json reads it, which is not
@@ -1290,6 +1311,9 @@ type __app_Channel = Channel;
 declare module "borgo-framework" {
   interface ApiRoutes {
     "GET /api/admin/actions": { response: AdminActions };
+    "GET /api/admin/jobs": { response: AdminWork };
+    "DELETE /api/admin/jobs/{id}": { response: Done };
+    "POST /api/admin/jobs/{id}/retry": { response: Done };
     "GET /api/admin/overview": { response: AdminOverview };
     "GET /api/admin/users": { response: AdminUsers };
     "DELETE /api/admin/users/{user}": { response: Done };

@@ -367,27 +367,81 @@ func removeReminder(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
-// ringDue marks what has come due and tells its person's open tabs; from
-// then it waits in their list until they put it away.
+// / ringDue marks what has come due and tells its person's open tabs; from
+// then it waits in their list until they put it away. A person with no tab
+// open in that workspace is told on their closed browsers, unless they
+// asked for quiet now - the reminder then waits in the list, as a call
+// they missed would. The push is written with the mark: a restart between
+// the two loses neither.
 func ringDue(ctx context.Context) {
-	rows, err := db.DB.QueryContext(ctx,
-		`update reminders rm set rang_at = now()
-		   from workspaces w
-		  where w.id = rm.workspace_id and rm.rang_at is null and rm.remind_at <= now()
-		 returning rm.id, rm.user_id, rm.note, w.slug`)
+	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		log.Printf("reminders due: %v", err)
 		return
 	}
-	defer rows.Close()
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx,
+		`update reminders rm set rang_at = now()
+		   from workspaces w
+		  where w.id = rm.workspace_id and rm.rang_at is null and rm.remind_at <= now()
+		 returning rm.id, rm.user_id, rm.note, w.slug, w.id`)
+	if err != nil {
+		log.Printf("reminders due: %v", err)
+		return
+	}
+	type due struct {
+		Rang
+		userID, workspaceID int64
+	}
+	var rang []due
 	for rows.Next() {
-		var userID int64
-		var rang Rang
-		if err := rows.Scan(&rang.ID, &userID, &rang.Note, &rang.Workspace); err != nil {
+		var d due
+		if err := rows.Scan(&d.ID, &d.userID, &d.Note, &d.Workspace, &d.workspaceID); err != nil {
+			rows.Close()
+			log.Printf("reminders due: %v", err)
 			return
 		}
+		rang = append(rang, d)
+	}
+	rows.Close()
+	if len(rang) == 0 {
+		return
+	}
+	ids := make([]int64, len(rang))
+	for i, d := range rang {
+		ids[i] = d.userID
+	}
+	quiet := quietAmong(ctx, ids)
+	here := map[int64]map[int64]bool{}
+	for _, d := range rang {
+		if quiet[d.userID] {
+			continue
+		}
+		if here[d.workspaceID] == nil {
+			here[d.workspaceID] = map[int64]bool{}
+			for _, id := range presence.online(d.workspaceID) {
+				here[d.workspaceID][id] = true
+			}
+		}
+		if here[d.workspaceID][d.userID] {
+			continue
+		}
+		words := d.Note
+		if strings.TrimSpace(words) == "" {
+			words = "About a message you asked to be reminded of"
+		}
+		pushNoteTo(ctx, tx, 0, []int64{d.userID}, "reminder:"+itoa(d.ID), pushNote{
+			Title: "Reminder", Body: excerpt(words), URL: "/w/" + d.Workspace + "/later", Tag: "piazza-reminder-" + itoa(d.ID),
+		}, 12*time.Hour)
+	}
+	if err := tx.Commit(); err != nil {
+		log.Printf("reminders due: %v", err)
+		return
+	}
+	wakeWork()
+	for _, d := range rang {
 		//borgo:topic user:{id}
-		if err := borgo.Push(topicOf("user:", userID), "reminder", rang); err != nil {
+		if err := borgo.Push(topicOf("user:", d.userID), "reminder", d.Rang); err != nil {
 			log.Printf("push reminder: %v", err)
 		}
 	}

@@ -131,11 +131,11 @@ test("piazza in a hand", async () => {
   };
   let n = 0;
   const vhAll = DEVICE.viewport.height;
-  const look = async (name: string) => {
+  const look = async (name: string, on: Page = page) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
-    await page.screenshot({ path: `${OUT}/${file}.png` }).catch(() => {});
-    const found = await page.evaluate(LEAVES).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
+    await on.screenshot({ path: `${OUT}/${file}.png` }).catch(() => {});
+    const found = await on.evaluate(LEAVES).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
     report.push(`## ${file}`, ...found.map((line: string) => `- ${line}`), "");
   };
   const tap = async (locator: ReturnType<Page["locator"]>, what: string) => {
@@ -393,6 +393,47 @@ test("piazza in a hand", async () => {
       });
       if (last > vhAll - SAFE.bottom + 1) report.push(`!! ${name}: the foot of the page ends at ${last}, under the home bar (${vhAll - SAFE.bottom})`);
     }
+  }
+
+  // the instance's own page, where its work is, as the instance admin
+  // playwright.config.ts names: with something given up to be seen, a post
+  // to an address this server may not post to
+  {
+    const { defaultBrowserType: _, ...device } = DEVICE;
+    const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+    await context.addInitScript(BARS);
+    const boss = await context.newPage();
+    await boss.goto("/login");
+    const creds = { username: "e2eadmin", password: "correct horse battery staple" };
+    await api({ context }, "POST", "/api/signup", { email: `e2eadmin-${run}@example.test`, displayName: "Instance admin", ...creds }).catch(() => api({ context }, "POST", "/api/login", creds));
+    const opera = `opera-${run}`;
+    await api({ context }, "POST", "/api/workspaces", { slug: opera, name: "Opera" });
+    const room = (await api({ context }, "GET", `/api/w/${opera}`)).channels.find((c: any) => c.slug === "general");
+    await api({ context }, "POST", `/api/w/${opera}/outgoing`, { name: "Nowhere", channelId: room.id, url: "http://127.0.0.1:9/hooks/out", trigger: "" }).catch(() => {});
+    await api({ context }, "POST", `/api/w/${opera}/channels/${room.id}/messages`, { body: "a word for nobody" });
+    await boss.waitForTimeout(3000);
+    await boss.goto("/admin?tab=work");
+    await boss.waitForLoadState("load");
+    await boss.waitForTimeout(700);
+    if (!(await boss.locator(".job-error").count())) report.push("!! admin-work: no job given up is shown");
+    await look("admin-work", boss);
+    await boss.evaluate(() => window.scrollTo(0, 99999));
+    await boss.waitForTimeout(250);
+    await look("admin-work-foot", boss);
+    // the buttons of the last one given up are above the home bar
+    const last = await boss.evaluate(() => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>(".admin-acts button"));
+      const el = all[all.length - 1];
+      return el ? Math.round(el.getBoundingClientRect().bottom) : 0;
+    });
+    if (last > vhAll - SAFE.bottom + 1) report.push(`!! admin-work: its last button ends at ${last}, under the home bar (${vhAll - SAFE.bottom})`);
+    // and asking whether to throw one away fits on the screen
+    const throwAway = boss.locator(".admin-acts").last().getByRole("button", { name: "throw away" });
+    if (await throwAway.count()) {
+      await tap(throwAway, "throw away a job given up");
+      await look("admin-work-throw-away", boss);
+    }
+    await context.close();
   }
 
   // signed out
