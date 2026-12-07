@@ -28,7 +28,7 @@ func tokenMay(path string) bool {
 		return false
 	}
 	// and not the keys to the workspace itself
-	for _, mine := range []string{"/integrations", "/bots", "/webhooks", "/outgoing", "/invites", "/members", "/retention", "/actions", "/emoji", "/groups"} {
+	for _, mine := range []string{"/integrations", "/bots", "/webhooks", "/outgoing", "/invites", "/members", "/retention", "/actions", "/emoji", "/groups", "/sessions"} {
 		if strings.Contains(path, mine) {
 			return false
 		}

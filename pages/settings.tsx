@@ -7,7 +7,7 @@ import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/com
 import { Browsers, TwoStep } from "@/components/TwoStep";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { LOCALES, useT } from "@/lib/i18n";
+import { LOCALES, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
@@ -329,33 +329,38 @@ export default function Settings({
 
       <section className="settings-block">
         <h2>{t("Password")}</h2>
-        <form method="post" className="stack">
-          <CsrfField />
-          <input type="hidden" name="intent" value="password" />
-          <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
-          <label className={wrong("password", "current") ? "field bad" : "field"}>
-            <span>{t("Current password")}</span>
-            <input name="current" type="password" autoComplete="current-password" required />
-          </label>
-          <label className={wrong("password", "next") ? "field bad" : "field"}>
-            <span>{t("New password")}</span>
-            <input name="next" type="password" autoComplete="new-password" minLength={10} required />
-            <small>{t("at least 10 characters")}</small>
-          </label>
-          <label className={wrong("password", "again") ? "field bad" : "field"}>
-            <span>{t("New password, again")}</span>
-            <input name="again" type="password" autoComplete="new-password" minLength={10} required />
-          </label>
-          {wrong("password") && (
-            <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
-            </p>
-          )}
-          <Saved when={actionData?.done === "password"}>{t("Changed. Every other browser was signed out.")}</Saved>
-          <button type="submit" className="button">
-            {t("Change the password")}
-          </button>
-        </form>
+        {instance.signin === "provider" && !profile.instanceAdmin ? (
+          // SIGNIN=provider: a password opens nothing but the way in kept for the instance's admins
+          <p className="quiet">{t("This server signs people in through {sso}, and only that way: there is no password here to change.", { sso: instance.sso })}</p>
+        ) : (
+          <form method="post" className="stack">
+            <CsrfField />
+            <input type="hidden" name="intent" value="password" />
+            <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
+            <label className={wrong("password", "current") ? "field bad" : "field"}>
+              <span>{t("Current password")}</span>
+              <input name="current" type="password" autoComplete="current-password" required />
+            </label>
+            <label className={wrong("password", "next") ? "field bad" : "field"}>
+              <span>{t("New password")}</span>
+              <input name="next" type="password" autoComplete="new-password" minLength={instance.passwordMin} required />
+              <small>{t("at least {n} characters, not one of the most common, and without your name in it", { n: instance.passwordMin })}</small>
+            </label>
+            <label className={wrong("password", "again") ? "field bad" : "field"}>
+              <span>{t("New password, again")}</span>
+              <input name="again" type="password" autoComplete="new-password" minLength={instance.passwordMin} required />
+            </label>
+            {wrong("password") && (
+              <p className="error" role="alert">
+                {refused(t, actionData?.error ?? "")}
+              </p>
+            )}
+            <Saved when={actionData?.done === "password"}>{t("Changed. Every other browser was signed out.")}</Saved>
+            <button type="submit" className="button">
+              {t("Change the password")}
+            </button>
+          </form>
+        )}
       </section>
 
       <section className="settings-block">

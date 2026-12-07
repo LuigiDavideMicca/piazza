@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
@@ -35,8 +36,6 @@ func randomHex(bytes int) string {
 // ---------------------------------------------------------------------------
 // each browser, seen and closed one at a time
 
-const sessionSeenEvery = 5 * time.Minute
-
 func init() {
 	// Asked once per request, before anything reads the session. A cookie
 	// issued before its user's line is nobody's, and so is one whose
@@ -49,23 +48,47 @@ func init() {
 		}
 		var line time.Time
 		var suspended, known, revoked bool
-		var seen time.Time
+		var seen, began time.Time
+		var lifetime, idle sql.NullInt64
 		// no row for the user is a deleted account, and a suspended one is
-		// nobody's either: both stop on their next request
+		// nobody's either: both stop on their next request. What the
+		// workspaces this person is in ask of their sessions comes with it
 		if err := db.DB.QueryRowContext(r.Context(),
 			`select u.sessions_valid_from, u.suspended_at is not null,
-			        s.id is not null, coalesce(s.revoked_at is not null, false), coalesce(s.last_seen_at, 'epoch')
-			   from users u left join sessions s on s.id = $2 and s.user_id = u.id
-			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen); err != nil {
+			        s.id is not null, coalesce(s.revoked_at is not null, false), coalesce(s.last_seen_at, 'epoch'),
+			        coalesce(s.created_at, now()), p.lifetime, p.idle
+			   from users u left join sessions s on s.id = $2 and s.user_id = u.id `+workspaceSessions+`
+			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen, &began, &lifetime, &idle); err != nil {
 			return false
 		}
 		if suspended || revoked || s.IssuedAt.Before(line) {
 			return false
 		}
+		// SIGNIN=provider: a browser signed in with a password before the
+		// door was changed is nobody's, but for the way in kept for the
+		// instance admins in .env
+		if providerOnly() && !me.SSO && !breakGlass(me.Username) {
+			return false
+		}
+		// how long it may stay signed in counts from when it signed in, which
+		// its row remembers past a cookie written again by a change of
+		// password; and how long it may sit unused, from when it was last
+		// used. A browser that has no row yet was used when it signed in
+		held := sessionsOf(lifetime, idle)
+		if !known || s.IssuedAt.Before(began) {
+			began = s.IssuedAt
+		}
+		if !known {
+			seen = s.IssuedAt
+		}
 		// a cookie from before sessions were listed carries no id: it is
-		// let in as it always was, and "sign out everywhere" still ends it
+		// let in as it always was while nothing asks when it was last used,
+		// and "sign out everywhere" still ends it
 		if me.SID == "" {
-			return true
+			return held.Idle == 0 && !held.Over(began, seen, time.Now())
+		}
+		if held.Over(began, seen, time.Now()) {
+			return false
 		}
 		if !known {
 			// written only for a cookie still on the right side of the line
@@ -77,8 +100,9 @@ func init() {
 				 on conflict (id) do nothing`, me.SID, me.UserID, s.IssuedAt, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
 				log.Printf("session row: %v", err)
 			}
-		} else if time.Since(seen) > sessionSeenEvery {
-			// written every few minutes, not on every request
+		} else if time.Since(seen) > held.SeenEvery() && !automatic(r) {
+			// written every few minutes, not on every request; more often
+			// under an idle limit, which is counted from it
 			if _, err := db.DB.ExecContext(r.Context(),
 				`update sessions s set last_seen_at = now(), ip = $2 from users u
 				  where s.id = $1 and u.id = s.user_id and u.sessions_valid_from <= $3`, me.SID, borgo.ClientIP(r), s.IssuedAt); err != nil {
@@ -252,6 +276,17 @@ func login(w http.ResponseWriter, r *http.Request) {
 	held := &heldResponse{header: http.Header{}}
 	auth.LoginHandler(held, inner)
 	signedIn := held.status == 0 || held.status == http.StatusOK
+	// SIGNIN=provider: the password is checked all the same, so that a wrong
+	// one and a right one cost the same and are answered in the same words.
+	// Only an account INSTANCE_ADMINS names is let past, and noteSession
+	// writes it in the admin log once the sign-in is whole
+	if providerOnly() && held.status != http.StatusTooManyRequests && held.status != http.StatusServiceUnavailable {
+		var me Me
+		if !signedIn || json.Unmarshal(held.body.Bytes(), &me) != nil || !breakGlass(me.Username) {
+			fail(w, http.StatusForbidden, providerOnlyWords)
+			return
+		}
+	}
 	if !signedIn || !probe.wanted {
 		if signedIn {
 			noteSession(r, held)
@@ -291,6 +326,16 @@ func noteSession(r *http.Request, held *heldResponse) {
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
 		log.Printf("session row: %v", err)
+	}
+	// the way in kept for the day the provider is down is used rarely, and
+	// whoever runs the server reads of each time it is
+	if providerOnly() {
+		log.Printf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username)
+		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
+			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
+			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
+			log.Printf("admin log: a sign-in past SIGNIN=provider was not recorded: %v", err)
+		}
 	}
 }
 

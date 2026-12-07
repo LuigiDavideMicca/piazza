@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/policy"
 )
 
 type User struct {
@@ -67,7 +67,9 @@ var auth = borgo.Auth[User]{
 	Principal: func(u User) any {
 		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, SID: randomHex(16), Lang: u.Language}
 	},
-	MaxAge: 14 * 24 * time.Hour,
+	// SESSION_LIFETIME: the cookie's own life. CheckSession holds a browser
+	// to it besides, and to what is shorter - an idle limit, a workspace's
+	MaxAge: instance.sessions.Lifetime,
 }
 
 type SignUp struct {
@@ -85,6 +87,12 @@ func (f SignUp) Validate() error {
 	email := strings.ToLower(strings.TrimSpace(f.Email))
 	username := strings.ToLower(strings.TrimSpace(f.Username))
 	display := strings.TrimSpace(f.DisplayName)
+	// SIGNIN=provider: an account is made by signing in through the
+	// provider, and a password makes none - the first of an empty server
+	// included, which the provider makes as well
+	if providerOnly() {
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: providerOnlyWords})
+	}
 	switch {
 	case !emailRe.MatchString(email) || len(email) > 254:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
@@ -94,8 +102,9 @@ func (f SignUp) Validate() error {
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
 	case display == "" || len(display) > 60:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "a display name is required, up to 60 characters", Field: "displayName"})
-	case len(f.Password) < 10:
-		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "at least 10 characters", Field: "password"})
+	}
+	if why := policy.Refusal(f.Password, instance.passwordMin, username, email); why != "" {
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: why, Field: "password"})
 	}
 	return nil
 }

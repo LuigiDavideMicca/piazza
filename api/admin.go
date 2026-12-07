@@ -12,6 +12,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/policy"
 )
 
 // What whoever runs the instance needs and nobody else may have: who is
@@ -37,6 +38,18 @@ type AdminOverview struct {
 	SSO            string `json:"sso"`
 	// accounts of people, not suspended, that have no second step
 	WithoutTwoStep int `json:"withoutTwoStep"`
+	// SIGNIN as this server read it, and how many accounts INSTANCE_ADMINS
+	// names: under "provider", the only ones a password still signs in
+	Signin     string `json:"signin"`
+	BreakGlass int    `json:"breakGlass"`
+	// SESSION_LIFETIME and SESSION_IDLE, in minutes (0: no idle limit), and
+	// how many workspaces ask for less
+	SessionLifetimeMinutes int `json:"sessionLifetimeMinutes"`
+	SessionIdleMinutes     int `json:"sessionIdleMinutes"`
+	StricterWorkspaces     int `json:"stricterWorkspaces"`
+	// PASSWORD_MIN_LENGTH, and how many common passwords are refused
+	PasswordMin   int `json:"passwordMin"`
+	CommonRefused int `json:"commonRefused"`
 }
 
 type AdminUser struct {
@@ -88,13 +101,17 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 	o := AdminOverview{
 		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+		Signin: string(instance.signin), BreakGlass: len(instance.admins),
+		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
+		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
 	}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
 		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
 		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null)`,
-	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep)
+		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null),
+		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
+	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return
@@ -396,9 +413,14 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var email string
-	if err := db.DB.QueryRowContext(r.Context(), `select email from users where id = $1`, id).Scan(&email); err != nil {
+	var email, username string
+	if err := db.DB.QueryRowContext(r.Context(), `select email, username from users where id = $1`, id).Scan(&email, &username); err != nil {
 		fail(w, http.StatusNotFound, "no such account")
+		return
+	}
+	// SIGNIN=provider: a password would open nothing for this account
+	if providerOnly() && !breakGlass(username) {
+		fail(w, http.StatusConflict, "this server signs people in through its identity provider only: a password would open nothing for this account")
 		return
 	}
 	// the token is tied to no address: opening it proves nothing about the inbox

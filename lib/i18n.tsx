@@ -80,6 +80,22 @@ export function useT(): Translate {
   return translator(useContext(LocaleContext));
 }
 
+// What the api said when it refused, in this language. The api's words are
+// their own key, but one refusal carries a number the server chose - the
+// fewest characters of a password, PASSWORD_MIN_LENGTH - and is translated
+// with the number in its place.
+export function refused(t: Translate, words: string): string {
+  const short = /^at least (\d+) characters$/.exec(words);
+  return short ? t("at least {n} characters", { n: Number(short[1]) }) : t(words);
+}
+
+// a length of time given in minutes, in the largest unit it is a whole number of
+export function lasting(t: Translate, minutes: number): string {
+  if (minutes % 1440 === 0) return minutes === 1440 ? t("a day") : t("{n} days", { n: minutes / 1440 });
+  if (minutes % 60 === 0) return minutes === 60 ? t("an hour") : t("{n} hours", { n: minutes / 60 });
+  return t("{n} minutes", { n: minutes });
+}
+
 // A sentence with something in the middle of it that is not text - a link,
 // a name in bold - is translated whole, with a mark where each piece goes:
 //

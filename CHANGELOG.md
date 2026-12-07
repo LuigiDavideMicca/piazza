@@ -2,6 +2,14 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.6.0
+
+- **Sign-in through the identity provider only.** `SIGNIN=provider` makes the provider the only door, on the server and not only on the pages: a password signs nobody in, makes no account, is not reset and is not changed, and a browser signed in with one before is signed out. The accounts `INSTANCE_ADMINS` names keep their password for the day the provider is down, and each use of it is written in the admin log. Needs the `OIDC_` settings, and refuses `SIGNUPS=invite` beside it. As shipped, `password`: nothing changes. An account the provider made cannot change its address or delete itself from Settings under it: an admin deletes it.
+- **How long a browser stays signed in.** `SESSION_LIFETIME` (`14d`, as before) and `SESSION_IDLE` (`off`, as before) are checked at every request, and the open sockets of a browser whose time is over are closed within seconds. The heartbeat of an open page is not counted as a use. A workspace's owner may ask for less for the people in it, never for more; since a browser is signed in to the whole server, they are held to it everywhere on it.
+- **Password rules.** `PASSWORD_MIN_LENGTH` (`10`, as before), and a new password is refused if it is one of about 10,700 common ones, shipped in the app and checked there, or contains the username or the name in the address. At sign-up, change and reset; passwords already set keep working.
+- `/admin` says what is in force of all three, read from `.env`.
+- Migrations `0031` and `0032` run by themselves; the second builds an index without locking the sessions table. Browsers past their time are marked ended at the first start, and drop off the list of where one is signed in.
+
 ## 0.5.1
 
 A phone again. 0.5.0 said piazza worked in a hand, and on a real iPhone it did not: its checks ran in an engine that keeps nothing for a notch or a home bar, and closed every layer with a key no phone has. Nothing to migrate, nothing to set.

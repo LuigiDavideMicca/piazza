@@ -12,6 +12,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/policy"
 	"piazza/secondstep"
 )
 
@@ -45,6 +46,11 @@ type instanceConfig struct {
 	// the identity provider signed in
 	requireTwoStep secondstep.Require
 	ssoSecondStep  secondstep.AfterProvider
+	// what opens the door, how long a browser stays signed in, and the
+	// fewest characters of a new password: api/policy.go
+	signin      policy.Signin
+	sessions    policy.Sessions
+	passwordMin int
 }
 
 var instance = readInstance(env.Must())
@@ -100,6 +106,24 @@ func readInstance(e env.Server) instanceConfig {
 	if c.ssoSecondStep, err = secondstep.ParseAfterProvider(e.SSO_SECOND_STEP); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
+	// and so are these: a lifetime misread as the default would keep people
+	// signed in for longer than whoever runs the server said
+	if c.signin, err = policy.ParseSignin(e.SIGNIN); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.sessions.Lifetime, err = policy.ParseLength("SESSION_LIFETIME", e.SESSION_LIFETIME, false); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.sessions.Idle, err = policy.ParseLength("SESSION_IDLE", e.SESSION_IDLE, true); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if err := c.sessions.Check(); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	c.passwordMin = int(e.PASSWORD_MIN_LENGTH)
+	if float64(c.passwordMin) != e.PASSWORD_MIN_LENGTH || c.passwordMin < policy.MinPasswordFloor || c.passwordMin > policy.MaxPasswordFloor {
+		log.Fatalf("piazza: PASSWORD_MIN_LENGTH: a whole number from 8 to 128, got %v", e.PASSWORD_MIN_LENGTH)
+	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
 	}
@@ -141,6 +165,11 @@ type Instance struct {
 	// after the identity provider: "provider" when the second step is its
 	// to ask, "piazza" when piazza asks its own too
 	SSOSecondStep string `json:"ssoSecondStep"`
+	// "password", or "provider" where only the identity provider signs
+	// people in: the sign-in and signup pages say so
+	Signin string `json:"signin"`
+	// the fewest characters a new password may have, for the forms to say
+	PasswordMin int `json:"passwordMin"`
 	// calls between browsers: whether they are on, how many people one
 	// holds, and whether the operator runs a relay or named a STUN server.
 	// The privacy page says what each of those means for an address
@@ -180,6 +209,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		SSOSecondStep:     string(instance.ssoSecondStep),
+		Signin:            string(instance.signin),
+		PasswordMin:       instance.passwordMin,
 		Voice:             voiceConfig.On,
 		VoiceMax:          voiceConfig.Max,
 		VoiceRelay:        voiceConfig.Relay(),

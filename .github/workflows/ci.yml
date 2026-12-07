@@ -38,12 +38,13 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush policy)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
-      # thread, what a tool posts in Slack's format, push encryption against the standard's own example
-      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush
+      # thread, what a tool posts in Slack's format, push encryption against the standard's own example,
+      # how long a session lasts and which passwords are refused
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./policy
       - run: bun run build
       - run: bunx tsc --noEmit -p .
       - run: bun test lib
@@ -132,6 +133,24 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
+      # the door as the operator and the owner decide it: as shipped (with a provider beside
+      # the password), then the same database with the provider as the only door
+      - name: probes, as a server that signs in through its provider only
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+          PUBLIC_URL: http://localhost:3000
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          INSTANCE_ADMINS: policyadmin
+        run: |
+          for signin in password provider; do
+            SIGNIN=$signin bun run start > app9.log 2>&1 & echo $! > app.pid
+            for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+            bun probes/policy.ts http://localhost:3000
+            kill "$(cat app.pid)"; sleep 3
+          done
       # every boot above turns the limits off, or the probes' own accounts
       # would trip them: this one leaves them on and asks for the 429s
       - name: probes, with the attempt limits on
@@ -151,6 +170,19 @@ jobs:
       - run: bunx playwright test phone
         env:
           SHOTS: "1"
+      # the doors of a server where the provider is the only one: what its pages say, and on a phone.
+      # policyadmin is the admin probes/policy.ts left, named for the day the provider is down
+      - run: |
+          bunx playwright test policy -g provider
+          SHOTS=1 bunx playwright test phone -g provider
+        env:
+          SIGNIN: provider
+          PUBLIC_URL: http://localhost:5100
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          INSTANCE_ADMINS: policyadmin
+          PHONE_ADMIN: policyadmin
 
       # A backup nobody has restored is a hope. What the probes just wrote is dumped as
       # deploy/backup.sh dumps it, put back into an empty database as deploy/restore.sh puts it
@@ -193,4 +225,4 @@ jobs:
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log || true

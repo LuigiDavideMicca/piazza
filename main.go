@@ -35,6 +35,8 @@ func main() {
 	api.SealStored()
 	api.StartSweeper()
 	api.StartClock()
+	// a browser whose time is over is signed out of its open sockets too
+	api.StartSessionSweeper()
 	api.StartVoice()
 	// /healthz says the processes are up; /readyz says piazza can do its
 	// work, and that is a database that answers

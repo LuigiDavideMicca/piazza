@@ -88,7 +88,7 @@ limits new accounts to addresses at those domains, by password or through an ide
 
 ## Signing in through an identity provider
 
-piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Workspace, Microsoft Entra, Okta, Keycloak and the like. Passwords keep working beside it.
+piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Workspace, Microsoft Entra, Okta, Keycloak and the like. Passwords keep working beside it, unless you say otherwise: [only through the provider](#only-through-the-provider).
 
 1. Set `PUBLIC_URL` to the address people reach piazza at. The provider sends them back to it, so it has to be the real one.
 2. At the provider, register piazza as a web application - the kind that has a client secret - and give it this redirect address, exactly:
@@ -122,6 +122,28 @@ What happens to somebody who comes through the provider:
 - A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's to ask. That is `SSO_SECOND_STEP=provider`, the default. With `SSO_SECOND_STEP=piazza`, an account that has a second step here is asked for its code after the provider too, and `REQUIRE_TWO_STEP` applies to whoever comes through the provider as it does to everybody else. piazza does not read what the provider's token says about how somebody signed in there (`amr`, `acr`): with `provider`, make the second step mandatory at the provider itself.
 
 piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
+
+### Only through the provider
+
+```ini
+SIGNIN=provider
+INSTANCE_ADMINS=yourname
+```
+
+From then on the provider is the only door. The server refuses, whatever a page or a script asks: a password signs nobody in, makes no account, is not reset by a letter or by a link written from `/admin`, and is not changed from Settings. A browser signed in with a password before is signed out at its next request. New accounts come through the provider, so `SIGNUPS` is `open` (with `SIGNUP_DOMAINS` to keep them to your organisation) or `closed`; `invite` is refused at start, because an invite makes an account with a password.
+
+The accounts `INSTANCE_ADMINS` names are the exception, and the reason to name at least one: on the day the provider is down, or its client secret has expired, they still sign in with their password - and their second step, which they should have - to `/admin`. Each time they do is a line in the log and in the admin log. Give that account a password before you switch, and keep it somewhere that does not depend on the provider. An admin made from `/admin` is not one of them, and a name added to `INSTANCE_ADMINS` takes effect at the next start: whoever holds `.env` holds this door. The sign-in page keeps their form folded away under *Sign-in for the instance's admins*, and says to everybody else that the provider is the way in.
+
+A limit of this release: an account the provider made has no password, and under `SIGNIN=provider` it cannot set one, so the two things Settings asks a password for - changing the address and deleting the account - are not open to it. An instance admin deletes an account from `/admin`. An account that had a password before the switch still confirms those two with it.
+
+## How long somebody stays signed in
+
+```ini
+SESSION_LIFETIME=12h   # from signing in
+SESSION_IDLE=30m       # without being used; off by default
+```
+
+As shipped, a browser stays signed in fourteen days and is never signed out for sitting unused. Shorter values are checked at every request, and a browser whose time is over loses its open sockets within a quarter of a minute. A workspace's owner can ask for less for the people in it, from the workspace's settings, never for more. [Configuration](configuration.md#how-long-somebody-stays-signed-in) has the details, and the password rules are [beside them](configuration.md#passwords).
 
 ## What the server does by itself
 

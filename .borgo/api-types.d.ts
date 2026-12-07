@@ -28,6 +28,13 @@ export interface AdminOverview {
   ssoSecondStep: string;
   sso: string;
   withoutTwoStep: number;
+  signin: string;
+  breakGlass: number;
+  sessionLifetimeMinutes: number;
+  sessionIdleMinutes: number;
+  stricterWorkspaces: number;
+  passwordMin: number;
+  commonRefused: number;
 }
 
 export interface AdminUser {
@@ -142,6 +149,8 @@ export interface Instance {
   signupDomains: Array<string> | null;
   requireTwoStep: string;
   ssoSecondStep: string;
+  signin: string;
+  passwordMin: number;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
@@ -1148,6 +1157,27 @@ export interface SearchResults {
   files: Array<FileEntry> | null;
 }
 
+export interface SessionPolicyView {
+  lifetimeMinutes: number;
+  idleMinutes: number;
+  serverLifetimeMinutes: number;
+  serverIdleMinutes: number;
+}
+
+// SessionPolicy as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SessionPolicy$Request {
+  lifetimeMinutes?: number | null;
+  idleMinutes?: number | null;
+}
+
+export interface SessionPolicy {
+  lifetimeMinutes: number;
+  idleMinutes: number;
+}
+
 export interface ThreadEntry {
   root: Message;
   last: Array<Message> | null;
@@ -1423,6 +1453,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
+    "GET /api/w/{workspace}/sessions": { response: SessionPolicyView };
+    "PUT /api/w/{workspace}/sessions": { response: SessionPolicy; request: SessionPolicy$Request };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };
