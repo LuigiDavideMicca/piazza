@@ -3647,6 +3647,10 @@ a.me {
 
     nav {
       gap: 0.7rem;
+      // a long word on a narrow screen goes to a second line, never over the brand
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      min-width: 0;
     }
   }
 
@@ -5740,5 +5744,36 @@ html {
   .voice-ring,
   .voice-ended {
     animation: none;
+  }
+}
+
+// a choice is its radio and its words on one line, the words wrapping beside the radio
+.choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+
+  legend {
+    padding: 0;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+  }
+}
+
+.choices .choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+
+  input {
+    margin-top: 0.2rem;
+    flex: none;
   }
 }
