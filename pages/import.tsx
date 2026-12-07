@@ -18,7 +18,8 @@ export async function loader(context: LoaderContext) {
 
 export default function Import({ list }: { list: ImportList }) {
   const t = useT();
-  const latest = (list.imports ?? [])[0] ?? null;
+  // one still being read is watched again; one that ended was seen ending
+  const latest = (list.imports ?? []).find((i) => i.state === "waiting" || i.state === "running") ?? null;
   return (
     <Plaza
       nav={
