@@ -1,0 +1,11 @@
+[
+  {"id": "U0ADA0001", "name": "ada", "real_name": "Ada Lovelace", "tz": "Europe/London", "is_owner": true, "is_primary_owner": true,
+   "profile": {"email": "ada@example.test", "display_name": "Ada", "real_name": "Ada Lovelace", "title": "Analyst"}},
+  {"id": "U0BRU0002", "name": "bruno", "real_name": "Bruno Rossi", "tz": "Europe/Rome",
+   "profile": {"email": "Bruno@Example.test", "display_name": "", "real_name": "Bruno Rossi"}},
+  {"id": "U0CAR0003", "name": "carla", "real_name": "Carla Neri", "is_restricted": true,
+   "profile": {"email": "carla@example.test", "display_name": "carla", "real_name": "Carla Neri"}},
+  {"id": "U0OLD0004", "name": "old.timer", "deleted": true, "profile": {"real_name": "Old Timer"}},
+  {"id": "B0BOT0005", "name": "deploybot", "is_bot": true, "profile": {"real_name": "Deploy bot", "email": "bot@example.test"}},
+  {"id": "../../etc", "name": "evil", "profile": {"email": "evil@example.test"}}
+]

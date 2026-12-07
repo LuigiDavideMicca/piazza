@@ -120,6 +120,11 @@ export async function action(context: ActionContext) {
       case "reactivate":
         await api("POST /api/w/{workspace}/members/{user}/reactivate", { params: { workspace, user: field("userId") }, body: { until: untilOf(field) } });
         return redirect(`${here}?show=away`);
+      case "claim": {
+        // an invite that hands what an import kept for somebody to whoever accepts it
+        const invite = await api("POST /api/w/{workspace}/members/{user}/claim", { params: { workspace, user: field("userId") }, body: { email: field("email") } });
+        return { intent: "claim", claimFor: Number(field("userId")), token: invite.sent ? "" : invite.token, sentTo: invite.sent ? invite.email : "" };
+      }
       case "until":
         await api("PUT /api/w/{workspace}/members/{user}/until", {
           params: { workspace, user: field("userId") },
@@ -134,7 +139,7 @@ export async function action(context: ActionContext) {
 }
 
 type Written = { email: string; token: string; sent: boolean };
-type Data = { intent?: string; error?: string; field?: string; fresh?: string; sentTo?: string; uses?: number; expiresAt?: string; written?: Written[] };
+type Data = { intent?: string; error?: string; field?: string; fresh?: string; sentTo?: string; uses?: number; expiresAt?: string; written?: Written[]; claimFor?: number; token?: string };
 
 // the end of the day the field holds, in this browser's zone, into the
 // hidden field the action reads first
@@ -279,7 +284,7 @@ export default function People({
           </nav>
         )}
         {show === "away" ? (
-          <AwayList away={away} owner={owner} local={local} />
+          <AwayList away={away} owner={owner} local={local} actionData={actionData} origin={origin} />
         ) : (
           <ul className="roster">
             {shown.map((m) => (
@@ -655,7 +660,7 @@ function MemberRow({
   );
 }
 
-function AwayList({ away, owner, local }: { away: AwayMember[]; owner: boolean; local: boolean }) {
+function AwayList({ away, owner, local, actionData, origin }: { away: AwayMember[]; owner: boolean; local: boolean; actionData?: Data; origin: string }) {
   const t = useT();
   if (away.length === 0) return <p className="quiet away-none">{t("Nobody is deactivated. Whoever is, keeps what they wrote, and can be brought back from here.")}</p>;
   return (
@@ -669,7 +674,11 @@ function AwayList({ away, owner, local }: { away: AwayMember[]; owner: boolean; 
               <strong>{p.displayName}</strong>
               <span className="quiet">@{p.username}</span>
               <span className="until">
-                {p.why === "expired"
+                {p.why === "unclaimed"
+                  ? p.claimEmail
+                    ? t("brought in by an import, not claimed yet - {email}", { email: p.claimEmail })
+                    : t("brought in by an import, not claimed yet")
+                  : p.why === "expired"
                   ? t("guest, last day {date}", { date: dateTime(p.until ?? p.since, local) })
                   : p.by
                     ? t("deactivated by {name}, {date}", { name: p.by, date: dateTime(p.since, local) })
@@ -677,7 +686,27 @@ function AwayList({ away, owner, local }: { away: AwayMember[]; owner: boolean; 
               </span>
             </div>
             <span className={`role role-${p.role}`}>{t(p.role)}</span>
-            {mayBring && (
+            {mayBring && p.why === "unclaimed" && (
+              <form method="post" className="stack inline">
+                <CsrfField />
+                <input type="hidden" name="intent" value="claim" />
+                <input type="hidden" name="userId" value={p.id} />
+                <input type="hidden" name="email" value={p.claimEmail} />
+                <button type="submit" className="button small">
+                  {t("invite to claim")}
+                </button>
+              </form>
+            )}
+            {actionData?.intent === "claim" && actionData.claimFor === p.id && (
+              <div className="claim-link" role="status">
+                {actionData.token ? (
+                  <CopyField value={`${origin}/invite/${actionData.token}`} label={t("The link that hands it over: it works once, for a week")} />
+                ) : (
+                  <span className="saved">{t("Sent to {email}.", { email: actionData.sentTo ?? "" })}</span>
+                )}
+              </div>
+            )}
+            {mayBring && p.why !== "unclaimed" && (
               <form method="post" className="stack inline" onSubmit={endOfDay}>
                 <CsrfField />
                 <input type="hidden" name="intent" value="reactivate" />

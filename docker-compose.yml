@@ -60,6 +60,7 @@ services:
       PUBLIC_URL: "${PUBLIC_URL:-}"
       SIGNUPS: "${SIGNUPS:-open}"
       WORKSPACE_CREATION: "${WORKSPACE_CREATION:-anyone}"
+      WORKSPACE_IMPORT: "${WORKSPACE_IMPORT:-admins}"
       INSTANCE_ADMINS: "${INSTANCE_ADMINS:-}"
       OPERATOR_NAME: "${OPERATOR_NAME:-}"
       OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}"
@@ -74,6 +75,7 @@ services:
       MAX_STORAGE_MB: "${MAX_STORAGE_MB:-0}"
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
+      IMPORT_MAX_MB: "${IMPORT_MAX_MB:-1024}"
       SECURITY_LOG_DAYS: "${SECURITY_LOG_DAYS:-365}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       # passed on when .env sets them and left unset when it does not: an

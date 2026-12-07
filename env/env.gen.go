@@ -71,6 +71,9 @@ type Server struct {
 	// a string, default "anyone"
 	WORKSPACE_CREATION string
 
+	// a string, default "admins"
+	WORKSPACE_IMPORT string
+
 	// a string, optional: nil when unset
 	INSTANCE_ADMINS *string
 
@@ -167,6 +170,9 @@ type Server struct {
 	// a number, default 0
 	MAX_MEMBERS float64
 
+	// a number, default 1024
+	IMPORT_MAX_MB float64
+
 	// a boolean, default true
 	RATE_LIMITS bool
 
@@ -194,6 +200,7 @@ var vars = []borgo.EnvVar{
 	{Name: "PUBLIC_URL", Type: "url", Optional: true},
 	{Name: "SIGNUPS", Type: "string", Default: "open"},
 	{Name: "WORKSPACE_CREATION", Type: "string", Default: "anyone"},
+	{Name: "WORKSPACE_IMPORT", Type: "string", Default: "admins"},
 	{Name: "INSTANCE_ADMINS", Type: "string", Optional: true},
 	{Name: "OPERATOR_NAME", Type: "string", Optional: true},
 	{Name: "OPERATOR_EMAIL", Type: "string", Optional: true},
@@ -226,6 +233,7 @@ var vars = []borgo.EnvVar{
 	{Name: "MAX_STORAGE_MB", Type: "number", Default: float64(0)},
 	{Name: "MAX_WORKSPACES_PER_USER", Type: "number", Default: float64(0)},
 	{Name: "MAX_MEMBERS", Type: "number", Default: float64(0)},
+	{Name: "IMPORT_MAX_MB", Type: "number", Default: float64(1024)},
 	{Name: "RATE_LIMITS", Type: "boolean", Default: true},
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 }
@@ -276,6 +284,7 @@ func Load() (Server, error) {
 	}
 	s.SIGNUPS = v["SIGNUPS"].(string)
 	s.WORKSPACE_CREATION = v["WORKSPACE_CREATION"].(string)
+	s.WORKSPACE_IMPORT = v["WORKSPACE_IMPORT"].(string)
 	if x, ok := v["INSTANCE_ADMINS"].(string); ok {
 		s.INSTANCE_ADMINS = &x
 	}
@@ -338,6 +347,7 @@ func Load() (Server, error) {
 	s.MAX_STORAGE_MB = v["MAX_STORAGE_MB"].(float64)
 	s.MAX_WORKSPACES_PER_USER = v["MAX_WORKSPACES_PER_USER"].(float64)
 	s.MAX_MEMBERS = v["MAX_MEMBERS"].(float64)
+	s.IMPORT_MAX_MB = v["IMPORT_MAX_MB"].(float64)
 	s.RATE_LIMITS = v["RATE_LIMITS"].(bool)
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	return s, nil

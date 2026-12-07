@@ -547,4 +547,10 @@ export const account: Record<string, string> = {
   "only the sign-in service opens this server": "a este servidor solo se entra con el servicio de inicio de sesión",
   "Who is in": "Quién forma parte",
   "Invites": "Invitaciones",
+  // 0.6: a workspace carried out and brought in
+  "Bring a workspace in": "Traer un espacio de trabajo",
+  "from an export of piazza, or from Slack": "desde una exportación de piazza, o desde Slack",
+  "asked for the export of the workspace": "pidió la exportación del espacio de trabajo",
+  "brought the workspace in from an archive": "importó el espacio de trabajo desde un archivo",
+  "claimed what an import kept for": "reclamó lo que una importación había guardado para",
 };

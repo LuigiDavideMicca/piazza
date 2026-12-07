@@ -26,7 +26,9 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin |
 | `token.created`, `token.rotated`, `token.revoked`, `token.used` | a bot's token. *Used* is written once a day per token, the first time it opens something that day, not on every call |
 | `webhook.created`, `webhook.removed`, `outgoing.created`, `outgoing.removed` | incoming and outgoing webhooks |
-| `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken |
+| `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken (for a workspace: asked for, since 0.6 an export is prepared and then downloaded once) |
+| `import.workspace` | a workspace brought in from an archive, piazza's own or Slack's; the target says which |
+| `member.claimed` | what an import kept for somebody, claimed through an invite written for it |
 | `role.changed`, `member.removed`, `settings.changed`, `workspace.renamed`, `workspace.closed` | what owners and admins did to a workspace: a role (from what to what), somebody shown the door, who may do what and how long messages are kept, its name, closing it |
 | `admin.suspended`, `admin.let-back-in`, `admin.granted`, `admin.revoked`, `admin.reset-link`, `admin.account-deleted`, `account.deleted` | what an instance admin did to an account, and an account deleted by its own person |
 
