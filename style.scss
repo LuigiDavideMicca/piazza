@@ -3651,6 +3651,16 @@ a.me {
       flex-wrap: wrap;
       justify-content: flex-end;
       min-width: 0;
+
+      // a finger, not a pointer: each word of the header is a target 44px tall
+      a:not(.button),
+      button.ghost {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+      }
     }
   }
 
