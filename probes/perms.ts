@@ -595,9 +595,9 @@ r = await call(marco, "POST", `${G}/messages/${(await say(marco, general.id, "ca
 expect(r.status === 404, `nothing is carried into a room one cannot read (${r.status})`);
 // named in it, called in it: told nothing
 expect((await view(marco)).namedElsewhere === 0 && !(await waits(marco)).some((b) => /cannot read this/.test(b)), "a name said behind closed doors does not reach who is outside them");
-// the owner's export holds the private rooms the owner is in, and no other
+// the owner's export is the whole workspace, as a zip: probes/data.ts reads what it holds
 r = await call(olga, "GET", `${W}/export`);
-expect(r.status === 200 && !JSON.stringify(r.body).includes("xylophone") && (r.body.rooms as any[]).some((x) => x.address === noise.slug), "the owner's export has the public rooms and not a private one the owner is not in");
+expect(r.status === 200 && String(r.body).startsWith("PK"), "the owner's export is a zip");
 // somebody put out of it loses what they kept of it
 await call(nina, "POST", `${V}/messages/${secret.id}/save`, { saved: true });
 await call(nina, "POST", `${W}/reminders`, { note: "", remindAt: sendAt, messageId: secret.id, channelId: vault.id });

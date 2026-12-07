@@ -23,7 +23,8 @@ const DID: Record<string, string> = {
   "recovery.used": "used a recovery code",
   "account.deleted": "deleted the account",
   "export.account": "downloaded a copy of the account",
-  "export.workspace": "downloaded the export of the workspace",
+  "export.workspace": "asked for the export of the workspace",
+  "import.workspace": "brought the workspace in from an archive",
   "export.log": "downloaded the security log",
   "token.created": "made a token for the bot",
   "token.rotated": "gave a new token to the bot",
@@ -40,6 +41,7 @@ const DID: Record<string, string> = {
   "member.reactivated": "brought back the membership of",
   "member.until": "set the last day as a guest of",
   "member.expired": "reached the last day as a guest",
+  "member.claimed": "claimed what an import kept for",
   "invite.created": "wrote an invite:",
   "invite.bulk": "invited by email:",
   "invite.revoked": "took an invite back",
@@ -103,7 +105,7 @@ export const GROUPS: Record<string, string> = {
 };
 
 // the groups a workspace's own lines fall in
-export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "role", "member", "invite", "settings", "workspace"];
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace"];
 
 function targetOf(e: SecurityEvent, t: Translate) {
   if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";

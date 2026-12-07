@@ -1,8 +1,9 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, PermissionSetting, SessionPolicyView, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, Integrations as IntegrationList, PermissionSetting, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
+import { ExportPanel } from "@/components/Transfers";
 import { useFrame } from "@/components/Shell";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
@@ -23,13 +24,14 @@ export async function loader(context: LoaderContext) {
   }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations, allowed, sessions] = await Promise.all([
+  const [usage, retention, record, integrations, allowed, sessions, exports] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
     context.api("GET /api/w/{workspace}/integrations", where),
     context.api("GET /api/w/{workspace}/permissions", where),
     context.api("GET /api/w/{workspace}/sessions", where),
+    role === "owner" ? context.api("GET /api/w/{workspace}/exports", where) : Promise.resolve({ exports: [] }),
   ]);
   return {
     usage,
@@ -39,6 +41,7 @@ export async function loader(context: LoaderContext) {
     integrations,
     permissions: allowed.permissions ?? [],
     sessions,
+    exports: exports.exports ?? [],
   };
 }
 
@@ -91,6 +94,7 @@ const DID: Record<string, string> = {
   "invite-revoked": "took an invite back",
   deactivated: "deactivated:",
   reactivated: "brought back:",
+  claimed: "claimed what an import kept for",
   "guest-until": "set a guest's last day:",
   "guest-ended": "reached their last day as a guest",
   renamed: "renamed the workspace",
@@ -129,6 +133,7 @@ type Full = {
   moreActions: boolean;
   permissions: PermissionSetting[];
   sessions: SessionPolicyView;
+  exports: Transfer[];
   actionData?: Data;
 };
 
@@ -145,7 +150,7 @@ export default function Settings(props: Full | { limited: true }) {
   return <WorkspaceSettings {...props} />;
 }
 
-function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, sessions, actionData }: Full) {
+function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
@@ -335,17 +340,7 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
           </section>
         )}
 
-        {owner && (
-          <section className="panel">
-            <h2>{t("Take it with you")}</h2>
-            <p>
-              {t("Every public room, and the private rooms you are in, with their messages and the names of their files, as one JSON file. Conversations face to face are not in it: they belong to the two people in them.")}
-            </p>
-            <a className="button small quiet-button" href={`/api/w/${slug}/export`} download>
-              <Icon name="download" size={16} /> {t("Download the export")}
-            </a>
-          </section>
-        )}
+        {owner && <ExportPanel slug={slug} exports={exports} />}
 
         {owner && (
           <section className="panel danger-panel">

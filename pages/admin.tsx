@@ -143,6 +143,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
       nav={
         <>
           <a href="/app">{t("Workspaces")}</a>
+          <a href="/import">{t("Bring a workspace in")}</a>
           <a href="/settings">{t("You")}</a>
           <button type="button" className="ghost" onClick={logout}>
             {t("log out")}
