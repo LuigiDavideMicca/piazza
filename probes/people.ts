@@ -237,7 +237,7 @@ r = await call(ada, "GET", `${W}/invites`);
 const shown = (r.body.invites as any[]).find((i) => i.id === three.id);
 expect(shown?.uses === 2 && shown?.maxUses === 3 && shown?.usedBy?.length === 2 && shown?.token === "", `the page reads its uses and who used it, and never its secret (${JSON.stringify(shown)})`);
 const [third, fourth] = await Promise.all([accept(walkers[2], three.token), accept(walkers[3], three.token)]);
-expect(third.status === 200 && fourth.status === 404, `two racing for its last use: one walks in, the other finds it used (${third.status} ${fourth.status})`);
+expect([third.status, fourth.status].sort().join(" ") === "200 404", `two racing for its last use: one walks in, the other finds it used (${third.status} ${fourth.status})`);
 expect((await call(walkers[3], "GET", `/api/invites/${three.token}`)).status === 404, "a link used up reads as gone");
 expect(((await call(ada, "GET", `${W}/invites`)).body.invites as any[]).every((i) => i.id !== three.id), "and leaves the list of invites in flight");
 expect((await accept(walkers[0], three.token)).status === 404, "whoever already used it does not walk in twice");
