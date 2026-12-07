@@ -381,4 +381,7 @@ export const account: Record<string, string> = {
     "이 사용자의 2단계 인증을 껐어요. 다시 설정할 때까지 비밀번호만으로 로그인돼요.",
   "Account deleted.": "계정을 삭제했어요.",
   "Workspace deleted, with its rooms and files.": "워크스페이스를 채널, 파일과 함께 삭제했어요.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "{date}까지 {role}(으)로 참여하며, 초대받은 방을 보게 됩니다.",
 };

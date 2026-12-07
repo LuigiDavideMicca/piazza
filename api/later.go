@@ -201,7 +201,7 @@ func sayLater(ctx context.Context, channelID, userID int64, body string) string 
 		   join workspaces w on w.id = c.workspace_id
 		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
 		   join users u on u.id = mem.user_id
-		  where c.id = $1`, channelID, userID).Scan(&me.UserID, &me.Username, &me.DisplayName, &suspended, &m.WorkspaceID, &m.Role, &slug)
+		  where c.id = $1 and `+present("mem"), channelID, userID).Scan(&me.UserID, &me.Username, &me.DisplayName, &suspended, &m.WorkspaceID, &m.Role, &slug)
 	if err != nil {
 		return "you are no longer in that workspace"
 	}
@@ -399,6 +399,7 @@ func StartClock() {
 		for {
 			time.Sleep(laterTick)
 			sendDue(context.Background())
+			sweepGuests(context.Background())
 			ringDue(context.Background())
 			sendDigests(context.Background())
 		}

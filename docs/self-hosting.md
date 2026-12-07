@@ -80,6 +80,8 @@ A server for one team: create your account, open the workspace, set `SIGNUPS=inv
 
 An invite is worth what its writer is worth today: it lets somebody in only while whoever wrote it is still an admin of that workspace, and one that makes an admin only while its writer is still an owner.
 
+Invites written from 0.6 on are kept as the SHA-256 of their link, never the link: a copy of the database opens no door, and the People page cannot show a link twice. Links written before 0.6 keep working until they expire. With `SIGNUPS=invite`, a link for many people starts at most as many accounts as it lets people in, and belongs to none of them: anybody holding it signs up while it has room.
+
 ```ini
 SIGNUP_DOMAINS=example.com,example.org
 ```

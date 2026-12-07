@@ -252,4 +252,7 @@ export const chat: Record<string, string> = {
   "All your workspaces": "내 모든 워크스페이스",
   workspaces: "워크스페이스",
   "log out": "로그아웃",
+
+  // what a deactivated person wrote
+  deactivated: "비활성화됨",
 };

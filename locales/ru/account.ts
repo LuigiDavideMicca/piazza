@@ -384,4 +384,7 @@ export const account: Record<string, string> = {
     "Второй шаг отключён: для входа достаточно пароля, пока его не настроят заново.",
   "Account deleted.": "Аккаунт удалён.",
   "Workspace deleted, with its rooms and files.": "Рабочее пространство удалено вместе с комнатами и файлами.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "Вы войдёте как {role} до {date} и увидите комнаты, в которые вас пустят.",
 };

@@ -2,6 +2,16 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.6.0
+
+Migration `0033` runs by itself; nothing has to be set.
+
+- **Deactivating a member.** Owners and admins can deactivate somebody: the workspace is closed to them at once - every route, and the live connection is cut - while everything they wrote and sent stays, under their name and marked *deactivated*. *Bring back* returns them with their role and their rooms. Admins deactivate members and guests; admins and owners are an owner's to deactivate, and the last owner cannot be. Removing somebody and the instance admin's suspension are unchanged.
+- **Guests with a last day**, set when inviting or later on the People page. After it, the guest is refused on every request and, within a minute, listed as deactivated; bringing them back asks for a new day or none.
+- **Links for many people and invites by the hundred.** A link can let in up to 500 people and stay open from 1 to 30 days; whoever wrote it, or an admin, takes it back, and the People page counts its uses and names who used it. Up to 100 addresses can be pasted at once, each getting its own invite for one person and a week: mailed where mail is set up, otherwise shown once. Any invite can name rooms to land in besides the defaults, by the same rules as adding somebody to a room. `MAX_MEMBERS` and the workspace's *invite* permission apply to all of them; creating links and lists has limits of its own (10 and 5 an hour per account).
+- **Invite links are stored hashed.** New invites keep only the SHA-256 of their link, so the database alone opens nothing; the People page therefore shows a link only once, when it is written. Links written before 0.6 still work until they expire. With `SIGNUPS=invite`, a link for many starts at most as many accounts as it lets people in.
+- **The People page** shows who is a guest until when, filters everyone, members, guests and the deactivated, and lists the invites waiting with their uses.
+
 ## 0.5.1
 
 A phone again. 0.5.0 said piazza worked in a hand, and on a real iPhone it did not: its checks ran in an engine that keeps nothing for a notch or a home bar, and closed every layer with a key no phone has. Nothing to migrate, nothing to set.

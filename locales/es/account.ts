@@ -385,4 +385,8 @@ export const account: Record<string, string> = {
     "Su segundo paso está desactivado: basta la contraseña para iniciar sesión, hasta que lo configure de nuevo.",
   "Account deleted.": "Cuenta eliminada.",
   "Workspace deleted, with its rooms and files.": "Espacio de trabajo eliminado, con sus salas y archivos.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.":
+    "Entrarías como {role} hasta el {date}, y verías las salas a las que te den acceso.",
 };

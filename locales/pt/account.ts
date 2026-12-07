@@ -386,4 +386,7 @@ export const account: Record<string, string> = {
     "A segunda etapa desta conta está desativada: basta a senha para entrar, até que seja configurada de novo.",
   "Account deleted.": "Conta apagada.",
   "Workspace deleted, with its rooms and files.": "Espaço de trabalho apagado, com suas salas e arquivos.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "Você entraria como {role} até {date}, e veria as salas em que for colocado.",
 };

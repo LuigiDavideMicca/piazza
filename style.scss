@@ -1484,6 +1484,106 @@ span.row {
   }
 }
 
+// who the people page shows, and how each of them stands
+.people-tabs {
+  flex-wrap: wrap;
+  margin: 1rem 0 0.4rem;
+
+  a .quiet {
+    font-weight: 500;
+    margin-left: 0.2rem;
+  }
+}
+
+.roster {
+  .until {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  .last-day {
+    flex-basis: 100%;
+
+    summary {
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      padding: 0.35rem 0;
+    }
+
+    form {
+      flex-wrap: wrap;
+      align-items: end;
+      margin-top: 0.4rem;
+    }
+  }
+}
+
+.away-list li {
+  flex-wrap: wrap;
+
+  form.stack {
+    flex-wrap: wrap;
+    align-items: end;
+  }
+}
+
+.away-none {
+  margin: 1rem 0 1.5rem;
+}
+
+// what a deactivated person wrote: still theirs, and said to be
+.away-mark {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.05em 0.5em;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  color: var(--ink-soft);
+}
+
+.invite-panel {
+  .invite-more {
+    margin: 1.2rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+
+    summary {
+      padding: 0.3rem 0;
+    }
+  }
+
+  .room-pick {
+    flex-basis: 100%;
+    margin: 0.2rem 0;
+
+    summary {
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+  }
+
+  .written {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      gap: 0.2rem;
+    }
+  }
+
+  .invite-what {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
 .fresh-invite {
   display: grid;
   gap: 0.4rem;

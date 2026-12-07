@@ -382,4 +382,7 @@ export const account: Record<string, string> = {
     "2段階認証を無効にしました。本人が再設定するまで、パスワードだけでログインできます。",
   "Account deleted.": "アカウントを削除しました。",
   "Workspace deleted, with its rooms and files.": "ワークスペースを、ルームとファイルごと削除しました。",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "{role} として {date} まで参加し、招き入れられたルームを見ることになります。",
 };

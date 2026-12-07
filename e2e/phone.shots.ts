@@ -165,7 +165,7 @@ test("piazza in a hand", async () => {
   const vh = DEVICE.viewport.height;
   // the whole of a control is on the screen, clear of the notch and the home bar
   const reachable = async (locator: ReturnType<Page["locator"]>, what: string) => {
-    const box = await locator.first().boundingBox().catch(() => null);
+    const box = await locator.first().boundingBox({ timeout: 4000 }).catch(() => null);
     if (!box) return void report.push(`!! ${what} is not on the page`);
     if (box.x < -1 || box.y < SAFE.top - 1 || box.x + box.width > vw + 1 || box.y + box.height > vh - SAFE.bottom + 1)
       report.push(`!! ${what} is off the screen or under the phone's own bars: ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on ${vw}x${vh}`);
@@ -249,6 +249,13 @@ test("piazza in a hand", async () => {
     await which.scrollIntoViewIfNeeded();
     const open = await which.evaluate((el) => el.classList.contains("touched"));
     if (!open) await tap(which.locator(".body, .text, p").first(), what);
+    // the middle of its words can be a name, which is a button of its own
+    // and opens nobody's tools: the empty end of the message is then touched
+    if (!open && !(await which.evaluate((el) => el.classList.contains("touched")))) {
+      const box = await which.boundingBox();
+      if (box) await which.tap({ position: { x: box.width - 6, y: Math.min(12, box.height / 2) } }).catch(() => {});
+      await page.waitForTimeout(450);
+    }
     if (!(await which.evaluate((el) => el.classList.contains("touched")))) report.push(`!! ${what}: touching it did not bring its tools`);
   };
   await touch(message, "a message");
@@ -393,6 +400,57 @@ test("piazza in a hand", async () => {
       });
       if (last > vhAll - SAFE.bottom + 1) report.push(`!! ${name}: the foot of the page ends at ${last}, under the home bar (${vhAll - SAFE.bottom})`);
     }
+  }
+
+  // the people of the workspace as an owner keeps them: a guest with a last
+  // day, somebody deactivated, a link for many in flight, and the dialogs
+  // that write invites, opened and answered
+  {
+    const gina = await someone(browser, "Gina");
+    const nino = await someone(browser, "Nino");
+    const teo = await someone(browser, "Teo");
+    const until = new Date(Date.now() + 12 * 86_400_000).toISOString();
+    const forGina = await api(ada, "POST", `${W}/invites`, { role: "guest", until, rooms: [general.id] });
+    await api(gina, "POST", `/api/invites/${forGina.token}/accept`);
+    const forNino = await api(ada, "POST", `${W}/invites`, { role: "member" });
+    await api(nino, "POST", `/api/invites/${forNino.token}/accept`);
+    await api(nino, "POST", `${G}/messages`, { body: "Leaving the notes in the shared folder before I go." });
+    await api(ada, "POST", `${W}/members/${nino.id}/deactivate`);
+    const many = await api(ada, "POST", `${W}/invites`, { role: "member", maxUses: 40, days: 14 });
+    await api(teo, "POST", `/api/invites/${many.token}/accept`);
+    const people = `/w/${slug}/people`;
+    await page.goto(people);
+    await settle();
+    await look("people-states");
+    await page.goto(`${people}?show=guests`);
+    await settle();
+    await tap(page.locator(".last-day summary"), "a guest's last day");
+    await look("people-last-day");
+    await page.goto(`${people}?show=away`);
+    await settle();
+    await look("people-deactivated");
+    await page.goto(room);
+    await settle(1200);
+    await look("room-deactivated-mark");
+    await page.goto(people);
+    await settle();
+    const link = page.locator(".invite-more").filter({ hasText: "A link for many people" });
+    await tap(link.locator("summary"), "a link for many");
+    await link.getByLabel("How many people").fill("12");
+    await tap(link.getByRole("button", { name: "Write the link" }), "write the link");
+    await settle();
+    await page.locator(".invite-more .fresh-invite").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-link-written");
+    const bulk = page.locator(".invite-more").filter({ hasText: "Invite many people by email" });
+    await tap(bulk.locator("summary"), "invite many");
+    await bulk.getByLabel("Addresses").fill("ada.lovelace@example.test\nlinus.torvalds@example.test, grace.hopper@a-rather-long-domain-name.example.test");
+    await look("people-bulk-form");
+    await tap(bulk.getByRole("button", { name: "Invite them" }), "invite them");
+    await settle();
+    await page.locator(".written").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-bulk-written");
+    await page.locator(".invites").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-waiting");
   }
 
   // signed out

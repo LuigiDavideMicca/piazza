@@ -2,6 +2,7 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext }
 import type { InviteInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
+import { dateTime, useHydrated } from "@/lib/format";
 import { parts, useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
@@ -16,6 +17,8 @@ export async function loader({ params, api, session }: LoaderContext) {
     throw error;
   }
 }
+
+const GONE = "this invite was used, revoked, or has expired";
 
 export async function action({ params, api, session }: ActionContext) {
   if (!session) return redirect(`/login?next=${encodeURIComponent(`/invite/${params.token}`)}`);
@@ -34,7 +37,7 @@ export async function action({ params, api, session }: ActionContext) {
     // gone is gone; anything else is said as the server said it - an
     // address not confirmed yet, too many tries - because "expired" sends
     // somebody to ask for a new link that will be refused the same way
-    if (error instanceof ApiError && error.status === 404) return { error: "this invite was used, revoked, or has expired" };
+    if (error instanceof ApiError && error.status === 404) return { error: GONE };
     if (error instanceof ApiError && error.status < 500) return { error: said(error).error ?? "the invite could not be used just now" };
     throw error;
   }
@@ -52,6 +55,7 @@ export default function InvitePage({
   actionData?: { error?: string; full?: string };
 }) {
   const t = useT();
+  const local = useHydrated();
   const next = encodeURIComponent(`/invite/${token}`);
   if (invite && actionData?.full) {
     return (
@@ -70,7 +74,9 @@ export default function InvitePage({
     return (
       <Plaza>
         <h1>{t("This door is closed")}</h1>
-        <p className="lead">{t("The invite was used, revoked, or has expired. Ask whoever sent it for a new one.")}</p>
+        <p className="lead">
+          {actionData?.error && actionData.error !== GONE ? t(actionData.error) : t("The invite was used, revoked, or has expired. Ask whoever sent it for a new one.")}
+        </p>
         <p>
           <a className="button quiet-button" href="/app">
             {t("Your workspaces")}
@@ -84,9 +90,14 @@ export default function InvitePage({
       <p className="eyebrow">{t("{person} invites you to", { person: invite.invitedBy })}</p>
       <h1>{invite.workspace}</h1>
       <p className="lead">
-        {parts(invite.role === "guest" ? t("You would join as {role}, and see the rooms you are let into.") : t("You would join as {role}."), {
-          role: <span className={`role role-${invite.role}`}>{t(invite.role)}</span>,
-        })}
+        {parts(
+          invite.role !== "guest"
+            ? t("You would join as {role}.")
+            : invite.until
+              ? t("You would join as {role} until {date}, and see the rooms you are let into.", { date: dateTime(invite.until, local) })
+              : t("You would join as {role}, and see the rooms you are let into."),
+          { role: <span className={`role role-${invite.role}`}>{t(invite.role)}</span> },
+        )}
       </p>
       {signedIn ? (
         <form method="post" className="stack">

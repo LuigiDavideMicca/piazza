@@ -183,6 +183,8 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
   const t = useT();
   const { base, local, meId, locked } = shared;
   const mine = message.userId === meId;
+  // somebody the workspace deactivated: what they wrote stays, marked
+  const away = (useFrame().view.deactivated ?? []).includes(message.userId);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(message.body);
   const [picking, setPicking] = useState(false);
@@ -287,6 +289,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
             <button type="button" className="name" onClick={who}>
               {message.displayName}
             </button>
+            {away && <span className="away-mark">{t("deactivated")}</span>}
             <time dateTime={message.createdAt} title={dateTime(message.createdAt, local)}>
               {clockTime(message.createdAt, local)}
             </time>
@@ -537,8 +540,8 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
 // reads them in a message as it always has. Ids below zero, so they are
 // nobody's
 const CALL_PEOPLE: Person[] = [
-  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false },
-  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false },
+  { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false, until: null },
+  { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false, until: null },
 ];
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back

@@ -248,4 +248,7 @@ export const chat: Record<string, string> = {
   "All your workspaces": "你的所有工作区",
   workspaces: "工作区",
   "log out": "退出登录",
+
+  // what a deactivated person wrote
+  deactivated: "已停用",
 };

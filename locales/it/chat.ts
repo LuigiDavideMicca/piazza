@@ -252,4 +252,7 @@ export const chat: Record<string, string> = {
   "All your workspaces": "Tutte le tue aree di lavoro",
   workspaces: "aree di lavoro",
   "log out": "esci",
+
+  // what a deactivated person wrote
+  deactivated: "disattivato",
 };

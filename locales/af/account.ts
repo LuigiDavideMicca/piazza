@@ -384,4 +384,8 @@ export const account: Record<string, string> = {
     "Hierdie persoon se tweede stap is af: die wagwoord alleen is genoeg om in te teken, totdat dit weer opgestel word.",
   "Account deleted.": "Rekening geskrap.",
   "Workspace deleted, with its rooms and files.": "Werkruimte geskrap, saam met sy kamers en lêers.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.":
+    "Jy sal as {role} aansluit tot {date}, en die kamers sien waarin jy ingelaat word.",
 };

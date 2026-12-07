@@ -370,4 +370,7 @@ export const account: Record<string, string> = {
     "对方的两步验证已关闭：在重新设置之前，仅凭密码即可登录。",
   "Account deleted.": "账号已删除。",
   "Workspace deleted, with its rooms and files.": "工作区已删除，其中的频道和文件也一并删除。",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "你将以 {role} 身份加入，截至 {date}，并能看到你被加入的房间。",
 };

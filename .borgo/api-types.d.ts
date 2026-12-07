@@ -153,6 +153,7 @@ export interface InviteInfo {
   slug: string;
   role: "owner" | "admin" | "member" | "guest";
   invitedBy: string;
+  until: string | null;
 }
 
 export interface Workspace {
@@ -437,6 +438,7 @@ export interface Person {
   bio: string;
   timezone: string;
   bot: boolean;
+  until: string | null;
 }
 
 export interface UserGroup {
@@ -480,6 +482,7 @@ export interface WorkspaceView {
   voiceMax: number;
   voiceRelay: boolean;
   threads: ThreadCounts;
+  deactivated: Array<number> | null;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -1008,13 +1011,24 @@ export interface Integrations {
   outgoingTo: string;
 }
 
+export interface InviteUse {
+  name: string;
+  at: string;
+}
+
 export interface Invite {
+  id: number;
   token: string;
   role: "owner" | "admin" | "member" | "guest";
   expiresAt: string;
   createdBy: string;
   email: string;
   sent: boolean;
+  maxUses: number;
+  uses: number;
+  until: string | null;
+  rooms: Array<string> | null;
+  usedBy: Array<InviteUse> | null;
 }
 
 export interface InviteList {
@@ -1028,6 +1042,25 @@ export interface InviteList {
 export interface NewInvite$Request {
   role?: ("owner" | "admin" | "member" | "guest") | null;
   email?: string | null;
+  maxUses?: number | null;
+  days?: number | null;
+  until?: string | null;
+  rooms?: Array<number> | null;
+}
+
+// NewInvites as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewInvites$Request {
+  emails?: Array<string> | null;
+  role?: ("owner" | "admin" | "member" | "guest") | null;
+  until?: string | null;
+  rooms?: Array<number> | null;
+}
+
+export interface InvitesWritten {
+  invites: Array<Invite> | null;
 }
 
 export interface Keywords {
@@ -1040,6 +1073,22 @@ export interface Keywords {
 // is optional and admits null whatever its Go type is.
 export interface Keywords$Request {
   words?: Array<string> | null;
+}
+
+export interface AwayMember {
+  id: number;
+  username: string;
+  displayName: string;
+  avatar: string;
+  role: "owner" | "admin" | "member" | "guest";
+  why: string;
+  since: string;
+  until: string | null;
+  by: string;
+}
+
+export interface AwayList {
+  people: Array<AwayMember> | null;
 }
 
 // RoleChange as encoding/json reads it, which is not
@@ -1055,6 +1104,22 @@ export interface Membership {
   workspaceId: number;
   userId: number;
   role: "owner" | "admin" | "member" | "guest";
+}
+
+// Comeback as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Comeback$Request {
+  until?: string | null;
+}
+
+// GuestUntil as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface GuestUntil$Request {
+  until?: string | null;
 }
 
 // NewOutgoing as encoding/json reads it, which is not
@@ -1403,11 +1468,17 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/integrations": { response: Integrations };
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };
+    "POST /api/w/{workspace}/invites/bulk": { response: InvitesWritten; request: NewInvites$Request };
+    "POST /api/w/{workspace}/invites/{id}/revoke": { response: Done };
     "DELETE /api/w/{workspace}/invites/{token}": { response: Done };
     "GET /api/w/{workspace}/keywords": { response: Keywords };
     "PUT /api/w/{workspace}/keywords": { response: Keywords; request: Keywords$Request };
+    "GET /api/w/{workspace}/members/away": { response: AwayList };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
+    "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
+    "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
+    "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
     "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
     "GET /api/w/{workspace}/permissions": { response: PermissionList };

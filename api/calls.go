@@ -266,7 +266,7 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, i
 		   from messages m
 		   join channels c on c.id = m.channel_id
 		   join workspaces w on w.id = c.workspace_id
-		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $1
+		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $1 and `+presentMem+`
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $1
 		  where m.deleted_at is null and m.user_id is distinct from $1
 		    and (m.thread_root is null or m.also_in_room)
