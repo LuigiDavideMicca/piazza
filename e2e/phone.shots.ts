@@ -4,7 +4,7 @@
 // Nothing here asserts; e2e/phone.e2e.ts holds what must stay true.
 import { devices, test, webkit, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { BASE, api, instanceAdmin, run, type Person } from "./kit";
+import { BASE, api, instanceAdmin, png, run, uploadFile, type Person } from "./kit";
 
 const OUT = process.env.PHONE_OUT ?? "test-results/phone";
 const ENGINE = process.env.PHONE_ENGINE ?? "webkit";
@@ -123,6 +123,9 @@ test("piazza in a hand", async ({ request }) => {
   await say(ada, "> the installer keeps a file you edited\nThat line is the one people will thank us for.", asked.id);
   await api(ada, "POST", `${G}/polls`, { question: "When do we tag it, given that the weekend is close and nobody is in on Monday?", options: ["Tonight, after the checks are green", "Tomorrow morning", "After the weekend"], multiple: false });
   for (const emoji of ["👍", "🎉", "❤️", "😂", "🙏", "🔥", "👀", "✅"]) await api(ada, "POST", `${G}/messages/${asked.id}/reactions`, { emoji }).catch(() => {});
+  // a picture, shown from its small copy in the box its size says
+  const harbour = await uploadFile(ada, `${G}/attachments`, "harbour.png", "image/png", png(1200, 900));
+  await api(ada, "POST", `${G}/messages`, { body: "The harbour this morning.", attachments: [harbour.id] });
   const last = await say(piero, `@${ada.username} the notes read well. One typo, fixed.`);
   await api(ada, "POST", `${W}/reminders`, { note: "tag the release", remindAt: new Date(Date.now() + 5 * 3600_000).toISOString(), messageId: 0, channelId: 0 }).catch(() => {});
 
@@ -333,6 +336,33 @@ test("piazza in a hand", async ({ request }) => {
     await reachable(button, `${label}, under the field`);
     if (await tap(button, label)) await sheet(name);
     await beside(name, () => tap(button, `${label}, to close it beside`));
+  }
+
+  // files on their way under the field: a picture sent up, a report held on
+  // its way, and a film refused for its size, each with its own way out
+  {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/attachments", async (route) => {
+      if (route.request().method() === "POST" && (route.request().postDataBuffer() ?? Buffer.alloc(0)).includes("held-on-its-way")) await held;
+      await route.continue().catch(() => {});
+    });
+    await page.locator(".room-foot input[type=file]").setInputFiles([
+      { name: "the-garden-in-april.png", mimeType: "image/png", buffer: png(900, 1200) },
+      { name: "the-quarter-in-numbers-held-on-its-way.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(400 * 1024, 37) },
+      { name: "the-whole-afternoon.mov", mimeType: "video/quicktime", buffer: Buffer.alloc(26 * 1024 * 1024, 1) },
+    ]);
+    await page.waitForTimeout(1500);
+    await look("composer-uploads");
+    const pending = page.locator(".room-foot .pending");
+    await reachable(pending.getByRole("button", { name: /^Stop uploading/ }), "the button that stops a file on its way");
+    await reachable(pending.getByRole("button", { name: /^Remove the-whole/ }), "the button that puts away a refused file");
+    await tap(pending.getByRole("button", { name: /^Stop uploading/ }), "stop the file on its way");
+    await tap(pending.getByRole("button", { name: /^Remove the-whole/ }), "put away the refused file");
+    await tap(pending.getByRole("button", { name: /^Remove the-garden/ }), "take back the picture");
+    if (await pending.locator("li").count()) report.push("!! the files under the field did not all go by their buttons");
+    release();
+    await page.unroute("**/attachments");
   }
 
   // the room's pinned messages

@@ -36,6 +36,7 @@ func init() {
 	borgo.Handle("GET /api/admin/users", adminUsers)
 	borgo.Handle("GET /api/admin/workspaces", adminWorkspaces)
 	borgo.Handle("GET /api/attachments/{id}", downloadAttachment)
+	borgo.Handle("GET /api/attachments/{id}/thumb/{size}", downloadThumb)
 	borgo.Handle("GET /api/avatars/{key}", serveAvatar)
 	borgo.Handle("GET /api/emoji/{key}", serveEmoji)
 	borgo.Handle("GET /api/gifs", searchGifs)

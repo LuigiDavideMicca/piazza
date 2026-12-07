@@ -173,15 +173,15 @@ func sweepOld(ctx context.Context) {
 			log.Printf("retention: files: %v", err)
 			return
 		}
+		var gone []string
 		for files.Next() {
 			var key string
 			if files.Scan(&key) == nil {
-				if err := uploads.Remove(key); err != nil {
-					log.Printf("retention: file %s: %v", key, err)
-				}
+				gone = append(gone, key)
 			}
 		}
 		files.Close()
+		removeAttachments(gone)
 		if _, err := db.DB.ExecContext(ctx, `delete from messages where id = any($1)`, ids); err != nil {
 			log.Printf("retention: %v", err)
 			return
@@ -221,15 +221,15 @@ func emptyOldRoots(ctx context.Context) {
 		log.Printf("retention: files: %v", err)
 		return
 	}
+	var gone []string
 	for files.Next() {
 		var key string
 		if files.Scan(&key) == nil {
-			if err := uploads.Remove(key); err != nil {
-				log.Printf("retention: file %s: %v", key, err)
-			}
+			gone = append(gone, key)
 		}
 	}
 	files.Close()
+	removeAttachments(gone)
 	for _, table := range []string{"reactions", "mentions"} {
 		if _, err := db.DB.ExecContext(ctx, `delete from `+table+` where message_id = any($1)`, ids); err != nil {
 			log.Printf("retention: %s: %v", table, err)

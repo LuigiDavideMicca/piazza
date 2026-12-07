@@ -24,16 +24,24 @@ trap 'rm -f "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.files.tar.g
 docker compose exec -T db pg_dump -U piazza -d piazza --format=custom > "backups/piazza-$STAMP.dump.part"
 mv "backups/piazza-$STAMP.dump.part" "backups/piazza-$STAMP.dump"
 
-# the volume is read through the app's own container, which already mounts it
-docker compose exec -T app tar -czf - -C /data uploads > "backups/piazza-$STAMP.files.tar.gz.part"
-mv "backups/piazza-$STAMP.files.tar.gz.part" "backups/piazza-$STAMP.files.tar.gz"
-
-echo "backup: backups/piazza-$STAMP.dump and backups/piazza-$STAMP.files.tar.gz"
+# with STORAGE=s3 the files are in the bucket, not in the volume: there is
+# nothing here to put in a tarball, and the bucket is backed up the bucket's
+# way - versioning, or a copy to another bucket (docs/self-hosting.md)
+STORAGE="$(docker compose exec -T app printenv STORAGE 2>/dev/null | tr -d '\r' || true)"
+if [ "$STORAGE" = "s3" ]; then
+  echo "backup: STORAGE=s3, the files are in the bucket: no tarball of them is written. Back the bucket up as docs/self-hosting.md#files-in-a-bucket says"
+  echo "backup: backups/piazza-$STAMP.dump"
+else
+  # the volume is read through the app's own container, which already mounts it
+  docker compose exec -T app tar -czf - -C /data uploads > "backups/piazza-$STAMP.files.tar.gz.part"
+  mv "backups/piazza-$STAMP.files.tar.gz.part" "backups/piazza-$STAMP.files.tar.gz"
+  echo "backup: backups/piazza-$STAMP.dump and backups/piazza-$STAMP.files.tar.gz"
+fi
 
 if [ "${1:-}" != "" ]; then
   command -v rclone >/dev/null 2>&1 || { echo "backup: rclone is not installed, nothing copied to $1" >&2; exit 1; }
   rclone copy "backups/piazza-$STAMP.dump" "$1"
-  rclone copy "backups/piazza-$STAMP.files.tar.gz" "$1"
+  [ -f "backups/piazza-$STAMP.files.tar.gz" ] && rclone copy "backups/piazza-$STAMP.files.tar.gz" "$1"
   echo "backup: copied to $1"
 fi
 

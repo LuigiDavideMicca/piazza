@@ -105,11 +105,7 @@ func dropWorkspace(ctx context.Context, q querier, workspaceID int64) (func(), e
 		return nil, err
 	}
 	return func() {
-		for _, id := range files {
-			if err := uploads.Remove(id); err != nil {
-				log.Printf("remove attachment %s: %v", id, err)
-			}
-		}
+		go removeAttachments(files)
 		for _, id := range people {
 			presence.leave(workspaceID, id)
 			userChanged(id, slug)

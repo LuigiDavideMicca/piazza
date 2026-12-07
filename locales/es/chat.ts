@@ -110,6 +110,13 @@ export const chat: Record<string, string> = {
   "Stop answering": "Dejar de responder",
   "Remove {file}": "Quitar {file}",
   "uploading…": "subiendo…",
+  // a file on its way, one by one
+  "over the {mb} MB a file may weigh": "supera los {mb} MB permitidos por archivo",
+  "this workspace has no room left for files: deleting messages with files makes room": "este espacio de trabajo no tiene más sitio para archivos: borrar mensajes con archivos libera espacio",
+  "the server could not take it just now": "el servidor no puede recibirlo ahora mismo",
+  "Uploading {file}": "Subiendo {file}",
+  "Try {file} again": "Volver a subir {file}",
+  "Stop uploading {file}": "Detener la subida de {file}",
   Message: "Mensaje",
   "Attach files": "Adjuntar archivos",
   "Attach files, or paste or drop them": "Adjuntar archivos, o pegarlos o soltarlos aquí",

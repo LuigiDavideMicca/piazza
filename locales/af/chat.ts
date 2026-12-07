@@ -110,6 +110,13 @@ export const chat: Record<string, string> = {
   "Stop answering": "Hou op antwoord",
   "Remove {file}": "Verwyder {file}",
   "uploading…": "laai tans op…",
+  // a file on its way, one by one
+  "over the {mb} MB a file may weigh": "is groter as die {mb} MB wat 'n lêer mag wees",
+  "this workspace has no room left for files: deleting messages with files makes room": "hierdie werkruimte het nie meer plek vir lêers nie: om boodskappe met lêers uit te vee maak plek",
+  "the server could not take it just now": "die bediener kan dit nie nou aanneem nie",
+  "Uploading {file}": "Laai {file} op",
+  "Try {file} again": "Probeer {file} weer oplaai",
+  "Stop uploading {file}": "Hou op om {file} op te laai",
   Message: "Boodskap",
   "Attach files": "Heg lêers aan",
   "Attach files, or paste or drop them": "Heg lêers aan, of plak hulle of sleep hulle hierheen",

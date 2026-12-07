@@ -242,6 +242,8 @@ Any S3-compatible bucket with a free tier is enough for a team's worth of chat.
 
 **Restore** with `deploy/restore.sh <dump> [files.tar.gz]`. It replaces what the database holds and asks before it does. Try it once on another machine before the day it matters: a backup nobody has restored is a hope.
 
+**With the files in a bucket** (`STORAGE=s3`, below) the two things are the database and the bucket. The nightly profile and `backup.sh` write the dump and no tarball, and say so in their log: the files are not on this machine to put in one. The bucket is backed up the bucket's way - turn on versioning, so that a file deleted or overwritten can be had back for as long as the service keeps old versions, or copy it to a second bucket on a schedule (`rclone sync s3remote:piazza-files backupremote:piazza-files`, or the service's own replication). A restore is then the dump, put back with `restore.sh` and no tarball, beside a bucket that holds the files the dump names. A file in the bucket that the dump does not name is litter and harms nothing; a file the dump names and the bucket lacks is a broken picture in a message.
+
 ### The key that is not in the backup
 
 A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY` - and in no backup: whoever gets hold of a dump alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were.
@@ -281,6 +283,49 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 `:latest` is the latest release; to stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.4` in `.env`, and to run what was merged today, `:edge`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
 
 **Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`.
+
+## Files in a bucket
+
+As shipped the files - attachments, faces, a workspace's emoji, the small copies of pictures - are in the `attachments` volume. A server with little disk can keep them in a bucket of any service that speaks S3 instead: AWS, Hetzner, Scaleway, Backblaze B2, Cloudflare R2, a MinIO or a Garage of your own.
+
+**The bucket stays private.** piazza signs its own requests (AWS Signature Version 4, with the keys you give it) and streams every file to the browser itself, after the same check as on the disk: who may read the room, whether they are still in the workspace. No address that works without piazza is ever handed out, and no file is written with a public ACL. Make the bucket private, and give piazza keys that can read, write and delete in that bucket and nothing else. At each start the log says where the files are, and warns when the bucket lists its contents to anybody or is reached over plain http on a public network.
+
+```bash
+# .env
+STORAGE=s3
+S3_ENDPOINT=https://fsn1.your-objectstorage.com   # the service's address, without the bucket
+S3_BUCKET=piazza-files
+S3_REGION=fsn1                                    # what the service calls it; us-east-1 when it does not care
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+# S3_PREFIX=piazza          a folder of the bucket, when it holds other things
+# S3_PATH_STYLE=true        MinIO, Garage and most services that are not AWS
+```
+
+With `STORAGE=s3` and one of the endpoint, the bucket or the two keys missing, the app refuses to start and names what is missing. A bucket that does not answer at the start is said in the log and does not stop it: uploads then fail and say so to whoever tries.
+
+**Moving the files of a running instance.** The files already in the volume are copied with the app's own binary, which reads the same `.env`; nothing is deleted from the volume:
+
+```bash
+# 1. with .env still saying STORAGE=disk, add the S3_ settings and STORAGE=s3 to it,
+#    and copy while the app goes on: this takes as long as the files take to upload
+docker compose run --rm --no-deps app ./dist/api move-files
+# 2. stop the app, copy what was uploaded meanwhile (a file already there with the
+#    same size is passed over, so this pass is short), and start it on the bucket
+docker compose stop app
+docker compose run --rm --no-deps app ./dist/api move-files
+docker compose up -d
+```
+
+`move-files` says how many it copied and how many were there already, and can be run again after it was cut short. Once the app has been seen working - an old picture opens, a new one is sent - the volume can be emptied (`docker compose run --rm --no-deps app sh -c 'rm -rf /data/uploads/*'`) or removed. Going back to the disk is the same the other way round, with the service's own tools (`rclone copy`), into the volume, keeping the same names. Without Docker the binary is `dist/api` in the checkout, run with the same environment as the app.
+
+What a bucket costs in requests: an upload is one write, a picture's small copies two more; each file opened in a browser is one look at its size and one read (more for a video that is skipped through). Deleting a room deletes its files in the background, three requests a file.
+
+## Pictures
+
+A picture sent to a room is shown from a small copy of itself, at most 640 pixels on its longer side, and the lists of files from one of 160: on a phone that scrolls through a room, a few tens of kilobytes each instead of the photograph. The lightbox and the download are the picture as it was sent. The copies are made by the work queue just after the upload (one picture at a time: a large one takes a few hundred megabytes for a moment) in pure Go - jpeg, png, gif (its first frame) and webp - turned upright as the camera said, and with **none of the original's metadata: no place it was taken, no camera, no time**. A gif in a room is shown as itself, because it may move. Pictures sent before 0.6 get their copies from a backfill that starts by itself after the update, fifty at a time behind the new ones.
+
+A picture of more than 50 megapixels is never decoded, by the server or by the browsers of the room: its size is read from its header, and it is shown as a file to download. The copies are not counted in `MAX_STORAGE_MB`.
 
 ## Looking after it
 

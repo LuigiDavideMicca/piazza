@@ -12,17 +12,12 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
-	"piazza/env"
 )
 
 const maxAvatarBytes = 4 << 20
 
 // faces live beside attachments but are not attachments: anybody signed in
-// may see one, and only pictures are taken
-var avatars = borgo.Uploads{
-	Dir:   env.Must().UPLOAD_DIR + "/avatars",
-	Types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"},
-}
+// may see one, and only pictures are taken (avatars, in storage.go)
 
 func avatarURL(key string) string {
 	if key == "" {
@@ -209,7 +204,7 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	stored, err := avatars.Save(form.File)
+	stored, err := avatars.Save(r.Context(), form.File)
 	switch {
 	case errors.Is(err, borgo.ErrNoUpload):
 		failField(w, http.StatusBadRequest, "file", "no picture in the request")

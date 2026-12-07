@@ -11,12 +11,10 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
-	"piazza/env"
 )
 
-// where the bytes live, what they are and how they go back out are borgo's;
-// who may see them is this file's
-var uploads = borgo.Uploads{Dir: env.Must().UPLOAD_DIR}
+// where the bytes live, what they are and how they go back out are
+// storage.go's; who may see them is this file's
 
 type Attachment struct {
 	ID        string `json:"id"`
@@ -25,6 +23,16 @@ type Attachment struct {
 	Mime      string `json:"mime"`
 	Bytes     int64  `json:"bytes"`
 	URL       string `json:"url"`
+	// a picture's size as it is shown, known before it loads; 0 for any
+	// other file, and for a picture not looked at yet
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	// its small copies, the one a room shows and the one a list does: ""
+	// until they are made, and for anything that has none
+	Thumb string `json:"thumb"`
+	Tiny  string `json:"tiny"`
+	// a picture too large for a browser to draw safely: shown as a file
+	Huge bool `json:"huge"`
 }
 
 type AttachmentForm struct {
@@ -60,7 +68,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if instance.maxStorageBytes > 0 && used >= instance.maxStorageBytes {
-		fail(w, http.StatusForbidden, storageFullWords())
+		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
 	form, err := borgo.BindMultipartMax[AttachmentForm](r, instance.maxUploadBytes)
@@ -69,31 +77,40 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if instance.maxStorageBytes > 0 && used+form.File.Size > instance.maxStorageBytes {
-		fail(w, http.StatusForbidden, storageFullWords())
+		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
-	stored, err := uploads.Save(form.File)
+	stored, err := uploads.Save(r.Context(), form.File)
 	if errors.Is(err, borgo.ErrNoUpload) {
 		failField(w, http.StatusBadRequest, "file", "no file in the request")
 		return
 	}
 	if err != nil {
+		log.Printf("upload: %v", err)
 		fail(w, http.StatusInternalServerError, "could not store the upload")
 		return
 	}
+	// the size from the header now, the copies by a job after
+	width, height, thumb := measure(form.File, stored.Type)
+	var wv, hv any
+	if width > 0 {
+		wv, hv = width, height
+	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into attachments (id, channel_id, user_id, filename, mime, bytes)
-		 values ($1, $2, $3, $4, $5, $6)`,
-		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size,
+		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb,
 	); err != nil {
-		uploads.Remove(stored.Key)
+		removeAttachments([]string{stored.Key})
 		fail(w, http.StatusInternalServerError, "could not record the upload")
 		return
 	}
-	borgo.JSON(w, http.StatusCreated, Attachment{
-		ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size,
-		URL: attachmentURL(stored.Key),
-	})
+	if thumb == "" {
+		thumbsLater(r.Context(), stored.Key)
+	}
+	a := Attachment{ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size, Width: width, Height: height}
+	a.finish(thumb)
+	borgo.JSON(w, http.StatusCreated, a)
 }
 
 func storageFullWords() string {
@@ -106,28 +123,8 @@ func storageFullWords() string {
 //
 //borgo:route GET /api/attachments/{id}
 func downloadAttachment(w http.ResponseWriter, r *http.Request) {
-	me, ok := borgo.GetSession[Me](r)
+	s, _, ok := readableAttachment(w, r)
 	if !ok {
-		fail(w, http.StatusUnauthorized, "sign in to continue")
-		return
-	}
-	var s borgo.Stored
-	var channelID int64
-	var m Membership
-	// the membership is read in the same breath as the file's channel: no
-	// row, no file, and no way to tell which of the two was missing
-	err := db.DB.QueryRowContext(r.Context(),
-		`select a.id, a.channel_id, a.filename, a.mime, a.bytes, m.workspace_id, m.user_id, m.role
-		   from attachments a
-		   join channels c on c.id = a.channel_id
-		   join memberships m on m.workspace_id = c.workspace_id and m.user_id = $2
-		  where a.id = $1 and `+present("m"), r.PathValue("id"), me.UserID,
-	).Scan(&s.Key, &channelID, &s.Name, &s.Type, &s.Size, &m.WorkspaceID, &m.UserID, &m.Role)
-	if err == nil {
-		_, err = readableChannel(r.Context(), channelID, m)
-	}
-	if err != nil {
-		fail(w, http.StatusNotFound, "no such attachment")
 		return
 	}
 	// ?preview: a pdf shown in a frame of this page, and anything else as
@@ -138,6 +135,36 @@ func downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uploads.Serve(w, r, s)
+}
+
+// readableAttachment is the attachment the path names, when the person
+// asking may read the room it was said in; a 404 otherwise, the same for an
+// attachment that does not exist. thumb is how far its copies are
+func readableAttachment(w http.ResponseWriter, r *http.Request) (s borgo.Stored, thumb string, ok bool) {
+	me, ok := borgo.GetSession[Me](r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "sign in to continue")
+		return s, "", false
+	}
+	var channelID int64
+	var m Membership
+	// the membership is read in the same breath as the file's channel: no
+	// row, no file, and no way to tell which of the two was missing
+	err := db.DB.QueryRowContext(r.Context(),
+		`select a.id, a.channel_id, a.filename, a.mime, a.bytes, a.thumb, m.workspace_id, m.user_id, m.role
+		   from attachments a
+		   join channels c on c.id = a.channel_id
+		   join memberships m on m.workspace_id = c.workspace_id and m.user_id = $2
+		  where a.id = $1 and `+present("m"), r.PathValue("id"), me.UserID,
+	).Scan(&s.Key, &channelID, &s.Name, &s.Type, &s.Size, &thumb, &m.WorkspaceID, &m.UserID, &m.Role)
+	if err == nil {
+		_, err = readableChannel(r.Context(), channelID, m)
+	}
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such attachment")
+		return s, "", false
+	}
+	return s, thumb, true
 }
 
 // taking a file back before it is sent; once it rides a message it goes
@@ -161,9 +188,7 @@ func discardAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such attachment")
 		return
 	}
-	if err := uploads.Remove(r.PathValue("id")); err != nil {
-		log.Printf("remove attachment: %v", err)
-	}
+	removeAttachments([]string{r.PathValue("id")})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -176,15 +201,15 @@ func sweepUploads(ctx context.Context) {
 		log.Printf("sweep uploads: %v", err)
 		return
 	}
-	defer rows.Close()
+	var ids []string
 	for rows.Next() {
 		var id string
 		if rows.Scan(&id) == nil {
-			if err := uploads.Remove(id); err != nil {
-				log.Printf("sweep uploads: %v", err)
-			}
+			ids = append(ids, id)
 		}
 	}
+	rows.Close()
+	removeAttachments(ids)
 }
 
 // StartSweeper is called once the database is open

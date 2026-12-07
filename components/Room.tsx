@@ -348,7 +348,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
         {(message.attachments ?? []).length > 0 && (
           <ul className="files">
             {(message.attachments ?? []).map((a) =>
-              INLINE.has(a.mime) ? (
+              INLINE.has(a.mime) && !a.huge ? (
                 <li key={a.id} className="picture">
                   <a
                     href={a.url}
@@ -361,7 +361,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
                       shared.onZoom(a);
                     }}
                   >
-                    <img src={a.url} alt={a.filename} loading="lazy" />
+                    <img src={shownFrom(a)} alt={a.filename} loading="lazy" decoding="async" style={pictureBox(a)} />
                   </a>
                 </li>
               ) : VIDEO.has(a.mime) || AUDIO.has(a.mime) ? (
@@ -543,6 +543,19 @@ const CALL_PEOPLE: Person[] = [
   { id: -1, username: "channel", displayName: "Everyone in this room", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false, until: null },
   { id: -2, username: "here", displayName: "Everyone here right now", avatar: "", role: "member", statusEmoji: "", statusText: "", bio: "", timezone: "", bot: false, until: null },
 ];
+
+// a room shows a picture from its small copy where there is one; a gif
+// itself, which may move
+const shownFrom = (a: Attachment) => (a.thumb && a.mime !== "image/gif" ? a.thumb : a.url);
+
+// the box a picture fills, known before a byte of it arrives: as wide as it
+// is shown (at most 22rem wide and 18rem tall, never wider than the
+// message), and as tall as its shape says. Nothing moves when it loads
+function pictureBox(a: Attachment): React.CSSProperties | undefined {
+  if (!a.width || !a.height) return undefined;
+  const width = Math.min(a.width, 352, (288 * a.width) / a.height);
+  return { width: `${Math.round(width)}px`, aspectRatio: `${a.width} / ${a.height}`, height: "auto" };
+}
 
 // a picture, or a pdf, closer: Escape or a click anywhere around it puts it back
 function Lightbox({ picture, onClose }: { picture: Attachment; onClose: () => void }) {
