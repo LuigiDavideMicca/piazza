@@ -4,7 +4,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## 0.5.0
 
-Six things a team asks of a chat before it moves in, and a phone that works. The migrations `0023` to `0030` run by themselves; nothing has to be set.
+Six things a team asks of a chat before it moves in, and a phone that works. The seven migrations, `0023` to `0030` (there is no `0029`), run by themselves; nothing has to be set.
 
 **Read before updating:**
 
