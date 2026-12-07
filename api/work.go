@@ -35,6 +35,9 @@ var workKinds = []jobs.Kind{
 	{Name: "push", Workers: 8, Attempts: 5, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 30 * time.Second, Run: runPush},
 	{Name: "webhook", Workers: 8, Attempts: 10, Backoff: 5 * time.Second, MaxBackoff: time.Hour, Timeout: 30 * time.Second, Run: runWebhook},
 	{Name: "preview", Workers: 8, Attempts: 3, Backoff: 30 * time.Second, MaxBackoff: 5 * time.Minute, Timeout: 30 * time.Second, Run: runPreview},
+	// one picture at a time: decoding a large one takes a few hundred
+	// megabytes for a moment, and a small server has no more to give
+	{Name: "thumb", Workers: 1, Attempts: 4, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 2 * time.Minute, Run: runThumb},
 }
 
 var work *jobs.Queue
@@ -47,6 +50,8 @@ func StartWork() {
 		work.Register(k)
 	}
 	work.Start()
+	// the pictures that came before their copies did
+	go backfillThumbs()
 }
 
 // StopWork is called once the server has stopped taking requests: what is

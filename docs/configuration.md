@@ -45,7 +45,19 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in Caddy's data volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
 | `PIAZZA_BIND`, `PIAZZA_PORT` | `0.0.0.0`, `3000` | Compose: the interface and port the app is published on. `127.0.0.1` once a proxy is in front. |
 | `PIAZZA_IMAGE` | `ghcr.io/luigidavidemicca/piazza:latest` | Compose: the image to run. Pin a version here. |
-| `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept. A volume. |
+| `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept with `STORAGE=disk`. A volume. |
+
+## Where the files are
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `STORAGE` | `disk` | `disk`: in `UPLOAD_DIR`. `s3`: in a bucket of any service that speaks S3, which stays private - piazza streams every file itself, after the same check as on the disk. Anything else stops the boot. [Files in a bucket](self-hosting.md#files-in-a-bucket) says how to move the files of a running instance, and what to back up. |
+| `S3_ENDPOINT` | unset | The service's address with its scheme and without the bucket: `https://s3.eu-central-1.amazonaws.com`, `http://minio:9000`. Needed with `STORAGE=s3`. |
+| `S3_BUCKET` | unset | The bucket. Needed with `STORAGE=s3`. A name with dots needs `S3_PATH_STYLE=true` over https. |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | The keys piazza signs its requests with. Needed with `STORAGE=s3`; give it keys that reach this bucket and nothing else. The secret never leaves the app: it is not sent, logged or shown. |
+| `S3_REGION` | `us-east-1` | What the service calls the bucket's region; part of every signature. |
+| `S3_PREFIX` | unset | A folder of the bucket the files go in, when the bucket holds other things: `piazza`. |
+| `S3_PATH_STYLE` | `false` | `true`: the bucket is in the path (`endpoint/bucket/key`), as MinIO, Garage and most services that are not AWS want. `false`: in the host name (`bucket.endpoint/key`). |
 
 ## Who may come in
 
@@ -140,7 +152,7 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | Variable | Default | What it caps |
 | --- | --- | --- |
 | `MAX_UPLOAD_MB` | `25` | One file. `0` is refused at boot: a file needs a size limit. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
-| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. |
+| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. The small copies of pictures are not counted. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
 | `MAX_MEMBERS` | `0` | The people in one workspace. Whoever is deactivated holds no place, and is brought back only into a free one. A list of addresses longer than the places left is refused whole. |
 | `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. The shipped compose file does not pass it to the app: there the limits are on whatever `.env` says. |

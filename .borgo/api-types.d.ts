@@ -627,6 +627,11 @@ export interface Attachment {
   mime: string;
   bytes: number;
   url: string;
+  width: number;
+  height: number;
+  thumb: string;
+  tiny: string;
+  huge: boolean;
 }
 
 // ChannelInvite as encoding/json reads it, which is not
@@ -1446,6 +1451,7 @@ declare module "borgo-framework" {
     "DELETE /api/admin/workspaces/{id}": { response: Done };
     "DELETE /api/attachments/{id}": { response: Done };
     "GET /api/attachments/{id}": { response: unknown };
+    "GET /api/attachments/{id}/thumb/{size}": { response: unknown };
     "GET /api/avatars/{key}": { response: unknown };
     "GET /api/emoji/{key}": { response: unknown };
     "GET /api/gifs": { response: GifResults };

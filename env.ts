@@ -34,6 +34,22 @@ export const env = defineEnv({
     DATABASE_URL: { type: "url" },
     // where attachments are stored: a volume in production
     UPLOAD_DIR: { default: "uploads" },
+    // where the files go: "disk" (UPLOAD_DIR) or "s3", a bucket of any
+    // service that speaks S3. The bucket stays private: piazza streams every
+    // file itself, after the same check as on the disk. With "s3" the first
+    // four below are needed, and a boot without one of them is refused
+    STORAGE: { default: "disk" },
+    // the service's address, without the bucket: https://s3.eu-central-1.amazonaws.com
+    S3_ENDPOINT: { optional: true },
+    S3_BUCKET: { optional: true },
+    S3_ACCESS_KEY_ID: { optional: true },
+    S3_SECRET_ACCESS_KEY: { optional: true },
+    S3_REGION: { default: "us-east-1" },
+    // a folder of the bucket for piazza's files, when it holds other things
+    S3_PREFIX: { optional: true },
+    // the bucket in the path rather than in the host name: MinIO, Garage
+    // and most services that are not AWS want true
+    S3_PATH_STYLE: { type: "boolean", default: false },
     // gif search is off without a key: https://developers.giphy.com. Only
     // the server talks to giphy; browsers get the pictures from this app
     GIPHY_API_KEY: { optional: true },

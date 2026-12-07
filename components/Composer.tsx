@@ -9,11 +9,28 @@ import { fileSize, plain } from "@/lib/format";
 import { parts, refused, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 import { byTouch } from "@/lib/viewport";
+import { sendFile } from "@/lib/upload";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
+const PICTURES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 type Suggest = { from: number; query: string; pick: number };
+
+// a file on its way: how much of it has gone, or what went wrong. A
+// picture is shown from the phone's own copy, not fetched back
+type Going = {
+  key: number;
+  file: File;
+  sent: number;
+  total: number;
+  error: string;
+  // what went wrong may go right a second time: the connection, the server
+  again: boolean;
+  preview: string;
+  stop?: () => void;
+};
+let goingKey = 0;
 
 export function Composer({
   base,
@@ -44,7 +61,11 @@ export function Composer({
   const t = useT();
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
-  const [uploading, setUploading] = useState(0);
+  const [going, setGoing] = useState<Going[]>([]);
+  // a gif being fetched, before it is a file on its way
+  const [fetching, setFetching] = useState(0);
+  // the phone's own copy of each picture already sent up, by attachment
+  const [local, setLocal] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   // said quietly, where the hint is: nothing went wrong, something is to be known
@@ -111,56 +132,99 @@ export function Composer({
     setSuggest(null);
   }
 
-  async function upload(list: File[]) {
-    const room = MAX_FILES - files.length;
+  const uploading = going.filter((g) => !g.error).length + fetching;
+  const change = (key: number, edit: Partial<Going>) => setGoing((now) => now.map((g) => (g.key === key ? { ...g, ...edit } : g)));
+  const forget = (g: Going) => {
+    setGoing((now) => now.filter((o) => o.key !== g.key));
+    if (g.preview) URL.revokeObjectURL(g.preview);
+  };
+  // what is still shown of this composer's pictures goes with it
+  const kept = useRef({ going, local });
+  kept.current = { going, local };
+  useEffect(
+    () => () => {
+      for (const g of kept.current.going) if (g.preview) URL.revokeObjectURL(g.preview);
+      for (const url of Object.values(kept.current.local)) URL.revokeObjectURL(url);
+    },
+    [],
+  );
+
+  function upload(list: File[]) {
+    const room = MAX_FILES - files.length - going.filter((g) => !g.error).length;
     if (list.length > room) setError(t("up to {n} files on a message", { n: MAX_FILES }));
     for (const file of list.slice(0, Math.max(0, room))) {
+      const g: Going = { key: (goingKey += 1), file, sent: 0, total: file.size, error: "", again: false, preview: PICTURES.has(file.type) ? URL.createObjectURL(file) : "" };
+      setGoing((now) => [...now, g]);
       // refused here, before the bytes travel only to be turned away
       if (file.size > maxUploadMb * 1024 * 1024) {
-        setError(t("{file} is over the {mb} MB a file may weigh", { file: file.name, mb: maxUploadMb }));
+        change(g.key, { error: t("over the {mb} MB a file may weigh", { mb: maxUploadMb }) });
         continue;
       }
-      setUploading((n) => n + 1);
-      try {
-        const form = new FormData();
-        form.append("file", file, file.name || "pasted.png");
-        const res = await apiFetch(`${base}/attachments`, { method: "POST", body: form });
-        if (res.ok) {
-          const stored: Attachment = await res.json();
-          setFiles((now) => [...now, stored]);
-          setError("");
-        } else if (res.status === 413) {
-          setError(t("{file} is over the {mb} MB a file may weigh", { file: file.name, mb: maxUploadMb }));
-        } else {
-          setError((await res.json().catch(() => null))?.error ?? t("{file} could not be uploaded", { file: file.name }));
-        }
-      } catch {
-        setError(t("{file} could not be uploaded: the connection dropped", { file: file.name }));
-      } finally {
-        setUploading((n) => n - 1);
-      }
+      start(g);
     }
+  }
+
+  async function start(g: Going) {
+    const form = new FormData();
+    form.append("file", g.file, g.file.name || "pasted.png");
+    const sending = sendFile(`${base}/attachments`, form, (sent, total) => change(g.key, { sent, total: total || g.file.size }));
+    change(g.key, { stop: sending.stop, error: "", sent: 0 });
+    try {
+      const { status, body } = await sending.done;
+      if (status === 201) {
+        const stored = body as Attachment;
+        setFiles((now) => [...now, stored]);
+        if (g.preview) setLocal((now) => ({ ...now, [stored.id]: g.preview }));
+        setGoing((now) => now.filter((o) => o.key !== g.key));
+        setError("");
+      } else if (status === 413) {
+        change(g.key, { error: t("over the {mb} MB a file may weigh", { mb: maxUploadMb }) });
+      } else if (body?.field === "storage") {
+        change(g.key, { error: t("this workspace has no room left for files: deleting messages with files makes room") });
+      } else if (status === 429 || status >= 500) {
+        change(g.key, { error: body?.error ? t(body.error) : t("the server could not take it just now"), again: true });
+      } else {
+        change(g.key, { error: body?.error ? t(body.error) : t("that did not work") });
+      }
+    } catch (error) {
+      // stopped by its own button: it is gone already
+      if ((error as Error).message === "stopped") return;
+      change(g.key, { error: t("the connection dropped"), again: true });
+    }
+  }
+
+  function stop(g: Going) {
+    g.stop?.();
+    forget(g);
   }
 
   // a picked gif is fetched through this app and sent as a file of its own:
   // the message never points at somebody else's server
   async function attachGif(gif: Gif) {
     setPanel("");
-    setUploading((n) => n + 1);
+    setFetching((n) => n + 1);
     try {
       const res = await fetch(gif.full);
       if (!res.ok) throw new Error();
       const name = `${(gif.title || "gif").replace(/[^a-z0-9]+/gi, "-").slice(0, 40) || "gif"}.gif`;
-      await upload([new File([await res.blob()], name, { type: "image/gif" })]);
+      upload([new File([await res.blob()], name, { type: "image/gif" })]);
     } catch {
       setError(t("that gif could not be fetched"));
     } finally {
-      setUploading((n) => n - 1);
+      setFetching((n) => n - 1);
     }
+  }
+
+  function unshow(id: string) {
+    const url = local[id];
+    if (!url) return;
+    URL.revokeObjectURL(url);
+    setLocal(({ [id]: _, ...rest }) => rest);
   }
 
   async function discard(file: Attachment) {
     setFiles((now) => now.filter((f) => f.id !== file.id));
+    unshow(file.id);
     await apiFetch(file.url, { method: "DELETE" }).catch(() => {});
   }
 
@@ -183,6 +247,7 @@ export function Composer({
         // what was typed while this one was on its way is the start of the
         // next message, not something to clear with the one that was sent
         setDraft((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
+        for (const f of files) unshow(f.id);
         setFiles([]);
         setError("");
         // said in the room once, because it was asked for once
@@ -297,11 +362,11 @@ export function Composer({
           </button>
         </div>
       )}
-      {(files.length > 0 || uploading > 0) && (
+      {(files.length > 0 || going.length > 0 || fetching > 0) && (
         <ul className="pending">
           {files.map((f) => (
             <li key={f.id}>
-              {f.mime.startsWith("image/") ? <img src={f.url} alt="" /> : <Icon name="file" />}
+              {f.mime.startsWith("image/") && !f.huge ? <img src={local[f.id] ?? (f.tiny || f.url)} alt="" /> : <Icon name="file" />}
               <span className="file-name">{f.filename}</span>
               <span className="quiet">{fileSize(f.bytes)}</span>
               <button type="button" className="ghost" onClick={() => discard(f)} aria-label={t("Remove {file}", { file: f.filename })}>
@@ -309,7 +374,51 @@ export function Composer({
               </button>
             </li>
           ))}
-          {uploading > 0 && <li className="quiet">{t("uploading…")}</li>}
+          {going.map((g) => {
+            const share = g.total > 0 ? Math.min(100, Math.round((g.sent / g.total) * 100)) : 0;
+            const name = g.file.name || t("a file");
+            return (
+              <li key={`going-${g.key}`} className={g.error ? "going failed" : "going"}>
+                {g.preview ? <img src={g.preview} alt="" /> : <Icon name="file" />}
+                <span className="going-body">
+                  <span className="file-name">{name}</span>
+                  {g.error ? (
+                    <span className="error" role="alert">
+                      {g.error}
+                    </span>
+                  ) : (
+                    <span className="going-bar">
+                      <span
+                        className="bar"
+                        role="progressbar"
+                        aria-label={t("Uploading {file}", { file: name })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={share}
+                      >
+                        <span style={{ width: `${share}%` }} />
+                      </span>
+                      <span className="quiet">{share}%</span>
+                    </span>
+                  )}
+                </span>
+                {g.error && g.again && (
+                  <button type="button" className="ghost" onClick={() => start(g)} aria-label={t("Try {file} again", { file: name })}>
+                    <Icon name="up" size={16} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => (g.error ? forget(g) : stop(g))}
+                  aria-label={g.error ? t("Remove {file}", { file: name }) : t("Stop uploading {file}", { file: name })}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              </li>
+            );
+          })}
+          {fetching > 0 && <li className="quiet">{t("uploading…")}</li>}
         </ul>
       )}
       <textarea

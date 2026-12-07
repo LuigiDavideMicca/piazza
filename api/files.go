@@ -31,7 +31,7 @@ type FileList struct {
 
 const filesPage = 60
 
-const fileSelect = `select a.id, a.channel_id, a.filename, a.mime, a.bytes, m.id, coalesce(u.display_name, 'deleted user'),
+const fileSelect = `select a.id, a.channel_id, a.filename, a.mime, a.bytes, coalesce(a.width, 0), coalesce(a.height, 0), a.thumb, m.id, coalesce(u.display_name, 'deleted user'),
         m.created_at, c.name, c.kind
    from attachments a
    join messages m on m.id = a.message_id
@@ -44,11 +44,12 @@ func scanFiles(rows interface {
 	out := []FileEntry{}
 	for rows.Next() {
 		var f FileEntry
+		var thumb string
 		if err := rows.Scan(&f.File.ID, &f.File.ChannelID, &f.File.Filename, &f.File.Mime, &f.File.Bytes,
-			&f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind); err != nil {
+			&f.File.Width, &f.File.Height, &thumb, &f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind); err != nil {
 			return nil, false, err
 		}
-		f.File.URL = attachmentURL(f.File.ID)
+		f.File.finish(thumb)
 		out = append(out, f)
 	}
 	if len(out) > limit {

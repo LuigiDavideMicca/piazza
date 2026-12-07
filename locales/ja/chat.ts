@@ -110,6 +110,13 @@ export const chat: Record<string, string> = {
   "Stop answering": "返信をやめる",
   "Remove {file}": "{file} を削除",
   "uploading…": "アップロード中…",
+  // a file on its way, one by one
+  "over the {mb} MB a file may weigh": "1ファイルあたりの上限 {mb} MB を超えています",
+  "this workspace has no room left for files: deleting messages with files makes room": "このワークスペースにはファイルを置く空きがもうありません。ファイル付きのメッセージを削除すると空きができます",
+  "the server could not take it just now": "サーバーが今は受け取れません",
+  "Uploading {file}": "{file} をアップロード中",
+  "Try {file} again": "{file} をもう一度アップロード",
+  "Stop uploading {file}": "{file} のアップロードを中止",
   Message: "メッセージ",
   "Attach files": "ファイルを添付",
   "Attach files, or paste or drop them": "ファイルを添付（貼り付けやドロップも可）",

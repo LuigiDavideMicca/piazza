@@ -38,14 +38,15 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang storage picture)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
       # thread, what a tool posts in Slack's format, push encryption against the standard's own example,
       # what the security log may hold, how long a session lasts and which passwords are refused;
-      # and the queue of work done after a request, on the database of this job, in a schema of its own
-      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs
+      # and the queue of work done after a request, on the database of this job, in a schema of its own;
+      # the small copies of pictures, and where the files are kept, on the disk (the bucket is below)
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage
       # the security log's own rule and its sweep, against the database
       - run: go test ./api -run SecurityLog
       - run: bun run build
@@ -67,11 +68,30 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments realtime square faces talk rooms perms people find guard record push later voice audit; do
+          for probe in identity attachments pictures realtime square faces talk rooms perms people find guard record push later voice audit; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
           kill "$(cat app.pid)"; sleep 3
+      # the files in a bucket: the store's own suite against a MinIO of this job's, on this
+      # machine only, then the app on it and the probes of files, faces and pictures
+      - name: probes, with the files in a bucket
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9100:9000 -e MINIO_ROOT_USER=piazzaci -e MINIO_ROOT_PASSWORD=piazzaci-not-a-secret -e MINIO_DEFAULT_BUCKETS=piazza-ci bitnamilegacy/minio:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null && break; sleep 1; done
+          STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-ci STORAGE_TEST_S3_ACCESS_KEY=piazzaci STORAGE_TEST_S3_SECRET_KEY=piazzaci-not-a-secret go test ./storage -run S3 -v
+          export STORAGE=s3 S3_ENDPOINT=http://127.0.0.1:9100 S3_BUCKET=piazza-ci S3_PREFIX=app S3_PATH_STYLE=true S3_ACCESS_KEY_ID=piazzaci S3_SECRET_ACCESS_KEY=piazzaci-not-a-secret
+          bun run start > app10.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          grep -q "files are kept in the bucket piazza-ci" app10.log
+          for probe in pictures attachments faces; do
+            echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
+          done
+          kill "$(cat app.pid)"; sleep 3
+          docker rm -f minio
       - name: probes, as a server that takes accounts by invite
         env:
           RATE_LIMITS: "0"
@@ -242,4 +262,4 @@ jobs:
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log app10.log || true

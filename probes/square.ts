@@ -442,11 +442,13 @@ expect(stayedDown === 10, `ten times over, an owner demoted mid-request stays de
 // --- an invite for an admin is an owner's, start to finish ---------------------------------------
 await role(keeper, alba, "admin");
 await role(keeper, rival, "owner");
-const adminLink = (await call(rival, "POST", `${W}/invites`, { role: "admin" })).body.token;
+const adminInvite = (await call(rival, "POST", `${W}/invites`, { role: "admin" })).body;
+const adminLink = adminInvite.token;
 r = await call(alba, "GET", `${W}/invites`);
 expect(r.status === 200 && !r.body.invites.some((i: any) => i.role === "admin"), `an admin is not shown an owner's invite for an admin (${r.status})`);
 r = await call(keeper, "GET", `${W}/invites`);
-expect(r.body.invites.some((i: any) => i.token === adminLink), "an owner is");
+// since 0.6 the list holds an invite by its number: the secret is shown once, to its writer
+expect(r.body.invites.some((i: any) => i.id === adminInvite.id && !i.token), "an owner is, and without its secret");
 const newcomer = await user("nora");
 r = await call(newcomer, "GET", `/api/invites/${adminLink}`);
 expect(r.status === 200 && r.body.role === "admin", `while its writer owns the workspace, the invite stands (${r.status})`);
@@ -456,7 +458,7 @@ expect(r.status === 404, `its writer demoted, it reads as gone (${r.status})`);
 r = await call(newcomer, "POST", `/api/invites/${adminLink}/accept`);
 expect(r.status === 404 && (await roleOf(newcomer)) === undefined, `and makes nobody an admin (${r.status})`);
 r = await call(keeper, "GET", `${W}/invites`);
-expect(!r.body.invites.some((i: any) => i.token === adminLink), "nor is it listed as waiting");
+expect(!r.body.invites.some((i: any) => i.id === adminInvite.id), "nor is it listed as waiting");
 
 // --- an owner demoted while closing the workspace closes nothing -------------------------------
 // a workspace a round: when the closing arrives first it is an owner's, and the workspace goes

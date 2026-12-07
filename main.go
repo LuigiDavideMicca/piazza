@@ -17,6 +17,14 @@ import (
 )
 
 func main() {
+	// `piazza move-files`: the files of UPLOAD_DIR into the bucket STORAGE=s3
+	// names, before the app is started on it. docs/self-hosting.md
+	if len(os.Args) > 1 && os.Args[1] == "move-files" {
+		if err := api.MoveFiles(os.Stdout); err != nil {
+			log.Fatalf("piazza: move-files: %v", err)
+		}
+		return
+	}
 	// the key the secrets in the database are sealed with, before anything
 	// reads one. A DATA_KEY that is short or malformed refuses the start, as
 	// a short SESSION_SECRET does: a weak key is a mistake, not an omission
@@ -42,6 +50,8 @@ func main() {
 	if !lang.Built() {
 		log.Printf("piazza: built without the language tables: letters and notifications are in English. Run bun scripts/locales.ts before go build")
 	}
+	// where the files are, and whether a bucket answers
+	api.CheckStorage()
 	api.StartSweeper()
 	api.StartClock()
 	// a browser whose time is over is signed out of its open sockets too

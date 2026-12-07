@@ -106,6 +106,13 @@ export const chat: Record<string, string> = {
   "Stop answering": "取消回复",
   "Remove {file}": "移除 {file}",
   "uploading…": "正在上传……",
+  // a file on its way, one by one
+  "over the {mb} MB a file may weigh": "超过了单个文件 {mb} MB 的上限",
+  "this workspace has no room left for files: deleting messages with files makes room": "这个工作区已没有存放文件的空间：删除带文件的消息可以腾出空间",
+  "the server could not take it just now": "服务器暂时无法接收",
+  "Uploading {file}": "正在上传 {file}",
+  "Try {file} again": "重新上传 {file}",
+  "Stop uploading {file}": "停止上传 {file}",
   Message: "消息",
   "Attach files": "添加文件",
   "Attach files, or paste or drop them": "添加文件，也可以粘贴或拖放到这里",

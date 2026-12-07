@@ -332,4 +332,5 @@ export const refusals: Record<string, string> = {
   "your place in this workspace is on hold: ask its admins to bring you back": "你在此工作区的成员身份已暂停：请让管理员恢复你",
   "your role in this workspace does not allow that": "你在此工作区的角色不允许这样做",
   "{what}. Try again {when}": "{what}，请{when}再试",
+  "the file could not be read just now": "暂时无法读取该文件",
 };

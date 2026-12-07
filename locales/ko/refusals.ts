@@ -332,4 +332,5 @@ export const refusals: Record<string, string> = {
   "your place in this workspace is on hold: ask its admins to bring you back": "이 워크스페이스에서 내 자리가 보류 중이에요. 관리자에게 다시 활성화해 달라고 요청해 주세요",
   "your role in this workspace does not allow that": "이 워크스페이스에서 내 역할로는 할 수 없는 일이에요",
   "{what}. Try again {when}": "{what}. {when} 다시 시도해 주세요",
+  "the file could not be read just now": "지금은 파일을 읽을 수 없습니다",
 };

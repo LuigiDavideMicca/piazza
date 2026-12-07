@@ -332,4 +332,5 @@ export const refusals: Record<string, string> = {
   "your place in this workspace is on hold: ask its admins to bring you back": "il tuo posto in quest'area di lavoro è sospeso: chiedi agli amministratori di riattivarti",
   "your role in this workspace does not allow that": "il tuo ruolo in quest'area di lavoro non lo consente",
   "{what}. Try again {when}": "{what}. Riprova {when}",
+  "the file could not be read just now": "in questo momento non è stato possibile leggere il file",
 };

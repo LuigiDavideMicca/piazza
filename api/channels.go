@@ -972,11 +972,8 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the room")
 		return
 	}
-	for _, id := range files {
-		if err := uploads.Remove(id); err != nil {
-			log.Printf("remove attachment %s: %v", id, err)
-		}
-	}
+	// a room of many files in a bucket is many requests: not the answer's to wait for
+	go removeAttachments(files)
 	revalidateStats()
 	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	// whoever had it open is holding the topic of a room that is gone

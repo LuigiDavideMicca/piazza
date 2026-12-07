@@ -29,6 +29,30 @@ type Server struct {
 	// a string, default "uploads"
 	UPLOAD_DIR string
 
+	// a string, default "disk"
+	STORAGE string
+
+	// a string, optional: nil when unset
+	S3_ENDPOINT *string
+
+	// a string, optional: nil when unset
+	S3_BUCKET *string
+
+	// a string, optional: nil when unset
+	S3_ACCESS_KEY_ID *string
+
+	// a string, optional: nil when unset
+	S3_SECRET_ACCESS_KEY *string
+
+	// a string, default "us-east-1"
+	S3_REGION string
+
+	// a string, optional: nil when unset
+	S3_PREFIX *string
+
+	// a boolean, default false
+	S3_PATH_STYLE bool
+
 	// a string, optional: nil when unset
 	GIPHY_API_KEY *string
 
@@ -156,6 +180,14 @@ var vars = []borgo.EnvVar{
 	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
+	{Name: "STORAGE", Type: "string", Default: "disk"},
+	{Name: "S3_ENDPOINT", Type: "string", Optional: true},
+	{Name: "S3_BUCKET", Type: "string", Optional: true},
+	{Name: "S3_ACCESS_KEY_ID", Type: "string", Optional: true},
+	{Name: "S3_SECRET_ACCESS_KEY", Type: "string", Optional: true},
+	{Name: "S3_REGION", Type: "string", Default: "us-east-1"},
+	{Name: "S3_PREFIX", Type: "string", Optional: true},
+	{Name: "S3_PATH_STYLE", Type: "boolean", Default: false},
 	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
 	{Name: "GIPHY_API_URL", Type: "url", Default: "https://api.giphy.com"},
 	{Name: "GIPHY_MEDIA_URL", Type: "url", Default: "https://media.giphy.com/media"},
@@ -216,6 +248,24 @@ func Load() (Server, error) {
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
+	s.STORAGE = v["STORAGE"].(string)
+	if x, ok := v["S3_ENDPOINT"].(string); ok {
+		s.S3_ENDPOINT = &x
+	}
+	if x, ok := v["S3_BUCKET"].(string); ok {
+		s.S3_BUCKET = &x
+	}
+	if x, ok := v["S3_ACCESS_KEY_ID"].(string); ok {
+		s.S3_ACCESS_KEY_ID = &x
+	}
+	if x, ok := v["S3_SECRET_ACCESS_KEY"].(string); ok {
+		s.S3_SECRET_ACCESS_KEY = &x
+	}
+	s.S3_REGION = v["S3_REGION"].(string)
+	if x, ok := v["S3_PREFIX"].(string); ok {
+		s.S3_PREFIX = &x
+	}
+	s.S3_PATH_STYLE = v["S3_PATH_STYLE"].(bool)
 	if x, ok := v["GIPHY_API_KEY"].(string); ok {
 		s.GIPHY_API_KEY = &x
 	}
