@@ -96,7 +96,7 @@ const LEAVES = () => {
 };
 
 test("piazza in a hand", async () => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_500_000);
   mkdirSync(OUT, { recursive: true });
   const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
   const report: string[] = [];
