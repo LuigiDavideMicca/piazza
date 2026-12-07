@@ -38,12 +38,13 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
-      # thread, what a tool posts in Slack's format, push encryption against the standard's own example
-      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush
+      # thread, what a tool posts in Slack's format, push encryption against the standard's own example;
+      # and the queue of work done after a request, on the database of this job, in a schema of its own
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./jobs
       - run: bun run build
       - run: bunx tsc --noEmit -p .
       - run: bun test lib
@@ -98,11 +99,19 @@ jobs:
           OIDC_CLIENT_SECRET: s3cret
           SIGNUP_DOMAINS: example.test
           OUTGOING_HOOKS: any
+          INSTANCE_ADMINS: jobsadmin
         run: |
           bun run start > app5.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
+          bun probes/jobs.ts http://localhost:3000
+          # posts waiting for an address that is down, the app stopped and started again: none is lost
+          bun probes/jobs.ts http://localhost:3000 prepare
+          kill "$(cat app.pid)"; sleep 3
+          bun run start >> app5.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/jobs.ts http://localhost:3000 after
           kill "$(cat app.pid)"; sleep 3
       # a server that asks every account for a second step, and one that asks its admins
       - name: probes, as a server that asks for a second step

@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log"
 	"net/http"
 	"sort"
@@ -239,23 +241,42 @@ func sendDigests(ctx context.Context) {
 		if total == 0 {
 			continue
 		}
-		// claimed before it is sent: two instances looking together write one letter
-		res, err := db.DB.ExecContext(ctx,
-			`update users set digest_at = now() where id = $1 and (digest_at is null or digest_at < now() - $2::interval)`, u.id, digestEvery.String())
-		if err != nil {
-			continue
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			continue
-		}
 		subject := "1 message is waiting for you"
 		if total > 1 {
 			subject = itoa(int64(total)) + " messages are waiting for you"
 		}
-		sendMail(u.email, subject,
+		if err := writeDigest(ctx, u.id, u.email, subject,
 			"Since the last letter, in the rooms you read:\n\n"+strings.Join(lines, "\n")+"\n\n"+
-				"One letter a day at most, and none when nothing waits. To stop them: "+link("/settings"))
+				"One letter a day at most, and none when nothing waits. To stop them: "+link("/settings")); err != nil {
+			log.Printf("digest for %d: %v", u.id, err)
+		}
 	}
+	wakeWork()
+}
+
+// writeDigest claims the day's letter and writes it, together: two
+// instances looking at once write one letter, and a letter that was claimed
+// is a letter that will be sent
+func writeDigest(ctx context.Context, userID int64, email, subject, body string) error {
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var day time.Time
+	err = tx.QueryRowContext(ctx,
+		`update users set digest_at = now() where id = $1 and (digest_at is null or digest_at < now() - $2::interval) returning digest_at`,
+		userID, digestEvery.String()).Scan(&day)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := sendMail(ctx, tx, "digest:"+itoa(userID)+":"+itoa(day.Unix()), email, subject, body); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // waitingFor counts, room by room, what a person has not read of what was

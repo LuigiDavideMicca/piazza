@@ -187,6 +187,22 @@ func (k *Keys) authorization(endpoint, subject string, now time.Time) (string, e
 // ErrGone is a subscription the push service no longer knows: forget it
 var ErrGone = errors.New("webpush: the subscription is gone")
 
+// StatusError is a push service that answered with something other than
+// success or gone: a 429 or a 5xx is worth trying again later, anything
+// else in the 400s says that the same message never will be taken.
+type StatusError struct {
+	Status int
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("webpush: the push service answered %d", e.Status)
+}
+
+// Lasting says that sending the same message again would be refused again.
+func (e *StatusError) Lasting() bool {
+	return e.Status >= 400 && e.Status < 500 && e.Status != http.StatusRequestTimeout && e.Status != http.StatusTooManyRequests
+}
+
 // Send delivers one message. subject is how the service reaches whoever
 // runs this server: a mailto: or an https: address.
 func (k *Keys) Send(ctx context.Context, client *http.Client, sub Subscription, message []byte, subject string, ttl time.Duration) error {
@@ -225,7 +241,7 @@ func (k *Keys) Send(ctx context.Context, client *http.Client, sub Subscription, 
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 		return ErrGone
 	case res.StatusCode < 200 || res.StatusCode >= 300:
-		return fmt.Errorf("webpush: the push service answered %d", res.StatusCode)
+		return &StatusError{Status: res.StatusCode}
 	}
 	return nil
 }

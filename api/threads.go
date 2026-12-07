@@ -475,8 +475,8 @@ func tellThread(ctx context.Context, c Channel, slug string, msg Message, author
 			letters[id], lettered[id] = readers[id], true
 		}
 	}
-	notifyAbsent(c, c.WorkspaceID, slug, msg, author, letters, lettered, quiet)
-	pushAbsent(c, slug, msg, author, away)
+	notifyAbsent(ctx, c, c.WorkspaceID, slug, msg, author, letters, lettered, quiet)
+	pushAbsent(ctx, c, slug, msg, author, away)
 }
 
 // Asked of any message of it. Without a place asked for, the page is the

@@ -8,6 +8,7 @@ import (
 )
 
 func init() {
+	borgo.Handle("DELETE /api/admin/jobs/{id}", adminDiscardJob)
 	borgo.Handle("DELETE /api/admin/users/{user}", adminDeleteUser)
 	borgo.Handle("DELETE /api/admin/workspaces/{id}", adminDeleteWorkspace)
 	borgo.Handle("DELETE /api/attachments/{id}", discardAttachment)
@@ -28,6 +29,7 @@ func init() {
 	borgo.Handle("DELETE /api/w/{workspace}/scheduled/{id}", cancelScheduled)
 	borgo.Handle("DELETE /api/w/{workspace}/webhooks/{id}", deleteWebhook)
 	borgo.Handle("GET /api/admin/actions", adminActions)
+	borgo.Handle("GET /api/admin/jobs", adminJobs)
 	borgo.Handle("GET /api/admin/overview", adminOverview)
 	borgo.Handle("GET /api/admin/users", adminUsers)
 	borgo.Handle("GET /api/admin/workspaces", adminWorkspaces)
@@ -74,6 +76,7 @@ func init() {
 	borgo.Handle("PATCH /api/w/{workspace}", renameWorkspace)
 	borgo.Handle("PATCH /api/w/{workspace}/channels/{channel}", patchChannel)
 	borgo.Handle("PATCH /api/w/{workspace}/channels/{channel}/messages/{message}", editMessage)
+	borgo.Handle("POST /api/admin/jobs/{id}/retry", adminRetryJob)
 	borgo.Handle("POST /api/admin/users/{user}/admin", adminGrant)
 	borgo.Handle("POST /api/admin/users/{user}/reset-link", adminResetLink)
 	borgo.Handle("POST /api/admin/users/{user}/suspend", adminSuspend)

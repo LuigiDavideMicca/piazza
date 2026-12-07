@@ -4,6 +4,9 @@ import (
 	"context"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -36,8 +39,24 @@ func main() {
 	api.StartSweeper()
 	api.StartClock()
 	api.StartVoice()
+	// letters, pushes, webhooks and link cards: what an earlier run left
+	// undone is taken up first
+	api.StartWork()
 	// /healthz says the processes are up; /readyz says piazza can do its
 	// work, and that is a database that answers
 	borgo.Ready("postgres", func(ctx context.Context) error { return db.DB.PingContext(ctx) })
-	borgo.Serve()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err = borgo.ServeContext(ctx)
+	// a second signal from here on is the default one: it ends a stop that
+	// takes too long
+	stop()
+	// the requests are answered: what they left to do is given ten seconds
+	// to finish, and what has not is put back for the next start
+	grace, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	api.StopWork(grace)
+	cancel()
+	if err != nil {
+		log.Fatal(err)
+	}
 }

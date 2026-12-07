@@ -113,7 +113,7 @@ What you kept with the three dots, newest first. Only you see it. A message kept
 
 Two lists.
 
-*Reminders* are about a message, set from its three dots, or about a note of your own, written here under *Remind me to*. When its time comes a reminder rings in your open tabs, shows as a browser notification if you allowed those, and waits in the list as *It is time* until you press *done*. What a reminder was about is shown only while you can still read its room. A hundred are kept at most.
+*Reminders* are about a message, set from its three dots, or about a note of your own, written here under *Remind me to*. When its time comes a reminder rings in your open tabs, shows as a browser notification if you allowed those - with every tab of the workspace closed too, on a browser you allowed to [notify you](#not-being-rung), unless it is your quiet time - and waits in the list as *It is time* until you press *done*. What a reminder was about is shown only while you can still read its room. A hundred are kept at most.
 
 *Waiting to be said* are the messages you [sent later](#sending-later): when, where, and what. *let it go* cancels one. One that could not be said stays with the reason until you *put it away*.
 

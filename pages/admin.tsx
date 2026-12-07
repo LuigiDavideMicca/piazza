@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminAction, AdminOverview, AdminUser, AdminWorkspace } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
@@ -17,16 +17,17 @@ export const head = titled(({ t }) => t("Admin"));
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("tab");
-  const tab: Tab = asked === "workspaces" || asked === "log" ? asked : "people";
+  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" ? asked : "people";
   const q = (url.searchParams.get("q") ?? "").trim();
   const before = Number(url.searchParams.get("before")) || 0;
   const page: Record<string, string | number> = before ? { q, before } : { q };
   try {
-    const [overview, people, places, log] = await Promise.all([
+    const [overview, people, places, log, work] = await Promise.all([
       api("GET /api/admin/overview"),
       tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
       tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
       tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
+      tab === "work" ? api("GET /api/admin/jobs") : null,
     ]);
     return {
       overview,
@@ -37,6 +38,7 @@ export async function loader({ api, request, session }: LoaderContext) {
       workspaces: places?.workspaces ?? [],
       actions: log?.actions ?? [],
       hasMore: log?.hasMore ?? false,
+      work: work ?? { counts: [], dead: [] },
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
       meId: session?.userId ?? 0,
@@ -72,6 +74,12 @@ export async function action(context: ActionContext) {
       case "delete-workspace":
         await api("DELETE /api/admin/workspaces/{id}", { params: { id: field("workspace") } });
         return { done: "Workspace deleted, with its rooms and files." };
+      case "retry-job":
+        await api("POST /api/admin/jobs/{id}/retry", { params: { id: field("job") } });
+        return { done: "Back in the queue, with all its attempts." };
+      case "discard-job":
+        await api("DELETE /api/admin/jobs/{id}", { params: { id: field("job") } });
+        return { done: "Thrown away." };
     }
   } catch (error) {
     return refusal(error, "that did not work");
@@ -81,7 +89,7 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
-type Tab = "people" | "workspaces" | "log";
+type Tab = "people" | "workspaces" | "log" | "work";
 
 type Props = {
   overview: AdminOverview;
@@ -92,6 +100,7 @@ type Props = {
   workspaces: AdminWorkspace[];
   actions: AdminAction[];
   hasMore: boolean;
+  work: AdminWork;
   total: number;
   origin: string;
   meId: number;
@@ -111,7 +120,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, work, total, origin, meId, actionData }: Props) {
   const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
@@ -219,7 +228,11 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
         <a href="/admin?tab=log" className={tab === "log" ? "on" : undefined} aria-current={tab === "log" ? "page" : undefined}>
           {t("What was done")}
         </a>
+        <a href="/admin?tab=work" className={tab === "work" ? "on" : undefined} aria-current={tab === "work" ? "page" : undefined}>
+          {t("Work")}
+        </a>
       </nav>
+      {tab === "work" && <Work work={work} />}
       {tab === "log" && (
         <>
           <p className="quiet">
@@ -249,7 +262,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           )}
         </>
       )}
-      {tab !== "log" && (
+      {(tab === "people" || tab === "workspaces") && (
       <>
       <form method="get" className="stack inline">
         {tab === "workspaces" && <input type="hidden" name="tab" value="workspaces" />}
@@ -358,5 +371,79 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
       </>
       )}
     </Plaza>
+  );
+}
+
+// what each kind of work is called on this page
+const kindNames: Record<string, string> = {
+  mail: "Letters",
+  push: "Pushes to closed browsers",
+  webhook: "Outgoing webhooks",
+  preview: "Link cards",
+};
+
+// What this server does after a request has answered, and what it gave up
+// on. The api shows no job's content: the key names rows by number, and
+// the error has its addresses and tokens cut out.
+function Work({ work }: { work: AdminWork }) {
+  const t = useT();
+  const local = useHydrated();
+  const counts = work.counts ?? [];
+  const dead = work.dead ?? [];
+  const kinds = [...new Set([...Object.keys(kindNames), ...counts.map((c) => c.kind)])];
+  const count = (kind: string, state: string) => counts.find((c) => c.kind === kind && c.state === state)?.n ?? 0;
+  return (
+    <>
+      <p className="quiet">
+        {t(
+          "What this server does once a request has been answered. What fails is tried again, a little later each time; what fails every time is given up, and kept here for thirty days.",
+        )}
+      </p>
+      <ul className="admin-list">
+        {kinds.map((kind) => (
+          <li key={kind}>
+            <div className="admin-who">
+              <strong>{t(kindNames[kind] ?? kind)}</strong>
+              <br />
+              <span className="quiet">
+                {t("{n} waiting", { n: count(kind, "ready") })} · {t("{n} running", { n: count(kind, "running") })} ·{" "}
+                {t("{n} done this week", { n: count(kind, "done") })} · {t("{n} given up", { n: count(kind, "dead") })}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <h2>{t("Given up")}</h2>
+      <p className="quiet">
+        {dead.length === 0
+          ? t("Nothing has been given up.")
+          : t("Retry gives one all its attempts again. What it carries is not shown; what went wrong is, with addresses and tokens cut out.")}
+      </p>
+      <ul className="admin-list">
+        {dead.map((d) => (
+          <li key={d.id}>
+            <div className="admin-who">
+              <strong>{t(kindNames[d.kind] ?? d.kind)}</strong> <span className="quiet">{d.key}</span>
+              <br />
+              <span className="quiet">
+                {d.attempts === 1 ? t("tried once") : t("tried {n} times", { n: d.attempts })} · {t("given up {when}", { when: dateTime(d.diedAt, local) })}
+              </span>
+              <br />
+              <code className="job-error">{d.lastError || t("no reason was kept")}</code>
+            </div>
+            <div className="admin-acts">
+              <Act intent="retry-job" job={d.id}>
+                <button type="submit" className="ghost">
+                  <Icon name="up" size={15} /> {t("retry")}
+                </button>
+              </Act>
+              <Act intent="discard-job" job={d.id}>
+                <ConfirmButton sure={t("yes, throw it away")}>{t("throw away")}</ConfirmButton>
+              </Act>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

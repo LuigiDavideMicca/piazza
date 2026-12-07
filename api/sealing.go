@@ -22,6 +22,8 @@ const (
 	sealInstance = "instance_secrets.value"
 	sealPushKey  = "push_subscriptions.p256dh"
 	sealPushAuth = "push_subscriptions.auth"
+	// what a job carries: a letter with its link, a push with its words
+	sealJob = "jobs.payload"
 )
 
 func sealFor(kind string, row int64) string {
@@ -40,6 +42,7 @@ var sealedColumns = []sealedColumn{
 	{sealInstance, "instance_secrets", "name", "value"},
 	{sealPushKey, "push_subscriptions", "endpoint", "p256dh"},
 	{sealPushAuth, "push_subscriptions", "endpoint", "auth"},
+	{sealJob, "jobs", "key", "payload"},
 }
 
 func (c sealedColumn) Pending(ctx context.Context, marker, after string, limit int) ([]sealed.Entry, error) {
