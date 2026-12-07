@@ -2,9 +2,11 @@
 // 127.0.0.1:5190 for as long as the probe runs, and says of each person what
 // the probe tells it to. The app is started with
 //   OIDC_ISSUER=http://127.0.0.1:5190 OIDC_CLIENT_ID=piazza OIDC_CLIENT_SECRET=s3cret
+// PROBE_ISSUER moves it, for a machine where that port is somebody else's:
+// the app is then started with the same address in OIDC_ISSUER
 import { call, run, type Client } from "./kit";
 
-export const issuer = "http://127.0.0.1:5190";
+export const issuer = process.env.PROBE_ISSUER ?? "http://127.0.0.1:5190";
 
 export async function startProvider() {
   const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -20,7 +22,7 @@ export async function startProvider() {
   };
   const server = Bun.serve({
     hostname: "127.0.0.1",
-    port: 5190,
+    port: Number(new URL(issuer).port),
     async fetch(req) {
       const url = new URL(req.url);
       if (url.pathname === "/.well-known/openid-configuration") {

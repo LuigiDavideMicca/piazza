@@ -95,7 +95,10 @@ const LEAVES = () => {
   return [...page, ...out, ...small, ...Array.from(new Set(tiny)).slice(0, 14)];
 };
 
-test("piazza in a hand", async () => {
+test("piazza in a hand", async ({ request }) => {
+  // on a server where only the provider signs people in, nobody signs up
+  // with a password here: the test below takes that server's pictures
+  test.skip((await (await request.get(`${BASE}/api/instance`)).json()).signin === "provider", "SIGNIN=provider: see the doors of a provider-only server");
   test.setTimeout(1_500_000);
   mkdirSync(OUT, { recursive: true });
   const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
@@ -378,6 +381,8 @@ test("piazza in a hand", async () => {
     [`/w/${slug}/threads`, "threads"],
     [`/w/${slug}/settings`, "workspace-settings"],
     [`/w/${slug}/security`, "workspace-security"],
+    // how long its people stay signed in, which the owner decides, in the middle of that page
+    [`/w/${slug}/settings#sessions`, "workspace-sessions"],
     ["/settings", "account"],
     ["/app", "workspaces"],
     ["/admin", "admin"],
@@ -568,5 +573,54 @@ test("piazza in a hand", async () => {
   // what a finger could not do, or what stood off the screen, fails the run:
   // a line in a report nobody reads is how these were shipped once
   const wrong = report.filter((line) => line.startsWith("!!"));
+  if (wrong.length) throw new Error(`${wrong.length} things are wrong on a phone:\n${wrong.join("\n")}`);
+});
+
+// The doors of a server that signs people in through its identity provider
+// only (SIGNIN=provider, with OIDC_* set): what the login, signup, forgotten
+// password and reset pages say, the password folded away for the admins,
+// opened by a finger, and the admin page of one of those admins.
+//   SIGNIN=provider OIDC_ISSUER=... SHOTS=1 bunx playwright test phone -g provider
+// PHONE_ADMIN names an account INSTANCE_ADMINS names, with the probes'
+// password: probes/policy.ts leaves policyadmin behind.
+test("the doors of a server that signs in through a provider only", async ({ request }) => {
+  test.skip((await (await request.get(`${BASE}/api/instance`)).json()).signin !== "provider", "SIGNIN is not provider");
+  test.setTimeout(300_000);
+  mkdirSync(OUT, { recursive: true });
+  const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
+  const { defaultBrowserType: _, ...device } = DEVICE;
+  const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+  await context.addInitScript(BARS);
+  const page = await context.newPage();
+  const report: string[] = [];
+  const look = async (file: string) => {
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/provider-${file}.png` });
+    report.push(`## provider-${file}`, ...(await page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  };
+  for (const [path, name] of [["/login", "login"], ["/signup", "signup"], ["/forgot", "forgot"], ["/reset/" + "0".repeat(64), "reset"]] as const) {
+    await page.goto(path);
+    await look(name);
+  }
+  // the way in for the admins, opened as a finger opens it
+  await page.goto("/login");
+  await page.getByText("Sign-in for the instance's admins, when the sign-in service is down").tap();
+  await look("login-admins");
+  const admin = process.env.PHONE_ADMIN;
+  if (admin) {
+    await page.getByLabel("Username or email").fill(admin);
+    await page.getByLabel("Password", { exact: true }).fill("correct horse battery staple");
+    await page.getByRole("button", { name: "Log in" }).tap();
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await page.goto("/admin");
+    await look("admin");
+    await page.goto("/settings");
+    await look("account");
+  }
+  writeFileSync(`${OUT}/provider-report.md`, `${report.join("\n")}\n`);
+  await browser.close();
+  // anything that leaves the screen, makes it zoom or is too small for a finger fails the run
+  const wrong = report.filter((line) => line.startsWith("!!") || line.startsWith("- "));
   if (wrong.length) throw new Error(`${wrong.length} things are wrong on a phone:\n${wrong.join("\n")}`);
 });

@@ -83,6 +83,20 @@ export const env = defineEnv({
     // "piazza"'s, which then asks its own code after the provider and holds
     // those accounts to REQUIRE_TWO_STEP like the others
     SSO_SECOND_STEP: { default: "provider" },
+    // what opens the door: "password" (and the identity provider, where one
+    // is set) or the "provider" only. With "provider" a password signs
+    // nobody in, makes no account and is not reset, except for the accounts
+    // named in INSTANCE_ADMINS: the way in when the provider is down
+    SIGNIN: { default: "password" },
+    // how long a browser stays signed in from the moment it signed in, and
+    // how long it may sit unused before it is signed out ("off": no limit).
+    // A number and m, h or d: "30m", "12h", "14d". A workspace's owner may
+    // ask for less, never for more
+    SESSION_LIFETIME: { default: "14d" },
+    SESSION_IDLE: { default: "off" },
+    // the fewest characters a new password may have, 8 to 128. A password
+    // set before it was raised goes on working
+    PASSWORD_MIN_LENGTH: { type: "number", default: 10 },
     // where an outgoing webhook may post: "public" addresses only, "any"
     // address (for a server that belongs to the organisation whose services
     // it calls), or "off"

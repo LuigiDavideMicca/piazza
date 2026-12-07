@@ -25,7 +25,8 @@ export async function loader(context: LoaderContext) {
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"));
   if (session) return redirect(next);
-  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "", sso: (await instanceOf(context)).sso };
+  const instance = await instanceOf(context);
+  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "", sso: instance.sso, providerOnly: instance.signin === "provider", opens: instance.signups === "open" || instance.empty };
 }
 
 export async function action({ request, api }: ActionContext) {
@@ -41,6 +42,11 @@ export async function action({ request, api }: ActionContext) {
     if (error instanceof ApiError && error.status === 401 && said(error).field === "code") {
       return { error: code ? said(error).error : "", username, needsCode: true };
     }
+    // SIGNIN=provider: a password opens nothing but the way in kept for the
+    // instance's admins, and a wrong one is answered in the same words
+    if (error instanceof ApiError && error.status === 403) {
+      return { error: "a password signs in only the instance's admins named for the day the sign-in service is down", username };
+    }
     if (error instanceof ApiError && (error.status === 401 || error.status === 400)) {
       return { error: "wrong name or password", username };
     }
@@ -55,9 +61,38 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
-export default function Login({ next, note, sso, actionData }: { next: string; note: string; sso: string; actionData?: { error?: string; username?: string; needsCode?: boolean } }) {
+type Data = { error?: string; username?: string; needsCode?: boolean };
+
+export default function Login({ next, note, sso, providerOnly, opens, actionData }: { next: string; note: string; sso: string; providerOnly: boolean; opens: boolean; actionData?: Data }) {
   const t = useT();
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
+  // a full page load on purpose: the address answers with a redirect to another site
+  const provider = (className: string) => (
+    <a className={className} href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
+      {t("Continue with {sso}", { sso })}
+    </a>
+  );
+  if (providerOnly) {
+    // SIGNIN=provider: the provider is the door. The password is kept folded
+    // away for the instance's admins on the day the provider is down
+    return (
+      <Plaza>
+        <h1>{t("Welcome back")}</h1>
+        {note && !actionData && (
+          <p className="notice" role="status">
+            {t(note)}
+          </p>
+        )}
+        <p className="lead">{t("This server signs people in through {sso}, and only that way: no password is asked here.", { sso })}</p>
+        <p>{provider("button")}</p>
+        {opens && <p className="quiet">{t("New here? The first time you continue with {sso}, your account is made.", { sso })}</p>}
+        <details className="fold" open={Boolean(actionData) || undefined}>
+          <summary>{t("Sign-in for the instance's admins, when the sign-in service is down")}</summary>
+          <PasswordForm next={next} actionData={actionData} />
+        </details>
+      </Plaza>
+    );
+  }
   return (
     <Plaza>
       <h1>{t("Welcome back")}</h1>
@@ -66,47 +101,47 @@ export default function Login({ next, note, sso, actionData }: { next: string; n
           {t(note)}
         </p>
       )}
-      <form method="post" className="stack">
-        <CsrfField />
-        <input type="hidden" name="next" value={next} />
-        <label className="field">
-          <span>{t("Username or email")}</span>
-          <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus required />
-        </label>
-        <label className="field">
-          <span>{t("Password")}</span>
-          <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
-        </label>
-        {actionData?.needsCode && (
-          <label className="field">
-            <span>{t("The code your authenticator shows")}</span>
-            <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required />
-            <small className="quiet">{t("Six digits, or one of the codes you kept for a lost phone. Type your password again with it.")}</small>
-          </label>
-        )}
-        {actionData?.error && (
-          <p className="error" role="alert">
-            {t(actionData.error)}
-          </p>
-        )}
-        <button type="submit" className="button">
-          {t("Log in")}
-        </button>
-        <p className="fine-print">
-          <a href="/forgot">{t("Forgot your password?")}</a>
-        </p>
-      </form>
-      {sso && (
-        <p>
-          {/* a full page load on purpose: the address answers with a redirect to another site */}
-          <a className="button quiet" href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
-            {t("Continue with {sso}", { sso })}
-          </a>
-        </p>
-      )}
+      <PasswordForm next={next} actionData={actionData} autoFocus />
+      {sso && <p>{provider("button quiet")}</p>}
       <p className="quiet">
         {parts(t("New here? {link}."), { link: <a href={`/signup${carry}`}>{t("Create an account")}</a> })}
       </p>
     </Plaza>
+  );
+}
+
+function PasswordForm({ next, actionData, autoFocus }: { next: string; actionData?: Data; autoFocus?: boolean }) {
+  const t = useT();
+  return (
+    <form method="post" className="stack">
+      <CsrfField />
+      <input type="hidden" name="next" value={next} />
+      <label className="field">
+        <span>{t("Username or email")}</span>
+        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required />
+      </label>
+      <label className="field">
+        <span>{t("Password")}</span>
+        <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
+      </label>
+      {actionData?.needsCode && (
+        <label className="field">
+          <span>{t("The code your authenticator shows")}</span>
+          <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required />
+          <small className="quiet">{t("Six digits, or one of the codes you kept for a lost phone. Type your password again with it.")}</small>
+        </label>
+      )}
+      {actionData?.error && (
+        <p className="error" role="alert">
+          {t(actionData.error)}
+        </p>
+      )}
+      <button type="submit" className="button">
+        {t("Log in")}
+      </button>
+      <p className="fine-print">
+        <a href="/forgot">{t("Forgot your password?")}</a>
+      </p>
+    </form>
   );
 }

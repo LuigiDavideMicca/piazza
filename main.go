@@ -38,6 +38,8 @@ func main() {
 	api.SealStored()
 	api.StartSweeper()
 	api.StartClock()
+	// a browser whose time is over is signed out of its open sockets too
+	api.StartSessionSweeper()
 	api.StartVoice()
 	// letters, pushes, webhooks and link cards: what an earlier run left
 	// undone is taken up first

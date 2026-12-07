@@ -4,7 +4,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## 0.6.0
 
-Migrations `0033`, `0035` and `0037` run by themselves; nothing has to be set.
+Migrations `0031` to `0037` run by themselves (there is no `0034` or `0036`); nothing has to be set.
 
 - **Work that survives a restart.** Letters, notifications to closed browsers, posts to outgoing webhooks and the cards under links were done after the request by the process alone: one that failed was a line in the log, and a restart lost whatever had not gone yet. Each is now a row in the database (migration `0037`), written with the change that causes it where it can be - a message and its webhook posts, a reset link and its letter, an invite and its letter, the day's digest and its claim, a reminder and its push - and done from there, by a few at a time for each kind. What fails is tried again later each time; what fails every time is given up and kept, with the reason, for thirty days. A stop lets what is running finish for ten seconds and puts back the rest; a process that died lets go of what it held after a minute or so. Two processes on one database never take the same job. Nothing to set. Not yet: the letter about a mention and the push about a message are written just after the message, not with it, so a crash in that instant still loses them.
 - **Admin, Work:** `/admin?tab=work` counts each kind of work by what it is doing and lists what was given up with its reason - addresses cut to their host, tokens taken out, nothing of what the job carries - with *retry* and *throw away*. Both are written in the admin page's record.
@@ -21,6 +21,11 @@ Migrations `0033`, `0035` and `0037` run by themselves; nothing has to be set.
 - **Filtered and downloaded** by kind and by days, as CSV or JSON, up to 100,000 lines at a time. A cell a spreadsheet would run as a formula is begun with an apostrophe.
 - **Kept a year**: `SECURITY_LOG_DAYS` (`365`; `0` keeps every line), swept every hour in batches. The log outlives the workspaces it names. The privacy page says it is kept.
 - What it may never hold - a secret, a message, a whole address - is written down in [the security log](docs/security-log.md) and checked by tests and by a probe. Sign-in attempts refused by the attempt limits before the password is checked are not written.
+- **Sign-in through the identity provider only.** `SIGNIN=provider` makes the provider the only door, on the server and not only on the pages: a password signs nobody in, makes no account, is not reset and is not changed, and a browser signed in with one before is signed out. The accounts `INSTANCE_ADMINS` names keep their password for the day the provider is down, and each use of it is written in the admin log. Needs the `OIDC_` settings, and refuses `SIGNUPS=invite` beside it. As shipped, `password`: nothing changes. An account the provider made cannot change its address or delete itself from Settings under it: an admin deletes it.
+- **How long a browser stays signed in.** `SESSION_LIFETIME` (`14d`, as before) and `SESSION_IDLE` (`off`, as before) are checked at every request, and the open sockets of a browser whose time is over are closed within seconds. The heartbeat of an open page is not counted as a use. A workspace's owner may ask for less for the people in it, never for more; since a browser is signed in to the whole server, they are held to it everywhere on it.
+- **Password rules.** `PASSWORD_MIN_LENGTH` (`10`, as before), and a new password is refused if it is one of about 10,700 common ones, shipped in the app and checked there, or contains the username or the name in the address. At sign-up, change and reset; passwords already set keep working.
+- `/admin` says what is in force of all three, read from `.env`.
+- Migrations `0031` and `0032` run by themselves; the second builds an index without locking the sessions table. Browsers past their time are marked ended at the first start, and drop off the list of where one is signed in.
 
 ## 0.5.1
 

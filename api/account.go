@@ -48,10 +48,13 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 	// three letters an hour to one inbox, whoever asks and from wherever
 	if ok, _ := limits.allow("forgot|email|"+email, 3, time.Hour); ok || !instance.rateLimits {
 		var id int64
-		var name string
+		var name, username string
 		err := db.DB.QueryRowContext(r.Context(),
-			`select id, display_name from users where email = $1 and suspended_at is null`, email).Scan(&id, &name)
-		if err == nil {
+			`select id, display_name, username from users where email = $1 and suspended_at is null`, email).Scan(&id, &name, &username)
+		// SIGNIN=provider: a password opens nothing here, and a letter is
+		// written only for the way in kept for the admins in .env. The
+		// answer stays the same either way
+		if err == nil && (!providerOnly() || breakGlass(username)) {
 			if _, err := newEmailToken(r.Context(), id, "reset", email, resetLife, func(token string) (string, string) {
 				return "Reset your piazza password",
 					"Ciao " + name + ",\n\n" +
@@ -108,6 +111,11 @@ func readReset(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
+	// a link written before the door was changed opens nothing now
+	if providerOnly() && !breakGlass(info.Username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
 	borgo.JSON(w, http.StatusOK, info)
 }
 
@@ -125,13 +133,26 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if len(in.Password) < 10 || len(in.Password) > 1024 {
-		failField(w, http.StatusBadRequest, "password", "at least 10 characters")
+	// the link is checked before the hash is paid for, and the password
+	// against the account it is for
+	live, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	if err != nil {
+		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
-	// the link is checked before the hash is paid for
-	if _, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false); err != nil {
+	var username, email string
+	if err := db.DB.QueryRowContext(r.Context(),
+		`select username, email from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email); err != nil {
 		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	// SIGNIN=provider: a link written before the door was changed, or by an
+	// admin from /admin, sets no password but on the accounts .env names
+	if providerOnly() && !breakGlass(username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
+	if passwordRefused(w, "password", in.Password, username, email) {
 		return
 	}
 	var hash string

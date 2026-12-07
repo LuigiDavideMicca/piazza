@@ -1,12 +1,12 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, PermissionSetting, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, Integrations as IntegrationList, PermissionSetting, SessionPolicyView, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
 import { useFrame } from "@/components/Shell";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { lasting, parts, refused, useT } from "@/lib/i18n";
 import { fields, frame, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Workspace settings"), { in: "workspace" });
@@ -23,12 +23,13 @@ export async function loader(context: LoaderContext) {
   }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations, allowed] = await Promise.all([
+  const [usage, retention, record, integrations, allowed, sessions] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
     context.api("GET /api/w/{workspace}/integrations", where),
     context.api("GET /api/w/{workspace}/permissions", where),
+    context.api("GET /api/w/{workspace}/sessions", where),
   ]);
   return {
     usage,
@@ -37,6 +38,7 @@ export async function loader(context: LoaderContext) {
     moreActions: record.hasMore,
     integrations,
     permissions: allowed.permissions ?? [],
+    sessions,
   };
 }
 
@@ -50,6 +52,12 @@ export async function action(context: ActionContext) {
       case "rename":
         await api("PATCH /api/w/{workspace}", { params: { workspace }, body: { name: field("name") } });
         return { done: "rename" };
+      case "sessions":
+        await api("PUT /api/w/{workspace}/sessions", {
+          params: { workspace },
+          body: { lifetimeMinutes: Number(field("lifetime")) || 0, idleMinutes: Number(field("idle")) || 0 },
+        });
+        return { done: "sessions" };
       case "retention":
         await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
         return { done: "retention" };
@@ -97,6 +105,7 @@ const DID: Record<string, string> = {
   "group-changed": "changed the group",
   "group-removed": "removed a group:",
   retention: "decided that",
+  sessions: "decided that",
   permission: "decided that",
 };
 
@@ -119,6 +128,7 @@ type Full = {
   actions: Action[];
   moreActions: boolean;
   permissions: PermissionSetting[];
+  sessions: SessionPolicyView;
   actionData?: Data;
 };
 
@@ -135,7 +145,7 @@ export default function Settings(props: Full | { limited: true }) {
   return <WorkspaceSettings {...props} />;
 }
 
-function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, actionData }: Full) {
+function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, sessions, actionData }: Full) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
@@ -230,6 +240,8 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
         <EmojiShelf />
 
         <Integrations list={integrations} />
+
+        <SessionsPanel sessions={sessions} owner={owner} actionData={actionData} />
 
         <section className="panel">
           <h2>{t("How long things are kept")}</h2>
@@ -367,5 +379,78 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
         )}
       </main>
     </>
+  );
+}
+
+// the lengths an owner picks from, in minutes: those shorter than what the
+// server gives are offered, and the one in force if it is none of them
+const LIFETIMES = [60, 480, 720, 1440, 3 * 1440, 7 * 1440];
+const IDLES = [15, 30, 60, 4 * 60, 8 * 60, 1440];
+
+// How long the people of this workspace stay signed in. A browser is signed
+// in to the whole server, so this holds them wherever they are on it; the
+// api refuses anything longer than what the server gives
+function SessionsPanel({ sessions, owner, actionData }: { sessions: SessionPolicyView; owner: boolean; actionData?: Data }) {
+  const t = useT();
+  const life = sessions.serverLifetimeMinutes;
+  const idle = sessions.serverIdleMinutes;
+  const lifetimes = LIFETIMES.filter((m) => m < life);
+  if (sessions.lifetimeMinutes > 0 && !lifetimes.includes(sessions.lifetimeMinutes)) lifetimes.push(sessions.lifetimeMinutes);
+  const idles = IDLES.filter((m) => m < life && (idle === 0 || m < idle));
+  if (sessions.idleMinutes > 0 && !idles.includes(sessions.idleMinutes)) idles.push(sessions.idleMinutes);
+  const heldLife = sessions.lifetimeMinutes || life;
+  const heldIdle = sessions.idleMinutes || idle;
+  const wrong = actionData?.intent === "sessions" && actionData.error;
+  return (
+    <section className="panel" id="sessions">
+      <h2>{t("How long people stay signed in")}</h2>
+      {owner ? (
+        <form method="post" className="stack inline">
+          <CsrfField />
+          <input type="hidden" name="intent" value="sessions" />
+          <label className="field">
+            <span>{t("Signed out after")}</span>
+            <select name="lifetime" defaultValue={sessions.lifetimeMinutes} key={`l${sessions.lifetimeMinutes}`}>
+              <option value={0}>{t("{life}, as the server says", { life: lasting(t, life) })}</option>
+              {lifetimes.map((m) => (
+                <option key={m} value={m}>
+                  {lasting(t, m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("Or after this long unused")}</span>
+            <select name="idle" defaultValue={sessions.idleMinutes} key={`i${sessions.idleMinutes}`}>
+              <option value={0}>{idle > 0 ? t("{idle}, as the server says", { idle: lasting(t, idle) }) : t("no limit, as the server says")}</option>
+              {idles.map((m) => (
+                <option key={m} value={m}>
+                  {lasting(t, m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="button">
+            {t("Save")}
+          </button>
+        </form>
+      ) : (
+        <p>
+          {heldIdle > 0
+            ? t("A browser is signed out {life} after signing in, or after {idle} unused.", { life: lasting(t, heldLife), idle: lasting(t, heldIdle) })
+            : t("A browser is signed out {life} after signing in.", { life: lasting(t, heldLife) })}{" "}
+          {t("Its owner decides.")}
+        </p>
+      )}
+      <p className="quiet">
+        {t("A browser is signed in to the whole server, not to one workspace: whoever is in this one is held to this wherever they are on the server, and to the shortest any of their workspaces asks. Nobody stays signed in longer than the server allows.")}
+      </p>
+      {actionData?.done === "sessions" && <p role="status">{t("Saved.")}</p>}
+      {wrong && (
+        <p className="error" role="alert">
+          {refused(t, actionData?.error ?? "")}
+        </p>
+      )}
+    </section>
   );
 }

@@ -7,7 +7,7 @@ import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { lasting, parts, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Admin"));
@@ -198,6 +198,49 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
             })}
           </li>
         )}
+        {/* the policy in force, as .env set it: read here, changed there */}
+        <li>
+          {parts(t("Signing in: {state}"), {
+            state: (
+              <strong>
+                {overview.signin === "provider"
+                  ? t("through {sso} only", { sso: overview.sso })
+                  : overview.sso
+                    ? t("a password, or {sso}", { sso: overview.sso })
+                    : t("a password")}
+              </strong>
+            ),
+          })}
+          {overview.signin === "provider" && (
+            <>
+              {" "}
+              ·{" "}
+              {overview.breakGlass === 0
+                ? t("INSTANCE_ADMINS names nobody: on the day the sign-in service is down, nobody signs in")
+                : overview.breakGlass === 1
+                  ? t("a password still signs in the one admin INSTANCE_ADMINS names, for the day the sign-in service is down")
+                  : t("a password still signs in the {n} admins INSTANCE_ADMINS names, for the day the sign-in service is down", { n: overview.breakGlass })}
+            </>
+          )}
+        </li>
+        <li>
+          {parts(t("Sessions: {state}"), {
+            state: (
+              <strong>
+                {overview.sessionIdleMinutes > 0
+                  ? t("{life} from signing in, and signed out after {idle} unused", { life: lasting(t, overview.sessionLifetimeMinutes), idle: lasting(t, overview.sessionIdleMinutes) })
+                  : t("{life} from signing in, however long unused", { life: lasting(t, overview.sessionLifetimeMinutes) })}
+              </strong>
+            ),
+          })}
+          {overview.stricterWorkspaces > 0 && <> · {t("workspaces that ask for less: {n}", { n: overview.stricterWorkspaces })}</>}
+        </li>
+        <li>
+          {parts(t("New passwords: {state}"), {
+            state: <strong>{t("at least {n} characters, none of the {count} most common, and without the account's name", { n: overview.passwordMin, count: overview.commonRefused })}</strong>,
+          })}
+        </li>
+        <li className="quiet">{t("Set in .env: SIGNIN, SESSION_LIFETIME, SESSION_IDLE, PASSWORD_MIN_LENGTH.")}</li>
         {overview.suspended > 0 && (
           <li>
             {parts(t("Suspended accounts: {n}"), { n: <strong>{overview.suspended}</strong> })}

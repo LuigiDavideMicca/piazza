@@ -75,6 +75,7 @@ func init() {
 	borgo.Handle("GET /api/w/{workspace}/search", search)
 	borgo.Handle("GET /api/w/{workspace}/security", workspaceSecurityLog)
 	borgo.Handle("GET /api/w/{workspace}/security/export", workspaceSecurityExport)
+	borgo.Handle("GET /api/w/{workspace}/sessions", readSessionPolicy)
 	borgo.Handle("GET /api/w/{workspace}/threads", listThreads)
 	borgo.Handle("GET /api/w/{workspace}/usage", workspaceUsage)
 	borgo.Handle("GET /api/workspaces", listWorkspaces)
@@ -158,6 +159,7 @@ func init() {
 	borgo.Handle("PUT /api/w/{workspace}/members/{user}/until", setGuestUntil)
 	borgo.Handle("PUT /api/w/{workspace}/permissions", setPermission)
 	borgo.Handle("PUT /api/w/{workspace}/retention", setRetention)
+	borgo.Handle("PUT /api/w/{workspace}/sessions", setSessionPolicy)
 	borgo.UseMiddleware(Middleware, Matcher)
 	borgo.Export("WorkspaceRole", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
 		if len(borgoArgs) != 2 {

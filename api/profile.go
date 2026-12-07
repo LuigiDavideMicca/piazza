@@ -329,13 +329,17 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if len(in.Next) < 10 || len(in.Next) > 1024 {
-		failField(w, http.StatusBadRequest, "next", "at least 10 characters")
-		return
-	}
-	_, hash, err := loadProfile(r, me.UserID)
+	p, hash, err := loadProfile(r, me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not change the password")
+		return
+	}
+	// SIGNIN=provider: a password would open nothing for this account
+	if providerOnly() && !breakGlass(p.Username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
+	if passwordRefused(w, "next", in.Next, p.Username, p.Email) {
 		return
 	}
 	// two hashes: borgo's slot keeps a flood of these from pinning every core

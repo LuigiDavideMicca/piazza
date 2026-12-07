@@ -83,6 +83,18 @@ type Server struct {
 	// a string, default "provider"
 	SSO_SECOND_STEP string
 
+	// a string, default "password"
+	SIGNIN string
+
+	// a string, default "14d"
+	SESSION_LIFETIME string
+
+	// a string, default "off"
+	SESSION_IDLE string
+
+	// a number, default 10
+	PASSWORD_MIN_LENGTH float64
+
 	// a string, default "public"
 	OUTGOING_HOOKS string
 
@@ -162,6 +174,10 @@ var vars = []borgo.EnvVar{
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
+	{Name: "SIGNIN", Type: "string", Default: "password"},
+	{Name: "SESSION_LIFETIME", Type: "string", Default: "14d"},
+	{Name: "SESSION_IDLE", Type: "string", Default: "off"},
+	{Name: "PASSWORD_MIN_LENGTH", Type: "number", Default: float64(10)},
 	{Name: "OUTGOING_HOOKS", Type: "string", Default: "public"},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
 	{Name: "VOICE", Type: "string", Default: "on"},
@@ -238,6 +254,10 @@ func Load() (Server, error) {
 	}
 	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
 	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
+	s.SIGNIN = v["SIGNIN"].(string)
+	s.SESSION_LIFETIME = v["SESSION_LIFETIME"].(string)
+	s.SESSION_IDLE = v["SESSION_IDLE"].(string)
+	s.PASSWORD_MIN_LENGTH = v["PASSWORD_MIN_LENGTH"].(float64)
 	s.OUTGOING_HOOKS = v["OUTGOING_HOOKS"].(string)
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
 	s.VOICE = v["VOICE"].(string)
