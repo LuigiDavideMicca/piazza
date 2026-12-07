@@ -564,7 +564,8 @@ test("piazza in a hand", async ({ request }) => {
     [page.getByRole("button", { name: "Show" }), "the log's Show button"],
     [page.getByRole("link", { name: "CSV" }), "the log's CSV download"],
   ] as const) {
-    await control.first().scrollIntoViewIfNeeded().catch(() => {});
+    // a finger scrolls a control to the middle: the browser's own "if needed" ignores the home bar
+    await control.first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
     await page.waitForTimeout(200);
     await reachable(control, what);
   }
