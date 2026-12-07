@@ -14,6 +14,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/lang"
 	"piazza/voice"
 )
 
@@ -274,7 +275,7 @@ func voiceRefused(w http.ResponseWriter, err error) {
 }
 
 func voiceFullWords() string {
-	return "this call is full: " + strconv.Itoa(voiceConfig.Max) + " people is the most a call holds here. A larger one needs a media server, which this piazza does not have"
+	return lang.Say("this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have", "n", voiceConfig.Max)
 }
 
 func insideChannel(ctx context.Context, channelID, userID int64) bool {
@@ -430,11 +431,9 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 	}
 	// a call that rang a pocket an hour late is noise: the push service is
 	// told to drop it after a minute
-	pushNoteTo(ctx, db.DB, c.ID, away, "call:"+itoa(messageID), pushNote{
-		Title: me.DisplayName + " is calling you",
-		Body:  "Open piazza to answer",
-		URL:   "/w/" + slug + "/c/" + itoa(c.ID),
-		Tag:   "piazza-voice-" + itoa(c.ID),
+	pushNoteTo(ctx, db.DB, c.ID, away, "call:"+itoa(messageID), func(code string) pushNote {
+		title, body := callNote(code, me.DisplayName)
+		return pushNote{Title: title, Body: body, URL: "/w/" + slug + "/c/" + itoa(c.ID), Tag: "piazza-voice-" + itoa(c.ID)}
 	}, time.Minute)
 }
 

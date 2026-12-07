@@ -210,20 +210,17 @@ type pushNote struct {
 // / pushAbsent tells the closed browsers of whoever a message was for and
 // who is not here: the same people a letter would go to, and sooner.
 func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author Me, to []int64) {
-	title := author.DisplayName + " in #" + c.Name
-	if c.Kind == "dm" {
-		title = author.DisplayName + " wrote to you"
-	}
 	said := excerpt(msg.Body)
-	if said == "" {
-		said = "(a file)"
-	}
-	pushNoteTo(ctx, db.DB, c.ID, to, "message:"+itoa(msg.ID), pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}, 12*time.Hour)
+	pushNoteTo(ctx, db.DB, c.ID, to, "message:"+itoa(msg.ID), func(code string) pushNote {
+		title, body := messageNote(code, author.DisplayName, c.Name, c.Kind == "dm", said)
+		return pushNote{Title: title, Body: body, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}
+	}, 12*time.Hour)
 	wakeWork()
 }
 
 // pushNoteTo writes a job for each closed browser of these people, to be
-// sent a few words about a room (0 for none: a reminder is about no room).
+// sent a few words about a room (0 for none: a reminder is about no room),
+// written by words in each one's language.
 // event names what it is about, so that the same event is one push to a
 // browser however often it is written. The push service keeps a note for
 // a browser that is off for as long as life says: half a day for a
@@ -233,7 +230,7 @@ func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author
 func pushNoteTo(ctx context.Context, ex interface {
 	jobs.Execer
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, channelID int64, to []int64, event string, words pushNote, life time.Duration) {
+}, channelID int64, to []int64, event string, words func(code string) pushNote, life time.Duration) {
 	if len(to) == 0 {
 		return
 	}
@@ -241,7 +238,7 @@ func pushNoteTo(ctx context.Context, ex interface {
 	defer cancel()
 	// a room told never to ring does not ring a pocket either
 	rows, err := ex.QueryContext(ctx,
-		`select s.endpoint
+		`select s.endpoint, `+tongueOf("u")+`
 		   from push_subscriptions s
 		   join users u on u.id = s.user_id and u.suspended_at is null
 		   left join channel_members cm on cm.user_id = s.user_id and cm.channel_id = $2
@@ -250,20 +247,26 @@ func pushNoteTo(ctx context.Context, ex interface {
 		log.Printf("push: %v", err)
 		return
 	}
-	var endpoints []string
+	type browser struct{ endpoint, code string }
+	var browsers []browser
 	for rows.Next() {
-		var endpoint string
-		if rows.Scan(&endpoint) == nil {
-			endpoints = append(endpoints, endpoint)
+		var b browser
+		if rows.Scan(&b.endpoint, &b.code) == nil {
+			browsers = append(browsers, b)
 		}
 	}
 	rows.Close()
 	until := time.Now().Add(life)
-	for _, endpoint := range endpoints {
+	notes := map[string]pushNote{}
+	for _, b := range browsers {
+		endpoint := b.endpoint
+		if _, ok := notes[b.code]; !ok {
+			notes[b.code] = words(b.code)
+		}
 		// the browser is named by a hash of its address, which is itself a
 		// thing to keep: the key is shown to an admin
 		sum := sha256.Sum256([]byte(endpoint))
-		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: words, Until: until}); err != nil {
+		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: notes[b.code], Until: until}); err != nil {
 			log.Printf("push: a note about %s was not written: %v", event, err)
 		}
 	}

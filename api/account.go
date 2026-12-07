@@ -13,6 +13,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 // Everything an account can do about itself that is not its profile: get
@@ -48,19 +49,16 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 	// three letters an hour to one inbox, whoever asks and from wherever
 	if ok, _ := limits.allow("forgot|email|"+email, 3, time.Hour); ok || !instance.rateLimits {
 		var id int64
-		var name, username string
+		var name, username, code string
 		err := db.DB.QueryRowContext(r.Context(),
-			`select id, display_name, username from users where email = $1 and suspended_at is null`, email).Scan(&id, &name, &username)
+			`select id, display_name, username, `+tongueOf("users")+` from users where email = $1 and suspended_at is null`, email).Scan(&id, &name, &username, &code)
 		// SIGNIN=provider: a password opens nothing here, and a letter is
 		// written only for the way in kept for the admins in .env. The
 		// answer stays the same either way
 		if err == nil && (!providerOnly() || breakGlass(username)) {
 			if _, err := newEmailToken(r.Context(), id, "reset", email, resetLife, func(token string) (string, string) {
-				return "Reset your piazza password",
-					"Ciao " + name + ",\n\n" +
-						"somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:\n\n" +
-						link("/reset/"+token) + "\n\n" +
-						"The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is."
+				l := resetLetter(code, name, link("/reset/"+token))
+				return l.Subject, l.Body
 			}); err != nil {
 				log.Printf("reset letter: %v", err)
 			}
@@ -455,8 +453,8 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 }
 
 func heldWords(held []string) string {
-	return "you are the only owner of " + strings.Join(held, ", ") +
-		": make somebody else an owner there, or delete the workspace, and then come back"
+	return lang.Say("you are the only owner of {workspaces}: make somebody else an owner there, or delete the workspace, and then come back",
+		"workspaces", strings.Join(held, ", "))
 }
 
 type AccountDeletion struct {

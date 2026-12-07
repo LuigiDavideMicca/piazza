@@ -232,7 +232,7 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
           {actionData?.done === "permission" && <p role="status">{t("Saved.")}</p>}
           {wrong("permission") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
         </section>
@@ -272,7 +272,7 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
           {actionData?.done === "retention" && <p role="status">{t("Saved.")}</p>}
           {wrong("retention") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
         </section>
@@ -324,7 +324,7 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
             <p className="quiet">{t("Its address, /w/{slug}, stays as it is: links people saved keep working.", { slug })}</p>
             {wrong("rename") && (
               <p className="error" role="alert">
-                {t(actionData?.error ?? "")}
+                {refused(t, actionData?.error ?? "")}
               </p>
             )}
             {actionData?.done === "rename" && (
@@ -368,7 +368,7 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
                     {parts(t("Type its address, {slug}, to confirm"), { slug: <code>{slug}</code> })}
                   </span>
                   <input name="confirm" autoComplete="off" autoCapitalize="none" required />
-                  {wrong("delete") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+                  {wrong("delete") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
                 </label>
                 <button type="submit" className="button small danger-button">
                   {t("Delete this workspace for good")}

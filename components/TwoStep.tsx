@@ -3,7 +3,7 @@ import { useId, useMemo, useState } from "react";
 import type { RecoveryCodes, SessionEntry, TwoStepBegin } from "@/.borgo/api-types";
 import { ConfirmButton } from "@/components/bits";
 import { dateTime, useHydrated } from "@/lib/format";
-import { parts, useT, type Translate } from "@/lib/i18n";
+import { parts, refused, useT, type Translate } from "@/lib/i18n";
 import { encode, svgPath } from "@/lib/qr";
 
 const post = async (path: string, body?: unknown, method = "POST") => {
@@ -142,7 +142,7 @@ export function TwoStep({ on, asked = false, kept }: { on: boolean; asked?: bool
       )}
       {said && (
         <p className="error" role="alert">
-          {t(said)}
+          {refused(t, said)}
         </p>
       )}
     </div>
@@ -195,7 +195,7 @@ export function Browsers({ initial }: { initial: SessionEntry[] }) {
       </ul>
       {said && (
         <p className="error" role="alert">
-          {t(said)}
+          {refused(t, said)}
         </p>
       )}
     </div>

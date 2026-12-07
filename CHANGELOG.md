@@ -4,7 +4,7 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## 0.6.0
 
-What whoever runs piazza for a company asks before handing it over: who may sign in and how, who is in and until when, a log of who did what to the doors, and work that is not lost when the server restarts. Migrations `0031` to `0037` run by themselves (there is no `0034` or `0036`); nothing has to be set, and with nothing set every door works as in 0.5.
+What whoever runs piazza for a company asks before handing it over: who may sign in and how, who is in and until when, a log of who did what to the doors, and work that is not lost when the server restarts. Migrations `0031` to `0042` run by themselves (not every number in between is used); nothing has to be set, and with nothing set every door works as in 0.5.
 
 - **The access log cuts the secrets some addresses carry in their path.** An invite, a password reset, an email check and an incoming webhook carry their secret in the path, which the access log of the https profile wrote as it came. The segment after `/invite/`, `/invites/`, `/reset/`, `/verify/` and `/hooks/` is now cut, in the address and in the Referer. **Take the new `Caddyfile`**: an access log written by an older one may hold such links, and an invite or a webhook address found there still works until it is revoked.
 
@@ -28,6 +28,8 @@ What whoever runs piazza for a company asks before handing it over: who may sign
 - **Password rules.** `PASSWORD_MIN_LENGTH` (`10`, as before), and a new password is refused if it is one of about 10,700 common ones, shipped in the app and checked there, or contains the username or the name in the address. At sign-up, change and reset; passwords already set keep working.
 - `/admin` says what is in force of all three, read from `.env`.
 - Migrations `0031` and `0032` run by themselves; the second builds an index without locking the sessions table. Browsers past their time are marked ended at the first start, and drop off the list of where one is signed in.
+- **Letters and notifications in the reader's language.** The reset, the confirmation of an address, an invite, a mention or a message missed, the day's letter, and what a closed browser is told about a message, a call or a reminder are written in the language the person chose in settings - or, while they follow their browser, the one it asked for at sign-up or when the setting was last saved (migration `0042` keeps it). An invite to an address with no account is in the inviter's language. Dates and counts are written as that language writes them. The words are the pages' own tables: `bun run build` writes them for the Go binary, and a binary built by `go build` alone writes in English and says so at start.
+- **Refusals in the reader's language.** What the server says when it refuses something - under a form, in a toast - is shown in the page's language, the sentences with a number or a name in them included. The api still answers in English, for scripts. A test fails when a refusal has no words in one of the nine languages, or is put together in a way no table can hold.
 
 ## 0.5.1
 

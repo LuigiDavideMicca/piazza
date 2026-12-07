@@ -290,7 +290,7 @@ func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var name string
 	if err := db.DB.QueryRowContext(r.Context(), query, id, m.WorkspaceID).Scan(&name); err != nil {
-		fail(w, http.StatusNotFound, "no such "+what)
+		fail(w, http.StatusNotFound, map[string]string{"bot": "no such bot", "webhook": "no such webhook", "outgoing-hook": "no such outgoing-hook"}[what])
 		return
 	}
 	noted(r, m.WorkspaceID, what+"-removed", name)

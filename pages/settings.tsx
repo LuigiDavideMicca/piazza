@@ -8,7 +8,7 @@ import { Browsers, TwoStep } from "@/components/TwoStep";
 import { RecentActivity } from "@/components/SecurityLog";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { LOCALES, refused, useT } from "@/lib/i18n";
+import { LOCALES, pickLocale, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
@@ -45,7 +45,8 @@ export async function action(context: ActionContext) {
         return { done: "profile" };
       }
       case "language":
-        await api("PUT /api/profile/language", { body: { language: field("language") } });
+        // and what the browser asks for: what letters follow while the choice is the browser's
+        await api("PUT /api/profile/language", { body: { language: field("language"), browser: pickLocale(null, context.request.headers.get("accept-language")) } });
         // a whole new page: every word on it changes
         return redirect("/settings");
       case "digest":
@@ -219,7 +220,7 @@ export default function Settings({
             <p className="quiet">{t("A png, jpeg, webp or gif up to 4 MB. Without one you keep your maiolica tile.")}</p>
             {photoError && (
               <p className="error" role="alert">
-                {t(photoError)}
+                {refused(t, photoError)}
               </p>
             )}
           </div>
@@ -270,7 +271,7 @@ export default function Settings({
           <p className="quiet">{t("Your username is @{username}. It is how people mention you, and it does not change.", { username: profile.username })}</p>
           {wrong("profile") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
           <Saved when={actionData?.done === "profile"}>{t("Saved. Everyone sees it now.")}</Saved>
@@ -304,7 +305,7 @@ export default function Settings({
         )}
         {wrong("verify") && (
           <p className="error" role="alert">
-            {t(actionData?.error ?? "")}
+            {refused(t, actionData?.error ?? "")}
           </p>
         )}
         <details className="fold" open={Boolean(wrong("email")) || undefined}>
@@ -315,16 +316,16 @@ export default function Settings({
             <label className={wrong("email", "email") ? "field bad" : "field"}>
               <span>{t("New address")}</span>
               <input name="email" type="email" autoComplete="email" maxLength={254} required />
-              {wrong("email", "email") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+              {wrong("email", "email") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
             </label>
             <label className={wrong("email", "password") ? "field bad" : "field"}>
               <span>{t("Your password")}</span>
               <input name="password" type="password" autoComplete="current-password" required />
-              {wrong("email", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+              {wrong("email", "password") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
             </label>
             {wrong("email") && !actionData?.field && (
               <p className="error" role="alert">
-                {t(actionData?.error ?? "")}
+                {refused(t, actionData?.error ?? "")}
               </p>
             )}
             <button type="submit" className="button small">
@@ -461,7 +462,7 @@ export default function Settings({
           <Saved when={actionData?.done === "quiet"}>{t("Saved.")}</Saved>
           {wrong("quiet") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
         </form>
@@ -470,7 +471,7 @@ export default function Settings({
           <input type="hidden" name="intent" value="language" />
           <div>
             <strong>Language · Lingua</strong>
-            <p className="quiet">{t("The language piazza speaks to you in. What people write is theirs, in theirs.")}</p>
+            <p className="quiet">{t("The language piazza speaks to you in. What people write is theirs, in theirs.")} {t("Its letters, and what it tells a closed browser, are written in it too.")}</p>
           </div>
           <select name="language" defaultValue={profile.language} aria-label="Language" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             <option value="">{t("as your browser asks")}</option>
@@ -534,16 +535,16 @@ export default function Settings({
                 <label className={wrong("delete", "password") ? "field bad" : "field"}>
                   <span>{t("Your password")}</span>
                   <input name="password" type="password" autoComplete="current-password" required />
-                  {wrong("delete", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+                  {wrong("delete", "password") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
                 </label>
                 <label className={wrong("delete", "sure") ? "field bad" : "field"}>
                   <span>{t('Type "delete" to confirm')}</span>
                   <input name="sure" autoComplete="off" autoCapitalize="none" required />
-                  {wrong("delete", "sure") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+                  {wrong("delete", "sure") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
                 </label>
                 {wrong("delete") && !actionData?.field && (
                   <p className="error" role="alert">
-                    {t(actionData?.error ?? "")}
+                    {refused(t, actionData?.error ?? "")}
                   </p>
                 )}
                 <button type="submit" className="button small danger-button">

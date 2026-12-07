@@ -5,7 +5,7 @@ import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { ROLES, dateTime, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { fields, frame, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("People"), { in: "workspace" });
@@ -235,7 +235,7 @@ export default function People({
   const errorFor = (intent: string) =>
     actionData?.error && actionData.intent === intent ? (
       <p className="error" role="alert">
-        {t(actionData.error)}
+        {refused(t, actionData.error)}
       </p>
     ) : null;
   const inviteForms = ["invite", "link", "bulk"];
@@ -246,7 +246,7 @@ export default function People({
         <h1>{t("People")}</h1>
         {actionData?.error && !inviteForms.includes(actionData.intent ?? "") && (
           <p className="error" role="alert">
-            {t(actionData.error)}
+            {refused(t, actionData.error)}
           </p>
         )}
         {members.length > 2 && mine !== "guest" && (

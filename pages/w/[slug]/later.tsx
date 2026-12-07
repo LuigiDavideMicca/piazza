@@ -3,7 +3,7 @@ import type { Reminder, Scheduled } from "@/.borgo/api-types";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Later"), { in: "workspace" });
@@ -55,7 +55,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
       <h1>{t("Later")}</h1>
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
       <section className="panel">

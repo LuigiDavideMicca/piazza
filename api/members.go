@@ -15,6 +15,7 @@ import (
 
 	"piazza/access"
 	"piazza/db"
+	"piazza/lang"
 )
 
 type RoleChange struct {
@@ -408,7 +409,7 @@ func checkInviteRooms(w http.ResponseWriter, r *http.Request, m Membership, role
 		return []int64{}, true
 	}
 	if len(rooms) > maxInviteRooms {
-		failField(w, http.StatusBadRequest, "rooms", "an invite names "+strconv.Itoa(maxInviteRooms)+" rooms at most")
+		failField(w, http.StatusBadRequest, "rooms", lang.Say("an invite names {n} rooms at most", "n", maxInviteRooms))
 		return nil, false
 	}
 	found, err := inviteRooms(r.Context(), db.DB, m.WorkspaceID, rooms, m.UserID, role)
@@ -434,7 +435,7 @@ func checkUntil(w http.ResponseWriter, role Role, until *time.Time) bool {
 		return false
 	}
 	if !until.After(time.Now()) || until.After(time.Now().AddDate(guestYears, 0, 0)) {
-		failField(w, http.StatusBadRequest, "until", "a last day is a date ahead, within "+strconv.Itoa(guestYears)+" years")
+		failField(w, http.StatusBadRequest, "until", lang.Say("a last day is a date ahead, within {n} years", "n", guestYears))
 		return false
 	}
 	return true
@@ -492,7 +493,7 @@ func roomFor(ctx context.Context, workspaceID int64) (int, error) {
 }
 
 func fullWords() string {
-	return "this workspace has " + strconv.Itoa(instance.maxMembers) + " people, which is as many as one holds on this server"
+	return lang.Say("this workspace has {n} people, which is as many as one holds on this server", "n", instance.maxMembers)
 }
 
 // Who writes invites is the workspace's to say: its admins, as it ships,
@@ -525,7 +526,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		in.MaxUses = 1
 	}
 	if in.MaxUses < 1 || in.MaxUses > maxUses {
-		failField(w, http.StatusBadRequest, "maxUses", "a link lets in between 1 and "+strconv.Itoa(maxUses)+" people")
+		failField(w, http.StatusBadRequest, "maxUses", lang.Say("a link lets in between 1 and {n} people", "n", maxUses))
 		return
 	}
 	if in.MaxUses > 1 && email != "" {
@@ -535,7 +536,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 	life := inviteLife
 	if in.Days != 0 {
 		if in.Days < 1 || in.Days > linkDays {
-			failField(w, http.StatusBadRequest, "days", "a link stays open between 1 and "+strconv.Itoa(linkDays)+" days")
+			failField(w, http.StatusBadRequest, "days", lang.Say("a link stays open between 1 and {n} days", "n", linkDays))
 			return
 		}
 		life = time.Duration(in.Days) * 24 * time.Hour
@@ -575,8 +576,8 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if email != "" && mailEnabled() {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
-			to, subject, body := inviteLetter(email, me.DisplayName, workspace, invite)
-			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], to, subject, body); err != nil {
+			l := inviteLetterIn(inviteTongue(r.Context(), email, me.UserID), me.DisplayName, workspace, invite, link("/invite/"+invite.Token))
+			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, l.Subject, l.Body); err != nil {
 				log.Printf("invite letter: %v", err)
 				fail(w, http.StatusInternalServerError, "could not create the invite")
 				return
@@ -634,15 +635,16 @@ func workspaceName(ctx context.Context, workspaceID int64) (string, error) {
 	return name, err
 }
 
-func inviteLetter(email, by, workspace string, i Invite) (string, string, string) {
-	as := string(i.Role)
-	if i.Until != nil {
-		as += ", until " + i.Until.UTC().Format("2 January 2006")
+// the language an invite is written in: the invited address's own, when it
+// has an account here already, else the language of whoever invites
+func inviteTongue(ctx context.Context, email string, by int64) string {
+	var code string
+	if err := db.DB.QueryRowContext(ctx,
+		`select coalesce((select `+tongueOf("u")+` from users u where u.email = $1), (select `+tongueOf("u")+` from users u where u.id = $2), 'en')`,
+		email, by).Scan(&code); err != nil {
+		return "en"
 	}
-	return email, by + " invites you to " + workspace + " on piazza",
-		by + " invites you to join " + workspace + ", a workspace on piazza, as " + as + ".\n\n" +
-			"Walk in through this link:\n\n" + link("/invite/"+i.Token) + "\n\n" +
-			"It opens the door once, until " + i.ExpiresAt.UTC().Format("2 January 2006") + ". If you do not know " + by + ", ignore this letter."
+	return code
 }
 
 type NewInvites struct {
@@ -700,7 +702,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(bad) > 0 {
-		failField(w, http.StatusBadRequest, "emails", "these do not look like email addresses: "+cutTo(strings.Join(bad, ", "), 200))
+		failField(w, http.StatusBadRequest, "emails", lang.Say("these do not look like email addresses: {addresses}", "addresses", cutTo(strings.Join(bad, ", "), 200)))
 		return
 	}
 	if len(emails) == 0 {
@@ -708,7 +710,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(emails) > maxBulk {
-		failField(w, http.StatusBadRequest, "emails", "up to "+strconv.Itoa(maxBulk)+" addresses at once")
+		failField(w, http.StatusBadRequest, "emails", lang.Say("up to {n} addresses at once", "n", maxBulk))
 		return
 	}
 	if !checkUntil(w, in.Role, in.Until) {
@@ -733,7 +735,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if room > 0 && len(emails) > room {
-		failField(w, http.StatusConflict, "emails", "this workspace has room for "+strconv.Itoa(room)+" more people on this server")
+		failField(w, http.StatusConflict, "emails", lang.Say("this workspace has room for {n} more people on this server", "n", room))
 		return
 	}
 	const broke = "could not create the invites"
@@ -761,8 +763,9 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 	if mailEnabled() {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
 			for k := range out.Invites {
-				to, subject, body := inviteLetter(out.Invites[k].Email, me.DisplayName, workspace, out.Invites[k])
-				if err := sendMail(r.Context(), tx, "invite:"+tokenHash(out.Invites[k].Token)[:16], to, subject, body); err != nil {
+				i := out.Invites[k]
+				l := inviteLetterIn(inviteTongue(r.Context(), i.Email, me.UserID), me.DisplayName, workspace, i, link("/invite/"+i.Token))
+				if err := sendMail(r.Context(), tx, "invite:"+tokenHash(i.Token)[:16], i.Email, l.Subject, l.Body); err != nil {
 					log.Printf("invite letter: %v", err)
 					fail(w, http.StatusInternalServerError, broke)
 					return
@@ -1020,7 +1023,7 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	// already inside: the link is not spent on someone it changes nothing for
 	if n, _ := res.RowsAffected(); n == 0 {
-		refuse(w, http.StatusConflict, ErrorBody{Error: "you are already in " + ws.Name, Field: ws.Slug})
+		refuse(w, http.StatusConflict, ErrorBody{Error: lang.Say("you are already in {workspace}", "workspace", ws.Name), Field: ws.Slug})
 		return
 	}
 	// a guest is in no room until somebody lets them into one - or the

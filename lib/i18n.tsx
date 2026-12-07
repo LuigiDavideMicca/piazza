@@ -60,11 +60,13 @@ type Vars = Record<string, string | number>;
 // {name} in a sentence is filled from vars; a name with nothing to fill it stays as written
 const fill = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : text);
 
-export type Translate = (text: string, vars?: Vars) => string;
+// what t() is: a sentence in, the same in this language out; and the table
+// it reads, for refused() to look through
+export type Translate = ((text: string, vars?: Vars) => string) & { table?: Record<string, string> };
 
 export const translator = (locale: Locale): Translate => {
   const table = tableOf(locale);
-  return (text, vars) => fill(table[text] ?? text, vars);
+  return Object.assign((text: string, vars?: Vars) => fill(table[text] ?? text, vars), { table });
 };
 
 const LocaleContext = createContext<Locale>("en");
@@ -81,12 +83,57 @@ export function useT(): Translate {
 }
 
 // What the api said when it refused, in this language. The api's words are
-// their own key, but one refusal carries a number the server chose - the
-// fewest characters of a password, PASSWORD_MIN_LENGTH - and is translated
-// with the number in its place.
+// their own key. A refusal with something in it that changes - a number the
+// server chose, a list of addresses, how long to wait - is written by the
+// api from a sentence with {marks} (lang.Say), and that sentence is a key
+// too: the words are matched against this language's sentences with marks,
+// and translated with what fills them. What fills a mark is translated in
+// turn when it is words of ours: "too many attempts. Try again in 5
+// minutes" is three sentences.
 export function refused(t: Translate, words: string): string {
-  const short = /^at least (\d+) characters$/.exec(words);
-  return short ? t("at least {n} characters", { n: Number(short[1]) }) : t(words);
+  return translateRefusal(t, words, 0);
+}
+
+function translateRefusal(t: Translate, words: string, depth: number): string {
+  const table = t.table ?? {};
+  if (words in table || depth > 2) return t(words);
+  for (const { key, pattern, names } of patternsOf(table)) {
+    const found = pattern.exec(words);
+    if (!found) continue;
+    const vars: Vars = {};
+    names.forEach((name, i) => {
+      const value = found[i + 1];
+      // a value with a space in it may be words of ours; a name or a number is not
+      vars[name] = value.includes(" ") ? translateRefusal(t, value, depth + 1) : value;
+    });
+    return t(key, vars);
+  }
+  return t(words);
+}
+
+type Pattern = { key: string; pattern: RegExp; names: string[] };
+const patterns = new WeakMap<Record<string, string>, Pattern[]>();
+
+// the sentences of a table with {marks} in them, as patterns that find what
+// fills the marks: the ones with the most words of their own first, so that
+// "{what}. Try again {when}" is not taken for a sentence it is part of
+function patternsOf(table: Record<string, string>): Pattern[] {
+  const known = patterns.get(table);
+  if (known) return known;
+  const made: Pattern[] = [];
+  for (const key of Object.keys(table)) {
+    const names = [...key.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    const own = key.replace(/\{\w+\}/g, "");
+    if (names.length === 0 || own.trim().length < 4) continue;
+    const source = key
+      .split(/(\{\w+\})/)
+      .map((piece) => (/^\{\w+\}$/.test(piece) ? "(.+?)" : piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+      .join("");
+    made.push({ key, pattern: new RegExp(`^${source}$`, "s"), names });
+  }
+  made.sort((a, b) => b.key.replace(/\{\w+\}/g, "").length - a.key.replace(/\{\w+\}/g, "").length);
+  patterns.set(table, made);
+  return made;
 }
 
 // a length of time given in minutes, in the largest unit it is a whole number of

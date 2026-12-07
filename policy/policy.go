@@ -8,6 +8,7 @@ package policy
 import (
 	_ "embed"
 	"fmt"
+	"piazza/lang"
 	"strconv"
 	"strings"
 	"time"
@@ -171,7 +172,7 @@ func CommonCount() int { return len(common) }
 func Refusal(password string, min int, username, email string) string {
 	n := utf8.RuneCountInString(password)
 	if n < min {
-		return fmt.Sprintf("at least %d characters", min)
+		return lang.Say("at least {n} characters", "n", min)
 	}
 	if len(password) > MaxPassword {
 		return "at most 1024 characters"

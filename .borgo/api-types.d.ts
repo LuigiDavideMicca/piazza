@@ -327,10 +327,12 @@ export interface EmailChange$Request {
 // is optional and admits null whatever its Go type is.
 export interface LanguageChoice$Request {
   language?: string | null;
+  browser?: string | null;
 }
 
 export interface LanguageChoice {
   language: string;
+  browser: string;
 }
 
 // NotificationChoice as encoding/json reads it, which is not
@@ -434,6 +436,7 @@ export interface SignUp$Request {
   email?: string | null;
   displayName?: string | null;
   invite?: string | null;
+  language?: string | null;
 }
 
 export interface SSOSignedIn {

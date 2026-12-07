@@ -13,6 +13,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 // What a workspace weighs and holds, for whoever keeps it in order
@@ -136,7 +137,7 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.ToLower(strings.TrimSpace(in.Confirm)) != r.PathValue("workspace") {
-		failField(w, http.StatusBadRequest, "confirm", "type the workspace's address to confirm: "+r.PathValue("workspace"))
+		failField(w, http.StatusBadRequest, "confirm", lang.Say("type the workspace's address to confirm: {address}", "address", r.PathValue("workspace")))
 		return
 	}
 	const broke = "could not delete the workspace"

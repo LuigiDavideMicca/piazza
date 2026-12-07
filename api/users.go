@@ -11,6 +11,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 	"piazza/policy"
 )
 
@@ -79,6 +80,10 @@ type SignUp struct {
 	// the invite link that brought them here, when there is one: where
 	// SIGNUPS is "invite" it is what lets the account be created
 	Invite string `json:"invite"`
+	// the language the browser asked the sign-up page for, when piazza
+	// speaks it: what the account's letters are written in until its
+	// person chooses one in settings
+	Language string `json:"language"`
 }
 
 // asked by borgo.Signup before the password is hashed, so a refused form
@@ -97,7 +102,7 @@ func (f SignUp) Validate() error {
 	case !emailRe.MatchString(email) || len(email) > 254:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
 	case !domainAllowed(email):
-		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are for addresses at " + strings.Join(domainList(), ", "), Field: "email"})
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: lang.Say("accounts here are for addresses at {domains}", "domains", strings.Join(domainList(), ", ")), Field: "email"})
 	case !usernameRe.MatchString(username):
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
 	case display == "" || len(display) > 60:
@@ -129,10 +134,10 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	var user User
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
-		`insert into users (email, username, display_name, hash, instance_admin)
-		 values ($1, $2, $3, $4, not exists (select 1 from users))
+		`insert into users (email, username, display_name, hash, instance_admin, browser_language)
+		 values ($1, $2, $3, $4, not exists (select 1 from users), $5)
 		 returning id, email, username, display_name`,
-		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash,
+		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language),
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
 	switch {
 	case isUnique(err, "users_email_key"):

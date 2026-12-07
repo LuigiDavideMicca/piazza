@@ -3,7 +3,7 @@ import type { Channel, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Rooms"), { in: "workspace" });
@@ -150,7 +150,7 @@ export default function Rooms({ elsewhere, actionData }: { elsewhere: Channel[];
               </fieldset>
               {actionData?.error && (
                 <p className="error" role="alert">
-                  {t(actionData.error)}
+                  {refused(t, actionData.error)}
                 </p>
               )}
               <button type="submit" className="button">
