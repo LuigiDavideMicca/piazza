@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -25,6 +26,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/jobs"
 	"piazza/linkpreview"
 	"piazza/sealed"
 	"piazza/slackhook"
@@ -247,6 +249,7 @@ func createBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "bot-made", name)
+	audit(r, Event{Kind: "token.created", Workspace: m.WorkspaceID, Target: name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: bot.UserID, Name: name, Secret: token})
 }
@@ -263,15 +266,19 @@ func rollBotToken(w http.ResponseWriter, r *http.Request) {
 	token := newToken()
 	var name string
 	err := db.DB.QueryRowContext(r.Context(),
-		`update api_tokens t set token_hash = $1, last_used_at = null from users u
+		`update api_tokens t set token_hash = $1, last_used_at = null, used_on = null from users u
 		  where u.id = t.user_id and t.user_id = $2 and t.workspace_id = $3 returning u.display_name`, tokenHash(token), id, m.WorkspaceID).Scan(&name)
 	if err != nil {
 		fail(w, http.StatusNotFound, "no such bot")
 		return
 	}
 	noted(r, m.WorkspaceID, "bot-rekeyed", name)
+	audit(r, Event{Kind: "token.rotated", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Secret{ID: id, Name: name, Secret: token})
 }
+
+// what the security log calls taking each away: a bot's token stops opening anything
+var removedKind = map[string]string{"bot": "token.revoked", "webhook": "webhook.removed", "outgoing-hook": "outgoing.removed"}
 
 // removeBot takes away the account an integration spoke as, and with it
 // whatever was hung on it. What it said stays, as said by somebody gone.
@@ -283,10 +290,11 @@ func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var name string
 	if err := db.DB.QueryRowContext(r.Context(), query, id, m.WorkspaceID).Scan(&name); err != nil {
-		fail(w, http.StatusNotFound, "no such "+what)
+		fail(w, http.StatusNotFound, map[string]string{"bot": "no such bot", "webhook": "no such webhook", "outgoing-hook": "no such outgoing-hook"}[what])
 		return
 	}
 	noted(r, m.WorkspaceID, what+"-removed", name)
+	audit(r, Event{Kind: removedKind[what], Workspace: m.WorkspaceID, Target: name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -375,6 +383,7 @@ func createWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "webhook-made", name+" into #"+c.Name)
+	audit(r, Event{Kind: "webhook.created", Workspace: m.WorkspaceID, Target: name + " into #" + c.Name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: token, URL: instance.publicURL + "/api/hooks/" + token})
 }
@@ -574,8 +583,6 @@ var outgoingClient = func() *http.Client {
 	return c
 }()
 
-var outgoingSlots = make(chan struct{}, 8)
-
 //borgo:route POST /api/w/{workspace}/outgoing
 func createOutgoing(w http.ResponseWriter, r *http.Request) {
 	me, m, ok := require(w, r, RoleAdmin)
@@ -648,6 +655,7 @@ func createOutgoing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "outgoing-hook-made", name+" from #"+c.Name+" to "+target.Host)
+	audit(r, Event{Kind: "outgoing.created", Workspace: m.WorkspaceID, Target: name + " from #" + c.Name + " to " + target.Host})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: secret})
 }
@@ -678,87 +686,157 @@ type hookEvent struct {
 	Text string `json:"text"`
 }
 
-// tellHooks is called after a person says something in a room. What a bot
-// says wakes nobody: two hooks answering each other would never stop.
-func tellHooks(c Channel, slug string, msg Message) {
+// / queueHooks is called inside the transaction that writes what a person
+// said in a room: a post for each hook of the room that hears it is kept
+// with the message, or neither is. What a bot says wakes nobody: two hooks
+// answering each other would never stop. The caller wakes the queue after
+// the commit.
+func queueHooks(ctx context.Context, tx *sql.Tx, c Channel, slug string, messageID int64, body string) error {
 	if outgoingTo() == "off" {
-		return
+		return nil
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		rows, err := db.DB.QueryContext(ctx,
-			`select o.id, o.url, o.secret, o.trigger, u.id, u.username, u.display_name
-			   from outgoing_hooks o join users u on u.id = o.user_id
-			  where o.channel_id = $1 and o.failures < $2`, c.ID, outgoingGiveUp)
-		if err != nil {
-			return
+	rows, err := tx.QueryContext(ctx,
+		`select id, trigger from outgoing_hooks where channel_id = $1 and failures < $2`, c.ID, outgoingGiveUp)
+	if err != nil {
+		return err
+	}
+	type hook struct {
+		id      int64
+		trigger string
+	}
+	var hears []hook
+	for rows.Next() {
+		var h hook
+		if err := rows.Scan(&h.id, &h.trigger); err != nil {
+			rows.Close()
+			return err
 		}
-		type hook struct {
-			id                   int64
-			url, secret, trigger string
-			bot                  Me
-		}
-		var hooks []hook
-		for rows.Next() {
-			var h hook
-			if rows.Scan(&h.id, &h.url, &h.secret, &h.trigger, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName) != nil {
+		if h.trigger != "" {
+			if first, _, _ := strings.Cut(strings.TrimSpace(body), " "); !strings.EqualFold(first, h.trigger) {
 				continue
 			}
-			// a hook whose secret does not open posts nothing: what it sent
-			// could not be told from anybody's. Said in the log, and the
-			// hook is left as it is for the day the key is back
-			id := strconv.FormatInt(h.id, 10)
-			var ok bool
-			if h.secret, ok = openOr(sealHook, id, id, h.secret); ok && h.secret != "" {
-				hooks = append(hooks, h)
-			}
 		}
-		rows.Close()
-		for _, h := range hooks {
-			text := msg.Body
-			if h.trigger != "" {
-				first, rest, _ := strings.Cut(strings.TrimSpace(msg.Body), " ")
-				if !strings.EqualFold(first, h.trigger) {
-					continue
-				}
-				text = strings.TrimSpace(rest)
-			}
-			var ev hookEvent
-			ev.Workspace, ev.Channel.ID, ev.Channel.Name = slug, c.ID, c.Name
-			ev.Message.ID, ev.Message.Body, ev.Message.CreatedAt = msg.ID, msg.Body, msg.CreatedAt
-			ev.Message.ThreadRoot, ev.Message.AlsoInRoom = msg.ThreadRoot, msg.AlsoInRoom
-			ev.Message.User.Username, ev.Message.User.DisplayName = msg.Username, msg.DisplayName
-			ev.Trigger, ev.Text = h.trigger, text
-			select {
-			case outgoingSlots <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
-			status, reply := deliver(ctx, h.url, h.secret, ev)
-			<-outgoingSlots
-			failed := status < 200 || status >= 300
-			if _, err := db.DB.ExecContext(ctx,
-				`update outgoing_hooks set last_status = $2, last_at = now(), failures = case when $3 then failures + 1 else 0 end where id = $1`,
-				h.id, status, failed); err != nil {
-				log.Printf("outgoing hook %d: %v", h.id, err)
-			}
-			if failed || strings.TrimSpace(reply) == "" {
-				continue
-			}
-			// what came back is said where the question was, in the hook's
-			// own name: an answer in its thread, and in the room as well
-			// when the room is where it was asked
-			fresh, err := readableChannelByID(ctx, c.ID)
-			if err != nil || fresh.Archived {
-				continue
-			}
-			inRoom := msg.ThreadRoot == 0 || msg.AlsoInRoom
-			if _, no := say(ctx, fresh, slug, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, AlsoInRoom: inRoom, FromBot: true}); no != nil {
-				log.Printf("outgoing hook %d: its answer was not said: %s", h.id, no.message)
-			}
+		hears = append(hears, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, h := range hears {
+		if err := enqueue(ctx, tx, "webhook", itoa(h.id)+":"+itoa(messageID), hookJob{Hook: h.id, Channel: c.ID, Message: messageID, Workspace: slug}); err != nil {
+			return err
 		}
-	}()
+	}
+	return nil
+}
+
+// what a post carries: rows by number. The message, the hook and its
+// secret are read when it is sent, so a message deleted or a hook removed
+// in the meantime posts nothing
+type hookJob struct {
+	Hook      int64  `json:"hook"`
+	Channel   int64  `json:"channel"`
+	Message   int64  `json:"message"`
+	Workspace string `json:"workspace"`
+}
+
+func runWebhook(ctx context.Context, j jobs.Job) error {
+	var p hookJob
+	if err := payloadOf(j, &p); err != nil {
+		return err
+	}
+	if outgoingTo() == "off" {
+		return nil
+	}
+	var h struct {
+		url, secret, trigger string
+		failures             int
+		bot                  Me
+	}
+	err := db.DB.QueryRowContext(ctx,
+		`select o.url, o.secret, o.trigger, o.failures, u.id, u.username, u.display_name
+		   from outgoing_hooks o join users u on u.id = o.user_id where o.id = $1`, p.Hook,
+	).Scan(&h.url, &h.secret, &h.trigger, &h.failures, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && h.failures >= outgoingGiveUp) {
+		// removed, or stopped after too many deliveries that failed
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// a hook whose secret does not open posts nothing: what it sent could
+	// not be told from anybody's. Said in the log, and the hook is left as
+	// it is for the day the key is back
+	id := strconv.FormatInt(p.Hook, 10)
+	var ok bool
+	if h.secret, ok = openOr(sealHook, id, id, h.secret); !ok || h.secret == "" {
+		return nil
+	}
+	c, err := readableChannelByID(ctx, p.Channel)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	msg, err := loadMessage(ctx, c.ID, p.Message)
+	if errors.Is(err, sql.ErrNoRows) {
+		// deleted before it was posted: nothing is posted about it
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	text := msg.Body
+	if h.trigger != "" {
+		_, rest, _ := strings.Cut(strings.TrimSpace(msg.Body), " ")
+		text = strings.TrimSpace(rest)
+	}
+	var ev hookEvent
+	ev.Workspace, ev.Channel.ID, ev.Channel.Name = p.Workspace, c.ID, c.Name
+	ev.Message.ID, ev.Message.Body, ev.Message.CreatedAt = msg.ID, msg.Body, msg.CreatedAt
+	ev.Message.ThreadRoot, ev.Message.AlsoInRoom = msg.ThreadRoot, msg.AlsoInRoom
+	ev.Message.User.Username, ev.Message.User.DisplayName = msg.Username, msg.DisplayName
+	ev.Trigger, ev.Text = h.trigger, text
+
+	status, reply, err := deliver(ctx, h.url, h.secret, j.Key, ev)
+	if err == nil && (status < 200 || status >= 300) {
+		err = fmt.Errorf("the address answered %d", status)
+	}
+	// an answer that says the post will never be taken - a 4xx other than a
+	// timeout or too many, or a redirect, which is not followed - is not
+	// asked again; nor is an address this server may not post to
+	lasting := err != nil && (errors.Is(err, linkpreview.ErrRefused) ||
+		status >= 300 && status < 500 && status != http.StatusRequestTimeout && status != http.StatusTooManyRequests)
+	// a delivery has failed when it has failed for good: the hook stops
+	// after twenty of those in a row, not after twenty tries of one post
+	given := err != nil && (lasting || j.Final)
+	if _, uerr := db.DB.ExecContext(context.WithoutCancel(ctx),
+		`update outgoing_hooks set last_status = $2, last_at = now(),
+		        failures = case when $3 then failures + 1 when $4 then 0 else failures end where id = $1`,
+		p.Hook, status, given, err == nil); uerr != nil {
+		log.Printf("outgoing hook %d: %v", p.Hook, uerr)
+	}
+	if lasting {
+		return jobs.Permanent(err)
+	}
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(reply) == "" {
+		return nil
+	}
+	// what came back is said where the question was, in the hook's own
+	// name: an answer in its thread, and in the room as well when the room
+	// is where it was asked
+	if c.Archived {
+		return nil
+	}
+	inRoom := msg.ThreadRoot == 0 || msg.AlsoInRoom
+	if _, no := say(ctx, c, p.Workspace, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, AlsoInRoom: inRoom, FromBot: true}); no != nil {
+		log.Printf("outgoing hook %d: its answer was not said: %s", p.Hook, no.message)
+	}
+	return nil
 }
 
 func readableChannelByID(ctx context.Context, id int64) (Channel, error) {
@@ -768,37 +846,41 @@ func readableChannelByID(ctx context.Context, id int64) (Channel, error) {
 }
 
 // deliver posts one event, signed with the hook's secret so that whoever
-// receives it can tell it is piazza's, and reads the few words of an answer
-func deliver(ctx context.Context, address, secret string, ev hookEvent) (int, string) {
+// receives it can tell it is piazza's, and reads the few words of an
+// answer. X-Piazza-Delivery is the same on every try of one post: whoever
+// receives a post twice, because the answer to the first was lost, can
+// tell it is one
+func deliver(ctx context.Context, address, secret, delivery string, ev hookEvent) (int, string, error) {
 	body, err := json.Marshal(ev)
 	if err != nil {
-		return 0, ""
+		return 0, "", jobs.Permanent(err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, outgoingTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
-		return 0, ""
+		return 0, "", jobs.Permanent(err)
 	}
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "piazza-webhook/1")
 	req.Header.Set("X-Piazza-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	req.Header.Set("X-Piazza-Delivery", delivery)
 	res, err := outgoingClient.Do(req)
 	if err != nil {
-		return 0, ""
+		return 0, "", err
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, outgoingReply))
 	if res.StatusCode < 200 || res.StatusCode >= 300 || !strings.HasPrefix(strings.ToLower(res.Header.Get("Content-Type")), "application/json") {
-		return res.StatusCode, ""
+		return res.StatusCode, "", nil
 	}
 	var reply struct {
 		Text string `json:"text"`
 	}
 	if json.Unmarshal(raw, &reply) != nil {
-		return res.StatusCode, ""
+		return res.StatusCode, "", nil
 	}
-	return res.StatusCode, reply.Text
+	return res.StatusCode, reply.Text, nil
 }

@@ -11,3 +11,11 @@ backups/
 test-results/
 playwright-report/
 public/locales/
+
+# the language tables the go binary embeds, written from locales/ by scripts/locales.ts
+lang/tables/*.json
+
+# what a local run of the CI leaves in the checkout
+app.pid
+piazza.dump
+login.it.html

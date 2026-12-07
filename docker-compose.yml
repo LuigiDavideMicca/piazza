@@ -43,6 +43,16 @@ services:
       DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       # outside the app directory on purpose: a volume is where user data belongs
       UPLOAD_DIR: /data/uploads
+      # or the files in a bucket of a service that speaks S3: see .env.example
+      # and docs/self-hosting.md#files-in-a-bucket. Passed on when .env sets them
+      STORAGE:
+      S3_ENDPOINT:
+      S3_BUCKET:
+      S3_REGION:
+      S3_PREFIX:
+      S3_PATH_STYLE:
+      S3_ACCESS_KEY_ID:
+      S3_SECRET_ACCESS_KEY:
       # behind https the session and csrf cookies carry the Secure attribute.
       # the installer sets it together with PIAZZA_DOMAIN
       SESSION_SECURE: "${SESSION_SECURE:-0}"
@@ -50,6 +60,7 @@ services:
       PUBLIC_URL: "${PUBLIC_URL:-}"
       SIGNUPS: "${SIGNUPS:-open}"
       WORKSPACE_CREATION: "${WORKSPACE_CREATION:-anyone}"
+      WORKSPACE_IMPORT: "${WORKSPACE_IMPORT:-admins}"
       INSTANCE_ADMINS: "${INSTANCE_ADMINS:-}"
       OPERATOR_NAME: "${OPERATOR_NAME:-}"
       OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}"
@@ -64,6 +75,8 @@ services:
       MAX_STORAGE_MB: "${MAX_STORAGE_MB:-0}"
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
+      IMPORT_MAX_MB: "${IMPORT_MAX_MB:-1024}"
+      SECURITY_LOG_DAYS: "${SECURITY_LOG_DAYS:-365}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       # passed on when .env sets them and left unset when it does not: an
       # empty value is not the same as none. piazza's own first, then borgo's
@@ -86,6 +99,10 @@ services:
       SIGNUP_DOMAINS:
       REQUIRE_TWO_STEP:
       SSO_SECOND_STEP:
+      SIGNIN:
+      SESSION_LIFETIME:
+      SESSION_IDLE:
+      PASSWORD_MIN_LENGTH:
       BORGO_MAX_BODY:
       BORGO_TRUSTED_PROXIES:
       BORGO_CSP:
@@ -185,13 +202,16 @@ services:
   # every night into ./backups: a compressed dump of the database and a
   # tarball of the files, the last fourteen of each kept, under the names
   # deploy/backup.sh writes and deploy/restore.sh reads. On this machine
-  # only: docs/self-hosting.md says how to copy them off it
+  # only: docs/self-hosting.md says how to copy them off it. With
+  # STORAGE=s3 the files are in the bucket, not in the volume: there is no
+  # tarball, and the bucket is backed up the bucket's way
   backup:
     profiles: ["backup"]
     image: postgres:18
     environment:
       PGPASSWORD: "${POSTGRES_PASSWORD}"
       BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+      STORAGE: "${STORAGE:-disk}"
     volumes:
       - ./backups:/backups
       - attachments:/data/uploads:ro
@@ -208,7 +228,9 @@ services:
             rm -f /backups/piazza-$$stamp.dump.part
             echo "backup: pg_dump failed" >&2
           fi
-          if tar -czf /backups/piazza-$$stamp.files.tar.gz.part -C /data uploads; then
+          if [ "$$STORAGE" = "s3" ]; then
+            echo "backup: STORAGE=s3, the files are in the bucket: no tarball (docs/self-hosting.md#files-in-a-bucket)"
+          elif tar -czf /backups/piazza-$$stamp.files.tar.gz.part -C /data uploads; then
             mv /backups/piazza-$$stamp.files.tar.gz.part /backups/piazza-$$stamp.files.tar.gz
             echo "backup: wrote piazza-$$stamp.files.tar.gz"
             ls -1t /backups/piazza-*.files.tar.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --

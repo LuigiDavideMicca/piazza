@@ -38,13 +38,24 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang storage picture archive)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
-      # thread, what a tool posts in Slack's format, push encryption against the standard's own example
-      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush
+      # thread, what a tool posts in Slack's format, push encryption against the standard's own example,
+      # what the security log may hold, how long a session lasts and which passwords are refused;
+      # and the queue of work done after a request, on the database of this job, in a schema of its own;
+      # the small copies of pictures, where the files are kept on the disk (the bucket is below), and
+      # the readers of a workspace archive and of a Slack export
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage ./archive
+      # the security log's own rule and its sweep, against the database
+      - run: go test ./api -run 'SecurityLog|Transfer'
       - run: bun run build
+      # after the build, which writes the language tables the go side embeds: every refusal
+      # the api answers with has words in every language, and every letter and note is
+      # written in each without a sentence left in English
+      - run: go test ./lang
+      - run: go test ./api -run Letter
       - run: bunx tsc --noEmit -p .
       - run: bun test lib
 
@@ -58,11 +69,32 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments realtime square faces talk rooms perms find guard record push later voice; do
+          for probe in identity attachments pictures realtime square faces talk rooms perms people find guard record push later voice audit; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
           kill "$(cat app.pid)"; sleep 3
+      # the files in a bucket: the store's own suite against a MinIO of this job's, on this
+      # machine only, then the app on it and the probes of files, faces and pictures
+      - name: probes, with the files in a bucket
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9100:9000 -e MINIO_ROOT_USER=piazzaci -e MINIO_ROOT_PASSWORD=piazzaci-not-a-secret -e MINIO_DEFAULT_BUCKETS=piazza-ci bitnamilegacy/minio:latest
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null && break; sleep 1; done
+          # ready is not the bucket made: the image makes it a moment after it answers
+          for i in $(seq 1 60); do docker exec minio test -d /bitnami/minio/data/piazza-ci && break; sleep 1; done
+          STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-ci STORAGE_TEST_S3_ACCESS_KEY=piazzaci STORAGE_TEST_S3_SECRET_KEY=piazzaci-not-a-secret go test ./storage -run S3 -v
+          export STORAGE=s3 S3_ENDPOINT=http://127.0.0.1:9100 S3_BUCKET=piazza-ci S3_PREFIX=app S3_PATH_STYLE=true S3_ACCESS_KEY_ID=piazzaci S3_SECRET_ACCESS_KEY=piazzaci-not-a-secret
+          bun run start > app10.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          grep -q "files are kept in the bucket piazza-ci" app10.log
+          for probe in pictures attachments faces; do
+            echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
+          done
+          kill "$(cat app.pid)"; sleep 3
+          docker rm -f minio
       - name: probes, as a server that takes accounts by invite
         env:
           RATE_LIMITS: "0"
@@ -87,6 +119,7 @@ jobs:
           bun run start > app2.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/instance.ts http://localhost:3000
+          bun probes/letters.ts http://localhost:3000
           bun probes/calls.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       - name: probes, as a server with a provider to sign in through and webhooks that may call this machine
@@ -98,11 +131,20 @@ jobs:
           OIDC_CLIENT_SECRET: s3cret
           SIGNUP_DOMAINS: example.test
           OUTGOING_HOOKS: any
+          INSTANCE_ADMINS: jobsadmin,dataadmin
         run: |
           bun run start > app5.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
+          bun probes/data.ts http://localhost:3000
+          bun probes/jobs.ts http://localhost:3000
+          # posts waiting for an address that is down, the app stopped and started again: none is lost
+          bun probes/jobs.ts http://localhost:3000 prepare
+          kill "$(cat app.pid)"; sleep 3
+          bun run start >> app5.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/jobs.ts http://localhost:3000 after
           kill "$(cat app.pid)"; sleep 3
       # a server that asks every account for a second step, and one that asks its admins
       - name: probes, as a server that asks for a second step
@@ -132,6 +174,24 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
+      # the door as the operator and the owner decide it: as shipped (with a provider beside
+      # the password), then the same database with the provider as the only door
+      - name: probes, as a server that signs in through its provider only
+        env:
+          RATE_LIMITS: "0"
+          BORGO_WS_ALLOW_NO_ORIGIN: "1"
+          PUBLIC_URL: http://localhost:3000
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          INSTANCE_ADMINS: policyadmin
+        run: |
+          for signin in password provider; do
+            SIGNIN=$signin bun run start > app9.log 2>&1 & echo $! > app.pid
+            for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+            bun probes/policy.ts http://localhost:3000
+            kill "$(cat app.pid)"; sleep 3
+          done
       # every boot above turns the limits off, or the probes' own accounts
       # would trip them: this one leaves them on and asks for the 429s
       - name: probes, with the attempt limits on
@@ -151,6 +211,19 @@ jobs:
       - run: bunx playwright test phone
         env:
           SHOTS: "1"
+      # the doors of a server where the provider is the only one: what its pages say, and on a phone.
+      # policyadmin is the admin probes/policy.ts left, named for the day the provider is down
+      - run: |
+          bunx playwright test policy -g provider
+          SHOTS=1 bunx playwright test phone -g provider
+        env:
+          SIGNIN: provider
+          PUBLIC_URL: http://localhost:5100
+          OIDC_ISSUER: http://127.0.0.1:5190
+          OIDC_CLIENT_ID: piazza
+          OIDC_CLIENT_SECRET: s3cret
+          INSTANCE_ADMINS: policyadmin
+          PHONE_ADMIN: policyadmin
 
       # A backup nobody has restored is a hope. What the probes just wrote is dumped as
       # deploy/backup.sh dumps it, put back into an empty database as deploy/restore.sh puts it
@@ -193,4 +266,4 @@ jobs:
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log app10.log || true

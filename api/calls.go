@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log"
 	"net/http"
 	"sort"
@@ -197,7 +199,7 @@ func sendDigests(ctx context.Context) {
 		return
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select id, email, coalesce(digest_at, now() - interval '1 day') from users
+		`select id, email, coalesce(digest_at, now() - interval '1 day'), `+tongueOf("users")+` from users
 		  where digest and email_verified_at is not null and suspended_at is null and bot_of is null
 		    and (digest_at is null or digest_at < now() - $1::interval)
 		  order by id limit 500`, digestEvery.String())
@@ -206,15 +208,15 @@ func sendDigests(ctx context.Context) {
 		return
 	}
 	type reader struct {
-		id    int64
-		email string
-		since time.Time
+		id          int64
+		email, code string
+		since       time.Time
 	}
 	var due []reader
 	now := time.Now()
 	for rows.Next() {
 		var u reader
-		if rows.Scan(&u.id, &u.email, &u.since) == nil && digestLooked.due(u.id, now) {
+		if rows.Scan(&u.id, &u.email, &u.since, &u.code) == nil && digestLooked.due(u.id, now) {
 			due = append(due, u)
 		}
 	}
@@ -231,42 +233,56 @@ func sendDigests(ctx context.Context) {
 		if quiet[u.id] {
 			continue
 		}
-		lines, total, err := waitingFor(ctx, u.id, u.since)
+		rooms, err := waitingFor(ctx, u.id, u.since)
 		if err != nil {
 			log.Printf("digest for %d: %v", u.id, err)
 			continue
 		}
-		if total == 0 {
+		if len(rooms) == 0 {
 			continue
 		}
-		// claimed before it is sent: two instances looking together write one letter
-		res, err := db.DB.ExecContext(ctx,
-			`update users set digest_at = now() where id = $1 and (digest_at is null or digest_at < now() - $2::interval)`, u.id, digestEvery.String())
-		if err != nil {
-			continue
+		l := digestLetter(u.code, rooms)
+		if err := writeDigest(ctx, u.id, u.email, l.Subject, l.Body); err != nil {
+			log.Printf("digest for %d: %v", u.id, err)
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			continue
-		}
-		subject := "1 message is waiting for you"
-		if total > 1 {
-			subject = itoa(int64(total)) + " messages are waiting for you"
-		}
-		sendMail(u.email, subject,
-			"Since the last letter, in the rooms you read:\n\n"+strings.Join(lines, "\n")+"\n\n"+
-				"One letter a day at most, and none when nothing waits. To stop them: "+link("/settings"))
 	}
+	wakeWork()
+}
+
+// writeDigest claims the day's letter and writes it, together: two
+// instances looking at once write one letter, and a letter that was claimed
+// is a letter that will be sent
+func writeDigest(ctx context.Context, userID int64, email, subject, body string) error {
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var day time.Time
+	err = tx.QueryRowContext(ctx,
+		`update users set digest_at = now() where id = $1 and (digest_at is null or digest_at < now() - $2::interval) returning digest_at`,
+		userID, digestEvery.String()).Scan(&day)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := sendMail(ctx, tx, "digest:"+itoa(userID)+":"+itoa(day.Unix()), email, subject, body); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // waitingFor counts, room by room, what a person has not read of what was
 // said since a moment, in the rooms they are in and have not told to be silent
-func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, int, error) {
+func waitingFor(ctx context.Context, userID int64, since time.Time) ([]waiting, error) {
 	rows, err := db.DB.QueryContext(ctx,
 		`select w.name, w.slug, c.id, c.name, c.kind, count(*)
 		   from messages m
 		   join channels c on c.id = m.channel_id
 		   join workspaces w on w.id = c.workspace_id
-		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $1
+		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $1 and `+presentMem+`
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $1
 		  where m.deleted_at is null and m.user_id is distinct from $1
 		    and (m.thread_root is null or m.also_in_room)
@@ -278,24 +294,19 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]string, i
 		  group by w.name, w.slug, c.id, c.name, c.kind
 		  order by w.name, count(*) desc limit 40`, userID, since, digestSettle.String())
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	defer rows.Close()
-	var lines []string
-	total := 0
+	var rooms []waiting
 	for rows.Next() {
-		var workspace, slug, name, kind string
+		var w waiting
+		var slug, kind string
 		var id int64
-		var n int
-		if err := rows.Scan(&workspace, &slug, &id, &name, &kind, &n); err != nil {
-			return nil, 0, err
+		if err := rows.Scan(&w.Workspace, &slug, &id, &w.Room, &kind, &w.Count); err != nil {
+			return nil, err
 		}
-		where := "#" + name
-		if kind == "dm" {
-			where = "a conversation with you"
-		}
-		lines = append(lines, "  "+workspace+" · "+where+": "+itoa(int64(n))+"\n    "+link("/w/"+slug+"/c/"+itoa(id)))
-		total += n
+		w.DM, w.URL = kind == "dm", link("/w/"+slug+"/c/"+itoa(id))
+		rooms = append(rooms, w)
 	}
-	return lines, total, rows.Err()
+	return rooms, rows.Err()
 }

@@ -12,6 +12,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/policy"
 	"piazza/secondstep"
 )
 
@@ -22,7 +23,7 @@ var Version = func() string {
 	if v := strings.TrimPrefix(strings.TrimSpace(os.Getenv("PIAZZA_VERSION")), "v"); v != "" {
 		return v
 	}
-	return "0.5.1-dev"
+	return "0.6.0-dev"
 }()
 
 // What whoever runs this instance decided, read once. The same image serves
@@ -45,6 +46,17 @@ type instanceConfig struct {
 	// the identity provider signed in
 	requireTwoStep secondstep.Require
 	ssoSecondStep  secondstep.AfterProvider
+	// days a line of the security log is kept, 0 for good
+	securityLogDays int
+	// what opens the door, how long a browser stays signed in, and the
+	// fewest characters of a new password: api/policy.go
+	signin      policy.Signin
+	sessions    policy.Sessions
+	passwordMin int
+	// who may bring a workspace in from an archive, "admins" or
+	// "creators", and the bytes the archive may weigh
+	workspaceImport string
+	importMaxBytes  int64
 }
 
 var instance = readInstance(env.Must())
@@ -78,6 +90,9 @@ func readInstance(e env.Server) instanceConfig {
 		maxWorkspaces:     max(0, int(e.MAX_WORKSPACES_PER_USER)),
 		maxMembers:        max(0, int(e.MAX_MEMBERS)),
 		rateLimits:        e.RATE_LIMITS,
+		securityLogDays:   int(e.SECURITY_LOG_DAYS),
+		workspaceImport:   strings.ToLower(strings.TrimSpace(e.WORKSPACE_IMPORT)),
+		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
 	}
 	// a value nobody recognises is refused by name at boot, like every other
 	// malformed variable: a typo in SIGNUPS must not read as "open"
@@ -91,6 +106,14 @@ func readInstance(e env.Server) instanceConfig {
 	default:
 		log.Fatalf(`piazza: WORKSPACE_CREATION: expected "anyone" or "admins", got %q`, e.WORKSPACE_CREATION)
 	}
+	switch c.workspaceImport {
+	case "admins", "creators":
+	default:
+		log.Fatalf(`piazza: WORKSPACE_IMPORT: expected "admins" or "creators", got %q`, e.WORKSPACE_IMPORT)
+	}
+	if c.importMaxBytes == 0 {
+		log.Fatalf("piazza: IMPORT_MAX_MB: an archive needs a size limit, got %v", e.IMPORT_MAX_MB)
+	}
 	// "everyone" misread as "off" would leave the doors as they were, with
 	// nobody the wiser: these two are refused the same way
 	var err error
@@ -99,6 +122,28 @@ func readInstance(e env.Server) instanceConfig {
 	}
 	if c.ssoSecondStep, err = secondstep.ParseAfterProvider(e.SSO_SECOND_STEP); err != nil {
 		log.Fatalf("piazza: %v", err)
+	}
+	// a fraction or a negative is a typo, and a typo must not empty the log
+	if e.SECURITY_LOG_DAYS != float64(c.securityLogDays) || c.securityLogDays < 0 || c.securityLogDays > 3650 {
+		log.Fatalf("piazza: SECURITY_LOG_DAYS: expected a whole number of days from 1 to 3650, or 0 to keep every line, got %v", e.SECURITY_LOG_DAYS)
+	}
+	// and so are these: a lifetime misread as the default would keep people
+	// signed in for longer than whoever runs the server said
+	if c.signin, err = policy.ParseSignin(e.SIGNIN); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.sessions.Lifetime, err = policy.ParseLength("SESSION_LIFETIME", e.SESSION_LIFETIME, false); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.sessions.Idle, err = policy.ParseLength("SESSION_IDLE", e.SESSION_IDLE, true); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if err := c.sessions.Check(); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	c.passwordMin = int(e.PASSWORD_MIN_LENGTH)
+	if float64(c.passwordMin) != e.PASSWORD_MIN_LENGTH || c.passwordMin < policy.MinPasswordFloor || c.passwordMin > policy.MaxPasswordFloor {
+		log.Fatalf("piazza: PASSWORD_MIN_LENGTH: a whole number from 8 to 128, got %v", e.PASSWORD_MIN_LENGTH)
 	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
@@ -141,6 +186,11 @@ type Instance struct {
 	// after the identity provider: "provider" when the second step is its
 	// to ask, "piazza" when piazza asks its own too
 	SSOSecondStep string `json:"ssoSecondStep"`
+	// "password", or "provider" where only the identity provider signs
+	// people in: the sign-in and signup pages say so
+	Signin string `json:"signin"`
+	// the fewest characters a new password may have, for the forms to say
+	PasswordMin int `json:"passwordMin"`
 	// calls between browsers: whether they are on, how many people one
 	// holds, and whether the operator runs a relay or named a STUN server.
 	// The privacy page says what each of those means for an address
@@ -180,6 +230,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		SSOSecondStep:     string(instance.ssoSecondStep),
+		Signin:            string(instance.signin),
+		PasswordMin:       instance.passwordMin,
 		Voice:             voiceConfig.On,
 		VoiceMax:          voiceConfig.Max,
 		VoiceRelay:        voiceConfig.Relay(),

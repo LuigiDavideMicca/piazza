@@ -29,7 +29,12 @@ import (
 // piazza has no link with a label and no emphasis inside emphasis, so a
 // label is followed by its address, and of two marks one inside the other
 // the outer one is kept. :shortcodes: are left as they are.
-func Mrkdwn(s string) string {
+func Mrkdwn(s string) string { return Quiet(Convert(s)) }
+
+// Convert is Mrkdwn without Quiet: the names stay names. For what was said
+// in Slack and is carried into piazza as it was, where nothing is rung
+// because nothing is sent - not for what a tool posts now.
+func Convert(s string) string {
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
 	// odd pieces are code; a fence nobody closed is not one
 	pieces := strings.Split(s, "```")
@@ -60,7 +65,7 @@ func Mrkdwn(s string) string {
 		}
 		out = append(out, lines(piece))
 	}
-	return Quiet(strings.TrimSpace(strings.Join(out, "")))
+	return strings.TrimSpace(strings.Join(out, ""))
 }
 
 // Plain is a text Slack calls plain_text: only its three entities are read

@@ -80,6 +80,8 @@ A server for one team: create your account, open the workspace, set `SIGNUPS=inv
 
 An invite is worth what its writer is worth today: it lets somebody in only while whoever wrote it is still an admin of that workspace, and one that makes an admin only while its writer is still an owner.
 
+Invites written from 0.6 on are kept as the SHA-256 of their link, never the link: a copy of the database opens no door, and the People page cannot show a link twice. Links written before 0.6 keep working until they expire. With `SIGNUPS=invite`, a link for many people starts at most as many accounts as it lets people in, and belongs to none of them: anybody holding it signs up while it has room.
+
 ```ini
 SIGNUP_DOMAINS=example.com,example.org
 ```
@@ -88,7 +90,7 @@ limits new accounts to addresses at those domains, by password or through an ide
 
 ## Signing in through an identity provider
 
-piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Workspace, Microsoft Entra, Okta, Keycloak and the like. Passwords keep working beside it.
+piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Workspace, Microsoft Entra, Okta, Keycloak and the like. Passwords keep working beside it, unless you say otherwise: [only through the provider](#only-through-the-provider).
 
 1. Set `PUBLIC_URL` to the address people reach piazza at. The provider sends them back to it, so it has to be the real one.
 2. At the provider, register piazza as a web application - the kind that has a client secret - and give it this redirect address, exactly:
@@ -122,6 +124,28 @@ What happens to somebody who comes through the provider:
 - A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's to ask. That is `SSO_SECOND_STEP=provider`, the default. With `SSO_SECOND_STEP=piazza`, an account that has a second step here is asked for its code after the provider too, and `REQUIRE_TWO_STEP` applies to whoever comes through the provider as it does to everybody else. piazza does not read what the provider's token says about how somebody signed in there (`amr`, `acr`): with `provider`, make the second step mandatory at the provider itself.
 
 piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
+
+### Only through the provider
+
+```ini
+SIGNIN=provider
+INSTANCE_ADMINS=yourname
+```
+
+From then on the provider is the only door. The server refuses, whatever a page or a script asks: a password signs nobody in, makes no account, is not reset by a letter or by a link written from `/admin`, and is not changed from Settings. A browser signed in with a password before is signed out at its next request. New accounts come through the provider, so `SIGNUPS` is `open` (with `SIGNUP_DOMAINS` to keep them to your organisation) or `closed`; `invite` is refused at start, because an invite makes an account with a password.
+
+The accounts `INSTANCE_ADMINS` names are the exception, and the reason to name at least one: on the day the provider is down, or its client secret has expired, they still sign in with their password - and their second step, which they should have - to `/admin`. Each time they do is a line in the log and in the admin log. Give that account a password before you switch, and keep it somewhere that does not depend on the provider. An admin made from `/admin` is not one of them, and a name added to `INSTANCE_ADMINS` takes effect at the next start: whoever holds `.env` holds this door. The sign-in page keeps their form folded away under *Sign-in for the instance's admins*, and says to everybody else that the provider is the way in.
+
+A limit of this release: an account the provider made has no password, and under `SIGNIN=provider` it cannot set one, so the two things Settings asks a password for - changing the address and deleting the account - are not open to it. An instance admin deletes an account from `/admin`. An account that had a password before the switch still confirms those two with it.
+
+## How long somebody stays signed in
+
+```ini
+SESSION_LIFETIME=12h   # from signing in
+SESSION_IDLE=30m       # without being used; off by default
+```
+
+As shipped, a browser stays signed in fourteen days and is never signed out for sitting unused. Shorter values are checked at every request, and a browser whose time is over loses its open sockets within a quarter of a minute. A workspace's owner can ask for less for the people in it, from the workspace's settings, never for more. [Configuration](configuration.md#how-long-somebody-stays-signed-in) has the details, and the password rules are [beside them](configuration.md#passwords).
 
 ## What the server does by itself
 
@@ -218,6 +242,8 @@ Any S3-compatible bucket with a free tier is enough for a team's worth of chat.
 
 **Restore** with `deploy/restore.sh <dump> [files.tar.gz]`. It replaces what the database holds and asks before it does. Try it once on another machine before the day it matters: a backup nobody has restored is a hope.
 
+**With the files in a bucket** (`STORAGE=s3`, below) the two things are the database and the bucket. The nightly profile and `backup.sh` write the dump and no tarball, and say so in their log: the files are not on this machine to put in one. The bucket is backed up the bucket's way - turn on versioning, so that a file deleted or overwritten can be had back for as long as the service keeps old versions, or copy it to a second bucket on a schedule (`rclone sync s3remote:piazza-files backupremote:piazza-files`, or the service's own replication). A restore is then the dump, put back with `restore.sh` and no tarball, beside a bucket that holds the files the dump names. A file in the bucket that the dump does not name is litter and harms nothing; a file the dump names and the bucket lacks is a broken picture in a message.
+
 ### The key that is not in the backup
 
 A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY` - and in no backup: whoever gets hold of a dump alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were.
@@ -232,6 +258,33 @@ So a restore needs two things, the dump and the `.env` it was taken under, and t
 4. Take `DATA_KEY_PREVIOUS` out at the next change of `.env`, once that line of the log has been seen and no later line says a value `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
 
 A key that leaked together with a dump has given away what that dump held sealed, and changing the key does not take that back: have the second steps set up again and the outgoing webhooks made again.
+
+## Moving a workspace
+
+A backup is the whole server. To move **one workspace** - to another piazza, or into a fresh one on this server - its owner takes its export and an instance admin brings it in.
+
+**The export.** *Workspace settings → Take it with you → Prepare the export*. The server writes it in the background, as a job on the same queue as letters and webhooks (one at a time, up to six hours), and the page offers *Download the export* when it is ready. The link is the owner's alone, works once and for a day, and the file is deleted from the server once it has gone out whole; a download cut off may be started again within the day. `GET /api/w/{workspace}/export` still answers at once for a workspace of up to 20,000 messages and 64 MB of files, for scripts.
+
+It is a zip: `workspace.json` (the rooms - public, private, archived - with who is in each, the people with their role, guests with their last day and whoever is deactivated, the groups, the workspace's own emoji, who may do what, how long things are kept), `rooms/<room>.jsonl` (each room's messages, one a line: threads and *also in the room*, reactions, earlier versions, polls with their votes, pins, what was carried in from another room), and `files/` and `emoji/`, the bytes themselves. It holds each person's address, which the pages of a workspace never show its owner: that is how an import finds them again, and it is why the file is to be kept as carefully as the addresses would be. Asking for it is written in the security log.
+
+**What it does not hold: conversations face to face, and between a few people.** They belong to the people in them, as they did in 0.5 - each takes their own from *You → Take your data*. Not an instance admin either: there is no setting that puts them in, because a workspace's export is something its owner takes and carries elsewhere, and the people in a conversation never agreed to that. Moving a whole server, conversations included, is a backup and a restore.
+
+A private room the owner is not in **is** in it: the export is the workspace, for whoever answers for it, and a restore that lost private rooms would not be one.
+
+**Bringing it in.** `/import`, linked from the list of workspaces and from `/admin` for whoever may (`WORKSPACE_IMPORT`: instance admins as it ships). Choose *A workspace exported from piazza*, the zip, a name and an address nobody holds. The archive goes up in pieces of 8 MB and resumes where a dropped connection left it; then the server reads it, in one transaction: the new workspace is there whole, or not at all. The page shows how far it is and, at the end, what came in and what was left out and why.
+
+- **Nothing is written into a workspace that exists.** An import makes the one it fills.
+- **People.** Whoever imports owns the new workspace and is themselves wherever the archive has their address. An instance admin's import finds everybody else by address among this server's accounts, with their role, and whoever was deactivated stays so. Somebody with no account here - and, when the importer is not an instance admin, everybody - is given a *placeholder*: what they wrote stays under their name, but nobody signs in to it. It is listed under *People → Deactivated* as brought in by an import; *invite to claim* writes an invite for it (mailed to the address the archive gave, where there is mail), and whoever accepts it, with a new account or one they had, is given what the placeholder held - messages, reactions, rooms, groups, role - and the placeholder goes. A placeholder holds no place against `MAX_MEMBERS`.
+- **Limits.** The archive is held to `IMPORT_MAX_MB`, and what it unpacks to to ten times that and 500,000 entries, counted as it is read and not as the zip claims. A file over `MAX_UPLOAD_MB` and the files past `MAX_STORAGE_MB` are left out; the people past `MAX_MEMBERS` come in deactivated. Each is counted in the report.
+- **A hostile archive is refused whole**: a name with `..`, an absolute path, a backslash, a name twice, or more unpacked than it says. Nothing is ever unpacked by a name the archive gives.
+- Unread marks start from the import: nothing imported is new to anybody, and nobody is rung.
+- **Where the archives wait.** The files of the messages are read from and written to wherever the server keeps files - the disk, or the bucket of `STORAGE=s3` - exactly as an upload is. The export being written and the archive being received are not: a zip is read from anywhere in it and an upload grows a piece at a time, neither of which a bucket does. They wait in `transfers/` under `UPLOAD_DIR`, the volume the compose file mounts in either case, for a day at most and an export only until it is downloaded. So an export or an import needs as much free disk as the archive weighs, for that long - on a small disk with files in a bucket, keep `IMPORT_MAX_MB` to what the disk holds.
+
+### From Slack
+
+Slack's export of a workspace (*Workspace settings → Import/Export data → Export* in Slack, a zip with `users.json`, `channels.json` and a folder per channel) comes in the same way: choose *Slack's export of a workspace*. Public channels become rooms, `groups.json` private rooms, and `dms.json` and `mpims.json` conversations between the same people when the export holds them; archived channels are archived rooms. Messages keep their time, their threads (answers sent to the channel too stay in the room as well), their reactions - those with a standard emoji; Slack's own and custom ones are counted and left out - their pins and their *edited* mark. Slack's formatting becomes piazza's, `<@U…>` becomes the person's `@name` here and `<#C…>` the room's `#address`. Slack's owners and admins become admins, its guests guests, and deleted accounts deactivated placeholders; people are found or given placeholders as above, and a bot that posted under a name is a placeholder of that name.
+
+**Files are not carried over.** In an export they are links to Slack's servers that open with a Slack token: piazza fetches nothing from anywhere and asks for no token. Each message that carried a file says so, with its name, and the report counts them. Joins, leaves and topic changes Slack wrote by itself are left out and counted.
 
 ## Updates
 
@@ -258,14 +311,60 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 **Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`.
 
+## Files in a bucket
+
+As shipped the files - attachments, faces, a workspace's emoji, the small copies of pictures - are in the `attachments` volume. A server with little disk can keep them in a bucket of any service that speaks S3 instead: AWS, Hetzner, Scaleway, Backblaze B2, Cloudflare R2, a MinIO or a Garage of your own.
+
+**The bucket stays private.** piazza signs its own requests (AWS Signature Version 4, with the keys you give it) and streams every file to the browser itself, after the same check as on the disk: who may read the room, whether they are still in the workspace. No address that works without piazza is ever handed out, and no file is written with a public ACL. Make the bucket private, and give piazza keys that can read, write and delete in that bucket and nothing else. At each start the log says where the files are, and warns when the bucket lists its contents to anybody or is reached over plain http on a public network.
+
+```bash
+# .env
+STORAGE=s3
+S3_ENDPOINT=https://fsn1.your-objectstorage.com   # the service's address, without the bucket
+S3_BUCKET=piazza-files
+S3_REGION=fsn1                                    # what the service calls it; us-east-1 when it does not care
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+# S3_PREFIX=piazza          a folder of the bucket, when it holds other things
+# S3_PATH_STYLE=true        MinIO, Garage and most services that are not AWS
+```
+
+With `STORAGE=s3` and one of the endpoint, the bucket or the two keys missing, the app refuses to start and names what is missing. A bucket that does not answer at the start is said in the log and does not stop it: uploads then fail and say so to whoever tries.
+
+**Moving the files of a running instance.** The files already in the volume are copied with the app's own binary, which reads the same `.env`; nothing is deleted from the volume:
+
+```bash
+# 1. with .env still saying STORAGE=disk, add the S3_ settings and STORAGE=s3 to it,
+#    and copy while the app goes on: this takes as long as the files take to upload
+docker compose run --rm --no-deps app ./dist/api move-files
+# 2. stop the app, copy what was uploaded meanwhile (a file already there with the
+#    same size is passed over, so this pass is short), and start it on the bucket
+docker compose stop app
+docker compose run --rm --no-deps app ./dist/api move-files
+docker compose up -d
+```
+
+`move-files` says how many it copied and how many were there already, and can be run again after it was cut short. Once the app has been seen working - an old picture opens, a new one is sent - the volume can be emptied (`docker compose run --rm --no-deps app sh -c 'rm -rf /data/uploads/*'`) or removed. Going back to the disk is the same the other way round, with the service's own tools (`rclone copy`), into the volume, keeping the same names. Without Docker the binary is `dist/api` in the checkout, run with the same environment as the app.
+
+What a bucket costs in requests: an upload is one write, a picture's small copies two more; each file opened in a browser is one look at its size and one read (more for a video that is skipped through). Deleting a room deletes its files in the background, three requests a file.
+
+## Pictures
+
+A picture sent to a room is shown from a small copy of itself, at most 640 pixels on its longer side, and the lists of files from one of 160: on a phone that scrolls through a room, a few tens of kilobytes each instead of the photograph. The lightbox and the download are the picture as it was sent. The copies are made by the work queue just after the upload (one picture at a time: a large one takes a few hundred megabytes for a moment) in pure Go - jpeg, png, gif (its first frame) and webp - turned upright as the camera said, and with **none of the original's metadata: no place it was taken, no camera, no time**. A gif in a room is shown as itself, because it may move. Pictures sent before 0.6 get their copies from a backfill that starts by itself after the update, fifty at a time behind the new ones.
+
+A picture of more than 50 megapixels is never decoded, by the server or by the browsers of the room: its size is read from its header, and it is shown as a file to download. The copies are not counted in `MAX_STORAGE_MB`.
+
 ## Looking after it
+
+**The security log** is on the admin page, under *Security log*: every sign-in and failed one, what changed on accounts, keys and workspaces, and what you and the other admins did, with the network each came from and the browser's family, filtered by kind and day and downloaded as CSV or JSON. It is kept a year; `SECURITY_LOG_DAYS` changes that. [The security log](security-log.md) says what it holds and what it never does.
 
 - `GET /readyz` answers 200 while piazza can do its work, which includes a database that answers, and 503 naming what failed otherwise: point an uptime monitor at it. `GET /healthz` answers 200 while the app's two processes are up and asks nothing else; it is what the container's own health check uses, because restarting the app does not bring a database back.
 - `docker compose logs -f app` is where a refused boot explains itself: a missing or malformed variable is named.
 - `/admin` shows who is here and what each workspace weighs, and which version is running. The version is the tag the image was built from, so the page and the image cannot disagree; an `:edge` image says `edge-` and its commit, an image built by hand says `dev`, and the app run from a checkout without Docker says `0.5.0-dev`.
+- **Work done after a request** - letters, notifications to closed browsers, posts to outgoing webhooks, the cards under links - is written to the database first, in the `jobs` table, and done from there. A relay that is down, a push service that answers `503`, an address that times out: each is tried again, later each time (a letter for up to two hours, a webhook for up to three quarters of an hour, a push for a few minutes), and a restart or an update loses none of it - what was running when the app was stopped is put back and done after the start. What fails every time, or is refused for good, is *given up*: `/admin`, under *Work*, counts each kind by what it is doing and lists what was given up with the reason, with addresses and anything that looks like a token cut out; *retry* gives one all its tries again, *throw away* removes it. Nothing a job carries is shown there. Done jobs are kept a week (so that the same event is never done twice), given up ones thirty days; a letter's text is kept sealed, like every secret in the database, and gone once it is sent. Nothing to set. Letters are not tried again after the relay refuses an address for good (a `5xx`), and a letter may arrive twice if the relay took it and the answer was lost: the two then carry the same `Message-ID`.
 - Somebody who lost both the phone and the ten codes of their second step cannot sign in. An instance admin can take the step off their account, and the password is the door again. On `/admin`, an account with a second step has the button *second step off*. It is written in the admin page's record.
 - `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the app's port. With `BORGO_METRICS_TOKEN` set it answers only a request that carries the token as `Authorization: Bearer`. Without one it answers a request that reached the port itself and 404s one that came through a proxy such as the shipped Caddy: on a port published to the internet (`PIAZZA_BIND=0.0.0.0`) that is everybody, so set the token there.
-- One instance of the app. Presence, the realtime relay, the attempt limits and the page cache live in the process: a second container behind a balancer would see none of the first one's sockets.
+- One instance of the app. Presence, the realtime relay, the attempt limits and the page cache live in the process: a second container behind a balancer would see none of the first one's sockets. (The work in the `jobs` table is the exception: two processes on one database never take the same job.)
 
 ## Without Docker
 

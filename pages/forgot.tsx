@@ -2,7 +2,7 @@ import { CsrfField, redirect, type ActionContext, type LoaderContext } from "bor
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Forgot your password?"));
@@ -26,6 +26,32 @@ type Data = { sent?: string; error?: string; email?: string };
 
 export default function Forgot({ instance, actionData }: { instance: Instance; actionData?: Data }) {
   const t = useT();
+  // SIGNIN=provider: there is no password to forget, but for the instance's
+  // admins named for the day the provider is down. The letter goes only to
+  // them, and the page says so; the answer to the form is the same for all
+  if (instance.signin === "provider" && !actionData?.sent) {
+    return (
+      <Plaza>
+        <h1>{t("Forgot your password?")}</h1>
+        <p className="lead">{t("This server signs people in through {sso}, and only that way: there is no password here to forget.", { sso: instance.sso })}</p>
+        <p>
+          <a className="button" href="/api/sso/start">
+            {t("Continue with {sso}", { sso: instance.sso })}
+          </a>
+        </p>
+        {instance.mail && (
+          <details className="fold" open={Boolean(actionData) || undefined}>
+            <summary>{t("A reset link, for the instance's admins")}</summary>
+            <p className="quiet">{t("It is sent only to the admins named for the day the sign-in service is down.")}</p>
+            <ForgotForm actionData={actionData} />
+          </details>
+        )}
+        <p className="quiet">
+          <a href="/login">{t("Back to log in")}</a>
+        </p>
+      </Plaza>
+    );
+  }
   if (!instance.mail) {
     return (
       <Plaza>
@@ -63,20 +89,27 @@ export default function Forgot({ instance, actionData }: { instance: Instance; a
     <Plaza>
       <h1>{t("Forgot your password?")}</h1>
       <p className="lead">{t("Write the address your account was made with, and a link to choose a new password will go to it.")}</p>
-      <form method="post" className="stack">
-        <CsrfField />
-        <label className={actionData?.error ? "field bad" : "field"}>
-          <span>{t("Email")}</span>
-          <input name="email" type="email" defaultValue={actionData?.email} autoComplete="email" autoFocus required />
-          {actionData?.error && <small role="alert">{t(actionData.error)}</small>}
-        </label>
-        <button type="submit" className="button">
-          {t("Send the link")}
-        </button>
-      </form>
+      <ForgotForm actionData={actionData} autoFocus />
       <p className="quiet">
         {parts(t("Remembered it? {link}."), { link: <a href="/login">{t("Log in")}</a> })}
       </p>
     </Plaza>
+  );
+}
+
+function ForgotForm({ actionData, autoFocus }: { actionData?: Data; autoFocus?: boolean }) {
+  const t = useT();
+  return (
+    <form method="post" className="stack">
+      <CsrfField />
+      <label className={actionData?.error ? "field bad" : "field"}>
+        <span>{t("Email")}</span>
+        <input name="email" type="email" defaultValue={actionData?.email} autoComplete="email" autoFocus={autoFocus} required />
+        {actionData?.error && <small role="alert">{refused(t, actionData.error)}</small>}
+      </label>
+      <button type="submit" className="button">
+        {t("Send the link")}
+      </button>
+    </form>
   );
 }

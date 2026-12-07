@@ -149,4 +149,7 @@ export const pages: Record<string, string> = {
   "Ask us": "問い合わせる",
   "Get in touch with {name}": "{name} へのお問い合わせ",
   ", ": "、",
+  // the security log
+  "A security log": "セキュリティログ",
+  "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.": "{label}：あなたがログインしたとき、または誰かがあなたとしてログインしようとしたとき、ログアウト、パスワード・アドレス・2段階認証の変更、ワークスペースのキーやメンバーに対して行った操作を、アクセス元のネットワーク（アドレスの最初の3つの部分だけ）とブラウザーの種類とともに記録します。パスワード、コード、誰かが書いた内容は記録しません。自分の記録は設定で読めます。ワークスペースのオーナーはそのワークスペースに関するものを、このサーバーの運営者はすべてを読めます。運営者が変えない限り1年間保存されます。",
 };

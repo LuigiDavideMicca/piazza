@@ -1,6 +1,7 @@
 // what 0.4 added to talking, checked against a running piazza:
 //   bun probes/talk.ts http://localhost:5100
-import { base, call, done, expect, settle, socket, user, workspace } from "./kit";
+import { inflateRawSync } from "node:zlib";
+import { base, call, cookieHeader, done, expect, settle, socket, user, workspace } from "./kit";
 
 const olga = await user("olga");
 const marco = await user("marco");
@@ -445,9 +446,14 @@ b = await asBot("GET", T(price.id, P));
 expect(b.status === 404, `a bot reads no thread of a room it is not in (${b.status})`);
 
 // --- an export carries the answers with their thread ------------------------------------
-r = await call(olga, "GET", `${W}/export`);
-const exported = ((r.body.rooms as any[]).find((room) => room.address === "general")?.messages ?? []) as any[];
-expect(exported.find((m) => m.id === far.id)?.threadRoot === topic.id && exported.find((m) => m.id === far.id)?.replyTo === usual.id && exported.find((m) => m.id === loud.id)?.alsoInRoom === true && exported.find((m) => m.id === topic.id)?.threadRoot === undefined, "the workspace's export says, of each answer, the thread it is in and whether the room heard it");
+// since 0.6 the export is a zip: workspace.json names each room's entry of messages
+const zipped = new Uint8Array(await (await fetch(`${base}${W}/export`, { headers: { cookie: cookieHeader(olga) } })).arrayBuffer());
+const entries = unzip(zipped);
+const book = JSON.parse(entries.get("workspace.json") ?? "{}");
+const generalRoom = (book.rooms ?? []).find((room: any) => room.address === "general");
+const exported = (entries.get(generalRoom?.messages ?? "") ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line)) as any[];
+const byRef = (id: number) => exported.find((m) => m.ref === id);
+expect(byRef(far.id)?.threadRoot === topic.id && byRef(far.id)?.replyTo === usual.id && byRef(loud.id)?.alsoInRoom === true && byRef(topic.id)?.threadRoot === undefined, "the workspace's export says, of each answer, the thread it is in and whether the room heard it");
 for (const tap of [pieroRoom, pieroThread, olgaFrame, pieroFrame, ritaFrame]) tap.ws.close();
 
 // --- the workspace's own emoji ---------------------------------------------------
@@ -507,3 +513,29 @@ expect(carded.length === 0, `a link to this machine or a private network gets no
 expect((r.body.messages as any[]).every((m) => Array.isArray(m.previews)), "every message says what cards it has, none included");
 
 done();
+
+// the entries of a zip, by name, as text: enough for an export's json and jsonl
+function unzip(bytes: Uint8Array): Map<string, string> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  const out = new Map<string, string>();
+  if (end < 0) return out;
+  let at = view.getUint32(end + 16, true);
+  const count = view.getUint16(end + 10, true);
+  for (let n = 0; n < count; n++) {
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const extra = view.getUint16(at + 30, true);
+    const comment = view.getUint16(at + 32, true);
+    const local = view.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const raw = bytes.subarray(start, start + size);
+    const data = method === 8 ? inflateRawSync(raw) : raw;
+    out.set(name, new TextDecoder().decode(data));
+    at += 46 + nameLength + extra + comment;
+  }
+  return out;
+}

@@ -74,7 +74,7 @@ func membership(ctx context.Context, workspaceSlug string, userID int64) (Member
 	err := db.DB.QueryRowContext(ctx,
 		`select m.workspace_id, m.user_id, m.role
 		   from memberships m join workspaces w on w.id = m.workspace_id
-		  where w.slug = $1 and m.user_id = $2`,
+		  where w.slug = $1 and m.user_id = $2 and `+present("m"),
 		workspaceSlug, userID,
 	).Scan(&m.WorkspaceID, &m.UserID, &m.Role)
 	return m, err
@@ -285,6 +285,7 @@ func setPermission(w http.ResponseWriter, r *http.Request) {
 		// every frame of the workspace shows what its person may do
 		workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 		noted(r, m.WorkspaceID, "permission", access.Decided(p, level))
+		audit(r, Event{Kind: "settings.changed", Workspace: m.WorkspaceID, Target: access.Decided(p, level)})
 	}
 	borgo.JSON(w, http.StatusOK, PermissionSetting{Permission: string(p), Level: string(level), Default: string(access.Default(p))})
 }
@@ -366,7 +367,7 @@ func peopleOf(ctx context.Context, c Channel, rule string) (map[int64]string, er
 		   join memberships mem on mem.workspace_id = c.workspace_id
 		   join users u on u.id = mem.user_id
 		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = mem.user_id
-		  where c.id = $1 and `+rule, c.ID)
+		  where c.id = $1 and `+present("mem")+` and `+rule, c.ID)
 	if err != nil {
 		return nil, err
 	}

@@ -34,6 +34,22 @@ export const env = defineEnv({
     DATABASE_URL: { type: "url" },
     // where attachments are stored: a volume in production
     UPLOAD_DIR: { default: "uploads" },
+    // where the files go: "disk" (UPLOAD_DIR) or "s3", a bucket of any
+    // service that speaks S3. The bucket stays private: piazza streams every
+    // file itself, after the same check as on the disk. With "s3" the first
+    // four below are needed, and a boot without one of them is refused
+    STORAGE: { default: "disk" },
+    // the service's address, without the bucket: https://s3.eu-central-1.amazonaws.com
+    S3_ENDPOINT: { optional: true },
+    S3_BUCKET: { optional: true },
+    S3_ACCESS_KEY_ID: { optional: true },
+    S3_SECRET_ACCESS_KEY: { optional: true },
+    S3_REGION: { default: "us-east-1" },
+    // a folder of the bucket for piazza's files, when it holds other things
+    S3_PREFIX: { optional: true },
+    // the bucket in the path rather than in the host name: MinIO, Garage
+    // and most services that are not AWS want true
+    S3_PATH_STYLE: { type: "boolean", default: false },
     // gif search is off without a key: https://developers.giphy.com. Only
     // the server talks to giphy; browsers get the pictures from this app
     GIPHY_API_KEY: { optional: true },
@@ -51,6 +67,12 @@ export const env = defineEnv({
     SIGNUPS: { default: "open" },
     // who may open a workspace: "anyone" signed in, or instance "admins" only
     WORKSPACE_CREATION: { default: "anyone" },
+    // who may bring a workspace in from an archive - piazza's own or Slack's
+    // export: instance "admins" only, or whoever may open a workspace
+    // ("creators"). An admin's import finds the people it names among the
+    // accounts here by their address; anybody else's makes an account to be
+    // claimed for each of them but the one importing
+    WORKSPACE_IMPORT: { default: "admins" },
     // usernames, comma separated, who are instance admins beside the first
     // account: they reach /admin
     INSTANCE_ADMINS: { optional: true },
@@ -83,6 +105,20 @@ export const env = defineEnv({
     // "piazza"'s, which then asks its own code after the provider and holds
     // those accounts to REQUIRE_TWO_STEP like the others
     SSO_SECOND_STEP: { default: "provider" },
+    // what opens the door: "password" (and the identity provider, where one
+    // is set) or the "provider" only. With "provider" a password signs
+    // nobody in, makes no account and is not reset, except for the accounts
+    // named in INSTANCE_ADMINS: the way in when the provider is down
+    SIGNIN: { default: "password" },
+    // how long a browser stays signed in from the moment it signed in, and
+    // how long it may sit unused before it is signed out ("off": no limit).
+    // A number and m, h or d: "30m", "12h", "14d". A workspace's owner may
+    // ask for less, never for more
+    SESSION_LIFETIME: { default: "14d" },
+    SESSION_IDLE: { default: "off" },
+    // the fewest characters a new password may have, 8 to 128. A password
+    // set before it was raised goes on working
+    PASSWORD_MIN_LENGTH: { type: "number", default: 10 },
     // where an outgoing webhook may post: "public" addresses only, "any"
     // address (for a server that belongs to the organisation whose services
     // it calls), or "off"
@@ -132,10 +168,18 @@ export const env = defineEnv({
     MAX_WORKSPACES_PER_USER: { type: "number", default: 0 },
     // people in one workspace
     MAX_MEMBERS: { type: "number", default: 0 },
+    // megabytes an archive brought in may weigh, as it is uploaded: what it
+    // unpacks to is held to ten times this
+    IMPORT_MAX_MB: { type: "number", default: 1024 },
     // the app's own attempt limits on signing up, signing in, resets,
     // messages and uploads. Off only for tests: a proxy does not know a
     // person from an address
     RATE_LIMITS: { type: "boolean", default: true },
+
+    // -- the security log ----------------------------------------------------
+    // days a line of the security log is kept: sign-ins, failed ones, keys
+    // made and used, what admins did. 0 keeps every line; 1 to 3650 otherwise
+    SECURITY_LOG_DAYS: { type: "number", default: 365 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

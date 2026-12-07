@@ -13,6 +13,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 // Everything an account can do about itself that is not its profile: get
@@ -48,18 +49,18 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 	// three letters an hour to one inbox, whoever asks and from wherever
 	if ok, _ := limits.allow("forgot|email|"+email, 3, time.Hour); ok || !instance.rateLimits {
 		var id int64
-		var name string
+		var name, username, code string
 		err := db.DB.QueryRowContext(r.Context(),
-			`select id, display_name from users where email = $1 and suspended_at is null`, email).Scan(&id, &name)
-		if err == nil {
-			if token, err := newEmailToken(r.Context(), id, "reset", email, resetLife); err != nil {
-				log.Printf("reset token: %v", err)
-			} else {
-				sendMail(email, "Reset your piazza password",
-					"Ciao "+name+",\n\n"+
-						"somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:\n\n"+
-						link("/reset/"+token)+"\n\n"+
-						"The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.")
+			`select id, display_name, username, `+tongueOf("users")+` from users where email = $1 and suspended_at is null`, email).Scan(&id, &name, &username, &code)
+		// SIGNIN=provider: a password opens nothing here, and a letter is
+		// written only for the way in kept for the admins in .env. The
+		// answer stays the same either way
+		if err == nil && (!providerOnly() || breakGlass(username)) {
+			if _, err := newEmailToken(r.Context(), id, "reset", email, resetLife, func(token string) (string, string) {
+				l := resetLetter(code, name, link("/reset/"+token))
+				return l.Subject, l.Body
+			}); err != nil {
+				log.Printf("reset letter: %v", err)
 			}
 		}
 	}
@@ -108,6 +109,11 @@ func readReset(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
+	// a link written before the door was changed opens nothing now
+	if providerOnly() && !breakGlass(info.Username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
 	borgo.JSON(w, http.StatusOK, info)
 }
 
@@ -125,13 +131,26 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if len(in.Password) < 10 || len(in.Password) > 1024 {
-		failField(w, http.StatusBadRequest, "password", "at least 10 characters")
+	// the link is checked before the hash is paid for, and the password
+	// against the account it is for
+	live, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	if err != nil {
+		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
-	// the link is checked before the hash is paid for
-	if _, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false); err != nil {
+	var username, email string
+	if err := db.DB.QueryRowContext(r.Context(),
+		`select username, email from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email); err != nil {
 		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	// SIGNIN=provider: a link written before the door was changed, or by an
+	// admin from /admin, sets no password but on the accounts .env names
+	if providerOnly() && !breakGlass(username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
+	if passwordRefused(w, "password", in.Password, username, email) {
 		return
 	}
 	var hash string
@@ -168,6 +187,8 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
+	// whoever opened the link is nobody yet: the account is the subject
+	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -266,6 +287,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "email.changed", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
@@ -285,6 +307,9 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 			log.Printf("withdraw tokens: %v", err)
 		}
 		sendVerification(r.Context(), me.UserID, email, p.DisplayName)
+		// the addresses are not written: the log says it changed, the
+		// account says to what
+		audit(r, Event{Kind: "email.changed"})
 	}
 	p, _, err = loadProfile(r, me.UserID)
 	if err != nil {
@@ -428,8 +453,8 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 }
 
 func heldWords(held []string) string {
-	return "you are the only owner of " + strings.Join(held, ", ") +
-		": make somebody else an owner there, or delete the workspace, and then come back"
+	return lang.Say("you are the only owner of {workspaces}: make somebody else an owner there, or delete the workspace, and then come back",
+		"workspaces", strings.Join(held, ", "))
 }
 
 type AccountDeletion struct {
@@ -464,6 +489,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
+	who := nameOf(r.Context(), me.UserID)
 	held, err := deleteAccount(r.Context(), me.UserID)
 	if errors.Is(err, errHoldsWorkspaces) {
 		fail(w, http.StatusConflict, heldWords(held))
@@ -474,6 +500,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
+	audit(r, Event{Kind: "account.deleted", ActorName: who})
 	recheckSockets(me.UserID)
 	borgo.ClearSession(w)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -583,5 +610,6 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Messages = append(out.Messages, m)
 	}
+	audit(r, Event{Kind: "export.account"})
 	download(w, "piazza-"+me.Username+".json", out)
 }

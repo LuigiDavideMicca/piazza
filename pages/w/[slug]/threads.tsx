@@ -4,7 +4,7 @@ import { Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { dateTime, plain, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Threads"), { in: "workspace" });
@@ -63,7 +63,7 @@ export default function Threads({ threads, actionData }: { threads: ThreadEntry[
       )}
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
       <ul className="hits thread-list">

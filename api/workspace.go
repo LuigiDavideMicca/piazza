@@ -3,16 +3,14 @@ package api
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
-	"io"
 	"log"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 // What a workspace weighs and holds, for whoever keeps it in order
@@ -100,16 +98,21 @@ func dropWorkspace(ctx context.Context, q querier, workspaceID int64) (func(), e
 	}
 	members.Close()
 
+	// the accounts an import made for people nobody has claimed yet are
+	// the workspace's own: they go with it
+	placeholders, err := q.QueryContext(ctx,
+		`delete from users u using memberships_away a
+		  where a.workspace_id = $1 and a.user_id = u.id and a.why = 'unclaimed' and u.placeholder returning u.id`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	placeholders.Close()
 	var slug string
 	if err := q.QueryRowContext(ctx, `delete from workspaces where id = $1 returning slug`, workspaceID).Scan(&slug); err != nil {
 		return nil, err
 	}
 	return func() {
-		for _, id := range files {
-			if err := uploads.Remove(id); err != nil {
-				log.Printf("remove attachment %s: %v", id, err)
-			}
-		}
+		go removeAttachments(files)
 		for _, id := range people {
 			presence.leave(workspaceID, id)
 			userChanged(id, slug)
@@ -136,7 +139,7 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.ToLower(strings.TrimSpace(in.Confirm)) != r.PathValue("workspace") {
-		failField(w, http.StatusBadRequest, "confirm", "type the workspace's address to confirm: "+r.PathValue("workspace"))
+		failField(w, http.StatusBadRequest, "confirm", lang.Say("type the workspace's address to confirm: {address}", "address", r.PathValue("workspace")))
 		return
 	}
 	const broke = "could not delete the workspace"
@@ -168,174 +171,8 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	swept()
+	audit(r, Event{Kind: "workspace.closed", Workspace: m.WorkspaceID, Target: "/w/" + r.PathValue("workspace")})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
-}
-
-type exportedRoomMessage struct {
-	ID        int64      `json:"id"`
-	Author    string     `json:"author"`
-	Username  string     `json:"username"`
-	Body      string     `json:"body"`
-	CreatedAt time.Time  `json:"createdAt"`
-	EditedAt  *time.Time `json:"editedAt,omitempty"`
-	ReplyTo   *int64     `json:"replyTo,omitempty"`
-	// on an answer: the message its thread hangs under, and whether it was
-	// said in the room as well
-	ThreadRoot  *int64   `json:"threadRoot,omitempty"`
-	AlsoInRoom  bool     `json:"alsoInRoom,omitempty"`
-	Pinned      bool     `json:"pinned,omitempty"`
-	Attachments []string `json:"attachments,omitempty"`
-}
-
-type exportedRoom struct {
-	Name     string                `json:"name"`
-	Address  string                `json:"address"`
-	Kind     string                `json:"kind"`
-	Topic    string                `json:"topic"`
-	Archived bool                  `json:"archived"`
-	Messages []exportedRoomMessage `json:"messages"`
-}
-
-type workspaceExport struct {
-	ExportedAt time.Time      `json:"exportedAt"`
-	Name       string         `json:"name"`
-	Address    string         `json:"address"`
-	Members    []Person       `json:"members"`
-	Rooms      []exportedRoom `json:"rooms"`
-}
-
-// A workspace's rooms as one file: the public ones, and the private ones the
-// owner asking is in. Conversations face to face belong to the two people in
-// them and are in each one's own export, never in the owner's.
-//
-//borgo:route GET /api/w/{workspace}/export
-func exportWorkspace(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleOwner)
-	if !ok {
-		return
-	}
-	if !throttleUser(w, me.UserID, "export", 6, time.Hour, "that is a lot of exports") {
-		return
-	}
-	const broke = "could not gather the workspace"
-	out := workspaceExport{ExportedAt: time.Now().UTC(), Address: r.PathValue("workspace"), Rooms: []exportedRoom{}}
-	if err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&out.Name); err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
-	}
-	var err error
-	if out.Members, err = peopleFor(r.Context(), m); err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
-	}
-	rooms, err := db.DB.QueryContext(r.Context(),
-		`select c.id, c.name, c.slug, c.kind, c.topic, c.archived_at is not null from channels c
-		  where c.workspace_id = $1
-		    and (c.kind = 'public' or (c.kind = 'private' and exists (
-		          select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2)))
-		  order by c.name`, m.WorkspaceID, me.UserID)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
-	}
-	var ids []int64
-	at := map[int64]int{}
-	for rooms.Next() {
-		var id int64
-		room := exportedRoom{Messages: []exportedRoomMessage{}}
-		if err := rooms.Scan(&id, &room.Name, &room.Address, &room.Kind, &room.Topic, &room.Archived); err != nil {
-			rooms.Close()
-			fail(w, http.StatusInternalServerError, broke)
-			return
-		}
-		at[id] = len(out.Rooms)
-		ids = append(ids, id)
-		out.Rooms = append(out.Rooms, room)
-	}
-	rooms.Close()
-	// Written as it is read, a room at a time and a message at a time: held
-	// whole in memory first, a workspace of a few years was a few hundred
-	// megabytes of this process for as long as the download took.
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="piazza-`+out.Address+`.json"`)
-	w.Header().Set("Cache-Control", "no-store")
-	head, err := json.Marshal(struct {
-		ExportedAt time.Time `json:"exportedAt"`
-		Name       string    `json:"name"`
-		Address    string    `json:"address"`
-		Members    []Person  `json:"members"`
-	}{out.ExportedAt, out.Name, out.Address, out.Members})
-	if err != nil {
-		fail(w, http.StatusInternalServerError, broke)
-		return
-	}
-	// from here the answer has begun: what fails is logged, and the file
-	// ends where it broke - not valid json, which is how its reader knows
-	w.Write(head[:len(head)-1])
-	io.WriteString(w, `,"rooms":[`)
-	for i, room := range out.Rooms {
-		if i > 0 {
-			io.WriteString(w, ",")
-		}
-		meta, _ := json.Marshal(struct {
-			Name     string `json:"name"`
-			Address  string `json:"address"`
-			Kind     string `json:"kind"`
-			Topic    string `json:"topic"`
-			Archived bool   `json:"archived"`
-		}{room.Name, room.Address, room.Kind, room.Topic, room.Archived})
-		w.Write(meta[:len(meta)-1])
-		io.WriteString(w, `,"messages":[`)
-		said, err := db.DB.QueryContext(r.Context(),
-			`select m.id, coalesce(u.display_name, 'deleted user'), coalesce(u.username, 'deleted'), m.body,
-			        m.created_at, m.edited_at, m.reply_to, m.thread_root, m.also_in_room, m.pinned_at is not null,
-			        coalesce((select string_agg(a.filename, chr(10) order by a.created_at) from attachments a where a.message_id = m.id), '')
-			   from messages m left join users u on u.id = m.user_id
-			  where m.channel_id = $1 and m.deleted_at is null order by m.id`, ids[i])
-		if err != nil {
-			log.Printf("export workspace: %v", err)
-			return
-		}
-		first := true
-		for said.Next() {
-			var msg exportedRoomMessage
-			var files string
-			if err := said.Scan(&msg.ID, &msg.Author, &msg.Username, &msg.Body, &msg.CreatedAt, &msg.EditedAt,
-				&msg.ReplyTo, &msg.ThreadRoot, &msg.AlsoInRoom, &msg.Pinned, &files); err != nil {
-				said.Close()
-				log.Printf("export workspace: %v", err)
-				return
-			}
-			if files != "" {
-				msg.Attachments = strings.Split(files, "\n")
-			}
-			line, err := json.Marshal(msg)
-			if err != nil {
-				said.Close()
-				return
-			}
-			if !first {
-				io.WriteString(w, ",")
-			}
-			first = false
-			if _, err := w.Write(line); err != nil {
-				// whoever was downloading has gone
-				said.Close()
-				return
-			}
-		}
-		if err := said.Err(); err != nil {
-			said.Close()
-			log.Printf("export workspace: %v", err)
-			return
-		}
-		said.Close()
-		io.WriteString(w, "]}")
-		if f, ok := w.(http.Flusher); ok {
-			f.Flush()
-		}
-	}
-	io.WriteString(w, "]}\n")
 }
 
 type MuteToggle struct {

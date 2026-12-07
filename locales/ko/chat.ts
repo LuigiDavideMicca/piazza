@@ -110,6 +110,13 @@ export const chat: Record<string, string> = {
   "Stop answering": "답글 취소",
   "Remove {file}": "{file} 제거",
   "uploading…": "올리는 중…",
+  // a file on its way, one by one
+  "over the {mb} MB a file may weigh": "파일당 최대 크기인 {mb}MB를 넘어요",
+  "this workspace has no room left for files: deleting messages with files makes room": "이 워크스페이스에는 더 이상 파일을 둘 공간이 없어요. 파일이 있는 메시지를 지우면 공간이 생겨요",
+  "the server could not take it just now": "서버가 지금은 받을 수 없어요",
+  "Uploading {file}": "{file} 올리는 중",
+  "Try {file} again": "{file} 다시 올리기",
+  "Stop uploading {file}": "{file} 올리기 중지",
   Message: "메시지",
   "Attach files": "파일 첨부",
   "Attach files, or paste or drop them": "파일 첨부(붙여 넣거나 끌어다 놓아도 돼요)",
@@ -252,4 +259,7 @@ export const chat: Record<string, string> = {
   "All your workspaces": "내 모든 워크스페이스",
   workspaces: "워크스페이스",
   "log out": "로그아웃",
+
+  // what a deactivated person wrote
+  deactivated: "비활성화됨",
 };

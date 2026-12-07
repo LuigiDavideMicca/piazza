@@ -12,6 +12,8 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
+	"piazza/policy"
 )
 
 // What whoever runs the instance needs and nobody else may have: who is
@@ -37,6 +39,20 @@ type AdminOverview struct {
 	SSO            string `json:"sso"`
 	// accounts of people, not suspended, that have no second step
 	WithoutTwoStep int `json:"withoutTwoStep"`
+	// SECURITY_LOG_DAYS: how long a line of the security log is kept, 0 for good
+	SecurityLogDays int `json:"securityLogDays"`
+	// SIGNIN as this server read it, and how many accounts INSTANCE_ADMINS
+	// names: under "provider", the only ones a password still signs in
+	Signin     string `json:"signin"`
+	BreakGlass int    `json:"breakGlass"`
+	// SESSION_LIFETIME and SESSION_IDLE, in minutes (0: no idle limit), and
+	// how many workspaces ask for less
+	SessionLifetimeMinutes int `json:"sessionLifetimeMinutes"`
+	SessionIdleMinutes     int `json:"sessionIdleMinutes"`
+	StricterWorkspaces     int `json:"stricterWorkspaces"`
+	// PASSWORD_MIN_LENGTH, and how many common passwords are refused
+	PasswordMin   int `json:"passwordMin"`
+	CommonRefused int `json:"commonRefused"`
 }
 
 type AdminUser struct {
@@ -88,13 +104,18 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 	o := AdminOverview{
 		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+		SecurityLogDays: instance.securityLogDays,
+		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
+		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
+		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
 	}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
 		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
 		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null)`,
-	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep)
+		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null),
+		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
+	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return
@@ -319,8 +340,10 @@ func adminSuspend(w http.ResponseWriter, r *http.Request) {
 	if in.Suspended {
 		recheckSockets(id)
 		record(r, "suspended", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.suspended", Subject: id})
 	} else {
 		record(r, "let back in", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.let-back-in", Subject: id})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -374,8 +397,10 @@ func adminGrant(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Admin {
 		record(r, "made an instance admin of", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.granted", Subject: id})
 	} else {
 		record(r, "took the admin flag from", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.revoked", Subject: id})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -396,18 +421,24 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var email string
-	if err := db.DB.QueryRowContext(r.Context(), `select email from users where id = $1`, id).Scan(&email); err != nil {
+	var email, username string
+	if err := db.DB.QueryRowContext(r.Context(), `select email, username from users where id = $1`, id).Scan(&email, &username); err != nil {
 		fail(w, http.StatusNotFound, "no such account")
 		return
 	}
+	// SIGNIN=provider: a password would open nothing for this account
+	if providerOnly() && !breakGlass(username) {
+		fail(w, http.StatusConflict, "this server signs people in through its identity provider only: a password would open nothing for this account")
+		return
+	}
 	// the token is tied to no address: opening it proves nothing about the inbox
-	token, err := newEmailToken(r.Context(), id, "reset", "", 24*time.Hour)
+	token, err := newEmailToken(r.Context(), id, "reset", "", 24*time.Hour, nil)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not write the link")
 		return
 	}
 	record(r, "wrote a password reset link for", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "admin.reset-link", Subject: id})
 	borgo.JSON(w, http.StatusCreated, ResetLink{Path: "/reset/" + token, ExpiresAt: time.Now().Add(24 * time.Hour)})
 }
 
@@ -420,7 +451,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	who := nameOf(r.Context(), id)
 	held, err := deleteAccount(r.Context(), id)
 	if errors.Is(err, errHoldsWorkspaces) {
-		fail(w, http.StatusConflict, "they are the only owner of "+strings.Join(held, ", ")+": delete those workspaces first, or have them hand them over")
+		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over", "workspaces", strings.Join(held, ", ")))
 		return
 	}
 	if err != nil {
@@ -430,6 +461,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	recheckSockets(id)
 	record(r, "deleted the account of", who)
+	audit(r, Event{Kind: "admin.account-deleted", Subject: id, SubjectName: who})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -454,5 +486,6 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record(r, "deleted the workspace", "/w/"+slug)
+	audit(r, Event{Kind: "workspace.closed", Workspace: id, Target: "/w/" + slug})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

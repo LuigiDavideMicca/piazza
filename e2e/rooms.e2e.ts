@@ -89,7 +89,8 @@ test("the workspace's record is read by its owner, who also decides how long thi
   await expect(record).toContainText(`@${olga.username} opened #minutes (private)`);
 
   await page.getByLabel("Messages are kept").selectOption("90");
-  await page.getByRole("button", { name: "Save" }).click();
+  // the retention form: the page has another Save, for how long people stay signed in
+  await page.locator("section.panel").filter({ has: page.getByLabel("Messages are kept") }).getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: /yes: what is older goes now/ }).click();
   await expect(page.getByLabel("Messages are kept")).toHaveValue("90");
   await expect(record).toContainText("decided that messages are kept 90 days");

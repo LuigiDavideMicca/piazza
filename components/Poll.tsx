@@ -1,7 +1,7 @@
 import { apiFetch } from "borgo-framework";
 import { useState } from "react";
 import type { Message } from "@/.borgo/api-types";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 
 // A question with choices under the message that asks it: each choice a
 // button that says how many chose it and whether you did.
@@ -78,7 +78,7 @@ export function PollView({
       </p>
       {said && (
         <p className="error" role="alert">
-          {said}
+          {refused(t, said)}
         </p>
       )}
     </div>

@@ -2,7 +2,7 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext }
 import { Plaza } from "@/components/Site";
 import { safeNext } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
 export const head = titled(({ t }) => t("A second step at sign-in"));
@@ -49,7 +49,7 @@ export default function LoginCode({ actionData }: { actionData?: { error?: strin
         </label>
         {actionData?.error && (
           <p className="error" role="alert">
-            {t(actionData.error)}
+            {refused(t, actionData.error)}
           </p>
         )}
         <button type="submit" className="button">

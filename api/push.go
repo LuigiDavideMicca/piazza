@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/jobs"
 	"piazza/linkpreview"
 	"piazza/sealed"
 	"piazza/webpush"
@@ -90,8 +93,6 @@ func pushSubject() string {
 
 // only where a browser's maker runs a push service: the public internet
 var pushClient = (&linkpreview.Fetcher{Timeout: 8 * time.Second}).Client()
-
-var pushSlots = make(chan struct{}, 8)
 
 type PushKey struct {
 	Key string `json:"key"`
@@ -206,83 +207,125 @@ type pushNote struct {
 	Tag   string `json:"tag"`
 }
 
-// pushAbsent tells the closed browsers of whoever a message was for and
-// who is not here: the same people a letter would go to, and sooner. It
-// returns at once.
-func pushAbsent(c Channel, slug string, msg Message, author Me, to []int64) {
-	title := author.DisplayName + " in #" + c.Name
-	if c.Kind == "dm" {
-		title = author.DisplayName + " wrote to you"
-	}
+// / pushAbsent tells the closed browsers of whoever a message was for and
+// who is not here: the same people a letter would go to, and sooner.
+func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author Me, to []int64) {
 	said := excerpt(msg.Body)
-	if said == "" {
-		said = "(a file)"
-	}
-	pushNoteTo(c, to, pushNote{Title: title, Body: said, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}, 12*time.Hour)
+	pushNoteTo(ctx, db.DB, c.ID, to, "message:"+itoa(msg.ID), func(code string) pushNote {
+		title, body := messageNote(code, author.DisplayName, c.Name, c.Kind == "dm", said)
+		return pushNote{Title: title, Body: body, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}
+	}, 12*time.Hour)
+	wakeWork()
 }
 
-// pushNoteTo sends a few words about a room to the closed browsers of
-// these people, and returns at once. The push service keeps them for a
-// browser that is off for as long as life says: half a day for a message,
-// a minute for a call that is ringing now.
-func pushNoteTo(c Channel, to []int64, words pushNote, life time.Duration) {
+// pushNoteTo writes a job for each closed browser of these people, to be
+// sent a few words about a room (0 for none: a reminder is about no room),
+// written by words in each one's language.
+// event names what it is about, so that the same event is one push to a
+// browser however often it is written. The push service keeps a note for
+// a browser that is off for as long as life says: half a day for a
+// message, a minute for a call that is ringing now; and a note not sent by
+// then is not sent at all. Written in a transaction, the caller wakes the
+// queue after the commit.
+func pushNoteTo(ctx context.Context, ex interface {
+	jobs.Execer
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, channelID int64, to []int64, event string, words func(code string) pushNote, life time.Duration) {
 	if len(to) == 0 {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		// a room told never to ring does not ring a pocket either
-		rows, err := db.DB.QueryContext(ctx,
-			`select s.endpoint, s.p256dh, s.auth
-			   from push_subscriptions s
-			   join users u on u.id = s.user_id and u.suspended_at is null
-			   left join channel_members cm on cm.user_id = s.user_id and cm.channel_id = $2
-			  where s.user_id = any($1) and coalesce(cm.notify, 'all') <> 'nothing'`, to, c.ID)
-		if err != nil {
-			log.Printf("push: %v", err)
-			return
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	// a room told never to ring does not ring a pocket either
+	rows, err := ex.QueryContext(ctx,
+		`select s.endpoint, `+tongueOf("u")+`
+		   from push_subscriptions s
+		   join users u on u.id = s.user_id and u.suspended_at is null
+		   left join channel_members cm on cm.user_id = s.user_id and cm.channel_id = $2
+		  where s.user_id = any($1) and coalesce(cm.notify, 'all') <> 'nothing'`, to, channelID)
+	if err != nil {
+		log.Printf("push: %v", err)
+		return
+	}
+	type browser struct{ endpoint, code string }
+	var browsers []browser
+	for rows.Next() {
+		var b browser
+		if rows.Scan(&b.endpoint, &b.code) == nil {
+			browsers = append(browsers, b)
 		}
-		var subs []webpush.Subscription
-		for rows.Next() {
-			var s webpush.Subscription
-			if rows.Scan(&s.Endpoint, &s.P256dh, &s.Auth) != nil {
-				continue
-			}
-			// a subscription that does not open is written to by nobody,
-			// and kept: it is the key that is missing, not the browser
-			var opened, ok bool
-			if s.P256dh, opened = openOr(sealPushKey, s.Endpoint, endpointName(s.Endpoint), s.P256dh); opened {
-				s.Auth, ok = openOr(sealPushAuth, s.Endpoint, endpointName(s.Endpoint), s.Auth)
-			}
-			if ok {
-				subs = append(subs, s)
-			}
+	}
+	rows.Close()
+	until := time.Now().Add(life)
+	notes := map[string]pushNote{}
+	for _, b := range browsers {
+		endpoint := b.endpoint
+		if _, ok := notes[b.code]; !ok {
+			notes[b.code] = words(b.code)
 		}
-		rows.Close()
-		if len(subs) == 0 {
-			return
+		// the browser is named by a hash of its address, which is itself a
+		// thing to keep: the key is shown to an admin
+		sum := sha256.Sum256([]byte(endpoint))
+		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: notes[b.code], Until: until}); err != nil {
+			log.Printf("push: a note about %s was not written: %v", event, err)
 		}
-		keys, err := pushIdentity(ctx)
-		if err != nil {
-			log.Printf("push: %v", err)
-			return
+	}
+}
+
+type pushJob struct {
+	Endpoint string    `json:"endpoint"`
+	Note     pushNote  `json:"note"`
+	Until    time.Time `json:"until"`
+}
+
+func runPush(ctx context.Context, j jobs.Job) error {
+	var p pushJob
+	if err := payloadOf(j, &p); err != nil {
+		return err
+	}
+	// what was worth saying for a minute is not said after it
+	life := time.Until(p.Until)
+	if life < time.Second {
+		return nil
+	}
+	s := webpush.Subscription{Endpoint: p.Endpoint}
+	err := db.DB.QueryRowContext(ctx,
+		`select s.p256dh, s.auth from push_subscriptions s join users u on u.id = s.user_id and u.suspended_at is null
+		  where s.endpoint = $1`, p.Endpoint).Scan(&s.P256dh, &s.Auth)
+	if errors.Is(err, sql.ErrNoRows) {
+		// the browser was forgotten, or its person suspended, since
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// a subscription that does not open is written to by nobody, and kept:
+	// it is the key that is missing, not the browser
+	var opened, ok bool
+	if s.P256dh, opened = openOr(sealPushKey, s.Endpoint, endpointName(s.Endpoint), s.P256dh); opened {
+		s.Auth, ok = openOr(sealPushAuth, s.Endpoint, endpointName(s.Endpoint), s.Auth)
+	}
+	if !ok {
+		return nil
+	}
+	keys, err := pushIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	note, _ := json.Marshal(p.Note)
+	err = keys.Send(ctx, pushClient, s, note, pushSubject(), life)
+	if errors.Is(err, webpush.ErrGone) {
+		// the browser unsubscribed, or was reset: it is nobody's now
+		if _, err := db.DB.ExecContext(ctx, `delete from push_subscriptions where endpoint = $1`, s.Endpoint); err != nil {
+			return err
 		}
-		note, _ := json.Marshal(words)
-		for _, sub := range subs {
-			select {
-			case pushSlots <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
-			err := keys.Send(ctx, pushClient, sub, note, pushSubject(), life)
-			<-pushSlots
-			if errors.Is(err, webpush.ErrGone) {
-				// the browser unsubscribed, or was reset: it is nobody's now
-				db.DB.ExecContext(ctx, `delete from push_subscriptions where endpoint = $1`, sub.Endpoint)
-			} else if err != nil {
-				log.Printf("push: %v", err)
-			}
-		}
-	}()
+		return nil
+	}
+	// a push service that will never take it, or an address this server
+	// does not reach out to
+	var status *webpush.StatusError
+	if errors.As(err, &status) && status.Lasting() || errors.Is(err, linkpreview.ErrRefused) {
+		return jobs.Permanent(err)
+	}
+	return err
 }

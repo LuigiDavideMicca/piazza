@@ -12,17 +12,12 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
-	"piazza/env"
 )
 
 const maxAvatarBytes = 4 << 20
 
 // faces live beside attachments but are not attachments: anybody signed in
-// may see one, and only pictures are taken
-var avatars = borgo.Uploads{
-	Dir:   env.Must().UPLOAD_DIR + "/avatars",
-	Types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"},
-}
+// may see one, and only pictures are taken (avatars, in storage.go)
 
 func avatarURL(key string) string {
 	if key == "" {
@@ -209,7 +204,7 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	stored, err := avatars.Save(form.File)
+	stored, err := avatars.Save(r.Context(), form.File)
 	switch {
 	case errors.Is(err, borgo.ErrNoUpload):
 		failField(w, http.StatusBadRequest, "file", "no picture in the request")
@@ -329,13 +324,17 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if len(in.Next) < 10 || len(in.Next) > 1024 {
-		failField(w, http.StatusBadRequest, "next", "at least 10 characters")
-		return
-	}
-	_, hash, err := loadProfile(r, me.UserID)
+	p, hash, err := loadProfile(r, me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not change the password")
+		return
+	}
+	// SIGNIN=provider: a password would open nothing for this account
+	if providerOnly() && !breakGlass(p.Username) {
+		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
+	if passwordRefused(w, "next", in.Next, p.Username, p.Email) {
 		return
 	}
 	// two hashes: borgo's slot keeps a flood of these from pinning every core
@@ -350,6 +349,7 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "password.changed", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "current", "that is not your current password")
 		return
 	}
@@ -361,6 +361,7 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not change the password")
 		return
 	}
+	audit(r, Event{Kind: "password.changed"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -375,12 +376,16 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not sign the other sessions out")
 		return
 	}
+	audit(r, Event{Kind: "session.revoked-all"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
 type LanguageChoice struct {
 	// "en", "it", or "" to follow the browser
 	Language string `json:"language"`
+	// the language the browser asks for now, as the page heard it: what
+	// letters follow while Language is "". Kept only when piazza speaks it
+	Browser string `json:"browser"`
 }
 
 // the languages the interface is written in: lib/i18n.tsx has the same list
@@ -402,7 +407,9 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "language", "piazza is not written in that language yet")
 		return
 	}
-	if _, err := db.DB.ExecContext(r.Context(), `update users set language = $1 where id = $2`, in.Language, me.UserID); err != nil {
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update users set language = $1, browser_language = coalesce(nullif($3, ''), browser_language) where id = $2`,
+		in.Language, me.UserID, spokenOrNone(in.Browser)); err != nil {
 		fail(w, http.StatusInternalServerError, "could not save that")
 		return
 	}

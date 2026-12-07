@@ -1,0 +1,14 @@
+[
+  {"type": "message", "subtype": "channel_join", "user": "U0BRU0002", "text": "<@U0BRU0002> has joined the channel", "ts": "1600000090.000050"},
+  {"type": "message", "user": "U0ADA0001", "text": "Welcome <@U0BRU0002>! See <#C0RAN0002|random> and *read the rules* first", "ts": "1600000100.000100",
+   "thread_ts": "1600000100.000100", "reply_count": 2,
+   "reactions": [{"name": "+1", "users": ["U0BRU0002", "U0CAR0003"], "count": 2}, {"name": "partyparrot", "users": ["U0BRU0002"], "count": 1}, {"name": "heart::skin-tone-2", "users": ["U0ADA0001"], "count": 1}]},
+  {"type": "message", "user": "U0BRU0002", "text": "Thanks! _happy_ to be here &amp; ~ready~", "ts": "1600000200.000200", "thread_ts": "1600000100.000100",
+   "edited": {"user": "U0BRU0002", "ts": "1600000250.000000"}},
+  {"type": "message", "subtype": "thread_broadcast", "user": "U0ADA0001", "text": "Said in the room as well", "ts": "1600000300.000300", "thread_ts": "1600000100.000100"},
+  {"type": "message", "user": "U0ADA0001", "text": "Here is the deck", "ts": "1600000400.000400",
+   "files": [{"id": "F0001", "name": "deck.pdf", "title": "Deck", "url_private": "https://files.slack.com/files-pri/T0/deck.pdf"}]},
+  {"type": "message", "subtype": "bot_message", "bot_id": "B0BOT0005", "username": "deploys", "text": "Deployed `v1.2` to <https://example.test/app|production>", "ts": "1600000500.000500"},
+  {"type": "message", "user": "U0BRU0002", "text": "```\ncode block\n```", "ts": "1600000600.000600"},
+  {"type": "message", "user": "U0BRU0002", "text": "", "ts": "1600000700.000700"}
+]

@@ -19,6 +19,8 @@ From 0.4 the privacy page says what 0.4 started to keep or to do: the browsers e
 - a workspace keeps a record of what its admins and members did to it - who joined, who was removed, which rooms changed - with their names;
 - a workspace's owner can set how long messages are kept, and past that they are deleted with their files.
 
+From 0.6 the privacy page also says that a [security log](security-log.md) is kept: sign-ins and failed ones, what changed on accounts, keys and workspaces, with the network each came from (cut to /24 or /48) and the browser's family, for `SECURITY_LOG_DAYS` (a year as shipped). If you change that, change the page's "a year" with it.
+
 In the EU you are the data controller for accounts and, for what people write inside a workspace, usually a processor acting for whoever opened it. A business customer may ask you for a data processing agreement.
 
 **Cap what it may hold.** With no limits one account can fill your disk:

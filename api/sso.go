@@ -17,6 +17,7 @@ import (
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/lang"
 	"piazza/oidc"
 )
 
@@ -77,7 +78,23 @@ type ssoTrip struct {
 	Next     string `json:"x"`
 }
 
+// why a sign-in through the provider ended without one, as the log says it
+var ssoReasons = map[string]string{
+	"sso-down":       "provider unreachable",
+	"sso-failed":     "provider refused",
+	"sso-unverified": "address not verified",
+	"sso-domain":     "address not allowed",
+	"sso-no-account": "no such account",
+}
+
 func ssoBack(w http.ResponseWriter, r *http.Request, note string) {
+	// the callback is open to anybody with a browser, and a failure costs it
+	// nothing: thirty lines a minute from one address, and the rest unwritten
+	if reason, ok := ssoReasons[note]; ok {
+		if written, _ := limits.allow("sso-log|ip|"+clientIP(r), 30, time.Minute); written {
+			audit(r, Event{Kind: "signin.provider", Failed: true, Nobody: true, Reason: reason})
+		}
+	}
 	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, "/login?note="+note, http.StatusSeeOther)
 }
@@ -146,7 +163,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, "sso-unverified")
 		return
 	}
-	me, note := ssoAccount(ctx, claims)
+	me, note := ssoAccount(ctx, claims, lang.FromBrowser(r.Header.Get("Accept-Language")))
 	if note != "" {
 		ssoBack(w, r, note)
 		return
@@ -166,6 +183,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, "sso-failed")
 		return
 	}
+	audit(r, Event{Kind: "signin.provider", Actor: me.UserID})
 	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, safeNextPath(trip.Next), http.StatusSeeOther)
 }
@@ -175,8 +193,9 @@ var notUsername = regexp.MustCompile(`[^a-z0-9._-]+`)
 // ssoAccount finds the account a provider's person has here, or makes one:
 // by who the provider says they are, then by the address it verified, then
 // - where this server takes new accounts - a new one. The second return is
-// the note the sign-in page shows when there is none to be had.
-func ssoAccount(ctx context.Context, claims oidc.Claims) (Me, string) {
+// the note the sign-in page shows when there is none to be had. browser is
+// the language the browser asked for, for an account made here
+func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, string) {
 	var me Me
 	var suspended bool
 	// the language they chose rides in the session, as it does after a password
@@ -196,7 +215,7 @@ func ssoAccount(ctx context.Context, claims oidc.Claims) (Me, string) {
 			if instance.signups != "open" && !instanceEmpty(ctx) {
 				return Me{}, "sso-no-account"
 			}
-			me, err = ssoCreate(ctx, claims)
+			me, err = ssoCreate(ctx, claims, browser)
 		}
 		if err == nil {
 			// the provider vouched for the address: from now on this person
@@ -220,7 +239,9 @@ func ssoAccount(ctx context.Context, claims oidc.Claims) (Me, string) {
 
 // a new account for somebody the provider vouched for. It has no password:
 // the hash is one no password matches, until its owner sets one by mail.
-func ssoCreate(ctx context.Context, claims oidc.Claims) (Me, error) {
+// browser is the language the browser asked for, for the letters to the
+// account it makes: "" for none piazza speaks
+func ssoCreate(ctx context.Context, claims oidc.Claims, browser string) (Me, error) {
 	local := claims.Email[:strings.IndexByte(claims.Email, '@')]
 	base := strings.Trim(notUsername.ReplaceAllString(strings.ToLower(local), "-"), "-._")
 	if len(base) < 2 {
@@ -243,10 +264,10 @@ func ssoCreate(ctx context.Context, claims oidc.Claims) (Me, error) {
 		}
 		var me Me
 		err := db.DB.QueryRowContext(ctx,
-			`insert into users (email, username, display_name, hash, instance_admin, email_verified_at)
-			 values ($1, $2, $3, '!', not exists (select 1 from users), now())
+			`insert into users (email, username, display_name, hash, instance_admin, email_verified_at, browser_language)
+			 values ($1, $2, $3, '!', not exists (select 1 from users), now(), $4)
 			 on conflict (username) do nothing returning id, username, display_name`,
-			claims.Email, username, display).Scan(&me.UserID, &me.Username, &me.DisplayName)
+			claims.Email, username, display, browser).Scan(&me.UserID, &me.Username, &me.DisplayName)
 		if err == nil {
 			revalidateStats()
 			return me, nil

@@ -213,7 +213,7 @@ func decorate(ctx context.Context, messages []Message) error {
 		ids = append(ids, messages[i].ID)
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select message_id, id, channel_id, filename, mime, bytes from attachments
+		`select message_id, id, channel_id, filename, mime, bytes, coalesce(width, 0), coalesce(height, 0), thumb from attachments
 		  where message_id = any($1) order by created_at, id`, ids)
 	if err != nil {
 		return err
@@ -222,10 +222,11 @@ func decorate(ctx context.Context, messages []Message) error {
 	for rows.Next() {
 		var mid int64
 		var a Attachment
-		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes); err != nil {
+		var thumb string
+		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes, &a.Width, &a.Height, &thumb); err != nil {
 			return err
 		}
-		a.URL = attachmentURL(a.ID)
+		a.finish(thumb)
 		at[mid].Attachments = append(at[mid].Attachments, a)
 	}
 	if err := rows.Err(); err != nil {
@@ -763,9 +764,21 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 			}
 		}
 	}
-	if err := saveMentions(ctx, tx, id, who); err != nil || tx.Commit() != nil {
+	if err := saveMentions(ctx, tx, id, who); err != nil {
 		return no(http.StatusInternalServerError, "", broke)
 	}
+	// the posts to the room's outgoing webhooks are kept with the message:
+	// both or neither
+	if !in.FromBot {
+		if err := queueHooks(ctx, tx, c, slug, id, body); err != nil {
+			log.Printf("outgoing hooks: %v", err)
+			return no(http.StatusInternalServerError, "", broke)
+		}
+	}
+	if tx.Commit() != nil {
+		return no(http.StatusInternalServerError, "", broke)
+	}
+	wakeWork()
 	// whoever writes in a room has read it; whoever writes in a thread has
 	// read the thread, which joinThread has noted, and maybe not the room
 	if !apart {
@@ -800,10 +813,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	}
 	if apart {
 		if !in.NoPreview {
-			previewLinks(c, msg)
-		}
-		if !in.FromBot {
-			tellHooks(c, slug, msg)
+			previewLinks(ctx, c, msg)
 		}
 		return msg, nil
 	}
@@ -833,7 +843,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	for id := range quiet {
 		delete(named, id)
 	}
-	notifyAbsent(c, c.WorkspaceID, slug, msg, me, hear, named, quiet)
+	notifyAbsent(ctx, c, c.WorkspaceID, slug, msg, me, hear, named, quiet)
 	// and the closed browsers of the same people: named, or written to, not
 	// here, and not asking for quiet
 	here := map[int64]bool{}
@@ -846,12 +856,9 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 			away = append(away, reader)
 		}
 	}
-	pushAbsent(c, slug, msg, me, away)
+	pushAbsent(ctx, c, slug, msg, me, away)
 	if !in.NoPreview {
-		previewLinks(c, msg)
-	}
-	if !in.FromBot {
-		tellHooks(c, slug, msg)
+		previewLinks(ctx, c, msg)
 	}
 	return msg, nil
 }
@@ -928,7 +935,7 @@ func editMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pushEdited(c, edited)
-	previewLinks(c, edited)
+	previewLinks(r.Context(), c, edited)
 	borgo.JSON(w, http.StatusOK, edited)
 }
 
@@ -982,11 +989,11 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// the bytes go after the rows: a file with no row is litter, a row with
 	// no file is a broken message
-	for _, a := range msg.Attachments {
-		if err := uploads.Remove(a.ID); err != nil {
-			log.Printf("remove attachment %s: %v", a.ID, err)
-		}
+	gone := make([]string, len(msg.Attachments))
+	for i, a := range msg.Attachments {
+		gone[i] = a.ID
 	}
+	removeAttachments(gone)
 	revalidateStats()
 	toldDeleted(r.Context(), c, msg)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})

@@ -10,7 +10,7 @@ export function FileRows({ files, slug, local }: { files: FileEntry[]; slug: str
     <ul className="file-rows">
       {files.map((f) => (
         <li key={f.file.id}>
-          {f.file.mime.startsWith("image/") ? <img src={f.file.url} alt="" loading="lazy" /> : <Icon name="file" size={22} />}
+          {f.file.mime.startsWith("image/") && !f.file.huge ? <img src={f.file.tiny || f.file.url} alt="" loading="lazy" /> : <Icon name="file" size={22} />}
           <div>
             <a href={f.file.url} download={f.file.filename} className="file-name">
               {f.file.filename}

@@ -1,21 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { Instance, Profile, SessionEntry } from "@/.borgo/api-types";
+import type { Instance, Profile, SecurityEvent, SessionEntry } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
+import { RecentActivity } from "@/components/SecurityLog";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { LOCALES, useT } from "@/lib/i18n";
+import { LOCALES, pickLocale, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("You"));
 
 export async function loader(context: LoaderContext) {
-  const [profile, instance, signedIn] = await Promise.all([context.api("GET /api/profile"), instanceOf(context), context.api("GET /api/profile/sessions")]);
-  return { profile, instance, sessions: signedIn.sessions ?? [] };
+  const [profile, instance, signedIn, activity] = await Promise.all([
+    context.api("GET /api/profile"),
+    instanceOf(context),
+    context.api("GET /api/profile/sessions"),
+    context.api("GET /api/profile/activity"),
+  ]);
+  return { profile, instance, sessions: signedIn.sessions ?? [], activity: activity.events ?? [] };
 }
 
 export async function action(context: ActionContext) {
@@ -39,7 +45,8 @@ export async function action(context: ActionContext) {
         return { done: "profile" };
       }
       case "language":
-        await api("PUT /api/profile/language", { body: { language: field("language") } });
+        // and what the browser asks for: what letters follow while the choice is the browser's
+        await api("PUT /api/profile/language", { body: { language: field("language"), browser: pickLocale(null, context.request.headers.get("accept-language")) } });
         // a whole new page: every word on it changes
         return redirect("/settings");
       case "digest":
@@ -121,11 +128,13 @@ export default function Settings({
   profile,
   instance,
   sessions,
+  activity,
   actionData,
 }: {
   profile: Profile;
   instance: Instance;
   sessions: SessionEntry[];
+  activity: SecurityEvent[];
   actionData?: Data;
 }) {
   const t = useT();
@@ -211,7 +220,7 @@ export default function Settings({
             <p className="quiet">{t("A png, jpeg, webp or gif up to 4 MB. Without one you keep your maiolica tile.")}</p>
             {photoError && (
               <p className="error" role="alert">
-                {t(photoError)}
+                {refused(t, photoError)}
               </p>
             )}
           </div>
@@ -262,7 +271,7 @@ export default function Settings({
           <p className="quiet">{t("Your username is @{username}. It is how people mention you, and it does not change.", { username: profile.username })}</p>
           {wrong("profile") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
           <Saved when={actionData?.done === "profile"}>{t("Saved. Everyone sees it now.")}</Saved>
@@ -296,7 +305,7 @@ export default function Settings({
         )}
         {wrong("verify") && (
           <p className="error" role="alert">
-            {t(actionData?.error ?? "")}
+            {refused(t, actionData?.error ?? "")}
           </p>
         )}
         <details className="fold" open={Boolean(wrong("email")) || undefined}>
@@ -307,16 +316,16 @@ export default function Settings({
             <label className={wrong("email", "email") ? "field bad" : "field"}>
               <span>{t("New address")}</span>
               <input name="email" type="email" autoComplete="email" maxLength={254} required />
-              {wrong("email", "email") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+              {wrong("email", "email") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
             </label>
             <label className={wrong("email", "password") ? "field bad" : "field"}>
               <span>{t("Your password")}</span>
               <input name="password" type="password" autoComplete="current-password" required />
-              {wrong("email", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+              {wrong("email", "password") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
             </label>
             {wrong("email") && !actionData?.field && (
               <p className="error" role="alert">
-                {t(actionData?.error ?? "")}
+                {refused(t, actionData?.error ?? "")}
               </p>
             )}
             <button type="submit" className="button small">
@@ -327,35 +336,40 @@ export default function Settings({
         <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
       </section>
 
-      <section className="settings-block">
+      <section className="settings-block" id="password">
         <h2>{t("Password")}</h2>
-        <form method="post" className="stack">
-          <CsrfField />
-          <input type="hidden" name="intent" value="password" />
-          <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
-          <label className={wrong("password", "current") ? "field bad" : "field"}>
-            <span>{t("Current password")}</span>
-            <input name="current" type="password" autoComplete="current-password" required />
-          </label>
-          <label className={wrong("password", "next") ? "field bad" : "field"}>
-            <span>{t("New password")}</span>
-            <input name="next" type="password" autoComplete="new-password" minLength={10} required />
-            <small>{t("at least 10 characters")}</small>
-          </label>
-          <label className={wrong("password", "again") ? "field bad" : "field"}>
-            <span>{t("New password, again")}</span>
-            <input name="again" type="password" autoComplete="new-password" minLength={10} required />
-          </label>
-          {wrong("password") && (
-            <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
-            </p>
-          )}
-          <Saved when={actionData?.done === "password"}>{t("Changed. Every other browser was signed out.")}</Saved>
-          <button type="submit" className="button">
-            {t("Change the password")}
-          </button>
-        </form>
+        {instance.signin === "provider" && !profile.instanceAdmin ? (
+          // SIGNIN=provider: a password opens nothing but the way in kept for the instance's admins
+          <p className="quiet">{t("This server signs people in through {sso}, and only that way: there is no password here to change.", { sso: instance.sso })}</p>
+        ) : (
+          <form method="post" className="stack">
+            <CsrfField />
+            <input type="hidden" name="intent" value="password" />
+            <input type="text" name="username" value={profile.username} autoComplete="username" readOnly hidden />
+            <label className={wrong("password", "current") ? "field bad" : "field"}>
+              <span>{t("Current password")}</span>
+              <input name="current" type="password" autoComplete="current-password" required />
+            </label>
+            <label className={wrong("password", "next") ? "field bad" : "field"}>
+              <span>{t("New password")}</span>
+              <input name="next" type="password" autoComplete="new-password" minLength={instance.passwordMin} required />
+              <small>{t("at least {n} characters, not one of the most common, and without your name in it", { n: instance.passwordMin })}</small>
+            </label>
+            <label className={wrong("password", "again") ? "field bad" : "field"}>
+              <span>{t("New password, again")}</span>
+              <input name="again" type="password" autoComplete="new-password" minLength={instance.passwordMin} required />
+            </label>
+            {wrong("password") && (
+              <p className="error" role="alert">
+                {refused(t, actionData?.error ?? "")}
+              </p>
+            )}
+            <Saved when={actionData?.done === "password"}>{t("Changed. Every other browser was signed out.")}</Saved>
+            <button type="submit" className="button">
+              {t("Change the password")}
+            </button>
+          </form>
+        )}
       </section>
 
       <section className="settings-block">
@@ -448,7 +462,7 @@ export default function Settings({
           <Saved when={actionData?.done === "quiet"}>{t("Saved.")}</Saved>
           {wrong("quiet") && (
             <p className="error" role="alert">
-              {t(actionData?.error ?? "")}
+              {refused(t, actionData?.error ?? "")}
             </p>
           )}
         </form>
@@ -457,7 +471,7 @@ export default function Settings({
           <input type="hidden" name="intent" value="language" />
           <div>
             <strong>Language · Lingua</strong>
-            <p className="quiet">{t("The language piazza speaks to you in. What people write is theirs, in theirs.")}</p>
+            <p className="quiet">{t("The language piazza speaks to you in. What people write is theirs, in theirs.")} {t("Its letters, and what it tells a closed browser, are written in it too.")}</p>
           </div>
           <select name="language" defaultValue={profile.language} aria-label="Language" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
             <option value="">{t("as your browser asks")}</option>
@@ -477,7 +491,8 @@ export default function Settings({
         </div>
         <TwoStep on={profile.twoStep} asked={instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin)} />
         <Browsers initial={sessions} />
-        <div className="switch-row">
+        <RecentActivity events={activity} />
+        <div className="switch-row" id="others">
           <div>
             <strong>{t("Signed in somewhere you should not be?")}</strong>
             <p className="quiet">{t("Sign every other browser out. This one stays.")}</p>
@@ -520,16 +535,16 @@ export default function Settings({
                 <label className={wrong("delete", "password") ? "field bad" : "field"}>
                   <span>{t("Your password")}</span>
                   <input name="password" type="password" autoComplete="current-password" required />
-                  {wrong("delete", "password") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+                  {wrong("delete", "password") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
                 </label>
                 <label className={wrong("delete", "sure") ? "field bad" : "field"}>
                   <span>{t('Type "delete" to confirm')}</span>
                   <input name="sure" autoComplete="off" autoCapitalize="none" required />
-                  {wrong("delete", "sure") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+                  {wrong("delete", "sure") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
                 </label>
                 {wrong("delete") && !actionData?.field && (
                   <p className="error" role="alert">
-                    {t(actionData?.error ?? "")}
+                    {refused(t, actionData?.error ?? "")}
                   </p>
                 )}
                 <button type="submit" className="button small danger-button">

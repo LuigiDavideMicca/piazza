@@ -45,7 +45,19 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in Caddy's data volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
 | `PIAZZA_BIND`, `PIAZZA_PORT` | `0.0.0.0`, `3000` | Compose: the interface and port the app is published on. `127.0.0.1` once a proxy is in front. |
 | `PIAZZA_IMAGE` | `ghcr.io/luigidavidemicca/piazza:latest` | Compose: the image to run. Pin a version here. |
-| `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept. A volume. |
+| `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept with `STORAGE=disk`. A volume. |
+
+## Where the files are
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `STORAGE` | `disk` | `disk`: in `UPLOAD_DIR`. `s3`: in a bucket of any service that speaks S3, which stays private - piazza streams every file itself, after the same check as on the disk. Anything else stops the boot. [Files in a bucket](self-hosting.md#files-in-a-bucket) says how to move the files of a running instance, and what to back up. |
+| `S3_ENDPOINT` | unset | The service's address with its scheme and without the bucket: `https://s3.eu-central-1.amazonaws.com`, `http://minio:9000`. Needed with `STORAGE=s3`. |
+| `S3_BUCKET` | unset | The bucket. Needed with `STORAGE=s3`. A name with dots needs `S3_PATH_STYLE=true` over https. |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | The keys piazza signs its requests with. Needed with `STORAGE=s3`; give it keys that reach this bucket and nothing else. The secret never leaves the app: it is not sent, logged or shown. |
+| `S3_REGION` | `us-east-1` | What the service calls the bucket's region; part of every signature. |
+| `S3_PREFIX` | unset | A folder of the bucket the files go in, when the bucket holds other things: `piazza`. |
+| `S3_PATH_STYLE` | `false` | `true`: the bucket is in the path (`endpoint/bucket/key`), as MinIO, Garage and most services that are not AWS want. `false`: in the host name (`bucket.endpoint/key`). |
 
 ## Who may come in
 
@@ -53,12 +65,35 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | --- | --- | --- |
 | `SIGNUPS` | `open` | `open`: anybody creates an account. `invite`: only whoever arrives from a live invite link, and one link lets one account in. `closed`: nobody. The first account of an empty instance is always let in. Invites are written by the owners and admins of a workspace, and with `WORKSPACE_CREATION=anyone` every account can open a workspace and be its owner: `invite` then means "friends of friends". Set `WORKSPACE_CREATION=admins` beside it when you alone decide who comes in. |
 | `WORKSPACE_CREATION` | `anyone` | `anyone` signed in opens a workspace, or instance `admins` only. |
+| `WORKSPACE_IMPORT` | `admins` | Who may bring a workspace in from an archive - one piazza exported, or Slack's export - at `/import`: instance `admins`, or `creators`, whoever may open a workspace (`WORKSPACE_CREATION`, `MAX_WORKSPACES_PER_USER` and a confirmed address apply). An instance admin's import finds the people it names among this server's accounts by their address and puts them in the new workspace; anybody else's finds only themselves, and gives everybody else an account to be claimed by an invite: an import is not a way to put somebody's account somewhere, nor to make it seem to have written anything. Any other value is refused at boot. [Moving a workspace](self-hosting.md#moving-a-workspace). |
 | `INSTANCE_ADMINS` | unset | Usernames, comma separated, who are instance admins besides the first account. The first account, and anyone made admin from `/admin`, need no entry here. |
 | `SIGNUP_DOMAINS` | unset | Comma separated, `example.com,example.org`: the domains an address must be at for a new account, by password or through the provider. Unset, any. Whoever already has an account goes on signing in with their password whatever their address. Through the provider, an account is found by its address the first time, and that first time is refused for an address at another domain. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | unset | Sign-in through an identity provider that speaks OpenID Connect (Google Workspace, Microsoft Entra, Okta, Keycloak...). On when all three are set, and `PUBLIC_URL` with them: without it the app refuses to start. Register `PUBLIC_URL/api/sso/callback` with the provider as the redirect address. The issuer is written exactly as the provider writes it in its tokens, and is `https`; its tokens must be signed with RS256. Somebody the provider vouches for signs into the account that has their verified address, or gets a new one where `SIGNUPS` is `open`; an address the provider has not verified names no account. An account made this way has no password until its owner sets one from "Forgot your password?". Whether a second step set in piazza is asked of somebody who came through the provider is `SSO_SECOND_STEP`'s to say, below. [Step by step](self-hosting.md#signing-in-through-an-identity-provider). |
 | `OIDC_NAME` | `single sign-on` | What the button says after "Continue with". |
 | `REQUIRE_TWO_STEP` | `off` | Who must have a second step at sign-in. `off`: nobody must, and each account decides for itself. `admins`: instance admins - the first account, those made admin from `/admin`, those named in `INSTANCE_ADMINS`. `everyone`: every account. An account it asks and that has none still signs in with its password, and is taken to the page that sets the second step up: until it has, every other page leads back there, the api answers `403` to everything but setting it up, reading its own profile and signing out, and no socket is opened. Recovery codes work as they always did. Somebody the policy asks who turns the second step off, or has it taken off from `/admin`, is asked to set it up again on their next request. Bots are not asked: a token has no phone. Any other value is refused at boot. `/admin` says what is in force, and how many accounts have no second step. |
 | `SSO_SECOND_STEP` | `provider` | Whose the second step is for somebody who signs in through the identity provider. `provider`: the provider's. piazza asks for no code after it, even of an account that has a second step here, and `REQUIRE_TWO_STEP` does not hold somebody who came in that way - piazza takes the provider's word that it asked. `piazza`: piazza's own as well. An account with a second step is asked for its code (or a recovery code) after the provider, within five minutes and under the same limit of six tries, and `REQUIRE_TWO_STEP` holds the provider's people like everybody else. Any other value is refused at boot. With either value, the same account signing in with its password is asked what a password sign-in is asked. piazza does not read the `amr` or `acr` claims of the provider's token in this release: with `provider` it cannot tell a sign-in that had a second step there from one that had none, so require it at the provider, or set `piazza`. |
+| `SIGNIN` | `password` | What signs people in. `password`: a password, and the identity provider where one is set, as piazza always did. `provider`: the identity provider only. Then, on the server and not only on the pages, a password signs nobody in, makes no account, is not reset by a letter or by a link from `/admin`, and is not changed from Settings; a browser signed in with a password before the change is signed out at its next request, and its socket at its next handshake. The one exception is the way in for the day the provider is down: an account `INSTANCE_ADMINS` names still signs in with its password (and its second step, if it has one), and each time it does is a line in the server's log and in the admin log. An admin made from `/admin` is not one of them: whoever holds `.env` holds that door. A wrong password, a right one and a name nobody has are answered alike, so the form tells nobody which passwords are right or whose names are kept for that day. Needs `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, or the app refuses to start; and `SIGNUPS=invite` beside it is refused too, since an invite makes an account with a password: use `open` with `SIGNUP_DOMAINS`, or `closed`. With `INSTANCE_ADMINS` empty the app starts and says in its log that nobody signs in while the provider is down. Any other value is refused at boot. The sign-in, sign-up and reset pages say which it is. |
+
+## How long somebody stays signed in
+
+A browser signed in is signed out when the first of these runs out. It is checked on the server at every request, and the sockets of a browser whose time is over are closed within a quarter of a minute (sooner with a short idle limit) and refused at their next handshake.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `SESSION_LIFETIME` | `14d` | From the moment it signed in, whatever it does. A number and `m`, `h` or `d`: `12h`, `30d`; from `1h` to `365d`. A change of password, or anything else that writes the cookie again, does not start it over. The cookie is given the same life. |
+| `SESSION_IDLE` | `off` | Without being used: no request from that browser for this long, and it is signed out. `off`, or `5m` and more, up to `SESSION_LIFETIME`. The heartbeat a page sends to say somebody is online does not count as a use; anything a person does, opening a page included, does, and so does a call in progress. When a browser was last used is written down every few minutes, and under an idle limit every twelfth of it: a browser is signed out after the limit, and at most a twelfth later, never before. |
+
+A workspace's owner may ask for shorter, from its settings: an hour or more from signing in, five minutes or more unused. Never longer than these two: the api refuses it. A browser is signed in to the whole server, so whoever is in that workspace is held to it everywhere on the server, and somebody in several workspaces to the shortest any of them asks. `/admin` says what is in force, and how many workspaces ask for less.
+
+A bot's token is not a session: none of this applies to it.
+
+## Passwords
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PASSWORD_MIN_LENGTH` | `10` | The fewest characters a new password may have, 8 to 128. Counted as characters, not bytes. |
+
+A new password - at sign-up, when it is changed, when it is reset - is also refused when it is one of the most common: the first 10,000 of eight characters or more of the UK NCSC's list of the 100,000 passwords seen most often in breaches, with those of the 10,000 most common in SecLists, about 10,700 in all, shipped inside the app (`policy/common.txt`) and compared case-insensitively. No password, and nothing made from one, is sent anywhere to be checked. A new password is refused too when it contains the username, or the part of the address before the `@` (or before a `+` in it), where that is three characters or more. A password set before a rule was raised goes on signing its account in: only new passwords are asked. `/admin` says what is in force.
 
 ## Who runs it
 
@@ -118,10 +153,17 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | Variable | Default | What it caps |
 | --- | --- | --- |
 | `MAX_UPLOAD_MB` | `25` | One file. `0` is refused at boot: a file needs a size limit. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
-| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. |
+| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. The small copies of pictures are not counted. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
-| `MAX_MEMBERS` | `0` | The people in one workspace. |
+| `MAX_MEMBERS` | `0` | The people in one workspace. Whoever is deactivated holds no place, and is brought back only into a free one. A list of addresses longer than the places left is refused whole. |
+| `IMPORT_MAX_MB` | `1024` | The size of an archive brought in at `/import`. What it unpacks to is held to ten times this, and to 500,000 entries; an archive past either is refused whole. It is sent in pieces of 8 MB, so `BORGO_MAX_BODY` and the proxy's body limit need not change. While it is received it is kept beside the uploads, for a day at most. `0` is refused at boot. |
 | `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. The shipped compose file does not pass it to the app: there the limits are on whatever `.env` says. |
+
+### The security log
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `SECURITY_LOG_DAYS` | `365` | Days a line of the [security log](security-log.md) is kept: sign-ins and failed ones, browsers signed out, passwords, addresses and second steps changed, bot tokens made and used, webhooks, exports, and what owners and instance admins did. Older lines are deleted at start and every hour, five thousand at a time. `0` keeps every line; anything but a whole number from `0` to `3650` stops the server at start. |
 
 ### Attempt limits
 
@@ -136,7 +178,7 @@ Counted in the app's memory, per address for whoever is not signed in and per ac
 | Messages | 20 in 10 seconds and 1500 an hour, per account |
 | Uploads | 40 a minute, per account |
 | Reactions, searches, gif searches | 60, 40, 60 a minute, per account |
-| Invites, rooms | 40, 30 an hour, per account |
+| Invites, rooms | 40, 30 an hour, per account; of the invites, 10 links for many and 5 lists of addresses |
 | Workspaces | 5 a day, per account |
 
 Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account, after a password and after the identity provider together), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).

@@ -4,18 +4,19 @@ import { Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Your workspaces"));
 
 export async function loader(context: LoaderContext) {
   const { api, session, request } = context;
-  const [list, profile, instance] = await Promise.all([api("GET /api/workspaces"), api("GET /api/profile"), instanceOf(context)]);
+  const [list, profile, instance, imports] = await Promise.all([api("GET /api/workspaces"), api("GET /api/profile"), instanceOf(context), api("GET /api/imports")]);
   return {
     workspaces: list.workspaces ?? [],
     canCreate: list.canCreate,
     why: list.why,
+    canImport: imports.may,
     profile,
     instance,
     me: session,
@@ -50,6 +51,7 @@ export default function AppHome({
   workspaces,
   canCreate,
   why,
+  canImport,
   profile,
   instance,
   me,
@@ -59,6 +61,7 @@ export default function AppHome({
   workspaces: Workspace[];
   canCreate: boolean;
   why: string;
+  canImport: boolean;
   profile: Profile;
   instance: Instance;
   me: Session;
@@ -164,7 +167,15 @@ export default function AppHome({
       )}
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
+        </p>
+      )}
+      {canImport && (
+        <p>
+          <a className="button small quiet-button" href="/import">
+            <Icon name="download" size={16} /> {t("Bring a workspace in")}
+          </a>{" "}
+          <span className="quiet">{t("from an export of piazza, or from Slack")}</span>
         </p>
       )}
     </Plaza>

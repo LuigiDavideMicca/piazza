@@ -71,16 +71,18 @@ type Person struct {
 	Timezone string `json:"timezone"`
 	// an integration's account: nobody signs in to it
 	Bot bool `json:"bot"`
+	// for a guest: their last day in the workspace
+	Until *time.Time `json:"until"`
 }
 
 // a status that has run out is no status: read that way, never swept
 const personColumns = `u.id, u.username, u.display_name, m.role, coalesce(u.avatar, ''),
        case when u.status_until is null or u.status_until > now() then u.status_emoji else '' end,
-       case when u.status_until is null or u.status_until > now() then u.status_text else '' end, u.bio, u.timezone, u.bot_of is not null`
+       case when u.status_until is null or u.status_until > now() then u.status_text else '' end, u.bio, u.timezone, u.bot_of is not null, m.until`
 
 func scanPerson(row interface{ Scan(...any) error }, p *Person) error {
 	var avatar string
-	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &p.Timezone, &p.Bot); err != nil {
+	if err := row.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Role, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &p.Timezone, &p.Bot, &p.Until); err != nil {
 		return err
 	}
 	p.Avatar = avatarURL(avatar)
@@ -124,6 +126,9 @@ type WorkspaceView struct {
 	// what waits for the reader in the threads they follow: counted beside
 	// the rooms, not in them
 	Threads ThreadCounts `json:"threads"`
+	// who of the workspace is away from it for now: what they wrote stays,
+	// under their name, with a mark that says so
+	Deactivated []int64 `json:"deactivated"`
 }
 
 type ChannelDetail struct {
@@ -302,7 +307,7 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select w.id, w.slug, w.name, m.role
 		   from workspaces w join memberships m on m.workspace_id = w.id
-		  where m.user_id = $1 order by w.name`, me.UserID)
+		  where m.user_id = $1 and `+present("m")+` order by w.name`, me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read your workspaces")
 		return
@@ -446,6 +451,9 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		view.Threads, err = threadCounts(r.Context(), m)
 	}
+	if err == nil {
+		view.Deactivated, err = awayFrom(r.Context(), m.WorkspaceID)
+	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)
 		fail(w, http.StatusInternalServerError, "could not read the workspace")
@@ -490,6 +498,7 @@ func renameWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "renamed", name)
+	audit(r, Event{Kind: "workspace.renamed", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Name: name, Role: m.Role})
 }
 
@@ -963,11 +972,8 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the room")
 		return
 	}
-	for _, id := range files {
-		if err := uploads.Remove(id); err != nil {
-			log.Printf("remove attachment %s: %v", id, err)
-		}
-	}
+	// a room of many files in a bucket is many requests: not the answer's to wait for
+	go removeAttachments(files)
 	revalidateStats()
 	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	// whoever had it open is holding the topic of a room that is gone

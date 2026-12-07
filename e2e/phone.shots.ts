@@ -4,7 +4,7 @@
 // Nothing here asserts; e2e/phone.e2e.ts holds what must stay true.
 import { devices, test, webkit, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { BASE, api, run, type Person } from "./kit";
+import { BASE, api, instanceAdmin, png, run, uploadFile, type Person } from "./kit";
 
 const OUT = process.env.PHONE_OUT ?? "test-results/phone";
 const ENGINE = process.env.PHONE_ENGINE ?? "webkit";
@@ -95,8 +95,11 @@ const LEAVES = () => {
   return [...page, ...out, ...small, ...Array.from(new Set(tiny)).slice(0, 14)];
 };
 
-test("piazza in a hand", async () => {
-  test.setTimeout(900_000);
+test("piazza in a hand", async ({ request }) => {
+  // on a server where only the provider signs people in, nobody signs up
+  // with a password here: the test below takes that server's pictures
+  test.skip((await (await request.get(`${BASE}/api/instance`)).json()).signin === "provider", "SIGNIN=provider: see the doors of a provider-only server");
+  test.setTimeout(1_500_000);
   mkdirSync(OUT, { recursive: true });
   const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
   const report: string[] = [];
@@ -120,8 +123,20 @@ test("piazza in a hand", async () => {
   await say(ada, "> the installer keeps a file you edited\nThat line is the one people will thank us for.", asked.id);
   await api(ada, "POST", `${G}/polls`, { question: "When do we tag it, given that the weekend is close and nobody is in on Monday?", options: ["Tonight, after the checks are green", "Tomorrow morning", "After the weekend"], multiple: false });
   for (const emoji of ["👍", "🎉", "❤️", "😂", "🙏", "🔥", "👀", "✅"]) await api(ada, "POST", `${G}/messages/${asked.id}/reactions`, { emoji }).catch(() => {});
+  // a picture, shown from its small copy in the box its size says
+  const harbour = await uploadFile(ada, `${G}/attachments`, "harbour.png", "image/png", png(1200, 900));
+  await api(ada, "POST", `${G}/messages`, { body: "The harbour this morning.", attachments: [harbour.id] });
   const last = await say(piero, `@${ada.username} the notes read well. One typo, fixed.`);
   await api(ada, "POST", `${W}/reminders`, { note: "tag the release", remindAt: new Date(Date.now() + 5 * 3600_000).toISOString(), messageId: 0, channelId: 0 }).catch(() => {});
+
+  // lines for the security log to show: a bot with a long name, a role
+  // changed, and a password that was wrong, from another browser
+  await api(ada, "POST", `${W}/bots`, { name: "The nightly deploys of the whole shop" }).catch(() => {});
+  await api(ada, "POST", `${W}/members/role`, { username: piero.username, role: "admin" }).catch(() => {});
+  const guesser = await browser.newContext({ baseURL: BASE, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0" });
+  await (await guesser.newPage()).goto("/login");
+  await api({ context: guesser }, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }).catch(() => {});
+  await guesser.close();
 
   const page = ada.page;
   const room = `/w/${slug}/c/${general.id}`;
@@ -131,11 +146,11 @@ test("piazza in a hand", async () => {
   };
   let n = 0;
   const vhAll = DEVICE.viewport.height;
-  const look = async (name: string) => {
+  const look = async (name: string, on: Page = page) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
-    await page.screenshot({ path: `${OUT}/${file}.png` }).catch(() => {});
-    const found = await page.evaluate(LEAVES).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
+    await on.screenshot({ path: `${OUT}/${file}.png` }).catch(() => {});
+    const found = await on.evaluate(LEAVES).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
     report.push(`## ${file}`, ...found.map((line: string) => `- ${line}`), "");
   };
   const tap = async (locator: ReturnType<Page["locator"]>, what: string) => {
@@ -165,7 +180,7 @@ test("piazza in a hand", async () => {
   const vh = DEVICE.viewport.height;
   // the whole of a control is on the screen, clear of the notch and the home bar
   const reachable = async (locator: ReturnType<Page["locator"]>, what: string) => {
-    const box = await locator.first().boundingBox().catch(() => null);
+    const box = await locator.first().boundingBox({ timeout: 4000 }).catch(() => null);
     if (!box) return void report.push(`!! ${what} is not on the page`);
     if (box.x < -1 || box.y < SAFE.top - 1 || box.x + box.width > vw + 1 || box.y + box.height > vh - SAFE.bottom + 1)
       report.push(`!! ${what} is off the screen or under the phone's own bars: ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on ${vw}x${vh}`);
@@ -249,6 +264,13 @@ test("piazza in a hand", async () => {
     await which.scrollIntoViewIfNeeded();
     const open = await which.evaluate((el) => el.classList.contains("touched"));
     if (!open) await tap(which.locator(".body, .text, p").first(), what);
+    // the middle of its words can be a name, which is a button of its own
+    // and opens nobody's tools: the empty end of the message is then touched
+    if (!open && !(await which.evaluate((el) => el.classList.contains("touched")))) {
+      const box = await which.boundingBox();
+      if (box) await which.tap({ position: { x: box.width - 6, y: Math.min(12, box.height / 2) } }).catch(() => {});
+      await page.waitForTimeout(450);
+    }
     if (!(await which.evaluate((el) => el.classList.contains("touched")))) report.push(`!! ${what}: touching it did not bring its tools`);
   };
   await touch(message, "a message");
@@ -316,6 +338,33 @@ test("piazza in a hand", async () => {
     await beside(name, () => tap(button, `${label}, to close it beside`));
   }
 
+  // files on their way under the field: a picture sent up, a report held on
+  // its way, and a film refused for its size, each with its own way out
+  {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/attachments", async (route) => {
+      if (route.request().method() === "POST" && (route.request().postDataBuffer() ?? Buffer.alloc(0)).includes("held-on-its-way")) await held;
+      await route.continue().catch(() => {});
+    });
+    await page.locator(".room-foot input[type=file]").setInputFiles([
+      { name: "the-garden-in-april.png", mimeType: "image/png", buffer: png(900, 1200) },
+      { name: "the-quarter-in-numbers-held-on-its-way.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(400 * 1024, 37) },
+      { name: "the-whole-afternoon.mov", mimeType: "video/quicktime", buffer: Buffer.alloc(26 * 1024 * 1024, 1) },
+    ]);
+    await page.waitForTimeout(1500);
+    await look("composer-uploads");
+    const pending = page.locator(".room-foot .pending");
+    await reachable(pending.getByRole("button", { name: /^Stop uploading/ }), "the button that stops a file on its way");
+    await reachable(pending.getByRole("button", { name: /^Remove the-whole/ }), "the button that puts away a refused file");
+    await tap(pending.getByRole("button", { name: /^Stop uploading/ }), "stop the file on its way");
+    await tap(pending.getByRole("button", { name: /^Remove the-whole/ }), "put away the refused file");
+    await tap(pending.getByRole("button", { name: /^Remove the-garden/ }), "take back the picture");
+    if (await pending.locator("li").count()) report.push("!! the files under the field did not all go by their buttons");
+    release();
+    await page.unroute("**/attachments");
+  }
+
   // the room's pinned messages
   const pins = page.locator('.room-tools [aria-label="Pinned messages"]');
   await reachable(pins, "Pinned messages");
@@ -361,6 +410,11 @@ test("piazza in a hand", async () => {
     [`/w/${slug}/search?q=notes`, "search"],
     [`/w/${slug}/threads`, "threads"],
     [`/w/${slug}/settings`, "workspace-settings"],
+    [`/w/${slug}/security`, "workspace-security"],
+    // how long its people stay signed in, which the owner decides, in the middle of that page
+    [`/w/${slug}/settings#sessions`, "workspace-sessions"],
+    // taking it with you: the export the owner prepares and downloads once
+    [`/w/${slug}/settings#export`, "workspace-export"],
     ["/settings", "account"],
     ["/app", "workspaces"],
     ["/admin", "admin"],
@@ -395,6 +449,157 @@ test("piazza in a hand", async () => {
     }
   }
 
+  // the instance's own page, where its work is, as the instance admin
+  // playwright.config.ts names: with something given up to be seen, a post
+  // to an address this server may not post to
+  {
+    const { defaultBrowserType: _, ...device } = DEVICE;
+    const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+    await context.addInitScript(BARS);
+    const boss = await context.newPage();
+    await boss.goto("/login");
+    const creds = { username: "e2eadmin", password: "correct horse battery staple" };
+    await api({ context }, "POST", "/api/signup", { email: `e2eadmin-${run}@example.test`, displayName: "Instance admin", ...creds }).catch(() => api({ context }, "POST", "/api/login", creds));
+    const opera = `opera-${run}`;
+    await api({ context }, "POST", "/api/workspaces", { slug: opera, name: "Opera" });
+    const room = (await api({ context }, "GET", `/api/w/${opera}`)).channels.find((c: any) => c.slug === "general");
+    await api({ context }, "POST", `/api/w/${opera}/outgoing`, { name: "Nowhere", channelId: room.id, url: "http://127.0.0.1:9/hooks/out", trigger: "" }).catch(() => {});
+    await api({ context }, "POST", `/api/w/${opera}/channels/${room.id}/messages`, { body: "a word for nobody" });
+    await boss.waitForTimeout(3000);
+    await boss.goto("/admin?tab=work");
+    await boss.waitForLoadState("load");
+    await boss.waitForTimeout(700);
+    if (!(await boss.locator(".job-error").count())) report.push("!! admin-work: no job given up is shown");
+    await look("admin-work", boss);
+    await boss.evaluate(() => window.scrollTo(0, 99999));
+    await boss.waitForTimeout(250);
+    await look("admin-work-foot", boss);
+    // the buttons of the last one given up are above the home bar
+    const last = await boss.evaluate(() => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>(".admin-acts button"));
+      const el = all[all.length - 1];
+      return el ? Math.round(el.getBoundingClientRect().bottom) : 0;
+    });
+    if (last > vhAll - SAFE.bottom + 1) report.push(`!! admin-work: its last button ends at ${last}, under the home bar (${vhAll - SAFE.bottom})`);
+    // and asking whether to throw one away fits on the screen
+    const throwAway = boss.locator(".admin-acts").last().getByRole("button", { name: "throw away" });
+    if (await throwAway.count()) {
+      await tap(throwAway, "throw away a job given up");
+      await look("admin-work-throw-away", boss);
+    }
+    await context.close();
+  }
+
+  // the people of the workspace as an owner keeps them: a guest with a last
+  // day, somebody deactivated, a link for many in flight, and the dialogs
+  // that write invites, opened and answered
+  {
+    const gina = await someone(browser, "Gina");
+    const nino = await someone(browser, "Nino");
+    const teo = await someone(browser, "Teo");
+    const until = new Date(Date.now() + 12 * 86_400_000).toISOString();
+    const forGina = await api(ada, "POST", `${W}/invites`, { role: "guest", until, rooms: [general.id] });
+    await api(gina, "POST", `/api/invites/${forGina.token}/accept`);
+    const forNino = await api(ada, "POST", `${W}/invites`, { role: "member" });
+    await api(nino, "POST", `/api/invites/${forNino.token}/accept`);
+    await api(nino, "POST", `${G}/messages`, { body: "Leaving the notes in the shared folder before I go." });
+    await api(ada, "POST", `${W}/members/${nino.id}/deactivate`);
+    const many = await api(ada, "POST", `${W}/invites`, { role: "member", maxUses: 40, days: 14 });
+    await api(teo, "POST", `/api/invites/${many.token}/accept`);
+    const people = `/w/${slug}/people`;
+    await page.goto(people);
+    await settle();
+    await look("people-states");
+    await page.goto(`${people}?show=guests`);
+    await settle();
+    await tap(page.locator(".last-day summary"), "a guest's last day");
+    await look("people-last-day");
+    await page.goto(`${people}?show=away`);
+    await settle();
+    await look("people-deactivated");
+    await page.goto(room);
+    await settle(1200);
+    await look("room-deactivated-mark");
+    await page.goto(people);
+    await settle();
+    const link = page.locator(".invite-more").filter({ hasText: "A link for many people" });
+    await tap(link.locator("summary"), "a link for many");
+    await link.getByLabel("How many people").fill("12");
+    await tap(link.getByRole("button", { name: "Write the link" }), "write the link");
+    await settle();
+    await page.locator(".invite-more .fresh-invite").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-link-written");
+    const bulk = page.locator(".invite-more").filter({ hasText: "Invite many people by email" });
+    await tap(bulk.locator("summary"), "invite many");
+    await bulk.getByLabel("Addresses").fill("ada.lovelace@example.test\nlinus.torvalds@example.test, grace.hopper@a-rather-long-domain-name.example.test");
+    await look("people-bulk-form");
+    await tap(bulk.getByRole("button", { name: "Invite them" }), "invite them");
+    await settle();
+    await page.locator(".written").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-bulk-written");
+    await page.locator(".invites").first().scrollIntoViewIfNeeded().catch(() => {});
+    await look("people-waiting");
+  }
+
+  // recent activity on the account's page, and what "this wasn't me" opens
+  await page.goto("/settings");
+  await settle();
+  await page.evaluate(() => document.getElementById("activity")?.scrollIntoView({ block: "start" }));
+  await settle(300);
+  await look("account-activity");
+  if (await tap(page.locator("#activity summary"), "this wasn't me")) {
+    await page.evaluate(() => document.querySelector("#activity .not-me")?.scrollIntoView({ block: "center" }));
+    await settle(300);
+    await look("account-not-me");
+    await reachable(page.locator("#activity .not-me a").first(), "the way to sign the others out");
+    if (await tap(page.locator("#activity .not-me a").first(), "sign every other browser out")) {
+      await settle(300);
+      await reachable(page.getByRole("button", { name: "Sign the others out" }), "the button that signs the others out");
+    }
+  }
+  // the filters of the workspace's log, opened by a finger
+  await page.goto(`/w/${slug}/security`);
+  await settle();
+  for (const [control, what] of [
+    [page.getByRole("button", { name: "Show" }), "the log's Show button"],
+    [page.getByRole("link", { name: "CSV" }), "the log's CSV download"],
+  ] as const) {
+    // a finger scrolls a control to the middle: the browser's own "if needed" ignores the home bar
+    await control.first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
+    await page.waitForTimeout(200);
+    await reachable(control, what);
+  }
+
+  // the instance's security log, as its admin holds it
+  const { defaultBrowserType: _engine, ...held } = DEVICE;
+  const root = await instanceAdmin(browser, { ...held, baseURL: BASE, locale: "en-GB" });
+  await root.context.addInitScript(BARS);
+  for (const [path, name] of [["/admin?tab=security", "admin-security"], ["/admin?tab=security&kind=signin", "admin-security-signins"]] as const) {
+    await root.page.goto(path);
+    await root.page.waitForLoadState("load");
+    await root.page.waitForTimeout(700);
+    // the admin page's numbers come first: the log is under its tabs
+    await root.page.evaluate(() => document.querySelector(".tabs")?.scrollIntoView({ block: "start" }));
+    await root.page.waitForTimeout(300);
+    n += 1;
+    const file = `${String(n).padStart(2, "0")}-${name}`;
+    await root.page.screenshot({ path: `${OUT}/${file}.png` });
+    report.push(`## ${file}`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  }
+  if (!root.page.url().includes("tab=security")) report.push("!! the instance admin was not let into the security log");
+
+  // bringing a workspace in, as the instance admin does it: the form, and a
+  // finger reaching its button
+  await root.page.goto("/import");
+  await root.page.waitForLoadState("load");
+  await root.page.waitForTimeout(500);
+  n += 1;
+  await root.page.screenshot({ path: `${OUT}/${String(n).padStart(2, "0")}-import.png`, fullPage: true });
+  report.push(`## ${String(n).padStart(2, "0")}-import`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  const bring = root.page.getByRole("button", { name: "Bring it in" });
+  await bring.scrollIntoViewIfNeeded().catch(() => {});
+  await reachable(bring, "the import's Bring it in button");
+
   // signed out
   const outside = await browser.newContext({ ...(({ defaultBrowserType: _, ...d }) => d)(DEVICE), baseURL: BASE, locale: "en-GB" });
   const door = await outside.newPage();
@@ -413,5 +618,54 @@ test("piazza in a hand", async () => {
   // what a finger could not do, or what stood off the screen, fails the run:
   // a line in a report nobody reads is how these were shipped once
   const wrong = report.filter((line) => line.startsWith("!!"));
+  if (wrong.length) throw new Error(`${wrong.length} things are wrong on a phone:\n${wrong.join("\n")}`);
+});
+
+// The doors of a server that signs people in through its identity provider
+// only (SIGNIN=provider, with OIDC_* set): what the login, signup, forgotten
+// password and reset pages say, the password folded away for the admins,
+// opened by a finger, and the admin page of one of those admins.
+//   SIGNIN=provider OIDC_ISSUER=... SHOTS=1 bunx playwright test phone -g provider
+// PHONE_ADMIN names an account INSTANCE_ADMINS names, with the probes'
+// password: probes/policy.ts leaves policyadmin behind.
+test("the doors of a server that signs in through a provider only", async ({ request }) => {
+  test.skip((await (await request.get(`${BASE}/api/instance`)).json()).signin !== "provider", "SIGNIN is not provider");
+  test.setTimeout(300_000);
+  mkdirSync(OUT, { recursive: true });
+  const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
+  const { defaultBrowserType: _, ...device } = DEVICE;
+  const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+  await context.addInitScript(BARS);
+  const page = await context.newPage();
+  const report: string[] = [];
+  const look = async (file: string) => {
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/provider-${file}.png` });
+    report.push(`## provider-${file}`, ...(await page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  };
+  for (const [path, name] of [["/login", "login"], ["/signup", "signup"], ["/forgot", "forgot"], ["/reset/" + "0".repeat(64), "reset"]] as const) {
+    await page.goto(path);
+    await look(name);
+  }
+  // the way in for the admins, opened as a finger opens it
+  await page.goto("/login");
+  await page.getByText("Sign-in for the instance's admins, when the sign-in service is down").tap();
+  await look("login-admins");
+  const admin = process.env.PHONE_ADMIN;
+  if (admin) {
+    await page.getByLabel("Username or email").fill(admin);
+    await page.getByLabel("Password", { exact: true }).fill("correct horse battery staple");
+    await page.getByRole("button", { name: "Log in" }).tap();
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await page.goto("/admin");
+    await look("admin");
+    await page.goto("/settings");
+    await look("account");
+  }
+  writeFileSync(`${OUT}/provider-report.md`, `${report.join("\n")}\n`);
+  await browser.close();
+  // anything that leaves the screen, makes it zoom or is too small for a finger fails the run
+  const wrong = report.filter((line) => line.startsWith("!!") || line.startsWith("- "));
   if (wrong.length) throw new Error(`${wrong.length} things are wrong on a phone:\n${wrong.join("\n")}`);
 });

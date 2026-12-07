@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
+	"piazza/policy"
 )
 
 type User struct {
@@ -67,7 +68,9 @@ var auth = borgo.Auth[User]{
 	Principal: func(u User) any {
 		return Me{UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, SID: randomHex(16), Lang: u.Language}
 	},
-	MaxAge: 14 * 24 * time.Hour,
+	// SESSION_LIFETIME: the cookie's own life. CheckSession holds a browser
+	// to it besides, and to what is shorter - an idle limit, a workspace's
+	MaxAge: instance.sessions.Lifetime,
 }
 
 type SignUp struct {
@@ -77,6 +80,10 @@ type SignUp struct {
 	// the invite link that brought them here, when there is one: where
 	// SIGNUPS is "invite" it is what lets the account be created
 	Invite string `json:"invite"`
+	// the language the browser asked the sign-up page for, when piazza
+	// speaks it: what the account's letters are written in until its
+	// person chooses one in settings
+	Language string `json:"language"`
 }
 
 // asked by borgo.Signup before the password is hashed, so a refused form
@@ -85,17 +92,24 @@ func (f SignUp) Validate() error {
 	email := strings.ToLower(strings.TrimSpace(f.Email))
 	username := strings.ToLower(strings.TrimSpace(f.Username))
 	display := strings.TrimSpace(f.DisplayName)
+	// SIGNIN=provider: an account is made by signing in through the
+	// provider, and a password makes none - the first of an empty server
+	// included, which the provider makes as well
+	if providerOnly() {
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: providerOnlyWords})
+	}
 	switch {
 	case !emailRe.MatchString(email) || len(email) > 254:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "that does not look like an email address", Field: "email"})
 	case !domainAllowed(email):
-		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: "accounts here are for addresses at " + strings.Join(domainList(), ", "), Field: "email"})
+		return borgo.Refuse(http.StatusForbidden, ErrorBody{Error: lang.Say("accounts here are for addresses at {domains}", "domains", strings.Join(domainList(), ", ")), Field: "email"})
 	case !usernameRe.MatchString(username):
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "2-31 characters: lowercase letters, digits, dot, dash, underscore", Field: "username"})
 	case display == "" || len(display) > 60:
 		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "a display name is required, up to 60 characters", Field: "displayName"})
-	case len(f.Password) < 10:
-		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: "at least 10 characters", Field: "password"})
+	}
+	if why := policy.Refusal(f.Password, instance.passwordMin, username, email); why != "" {
+		return borgo.Refuse(http.StatusBadRequest, ErrorBody{Error: why, Field: "password"})
 	}
 	return nil
 }
@@ -120,10 +134,10 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	var user User
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
-		`insert into users (email, username, display_name, hash, instance_admin)
-		 values ($1, $2, $3, $4, not exists (select 1 from users))
+		`insert into users (email, username, display_name, hash, instance_admin, browser_language)
+		 values ($1, $2, $3, $4, not exists (select 1 from users), $5)
 		 returning id, email, username, display_name`,
-		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash,
+		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language),
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
 	switch {
 	case isUnique(err, "users_email_key"):
@@ -134,7 +148,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 		return User{}, err
 	}
 	if invited != "" {
-		if _, err := tx.ExecContext(ctx, `update invites set claimed_by = $2 where token = $1`, invited, user.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `update invites set claimed_by = case when max_uses = 1 then $2::bigint end, accounts = accounts + 1 where token = $1`, invited, user.ID); err != nil {
 			return User{}, err
 		}
 	}
@@ -162,12 +176,15 @@ func maySignUp(ctx context.Context, tx *sql.Tx, invite string) (string, error) {
 		return "", nil
 	}
 	if instance.signups == "invite" {
+		// a link for many starts no more accounts than it lets people in,
+		// and belongs to none of them
 		var token string
+		secret, hash := inviteKeys(invite)
 		err := tx.QueryRowContext(ctx,
 			`select i.token from invites i
-			  where i.token = $1 and i.claimed_by is null and `+inviteAlive+`
+			  where `+inviteIs+` and i.claimed_by is null and i.accounts < i.max_uses and `+inviteAlive+`
 			    for update of i`,
-			strings.TrimSpace(invite)).Scan(&token)
+			secret, hash).Scan(&token)
 		if err == nil {
 			return token, nil
 		}
@@ -189,7 +206,15 @@ func currentUser(w http.ResponseWriter, r *http.Request) {
 func init() {
 	borgo.Handle("POST /api/signup", borgo.Signup(&auth, register))
 	borgo.Handle("POST /api/login", login)
-	borgo.Handle("POST /api/logout", auth.LogoutHandler)
+	borgo.Handle("POST /api/logout", logout)
+}
+
+// borgo's own, with a line in the security log for whoever was signed in
+func logout(w http.ResponseWriter, r *http.Request) {
+	if _, ok := borgo.GetSession[Me](r); ok {
+		audit(r, Event{Kind: "signout"})
+	}
+	auth.LogoutHandler(w, r)
 }
 
 func isUnique(err error, constraint string) bool {

@@ -18,8 +18,8 @@
 					ipv4 24
 					ipv6 48
 				}
-				request>uri regexp "\?.*" "?REDACTED"
-				request>headers>Referer regexp "\?.*" "?REDACTED"
+				request>uri regexp "(/(?:invite|invites|reset|verify|hooks)/)[^/?]+|(\?).*" "${1}${2}REDACTED"
+				request>headers>Referer regexp "(/(?:invite|invites|reset|verify|hooks)/)[^/?]+|(\?).*" "${1}${2}REDACTED"
 				request>headers>Cookie delete
 				request>headers>Authorization delete
 				request>headers>X-Forwarded-For delete
@@ -31,7 +31,8 @@
 # An access log, for whoever wants to count visits: off as shipped, on with
 # PIAZZA_ACCESS_LOG=on in .env. Who came and what they asked for, with the
 # address cut to its network, what follows a "?" removed from the address
-# and from the Referer, and the cookie and Authorization headers dropped:
+# and from the Referer, so are the secrets some addresses carry in their path
+# (an invite, a password reset, an email check, an incoming webhook), and the cookie and Authorization headers dropped:
 # it is there to count, not to follow anyone. A new file at least every
 # day, none kept longer than thirty days. Whoever turns it on for other
 # people says so on their privacy page.
@@ -54,8 +55,8 @@
 					ipv4 24
 					ipv6 48
 				}
-				request>uri regexp "\?.*" "?REDACTED"
-				request>headers>Referer regexp "\?.*" "?REDACTED"
+				request>uri regexp "(/(?:invite|invites|reset|verify|hooks)/)[^/?]+|(\?).*" "${1}${2}REDACTED"
+				request>headers>Referer regexp "(/(?:invite|invites|reset|verify|hooks)/)[^/?]+|(\?).*" "${1}${2}REDACTED"
 				request>headers>Cookie delete
 				request>headers>Authorization delete
 				request>headers>X-Forwarded-For delete

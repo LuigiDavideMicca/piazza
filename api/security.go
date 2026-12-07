@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
@@ -35,8 +36,6 @@ func randomHex(bytes int) string {
 // ---------------------------------------------------------------------------
 // each browser, seen and closed one at a time
 
-const sessionSeenEvery = 5 * time.Minute
-
 func init() {
 	// Asked once per request, before anything reads the session. A cookie
 	// issued before its user's line is nobody's, and so is one whose
@@ -49,23 +48,47 @@ func init() {
 		}
 		var line time.Time
 		var suspended, known, revoked bool
-		var seen time.Time
+		var seen, began time.Time
+		var lifetime, idle sql.NullInt64
 		// no row for the user is a deleted account, and a suspended one is
-		// nobody's either: both stop on their next request
+		// nobody's either: both stop on their next request. What the
+		// workspaces this person is in ask of their sessions comes with it
 		if err := db.DB.QueryRowContext(r.Context(),
 			`select u.sessions_valid_from, u.suspended_at is not null,
-			        s.id is not null, coalesce(s.revoked_at is not null, false), coalesce(s.last_seen_at, 'epoch')
-			   from users u left join sessions s on s.id = $2 and s.user_id = u.id
-			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen); err != nil {
+			        s.id is not null, coalesce(s.revoked_at is not null, false), coalesce(s.last_seen_at, 'epoch'),
+			        coalesce(s.created_at, now()), p.lifetime, p.idle
+			   from users u left join sessions s on s.id = $2 and s.user_id = u.id `+workspaceSessions+`
+			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen, &began, &lifetime, &idle); err != nil {
 			return false
 		}
 		if suspended || revoked || s.IssuedAt.Before(line) {
 			return false
 		}
+		// SIGNIN=provider: a browser signed in with a password before the
+		// door was changed is nobody's, but for the way in kept for the
+		// instance admins in .env
+		if providerOnly() && !me.SSO && !breakGlass(me.Username) {
+			return false
+		}
+		// how long it may stay signed in counts from when it signed in, which
+		// its row remembers past a cookie written again by a change of
+		// password; and how long it may sit unused, from when it was last
+		// used. A browser that has no row yet was used when it signed in
+		held := sessionsOf(lifetime, idle)
+		if !known || s.IssuedAt.Before(began) {
+			began = s.IssuedAt
+		}
+		if !known {
+			seen = s.IssuedAt
+		}
 		// a cookie from before sessions were listed carries no id: it is
-		// let in as it always was, and "sign out everywhere" still ends it
+		// let in as it always was while nothing asks when it was last used,
+		// and "sign out everywhere" still ends it
 		if me.SID == "" {
-			return true
+			return held.Idle == 0 && !held.Over(began, seen, time.Now())
+		}
+		if held.Over(began, seen, time.Now()) {
+			return false
 		}
 		if !known {
 			// written only for a cookie still on the right side of the line
@@ -77,8 +100,9 @@ func init() {
 				 on conflict (id) do nothing`, me.SID, me.UserID, s.IssuedAt, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
 				log.Printf("session row: %v", err)
 			}
-		} else if time.Since(seen) > sessionSeenEvery {
-			// written every few minutes, not on every request
+		} else if time.Since(seen) > held.SeenEvery() && !automatic(r) {
+			// written every few minutes, not on every request; more often
+			// under an idle limit, which is counted from it
 			if _, err := db.DB.ExecContext(r.Context(),
 				`update sessions s set last_seen_at = now(), ip = $2 from users u
 				  where s.id = $1 and u.id = s.user_id and u.sessions_valid_from <= $3`, me.SID, borgo.ClientIP(r), s.IssuedAt); err != nil {
@@ -176,6 +200,7 @@ func closeSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// its open sockets are asked again who they are, and are nobody
 	recheckSockets(me.UserID)
+	audit(r, Event{Kind: "session.closed", Target: agentOfSession(r.Context(), id)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -186,6 +211,11 @@ func closeSession(w http.ResponseWriter, r *http.Request) {
 type loginProbe struct {
 	code   string
 	userID int64
+	// the account the name led to, second step or not: for the security
+	// log, which names whose sign-in failed and never what was typed
+	found int64
+	// the code that let them in was one kept for a lost phone
+	recovery bool
 	// a second step is on for the account: a code is wanted
 	wanted bool
 	// what the authenticator shares, opened. "" when the stored one did
@@ -202,6 +232,9 @@ type probeKey struct{}
 // account up. One that does not open leaves the second step wanted and
 // unanswerable by the app: the door stays shut, it is not left ajar
 func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool, last int64) {
+	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok {
+		p.found = userID
+	}
 	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok && enabled && stored != "" {
 		p.userID, p.wanted, p.last = userID, true, last
 		id := strconv.FormatInt(userID, 10)
@@ -243,7 +276,8 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var form struct {
-		Code string `json:"code"`
+		Username string `json:"username"`
+		Code     string `json:"code"`
 	}
 	_ = json.Unmarshal(raw, &form)
 	probe := &loginProbe{code: strings.TrimSpace(form.Code)}
@@ -252,14 +286,36 @@ func login(w http.ResponseWriter, r *http.Request) {
 	held := &heldResponse{header: http.Header{}}
 	auth.LoginHandler(held, inner)
 	signedIn := held.status == 0 || held.status == http.StatusOK
+	if held.status == http.StatusUnauthorized {
+		failedSignIn(r, probe, form.Username)
+	}
+	// SIGNIN=provider: the password is checked all the same, so that a wrong
+	// one and a right one cost the same and are answered in the same words.
+	// Only an account INSTANCE_ADMINS names is let past, and noteSession
+	// writes it in the admin log once the sign-in is whole
+	if providerOnly() && held.status != http.StatusTooManyRequests && held.status != http.StatusServiceUnavailable {
+		var me Me
+		if !signedIn || json.Unmarshal(held.body.Bytes(), &me) != nil || !breakGlass(me.Username) {
+			if signedIn {
+				// a right password, on a server where it opens nothing: a wrong
+				// one was written above, by failedSignIn
+				audit(r, Event{Kind: "signin.password", Failed: true, Reason: "provider only", Nobody: true, Subject: probe.found})
+			}
+			fail(w, http.StatusForbidden, providerOnlyWords)
+			return
+		}
+	}
 	if !signedIn || !probe.wanted {
 		if signedIn {
 			noteSession(r, held)
+			audit(r, Event{Kind: "signin.password", Actor: probe.found})
 		}
 		held.send(w)
 		return
 	}
 	if probe.code == "" {
+		// the password was right and the code is still to come: a step, not
+		// yet a sign-in, and not a failure
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "enter the code your authenticator shows", Field: "code"})
 		return
 	}
@@ -268,16 +324,50 @@ func login(w http.ResponseWriter, r *http.Request) {
 	// trusts its people's pace, and this is what stands between a stolen
 	// password and the account
 	if ok, wait := limits.allow("second-step|user|"+strconv.FormatInt(probe.userID, 10), 6, 5*time.Minute); !ok {
+		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "too many codes", Nobody: true, Subject: probe.userID})
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
 	}
 	if !secondStep(r.Context(), probe) {
+		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: probe.userID})
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 		return
 	}
 	noteSession(r, held)
+	signedInWithCode(r, probe, "password")
 	held.send(w)
+}
+
+// failedSignIn writes down a password that did not open an account. Whose
+// account it was is said when there is one; what was typed is never kept - a
+// password typed into the name's field is the commonest slip there is - and
+// a name that matches nobody is written as nobody.
+func failedSignIn(r *http.Request, probe *loginProbe, typed string) {
+	e := Event{Kind: "signin.password", Failed: true, Nobody: true, Subject: probe.found, Reason: "wrong password"}
+	if probe.found == 0 {
+		// no account answers to it, or a suspended one does: Lookup reads
+		// only the ones that may sign in
+		var id int64
+		err := db.DB.QueryRowContext(r.Context(),
+			`select id from users where (username = $1 or email = $1) and suspended_at is not null`,
+			strings.ToLower(strings.TrimSpace(typed))).Scan(&id)
+		if err == nil {
+			e.Subject, e.Reason = id, "suspended"
+		} else {
+			e.Reason = "no such account"
+		}
+	}
+	audit(r, e)
+}
+
+// signedInWithCode writes down a sign-in that the second step finished, and
+// the recovery code it spent if it was one
+func signedInWithCode(r *http.Request, probe *loginProbe, after string) {
+	audit(r, Event{Kind: "signin.second-step", Actor: probe.userID, Target: after})
+	if probe.recovery {
+		audit(r, Event{Kind: "recovery.used", Actor: probe.userID})
+	}
 }
 
 // the browser that just signed in is written down as it is now, with what
@@ -291,6 +381,16 @@ func noteSession(r *http.Request, held *heldResponse) {
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
 		log.Printf("session row: %v", err)
+	}
+	// the way in kept for the day the provider is down is used rarely, and
+	// whoever runs the server reads of each time it is
+	if providerOnly() {
+		log.Printf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username)
+		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
+			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
+			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
+			log.Printf("admin log: a sign-in past SIGNIN=provider was not recorded: %v", err)
+		}
 	}
 }
 
@@ -315,6 +415,7 @@ func secondStep(ctx context.Context, p *loginProbe) bool {
 		return false
 	}
 	n, _ := res.RowsAffected()
+	p.recovery = n == 1
 	return n == 1
 }
 
@@ -450,6 +551,7 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 	if err := revokeSessions(w, r, me, ""); err != nil {
 		log.Printf("two-step: other sessions were not closed: %v", err)
 	}
+	audit(r, Event{Kind: "twostep.on"})
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
 }
 
@@ -478,6 +580,7 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "twostep.off", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
@@ -488,6 +591,7 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 	// where REQUIRE_TWO_STEP asks this account for one, its open sockets are
 	// asked again who may hold them, and hold nothing until it is back on
 	recheckSockets(me.UserID)
+	audit(r, Event{Kind: "twostep.off"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -521,5 +625,6 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "twostep.off", Subject: id})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

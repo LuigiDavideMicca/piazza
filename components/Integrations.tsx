@@ -4,7 +4,7 @@ import type { Integrations as List, Secret } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 
 // What is not a person and still speaks in a room: bots that scripts speak
 // as, addresses that write in a room, and addresses piazza posts to.
@@ -88,7 +88,7 @@ export function Integrations({ list }: { list: List }) {
       )}
       {said && (
         <p className="error" role="alert">
-          {t(said)}
+          {refused(t, said)}
         </p>
       )}
 

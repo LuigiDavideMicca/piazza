@@ -11,6 +11,7 @@ tool github.com/LuigiDavideMicca/borgo/cmd/borgogen
 require (
 	github.com/LuigiDavideMicca/borgo v1.2.0
 	github.com/jackc/pgx/v5 v5.13.0
+	golang.org/x/image v0.48.0
 )
 
 require (

@@ -1,7 +1,7 @@
 import { apiFetch } from "borgo-framework";
 import { useState } from "react";
 import { usePopover } from "@/components/EmojiPicker";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
 
 // the time as a datetime-local field writes it, in the reader's own zone
@@ -79,7 +79,7 @@ export function LaterPanel({ base, draft, onSent, onClose }: { base: string; dra
       </button>
       {said && (
         <p className="error" role="alert">
-          {said}
+          {refused(t, said)}
         </p>
       )}
     </div>
@@ -152,7 +152,7 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
       </button>
       {said && (
         <p className="error" role="alert">
-          {said}
+          {refused(t, said)}
         </p>
       )}
     </div>

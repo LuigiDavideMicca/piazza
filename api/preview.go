@@ -2,10 +2,14 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"log"
 	"time"
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/jobs"
 	"piazza/linkpreview"
 )
 
@@ -18,10 +22,6 @@ import (
 const maxPreviews = 2
 
 var previews = &linkpreview.Fetcher{}
-
-// one fetch at a time per instance is slow; a hundred at once is a way to
-// make this server knock on doors for somebody. Eight, and the rest wait
-var previewSlots = make(chan struct{}, 8)
 
 func pagePreviews(ctx context.Context, at map[int64]*Message, ids []int64) error {
 	rows, err := db.DB.QueryContext(ctx,
@@ -41,59 +41,90 @@ func pagePreviews(ctx context.Context, at map[int64]*Message, ids []int64) error
 	return rows.Err()
 }
 
-// previewLinks is started after a message is said or edited, and returns
-// at once: the message does not wait for the pages it links to
-func previewLinks(c Channel, msg Message) {
+// / previewLinks is called after a message is said or edited, and returns
+// at once: the message does not wait for the pages it links to. The fetch
+// is a job, so a restart in between does not leave a link without its card
+func previewLinks(ctx context.Context, c Channel, msg Message) {
 	if !env.Must().LINK_PREVIEWS {
 		return
+	}
+	if len(linkpreview.Links(msg.Body, maxPreviews)) == 0 && len(msg.Previews) == 0 {
+		return
+	}
+	// each saying or edit of a message is its own fetch: the key is the time
+	// it was asked, so that an edit back to an earlier text fetches again
+	key := itoa(msg.ID) + ":" + itoa(time.Now().UnixNano())
+	if err := enqueue(context.WithoutCancel(ctx), db.DB, "preview", key, previewJob{Channel: c.ID, Message: msg.ID}); err != nil {
+		log.Printf("preview: message %d: %v", msg.ID, err)
+	}
+}
+
+type previewJob struct {
+	Channel int64 `json:"channel"`
+	Message int64 `json:"message"`
+}
+
+// runPreview reads the pages the message links to now, as it is now: an
+// edit made in the meantime is what the cards are for. A page that does not
+// answer has no card; only the database failing is tried again
+func runPreview(ctx context.Context, j jobs.Job) error {
+	var p previewJob
+	if err := payloadOf(j, &p); err != nil {
+		return err
+	}
+	if !env.Must().LINK_PREVIEWS {
+		return nil
+	}
+	c, err := readableChannelByID(ctx, p.Channel)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	msg, err := loadMessage(ctx, c.ID, p.Message)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
 	}
 	links := linkpreview.Links(msg.Body, maxPreviews)
 	had := len(msg.Previews) > 0
 	if len(links) == 0 && !had {
-		return
+		return nil
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var found []linkpreview.Preview
-		for _, link := range links {
-			select {
-			case previewSlots <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
-			p, err := previews.Fetch(ctx, link)
-			<-previewSlots
-			if err == nil {
-				found = append(found, p)
-			}
+	var found []linkpreview.Preview
+	for _, link := range links {
+		if p, err := previews.Fetch(ctx, link); err == nil {
+			found = append(found, p)
 		}
-		if len(found) == 0 && !had {
-			return
+	}
+	if len(found) == 0 && !had {
+		return nil
+	}
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `delete from link_previews where message_id = $1`, msg.ID); err != nil {
+		return err
+	}
+	for i, p := range found {
+		// the message may be gone by now: the insert then fails on its key,
+		// and there is nothing to show the cards under
+		if _, err := tx.ExecContext(ctx,
+			`insert into link_previews (message_id, position, url, title, description, site) values ($1, $2, $3, $4, $5, $6)`,
+			msg.ID, i, p.URL, p.Title, p.Description, p.Site); err != nil {
+			return nil
 		}
-		tx, err := db.DB.BeginTx(ctx, nil)
-		if err != nil {
-			return
-		}
-		defer tx.Rollback()
-		if _, err := tx.ExecContext(ctx, `delete from link_previews where message_id = $1`, msg.ID); err != nil {
-			return
-		}
-		for i, p := range found {
-			// the message may be gone by now: the insert then fails on its key
-			if _, err := tx.ExecContext(ctx,
-				`insert into link_previews (message_id, position, url, title, description, site) values ($1, $2, $3, $4, $5, $6)`,
-				msg.ID, i, p.URL, p.Title, p.Description, p.Site); err != nil {
-				return
-			}
-		}
-		if tx.Commit() != nil {
-			return
-		}
-		fresh, err := loadMessage(ctx, c.ID, msg.ID)
-		if err != nil {
-			return
-		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if fresh, err := loadMessage(ctx, c.ID, msg.ID); err == nil {
 		pushEdited(c, fresh)
-	}()
+	}
+	return nil
 }

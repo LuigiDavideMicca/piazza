@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminAction, AdminOverview, AdminUser, AdminWorkspace } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
+import { GROUPS, SecurityLog, filtersOf, type LogFilters } from "@/components/SecurityLog";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { lasting, parts, refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Admin"));
@@ -17,16 +18,19 @@ export const head = titled(({ t }) => t("Admin"));
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("tab");
-  const tab: Tab = asked === "workspaces" || asked === "log" ? asked : "people";
+  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" ? asked : "people";
   const q = (url.searchParams.get("q") ?? "").trim();
   const before = Number(url.searchParams.get("before")) || 0;
   const page: Record<string, string | number> = before ? { q, before } : { q };
+  const filters = filtersOf(url);
   try {
-    const [overview, people, places, log] = await Promise.all([
+    const [overview, people, places, log, work, security] = await Promise.all([
       api("GET /api/admin/overview"),
       tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
       tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
       tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
+      tab === "work" ? api("GET /api/admin/jobs") : null,
+      tab === "security" ? api("GET /api/admin/security", { query: before ? { ...filters, before } : filters }) : null,
     ]);
     return {
       overview,
@@ -36,7 +40,10 @@ export async function loader({ api, request, session }: LoaderContext) {
       users: people?.users ?? [],
       workspaces: places?.workspaces ?? [],
       actions: log?.actions ?? [],
-      hasMore: log?.hasMore ?? false,
+      events: security?.events ?? [],
+      filters,
+      hasMore: log?.hasMore ?? security?.hasMore ?? false,
+      work: work ?? { counts: [], dead: [] },
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
       meId: session?.userId ?? 0,
@@ -72,6 +79,12 @@ export async function action(context: ActionContext) {
       case "delete-workspace":
         await api("DELETE /api/admin/workspaces/{id}", { params: { id: field("workspace") } });
         return { done: "Workspace deleted, with its rooms and files." };
+      case "retry-job":
+        await api("POST /api/admin/jobs/{id}/retry", { params: { id: field("job") } });
+        return { done: "Back in the queue, with all its attempts." };
+      case "discard-job":
+        await api("DELETE /api/admin/jobs/{id}", { params: { id: field("job") } });
+        return { done: "Thrown away." };
     }
   } catch (error) {
     return refusal(error, "that did not work");
@@ -81,7 +94,7 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
-type Tab = "people" | "workspaces" | "log";
+type Tab = "people" | "workspaces" | "log" | "work" | "security";
 
 type Props = {
   overview: AdminOverview;
@@ -91,7 +104,10 @@ type Props = {
   users: AdminUser[];
   workspaces: AdminWorkspace[];
   actions: AdminAction[];
+  events: SecurityEvent[];
+  filters: LogFilters;
   hasMore: boolean;
+  work: AdminWork;
   total: number;
   origin: string;
   meId: number;
@@ -111,7 +127,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, total, origin, meId, actionData }: Props) {
   const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
@@ -182,6 +198,49 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
             })}
           </li>
         )}
+        {/* the policy in force, as .env set it: read here, changed there */}
+        <li>
+          {parts(t("Signing in: {state}"), {
+            state: (
+              <strong>
+                {overview.signin === "provider"
+                  ? t("through {sso} only", { sso: overview.sso })
+                  : overview.sso
+                    ? t("a password, or {sso}", { sso: overview.sso })
+                    : t("a password")}
+              </strong>
+            ),
+          })}
+          {overview.signin === "provider" && (
+            <>
+              {" "}
+              ·{" "}
+              {overview.breakGlass === 0
+                ? t("INSTANCE_ADMINS names nobody: on the day the sign-in service is down, nobody signs in")
+                : overview.breakGlass === 1
+                  ? t("a password still signs in the one admin INSTANCE_ADMINS names, for the day the sign-in service is down")
+                  : t("a password still signs in the {n} admins INSTANCE_ADMINS names, for the day the sign-in service is down", { n: overview.breakGlass })}
+            </>
+          )}
+        </li>
+        <li>
+          {parts(t("Sessions: {state}"), {
+            state: (
+              <strong>
+                {overview.sessionIdleMinutes > 0
+                  ? t("{life} from signing in, and signed out after {idle} unused", { life: lasting(t, overview.sessionLifetimeMinutes), idle: lasting(t, overview.sessionIdleMinutes) })
+                  : t("{life} from signing in, however long unused", { life: lasting(t, overview.sessionLifetimeMinutes) })}
+              </strong>
+            ),
+          })}
+          {overview.stricterWorkspaces > 0 && <> · {t("workspaces that ask for less: {n}", { n: overview.stricterWorkspaces })}</>}
+        </li>
+        <li>
+          {parts(t("New passwords: {state}"), {
+            state: <strong>{t("at least {n} characters, none of the {count} most common, and without the account's name", { n: overview.passwordMin, count: overview.commonRefused })}</strong>,
+          })}
+        </li>
+        <li className="quiet">{t("Set in .env: SIGNIN, SESSION_LIFETIME, SESSION_IDLE, PASSWORD_MIN_LENGTH.")}</li>
         {overview.suspended > 0 && (
           <li>
             {parts(t("Suspended accounts: {n}"), { n: <strong>{overview.suspended}</strong> })}
@@ -191,7 +250,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
 
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
       {actionData?.done && (
@@ -219,7 +278,32 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
         <a href="/admin?tab=log" className={tab === "log" ? "on" : undefined} aria-current={tab === "log" ? "page" : undefined}>
           {t("What was done")}
         </a>
+        <a href="/admin?tab=work" className={tab === "work" ? "on" : undefined} aria-current={tab === "work" ? "page" : undefined}>
+          {t("Work")}
+        </a>
+        <a href="/admin?tab=security" className={tab === "security" ? "on" : undefined} aria-current={tab === "security" ? "page" : undefined}>
+          {t("Security log")}
+        </a>
       </nav>
+      {tab === "work" && <Work work={work} />}
+      {tab === "security" && (
+        <>
+          <p className="quiet">
+            {t("Sign-ins and failed ones, keys made and used, and what admins and owners did, newest first: each with the network it came from, cut to its /24 or /48, and the browser's family. Never a password, a code, a token or anything anybody said.")}{" "}
+            {overview.securityLogDays > 0 ? t("A line is kept {n} days.", { n: overview.securityLogDays }) : t("Every line is kept.")}
+          </p>
+          <SecurityLog
+            events={events}
+            hasMore={hasMore}
+            filters={filters}
+            page="/admin"
+            keep={{ tab: "security" }}
+            api="/api/admin/security/export"
+            groups={Object.keys(GROUPS)}
+            showWorkspace
+          />
+        </>
+      )}
       {tab === "log" && (
         <>
           <p className="quiet">
@@ -249,7 +333,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           )}
         </>
       )}
-      {tab !== "log" && (
+      {(tab === "people" || tab === "workspaces") && (
       <>
       <form method="get" className="stack inline">
         {tab === "workspaces" && <input type="hidden" name="tab" value="workspaces" />}
@@ -358,5 +442,79 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
       </>
       )}
     </Plaza>
+  );
+}
+
+// what each kind of work is called on this page
+const kindNames: Record<string, string> = {
+  mail: "Letters",
+  push: "Pushes to closed browsers",
+  webhook: "Outgoing webhooks",
+  preview: "Link cards",
+};
+
+// What this server does after a request has answered, and what it gave up
+// on. The api shows no job's content: the key names rows by number, and
+// the error has its addresses and tokens cut out.
+function Work({ work }: { work: AdminWork }) {
+  const t = useT();
+  const local = useHydrated();
+  const counts = work.counts ?? [];
+  const dead = work.dead ?? [];
+  const kinds = [...new Set([...Object.keys(kindNames), ...counts.map((c) => c.kind)])];
+  const count = (kind: string, state: string) => counts.find((c) => c.kind === kind && c.state === state)?.n ?? 0;
+  return (
+    <>
+      <p className="quiet">
+        {t(
+          "What this server does once a request has been answered. What fails is tried again, a little later each time; what fails every time is given up, and kept here for thirty days.",
+        )}
+      </p>
+      <ul className="admin-list">
+        {kinds.map((kind) => (
+          <li key={kind}>
+            <div className="admin-who">
+              <strong>{t(kindNames[kind] ?? kind)}</strong>
+              <br />
+              <span className="quiet">
+                {t("{n} waiting", { n: count(kind, "ready") })} · {t("{n} running", { n: count(kind, "running") })} ·{" "}
+                {t("{n} done this week", { n: count(kind, "done") })} · {t("{n} given up", { n: count(kind, "dead") })}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <h2>{t("Given up")}</h2>
+      <p className="quiet">
+        {dead.length === 0
+          ? t("Nothing has been given up.")
+          : t("Retry gives one all its attempts again. What it carries is not shown; what went wrong is, with addresses and tokens cut out.")}
+      </p>
+      <ul className="admin-list">
+        {dead.map((d) => (
+          <li key={d.id}>
+            <div className="admin-who">
+              <strong>{t(kindNames[d.kind] ?? d.kind)}</strong> <span className="quiet">{d.key}</span>
+              <br />
+              <span className="quiet">
+                {d.attempts === 1 ? t("tried once") : t("tried {n} times", { n: d.attempts })} · {t("given up {when}", { when: dateTime(d.diedAt, local) })}
+              </span>
+              <br />
+              <code className="job-error">{d.lastError || t("no reason was kept")}</code>
+            </div>
+            <div className="admin-acts">
+              <Act intent="retry-job" job={d.id}>
+                <button type="submit" className="ghost">
+                  <Icon name="up" size={15} /> {t("retry")}
+                </button>
+              </Act>
+              <Act intent="discard-job" job={d.id}>
+                <ConfirmButton sure={t("yes, throw it away")}>{t("throw away")}</ConfirmButton>
+              </Act>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

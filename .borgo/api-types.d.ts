@@ -13,6 +13,31 @@ export interface AdminActions {
   hasMore: boolean;
 }
 
+export interface WorkCount {
+  kind: string;
+  state: string;
+  n: number;
+}
+
+export interface DeadJob {
+  id: number;
+  kind: string;
+  key: string;
+  attempts: number;
+  lastError: string;
+  createdAt: string;
+  diedAt: string;
+}
+
+export interface AdminWork {
+  counts: Array<WorkCount> | null;
+  dead: Array<DeadJob> | null;
+}
+
+export interface Done {
+  ok: boolean;
+}
+
 export interface AdminOverview {
   version: string;
   people: number;
@@ -28,6 +53,34 @@ export interface AdminOverview {
   ssoSecondStep: string;
   sso: string;
   withoutTwoStep: number;
+  securityLogDays: number;
+  signin: string;
+  breakGlass: number;
+  sessionLifetimeMinutes: number;
+  sessionIdleMinutes: number;
+  stricterWorkspaces: number;
+  passwordMin: number;
+  commonRefused: number;
+}
+
+export interface SecurityEvent {
+  id: number;
+  at: string;
+  kind: string;
+  outcome: string;
+  reason: string;
+  actor: string;
+  subject: string;
+  workspace: string;
+  target: string;
+  network: string;
+  agent: string;
+  byOther: boolean;
+}
+
+export interface SecurityEvents {
+  events: Array<SecurityEvent> | null;
+  hasMore: boolean;
 }
 
 export interface AdminUser {
@@ -48,10 +101,6 @@ export interface AdminUser {
 export interface AdminUsers {
   users: Array<AdminUser> | null;
   total: number;
-}
-
-export interface Done {
-  ok: boolean;
 }
 
 // AdminGrant as encoding/json reads it, which is not
@@ -122,6 +171,68 @@ export interface HookDone {
   id: number;
 }
 
+export interface TransferProgress {
+  rooms: number;
+  roomsDone: number;
+  messages: number;
+  files: number;
+}
+
+export interface Skip {
+  code: string;
+  count: number;
+}
+
+export interface TransferReport {
+  workspace: string;
+  rooms: number;
+  messages: number;
+  files: number;
+  people: number;
+  matched: number;
+  placeholders: number;
+  skipped: Array<Skip> | null;
+}
+
+export interface Transfer {
+  id: string;
+  kind: string;
+  state: string;
+  address: string;
+  name: string;
+  size: number;
+  bytes: number;
+  progress: TransferProgress;
+  report: TransferReport | null;
+  error: string;
+  downloaded: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface ImportList {
+  may: boolean;
+  why: string;
+  maxBytes: number;
+  chunk: number;
+  imports: Array<Transfer> | null;
+}
+
+// NewImport as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewImport$Request {
+  source?: string | null;
+  address?: string | null;
+  name?: string | null;
+  size?: number | null;
+}
+
+export interface Received {
+  bytes: number;
+}
+
 export interface Instance {
   version: string;
   publicUrl: string;
@@ -142,6 +253,8 @@ export interface Instance {
   signupDomains: Array<string> | null;
   requireTwoStep: string;
   ssoSecondStep: string;
+  signin: string;
+  passwordMin: number;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
@@ -153,6 +266,7 @@ export interface InviteInfo {
   slug: string;
   role: "owner" | "admin" | "member" | "guest";
   invitedBy: string;
+  until: string | null;
 }
 
 export interface Workspace {
@@ -275,10 +389,12 @@ export interface EmailChange$Request {
 // is optional and admits null whatever its Go type is.
 export interface LanguageChoice$Request {
   language?: string | null;
+  browser?: string | null;
 }
 
 export interface LanguageChoice {
   language: string;
+  browser: string;
 }
 
 // NotificationChoice as encoding/json reads it, which is not
@@ -382,6 +498,7 @@ export interface SignUp$Request {
   email?: string | null;
   displayName?: string | null;
   invite?: string | null;
+  language?: string | null;
 }
 
 export interface SSOSignedIn {
@@ -437,6 +554,7 @@ export interface Person {
   bio: string;
   timezone: string;
   bot: boolean;
+  until: string | null;
 }
 
 export interface UserGroup {
@@ -480,6 +598,7 @@ export interface WorkspaceView {
   voiceMax: number;
   voiceRelay: boolean;
   threads: ThreadCounts;
+  deactivated: Array<number> | null;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -570,6 +689,11 @@ export interface Attachment {
   mime: string;
   bytes: number;
   url: string;
+  width: number;
+  height: number;
+  thumb: string;
+  tiny: string;
+  huge: boolean;
 }
 
 // ChannelInvite as encoding/json reads it, which is not
@@ -940,6 +1064,10 @@ export interface EmojiForm$Request {
   file?: globalThis.Blob | null;
 }
 
+export interface ExportList {
+  exports: Array<Transfer> | null;
+}
+
 export interface FileEntry {
   file: Attachment;
   messageId: number;
@@ -1008,13 +1136,24 @@ export interface Integrations {
   outgoingTo: string;
 }
 
+export interface InviteUse {
+  name: string;
+  at: string;
+}
+
 export interface Invite {
+  id: number;
   token: string;
   role: "owner" | "admin" | "member" | "guest";
   expiresAt: string;
   createdBy: string;
   email: string;
   sent: boolean;
+  maxUses: number;
+  uses: number;
+  until: string | null;
+  rooms: Array<string> | null;
+  usedBy: Array<InviteUse> | null;
 }
 
 export interface InviteList {
@@ -1028,6 +1167,25 @@ export interface InviteList {
 export interface NewInvite$Request {
   role?: ("owner" | "admin" | "member" | "guest") | null;
   email?: string | null;
+  maxUses?: number | null;
+  days?: number | null;
+  until?: string | null;
+  rooms?: Array<number> | null;
+}
+
+// NewInvites as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewInvites$Request {
+  emails?: Array<string> | null;
+  role?: ("owner" | "admin" | "member" | "guest") | null;
+  until?: string | null;
+  rooms?: Array<number> | null;
+}
+
+export interface InvitesWritten {
+  invites: Array<Invite> | null;
 }
 
 export interface Keywords {
@@ -1040,6 +1198,23 @@ export interface Keywords {
 // is optional and admits null whatever its Go type is.
 export interface Keywords$Request {
   words?: Array<string> | null;
+}
+
+export interface AwayMember {
+  id: number;
+  username: string;
+  displayName: string;
+  avatar: string;
+  role: "owner" | "admin" | "member" | "guest";
+  why: string;
+  since: string;
+  until: string | null;
+  by: string;
+  claimEmail: string;
+}
+
+export interface AwayList {
+  people: Array<AwayMember> | null;
 }
 
 // RoleChange as encoding/json reads it, which is not
@@ -1055,6 +1230,30 @@ export interface Membership {
   workspaceId: number;
   userId: number;
   role: "owner" | "admin" | "member" | "guest";
+}
+
+// ClaimInvite as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ClaimInvite$Request {
+  email?: string | null;
+}
+
+// Comeback as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Comeback$Request {
+  until?: string | null;
+}
+
+// GuestUntil as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface GuestUntil$Request {
+  until?: string | null;
 }
 
 // NewOutgoing as encoding/json reads it, which is not
@@ -1146,6 +1345,27 @@ export interface SearchResults {
   terms: Array<string> | null;
   people: Array<Person> | null;
   files: Array<FileEntry> | null;
+}
+
+export interface SessionPolicyView {
+  lifetimeMinutes: number;
+  idleMinutes: number;
+  serverLifetimeMinutes: number;
+  serverIdleMinutes: number;
+}
+
+// SessionPolicy as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SessionPolicy$Request {
+  lifetimeMinutes?: number | null;
+  idleMinutes?: number | null;
+}
+
+export interface SessionPolicy {
+  lifetimeMinutes: number;
+  idleMinutes: number;
 }
 
 export interface ThreadEntry {
@@ -1290,7 +1510,12 @@ type __app_Channel = Channel;
 declare module "borgo-framework" {
   interface ApiRoutes {
     "GET /api/admin/actions": { response: AdminActions };
+    "GET /api/admin/jobs": { response: AdminWork };
+    "DELETE /api/admin/jobs/{id}": { response: Done };
+    "POST /api/admin/jobs/{id}/retry": { response: Done };
     "GET /api/admin/overview": { response: AdminOverview };
+    "GET /api/admin/security": { response: SecurityEvents };
+    "GET /api/admin/security/export": { response: unknown };
     "GET /api/admin/users": { response: AdminUsers };
     "DELETE /api/admin/users/{user}": { response: Done };
     "POST /api/admin/users/{user}/admin": { response: Done; request: AdminGrant$Request };
@@ -1301,12 +1526,17 @@ declare module "borgo-framework" {
     "DELETE /api/admin/workspaces/{id}": { response: Done };
     "DELETE /api/attachments/{id}": { response: Done };
     "GET /api/attachments/{id}": { response: unknown };
+    "GET /api/attachments/{id}/thumb/{size}": { response: unknown };
     "GET /api/avatars/{key}": { response: unknown };
     "GET /api/emoji/{key}": { response: unknown };
     "GET /api/gifs": { response: GifResults };
     "GET /api/gifs/{id}/{size}": { response: unknown };
     "POST /api/hooks/{token}": { response: HookDone; request: HookPost$Request };
     "POST /api/hooks/{token}/slack": { response: HookDone; request: HookPost$Request };
+    "GET /api/imports": { response: ImportList };
+    "POST /api/imports": { response: Transfer; request: NewImport$Request };
+    "PUT /api/imports/{id}": { response: Received };
+    "POST /api/imports/{id}/start": { response: Transfer };
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
@@ -1318,6 +1548,7 @@ declare module "borgo-framework" {
     "POST /api/password/reset/{token}": { response: Done; request: NewPassword$Request };
     "GET /api/profile": { response: Profile };
     "PATCH /api/profile": { response: Profile; request: ProfilePatch$Request };
+    "GET /api/profile/activity": { response: SecurityEvents };
     "DELETE /api/profile/avatar": { response: Profile };
     "POST /api/profile/avatar": { response: Profile; request: AvatarForm$Request; multipart: true };
     "POST /api/profile/delete": { response: Done; request: AccountDeletion$Request };
@@ -1343,6 +1574,8 @@ declare module "borgo-framework" {
     "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
     "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
+    "GET /api/transfers/{id}": { response: Transfer };
+    "GET /api/transfers/{id}/download": { response: unknown };
     "POST /api/verify/{token}": { response: Done };
     "DELETE /api/w/{workspace}": { response: Done; request: WorkspaceDeletion$Request };
     "GET /api/w/{workspace}": { response: WorkspaceView };
@@ -1395,6 +1628,8 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
     "GET /api/w/{workspace}/export": { response: unknown };
+    "GET /api/w/{workspace}/exports": { response: ExportList };
+    "POST /api/w/{workspace}/exports": { response: Transfer };
     "GET /api/w/{workspace}/files": { response: FileList };
     "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
@@ -1403,11 +1638,18 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/integrations": { response: Integrations };
     "GET /api/w/{workspace}/invites": { response: InviteList };
     "POST /api/w/{workspace}/invites": { response: Invite; request: NewInvite$Request };
+    "POST /api/w/{workspace}/invites/bulk": { response: InvitesWritten; request: NewInvites$Request };
+    "POST /api/w/{workspace}/invites/{id}/revoke": { response: Done };
     "DELETE /api/w/{workspace}/invites/{token}": { response: Done };
     "GET /api/w/{workspace}/keywords": { response: Keywords };
     "PUT /api/w/{workspace}/keywords": { response: Keywords; request: Keywords$Request };
+    "GET /api/w/{workspace}/members/away": { response: AwayList };
     "POST /api/w/{workspace}/members/role": { response: Membership; request: RoleChange$Request };
     "DELETE /api/w/{workspace}/members/{user}": { response: Done };
+    "POST /api/w/{workspace}/members/{user}/claim": { response: Invite; request: ClaimInvite$Request };
+    "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
+    "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
+    "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
     "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
     "GET /api/w/{workspace}/permissions": { response: PermissionList };
@@ -1423,6 +1665,10 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
+    "GET /api/w/{workspace}/security": { response: SecurityEvents };
+    "GET /api/w/{workspace}/security/export": { response: unknown };
+    "GET /api/w/{workspace}/sessions": { response: SessionPolicyView };
+    "PUT /api/w/{workspace}/sessions": { response: SessionPolicy; request: SessionPolicy$Request };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };

@@ -11,7 +11,6 @@ import (
 
 	"piazza/access"
 	"piazza/db"
-	"piazza/env"
 )
 
 // A workspace's own emoji: small pictures its keepers upload, written
@@ -22,11 +21,6 @@ const (
 	maxEmojiBytes = 256 << 10
 	maxEmoji      = 200
 )
-
-var emojiFiles = borgo.Uploads{
-	Dir:   env.Must().UPLOAD_DIR + "/emoji",
-	Types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"},
-}
 
 var emojiNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_+-]{1,29}$`)
 
@@ -94,7 +88,7 @@ func addEmoji(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "a workspace keeps up to 200 of its own: remove one first")
 		return
 	}
-	stored, err := emojiFiles.Save(form.File)
+	stored, err := emojiFiles.Save(r.Context(), form.File)
 	switch {
 	case errors.Is(err, borgo.ErrNoUpload):
 		failField(w, http.StatusBadRequest, "file", "no picture in the request")
@@ -163,7 +157,7 @@ func serveEmoji(w http.ResponseWriter, r *http.Request) {
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select e.type, e.name from custom_emoji e
 		   join memberships m on m.workspace_id = e.workspace_id and m.user_id = $2
-		  where e.key = $1`, s.Key, me.UserID).Scan(&s.Type, &s.Name); err != nil {
+		  where e.key = $1 and `+present("m"), s.Key, me.UserID).Scan(&s.Type, &s.Name); err != nil {
 		fail(w, http.StatusNotFound, "no such picture")
 		return
 	}

@@ -1,4 +1,5 @@
 import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
+import { crc32, deflateSync } from "node:zlib";
 
 export const run = Date.now().toString(36);
 // where the app under test answers: playwright.config.ts starts it there
@@ -53,4 +54,50 @@ export async function workspace(prefix: string, title: string, owner: Person, ot
   const view = await api(owner, "GET", W);
   const general = (view.channels as Array<{ id: number; slug: string }>).find((c) => c.slug === "general")!;
   return { slug, W, general, room: `/w/${slug}/c/${general.id}` };
+}
+
+// the instance admin playwright.config.ts names: made the first time, signed
+// in as after that, in a browser of its own
+export const ADMIN = "e2eadmin";
+export async function instanceAdmin(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Person> {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  await page.goto("/login");
+  const password = "correct horse battery staple";
+  const signed =
+    (await api({ context }, "POST", "/api/signup", { email: `${ADMIN}@example.test`, username: ADMIN, displayName: "Admin", password }).catch(() => null)) ??
+    (await api({ context }, "POST", "/api/login", { username: ADMIN, password }));
+  return { context, page, id: signed.userId, username: ADMIN, name: "Admin" };
+}
+
+// a png of w x h, red on its left half and blue on its right, made here
+// byte by byte: a picture to upload without a file on the disk
+export function png(w: number, h: number): Buffer {
+  const chunk = (kind: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(kind, 4, "latin1");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const rows = Buffer.alloc(h * (1 + w * 3));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) rows.set(x < w / 2 ? [200, 60, 40] : [40, 80, 190], y * (1 + w * 3) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+// a file sent up as the composer sends it, and the attachment it became
+export async function uploadFile(person: Pick<Person, "context">, path: string, name: string, mimeType: string, buffer: Buffer) {
+  const csrf = (await person.context.cookies(BASE)).find((c) => c.name === "borgo_csrf")?.value ?? "";
+  const res = await person.context.request.post(BASE + path, {
+    headers: { origin: BASE, "x-csrf-token": csrf },
+    multipart: { file: { name, mimeType, buffer } },
+  });
+  if (!res.ok()) throw new Error(`upload ${name}: ${res.status()} ${(await res.text()).slice(0, 200)}`);
+  return res.json();
 }

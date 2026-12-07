@@ -29,6 +29,30 @@ type Server struct {
 	// a string, default "uploads"
 	UPLOAD_DIR string
 
+	// a string, default "disk"
+	STORAGE string
+
+	// a string, optional: nil when unset
+	S3_ENDPOINT *string
+
+	// a string, optional: nil when unset
+	S3_BUCKET *string
+
+	// a string, optional: nil when unset
+	S3_ACCESS_KEY_ID *string
+
+	// a string, optional: nil when unset
+	S3_SECRET_ACCESS_KEY *string
+
+	// a string, default "us-east-1"
+	S3_REGION string
+
+	// a string, optional: nil when unset
+	S3_PREFIX *string
+
+	// a boolean, default false
+	S3_PATH_STYLE bool
+
 	// a string, optional: nil when unset
 	GIPHY_API_KEY *string
 
@@ -46,6 +70,9 @@ type Server struct {
 
 	// a string, default "anyone"
 	WORKSPACE_CREATION string
+
+	// a string, default "admins"
+	WORKSPACE_IMPORT string
 
 	// a string, optional: nil when unset
 	INSTANCE_ADMINS *string
@@ -82,6 +109,18 @@ type Server struct {
 
 	// a string, default "provider"
 	SSO_SECOND_STEP string
+
+	// a string, default "password"
+	SIGNIN string
+
+	// a string, default "14d"
+	SESSION_LIFETIME string
+
+	// a string, default "off"
+	SESSION_IDLE string
+
+	// a number, default 10
+	PASSWORD_MIN_LENGTH float64
 
 	// a string, default "public"
 	OUTGOING_HOOKS string
@@ -131,8 +170,14 @@ type Server struct {
 	// a number, default 0
 	MAX_MEMBERS float64
 
+	// a number, default 1024
+	IMPORT_MAX_MB float64
+
 	// a boolean, default true
 	RATE_LIMITS bool
+
+	// a number, default 365
+	SECURITY_LOG_DAYS float64
 }
 
 var vars = []borgo.EnvVar{
@@ -141,12 +186,21 @@ var vars = []borgo.EnvVar{
 	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
+	{Name: "STORAGE", Type: "string", Default: "disk"},
+	{Name: "S3_ENDPOINT", Type: "string", Optional: true},
+	{Name: "S3_BUCKET", Type: "string", Optional: true},
+	{Name: "S3_ACCESS_KEY_ID", Type: "string", Optional: true},
+	{Name: "S3_SECRET_ACCESS_KEY", Type: "string", Optional: true},
+	{Name: "S3_REGION", Type: "string", Default: "us-east-1"},
+	{Name: "S3_PREFIX", Type: "string", Optional: true},
+	{Name: "S3_PATH_STYLE", Type: "boolean", Default: false},
 	{Name: "GIPHY_API_KEY", Type: "string", Optional: true},
 	{Name: "GIPHY_API_URL", Type: "url", Default: "https://api.giphy.com"},
 	{Name: "GIPHY_MEDIA_URL", Type: "url", Default: "https://media.giphy.com/media"},
 	{Name: "PUBLIC_URL", Type: "url", Optional: true},
 	{Name: "SIGNUPS", Type: "string", Default: "open"},
 	{Name: "WORKSPACE_CREATION", Type: "string", Default: "anyone"},
+	{Name: "WORKSPACE_IMPORT", Type: "string", Default: "admins"},
 	{Name: "INSTANCE_ADMINS", Type: "string", Optional: true},
 	{Name: "OPERATOR_NAME", Type: "string", Optional: true},
 	{Name: "OPERATOR_EMAIL", Type: "string", Optional: true},
@@ -159,6 +213,10 @@ var vars = []borgo.EnvVar{
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
+	{Name: "SIGNIN", Type: "string", Default: "password"},
+	{Name: "SESSION_LIFETIME", Type: "string", Default: "14d"},
+	{Name: "SESSION_IDLE", Type: "string", Default: "off"},
+	{Name: "PASSWORD_MIN_LENGTH", Type: "number", Default: float64(10)},
 	{Name: "OUTGOING_HOOKS", Type: "string", Default: "public"},
 	{Name: "LINK_PREVIEWS", Type: "boolean", Default: true},
 	{Name: "VOICE", Type: "string", Default: "on"},
@@ -175,7 +233,9 @@ var vars = []borgo.EnvVar{
 	{Name: "MAX_STORAGE_MB", Type: "number", Default: float64(0)},
 	{Name: "MAX_WORKSPACES_PER_USER", Type: "number", Default: float64(0)},
 	{Name: "MAX_MEMBERS", Type: "number", Default: float64(0)},
+	{Name: "IMPORT_MAX_MB", Type: "number", Default: float64(1024)},
 	{Name: "RATE_LIMITS", Type: "boolean", Default: true},
+	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 }
 
 // Load reads the variables, every refusal named.
@@ -196,6 +256,24 @@ func Load() (Server, error) {
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
+	s.STORAGE = v["STORAGE"].(string)
+	if x, ok := v["S3_ENDPOINT"].(string); ok {
+		s.S3_ENDPOINT = &x
+	}
+	if x, ok := v["S3_BUCKET"].(string); ok {
+		s.S3_BUCKET = &x
+	}
+	if x, ok := v["S3_ACCESS_KEY_ID"].(string); ok {
+		s.S3_ACCESS_KEY_ID = &x
+	}
+	if x, ok := v["S3_SECRET_ACCESS_KEY"].(string); ok {
+		s.S3_SECRET_ACCESS_KEY = &x
+	}
+	s.S3_REGION = v["S3_REGION"].(string)
+	if x, ok := v["S3_PREFIX"].(string); ok {
+		s.S3_PREFIX = &x
+	}
+	s.S3_PATH_STYLE = v["S3_PATH_STYLE"].(bool)
 	if x, ok := v["GIPHY_API_KEY"].(string); ok {
 		s.GIPHY_API_KEY = &x
 	}
@@ -206,6 +284,7 @@ func Load() (Server, error) {
 	}
 	s.SIGNUPS = v["SIGNUPS"].(string)
 	s.WORKSPACE_CREATION = v["WORKSPACE_CREATION"].(string)
+	s.WORKSPACE_IMPORT = v["WORKSPACE_IMPORT"].(string)
 	if x, ok := v["INSTANCE_ADMINS"].(string); ok {
 		s.INSTANCE_ADMINS = &x
 	}
@@ -234,6 +313,10 @@ func Load() (Server, error) {
 	}
 	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
 	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
+	s.SIGNIN = v["SIGNIN"].(string)
+	s.SESSION_LIFETIME = v["SESSION_LIFETIME"].(string)
+	s.SESSION_IDLE = v["SESSION_IDLE"].(string)
+	s.PASSWORD_MIN_LENGTH = v["PASSWORD_MIN_LENGTH"].(float64)
 	s.OUTGOING_HOOKS = v["OUTGOING_HOOKS"].(string)
 	s.LINK_PREVIEWS = v["LINK_PREVIEWS"].(bool)
 	s.VOICE = v["VOICE"].(string)
@@ -264,7 +347,9 @@ func Load() (Server, error) {
 	s.MAX_STORAGE_MB = v["MAX_STORAGE_MB"].(float64)
 	s.MAX_WORKSPACES_PER_USER = v["MAX_WORKSPACES_PER_USER"].(float64)
 	s.MAX_MEMBERS = v["MAX_MEMBERS"].(float64)
+	s.IMPORT_MAX_MB = v["IMPORT_MAX_MB"].(float64)
 	s.RATE_LIMITS = v["RATE_LIMITS"].(bool)
+	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	return s, nil
 }
 
