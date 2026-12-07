@@ -594,6 +594,8 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		what = "a link for " + strconv.Itoa(in.MaxUses) + " " + what
 	}
 	noted(r, m.WorkspaceID, "invited", strings.TrimSpace(what+" "+email))
+	// the address is not the log's to keep: who was invited is in the record
+	audit(r, Event{Kind: "invite.created", Workspace: m.WorkspaceID, Target: what})
 	borgo.JSON(w, http.StatusCreated, invite)
 }
 
@@ -777,6 +779,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	wakeWork()
 	noted(r, m.WorkspaceID, "invited", strconv.Itoa(len(emails))+" people as "+string(in.Role))
+	audit(r, Event{Kind: "invite.bulk", Workspace: m.WorkspaceID, Target: strconv.Itoa(len(emails)) + " people as " + string(in.Role)})
 	borgo.JSON(w, http.StatusCreated, out)
 }
 
@@ -911,6 +914,7 @@ func revoked(w http.ResponseWriter, r *http.Request, m Membership, res sql.Resul
 		return
 	}
 	noted(r, m.WorkspaceID, "invite-revoked", "")
+	audit(r, Event{Kind: "invite.revoked", Workspace: m.WorkspaceID})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

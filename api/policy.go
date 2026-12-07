@@ -270,6 +270,7 @@ func setSessionPolicy(w http.ResponseWriter, r *http.Request) {
 		what += ", and are signed out after " + lengthWords(held.Idle) + " unused"
 	}
 	noted(r, m.WorkspaceID, "sessions", what)
+	audit(r, Event{Kind: "settings.changed", Workspace: m.WorkspaceID, Target: "sessions: " + what})
 	// from now, not from the next sweep: whoever it signs out is signed out
 	// when the owner's page comes back
 	go sweepSessions(context.Background())

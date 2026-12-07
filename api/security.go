@@ -296,6 +296,11 @@ func login(w http.ResponseWriter, r *http.Request) {
 	if providerOnly() && held.status != http.StatusTooManyRequests && held.status != http.StatusServiceUnavailable {
 		var me Me
 		if !signedIn || json.Unmarshal(held.body.Bytes(), &me) != nil || !breakGlass(me.Username) {
+			if signedIn {
+				// a right password, on a server where it opens nothing: a wrong
+				// one was written above, by failedSignIn
+				audit(r, Event{Kind: "signin.password", Failed: true, Reason: "provider only", Nobody: true, Subject: probe.found})
+			}
 			fail(w, http.StatusForbidden, providerOnlyWords)
 			return
 		}

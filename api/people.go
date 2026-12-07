@@ -121,6 +121,7 @@ func deactivateMember(w http.ResponseWriter, r *http.Request) {
 	}
 	wentAway(m.WorkspaceID, id, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "deactivated", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "member.deactivated", Workspace: m.WorkspaceID, Subject: id})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -202,6 +203,7 @@ func reactivateMember(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(id, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "reactivated", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "member.reactivated", Workspace: m.WorkspaceID, Subject: id})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -267,6 +269,11 @@ func setGuestUntil(w http.ResponseWriter, r *http.Request) {
 		what = nameOf(r.Context(), id) + " until " + in.Until.UTC().Format("2 January 2006")
 	}
 	noted(r, m.WorkspaceID, "guest-until", what)
+	until := "none"
+	if in.Until != nil {
+		until = in.Until.UTC().Format("2006-01-02")
+	}
+	audit(r, Event{Kind: "member.until", Workspace: m.WorkspaceID, Subject: id, Target: until})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -374,5 +381,7 @@ func sweepGuests(ctx context.Context) {
 			e.workspace, "@"+e.username); err != nil {
 			log.Printf("workspace record: a guest's last day was not written: %v", err)
 		}
+		// nobody did it: the day came. The guest is both who and whom
+		auditFrom(ctx, Event{Kind: "member.expired", Workspace: e.workspace, Actor: e.user, ActorName: "@" + e.username, Subject: e.user})
 	}
 }

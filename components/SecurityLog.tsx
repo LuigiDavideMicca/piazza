@@ -36,6 +36,13 @@ const DID: Record<string, string> = {
   "outgoing.removed": "removed the outgoing webhook",
   "role.changed": "changed the role of",
   "member.removed": "showed the door to",
+  "member.deactivated": "turned off the membership of",
+  "member.reactivated": "brought back the membership of",
+  "member.until": "set the last day as a guest of",
+  "member.expired": "reached the last day as a guest",
+  "invite.created": "wrote an invite:",
+  "invite.bulk": "invited by email:",
+  "invite.revoked": "took an invite back",
   "settings.changed": "changed a setting:",
   "workspace.renamed": "renamed the workspace:",
   "workspace.closed": "closed the workspace",
@@ -45,6 +52,8 @@ const DID: Record<string, string> = {
   "admin.revoked": "took the admin flag from",
   "admin.reset-link": "wrote a password reset link for",
   "admin.account-deleted": "deleted the account of",
+  "admin.job-retried": "put back in the queue:",
+  "admin.job-discarded": "threw away:",
 };
 
 // what was tried and did not happen, said with nobody in front of it
@@ -68,6 +77,7 @@ const WHY: Record<string, string> = {
   "provider refused": "the sign-in service said no",
   "address not verified": "the address is not verified there",
   "address not allowed": "an address this server does not take",
+  "provider only": "only the sign-in service opens this server",
 };
 
 // the kinds, by their first word, as the filter offers them
@@ -84,7 +94,8 @@ export const GROUPS: Record<string, string> = {
   outgoing: "Outgoing webhooks",
   export: "Exports",
   role: "Roles",
-  member: "Removals",
+  member: "Who is in",
+  invite: "Invites",
   settings: "Settings",
   workspace: "The workspace itself",
   admin: "What instance admins did",
@@ -92,7 +103,7 @@ export const GROUPS: Record<string, string> = {
 };
 
 // the groups a workspace's own lines fall in
-export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "role", "member", "settings", "workspace"];
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "role", "member", "invite", "settings", "workspace"];
 
 function targetOf(e: SecurityEvent, t: Translate) {
   if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";

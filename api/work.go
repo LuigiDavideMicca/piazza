@@ -216,6 +216,7 @@ func adminRetryJob(w http.ResponseWriter, r *http.Request) {
 	}
 	wakeWork()
 	record(r, "retried", "job "+itoa(id))
+	audit(r, Event{Kind: "admin.job-retried", Target: "job " + itoa(id)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -235,5 +236,6 @@ func adminDiscardJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record(r, "threw away", "job "+itoa(id))
+	audit(r, Event{Kind: "admin.job-discarded", Target: "job " + itoa(id)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
