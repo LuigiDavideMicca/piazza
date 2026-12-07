@@ -19,7 +19,7 @@ set -eu
 # belongs to, not from main: the image it starts is :latest, which follows
 # the tags, and files from a main that has moved on can name what that image
 # does not have yet. Changed with each release.
-REF="${PIAZZA_REF:-v0.5.0}"
+REF="${PIAZZA_REF:-v0.5.1}"
 REPO="${PIAZZA_REPO:-https://raw.githubusercontent.com/LuigiDavideMicca/piazza/$REF}"
 DIR="${PIAZZA_DIR:-piazza}"
 DOMAIN="${PIAZZA_DOMAIN:-}"

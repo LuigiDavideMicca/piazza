@@ -9,10 +9,16 @@ import { BASE, api, run, type Person } from "./kit";
 const OUT = process.env.PHONE_OUT ?? "test-results/phone";
 const ENGINE = process.env.PHONE_ENGINE ?? "webkit";
 const DEVICE = devices[process.env.PHONE_DEVICE ?? "iPhone 13"];
+// what an iPhone keeps for its notch and its home bar. The engine on a desk
+// keeps nothing, and a layout that only breaks with them was never seen:
+// the stylesheet reads them from these four properties, set here
+const SAFE = process.env.PHONE_SAFE === "0" ? { top: 0, bottom: 0 } : { top: 59, bottom: 34 };
+const BARS = `(() => { const set = () => { const r = document.documentElement; if (!r) return false; r.style.setProperty("--safe-top", "${SAFE.top}px"); r.style.setProperty("--safe-bottom", "${SAFE.bottom}px"); return true; }; if (!set()) document.addEventListener("readystatechange", set); })()`;
 
 async function someone(browser: Browser, name: string): Promise<Person> {
   const { defaultBrowserType: _, ...device } = DEVICE;
   const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+  await context.addInitScript(BARS);
   const page = await context.newPage();
   await page.goto("/login");
   let signed: any = null;
@@ -124,6 +130,7 @@ test("piazza in a hand", async () => {
     await page.waitForTimeout(ms);
   };
   let n = 0;
+  const vhAll = DEVICE.viewport.height;
   const look = async (name: string) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
@@ -141,10 +148,6 @@ test("piazza in a hand", async () => {
       return false;
     }
   };
-  const esc = async () => {
-    await page.keyboard.press("Escape").catch(() => {});
-    await page.waitForTimeout(250);
-  };
 
   await page.goto(room);
   await settle(1200);
@@ -156,80 +159,196 @@ test("piazza in a hand", async () => {
   await settle(300);
   await look("room-code-and-table");
 
+  // ---- from here on, only what a finger can do: no Escape, no keyboard
+  // shortcut. A layer that a finger cannot put away is a finding
+  const vw = DEVICE.viewport.width;
+  const vh = DEVICE.viewport.height;
+  // the whole of a control is on the screen, clear of the notch and the home bar
+  const reachable = async (locator: ReturnType<Page["locator"]>, what: string) => {
+    const box = await locator.first().boundingBox().catch(() => null);
+    if (!box) return void report.push(`!! ${what} is not on the page`);
+    if (box.x < -1 || box.y < SAFE.top - 1 || box.x + box.width > vw + 1 || box.y + box.height > vh - SAFE.bottom + 1)
+      report.push(`!! ${what} is off the screen or under the phone's own bars: ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on ${vw}x${vh}`);
+    // and nothing lies over it: a finger put on its middle touches it
+    const over = await locator
+      .first()
+      .evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!top || el.contains(top) || top.contains(el)) return "";
+        return top.tagName.toLowerCase() + (typeof top.className === "string" && top.className ? "." + top.className.trim().split(/\s+/).join(".") : "");
+      })
+      .catch(() => "");
+    if (over) report.push(`!! ${what} is under ${over}: a finger cannot reach it`);
+  };
+  const layers = () => page.locator(".sheet-layer").count();
+  // a sheet: it stands on the bottom edge, inside the screen, and its own button closes it
+  const sheet = async (name: string) => {
+    if ((await layers()) !== 1) return void report.push(`!! ${name}: ${await layers()} sheets are open, not one`);
+    await look(name);
+    const frame = await page.locator(".sheet-frame").boundingBox();
+    if (!frame) return void report.push(`!! ${name}: the sheet has no box`);
+    if (frame.x < -1 || frame.x + frame.width > vw + 1 || frame.y < SAFE.top || Math.abs(frame.y + frame.height - vh) > 1)
+      report.push(`!! ${name}: the sheet is not standing on the bottom of the screen: ${Math.round(frame.x)},${Math.round(frame.y)} ${Math.round(frame.width)}x${Math.round(frame.height)} on ${vw}x${vh}`);
+    await reachable(page.locator(".sheet-close"), `${name}: the button that closes the sheet`);
+    await tap(page.locator(".sheet-close"), `${name}: close`);
+    if (await layers()) report.push(`!! ${name}: the sheet did not close by its button`);
+  };
+  // and the other way out: a touch on the page beside it, which must not
+  // also press what the page has there
+  const beside = async (name: string, open: () => Promise<boolean>) => {
+    if (!(await open())) return;
+    const at = page.url();
+    await page.touchscreen.tap(vw / 2, SAFE.top + 12);
+    await page.waitForTimeout(450);
+    if (await layers()) report.push(`!! ${name}: a touch beside the sheet did not close it`);
+    if (page.url() !== at) report.push(`!! ${name}: the touch beside the sheet went through to the page: ${page.url()}`);
+    if (await page.locator(".nav-open").count()) report.push(`!! ${name}: the touch beside the sheet opened the drawer under it`);
+  };
+
+  // the field of the room: at the bottom of the screen, on the home bar
+  const fieldBox = await page.locator(".room-foot .composer").boundingBox();
+  if (!fieldBox) report.push("!! the room has no field");
+  else {
+    const gap = vh - (fieldBox.y + fieldBox.height);
+    if (gap < SAFE.bottom - 1 || gap > SAFE.bottom + 10) report.push(`!! the field of the room ends ${Math.round(gap)}px above the bottom of the screen; the home bar is ${SAFE.bottom}px`);
+  }
+  const shellBox = await page.locator(".shell").boundingBox();
+  if (!shellBox || Math.abs(shellBox.height - vh) > 1 || Math.abs(shellBox.y) > 1) report.push(`!! the app is not as tall as the screen: ${JSON.stringify(shellBox)}`);
+
   // the drawer
-  if (await tap(page.locator(".nav-toggle"), "the drawer's button")) await look("drawer");
+  if (await tap(page.locator(".nav-toggle"), "the drawer's button")) {
+    await look("drawer");
+    const drawer = await page.locator(".portico").boundingBox();
+    if (!drawer || drawer.x < -1 || drawer.x + drawer.width > vw + 1) report.push(`!! the drawer is not inside the screen: ${JSON.stringify(drawer)}`);
+    await reachable(page.locator(".portico-close"), "the button that closes the drawer");
+    await reachable(page.locator(".portico form.search input"), "the drawer's search field");
+    await tap(page.locator(".portico-close"), "close the drawer");
+    if (await page.locator(".nav-open").count()) report.push("!! the drawer did not close by its button");
+  }
+  await tap(page.locator(".nav-toggle"), "the drawer's button, again");
   // beside the drawer, where a thumb closes it
-  await page.touchscreen.tap(DEVICE.viewport.width - 12, 320);
+  await page.touchscreen.tap(vw - 12, 320);
   await page.waitForTimeout(450);
   if (await page.locator(".nav-open").count()) report.push("!! the drawer did not close when the page beside it was touched");
+  // the foot of the drawer, where the rooms are
+  await tap(page.locator(".nav-toggle"), "the drawer's button, a third time");
+  await page.locator(".portico").evaluate((el) => el.scrollTo(0, 99999));
+  await page.waitForTimeout(250);
+  await look("drawer-foot");
+  await tap(page.locator(".portico-close"), "close the drawer from its foot").catch(() => {});
+  if (await page.locator(".nav-open").count()) {
+    report.push("!! the drawer, scrolled to its foot, has no way to close it on the screen");
+    await page.touchscreen.tap(vw - 12, 320);
+    await page.waitForTimeout(450);
+  }
 
   // a message is touched: its tools
   const message = page.locator(`#m-${asked.id}`);
-  await message.scrollIntoViewIfNeeded();
-  if (await tap(message.locator(".body, .text, p").first(), "a message")) await look("message-tools");
-  if (await tap(message.getByRole("button", { name: "React", exact: true }), "React")) await look("message-reaction-picker");
-  await esc();
-  if (await tap(message.getByRole("button", { name: "More", exact: true }), "More")) await look("message-more");
-  await esc();
+  const touch = async (which: ReturnType<Page["locator"]>, what: string) => {
+    await which.scrollIntoViewIfNeeded();
+    const open = await which.evaluate((el) => el.classList.contains("touched"));
+    if (!open) await tap(which.locator(".body, .text, p").first(), what);
+    if (!(await which.evaluate((el) => el.classList.contains("touched")))) report.push(`!! ${what}: touching it did not bring its tools`);
+  };
+  await touch(message, "a message");
+  await look("message-tools");
+  for (const name of ["React", "Answer", "More"]) await reachable(message.getByRole("button", { name, exact: true }), `${name}, among the tools of a message`);
+  if (await tap(message.getByRole("button", { name: "React", exact: true }), "React")) await sheet("message-reaction-picker");
+  await touch(message, "a message");
+  if (await tap(message.getByRole("button", { name: "More", exact: true }), "More")) await sheet("message-more");
+  await touch(message, "a message");
+  await beside("message-more", () => tap(message.getByRole("button", { name: "More", exact: true }), "More, to close it beside"));
 
   // the last message of the room, where a layer has the least room below it
   const bottom = page.locator(`#m-${last.id}`);
-  await bottom.scrollIntoViewIfNeeded();
-  await tap(bottom.locator(".body, .text, p").first(), "the last message");
-  if (await tap(bottom.getByRole("button", { name: "More", exact: true }), "More, at the bottom")) await look("message-more-at-bottom");
-  await esc();
-  await tap(bottom.locator(".body, .text, p").first(), "the last message");
-  if (await tap(bottom.getByRole("button", { name: "React", exact: true }), "React, at the bottom")) await look("message-reaction-picker-at-bottom");
-  await esc();
+  await touch(bottom, "the last message");
+  if (await tap(bottom.getByRole("button", { name: "More", exact: true }), "More, at the bottom")) await sheet("message-more-at-bottom");
+  await touch(bottom, "the last message");
+  if (await tap(bottom.getByRole("button", { name: "React", exact: true }), "React, at the bottom")) await sheet("message-reaction-picker-at-bottom");
 
-  // answering
-  await tap(message.locator(".body, .text, p").first(), "a message");
-  if (await tap(message.getByRole("button", { name: "Answer", exact: true }), "Answer")) await look("answering");
-  const field = page.getByRole("textbox", { name: "Message" });
-  await tap(field, "the message field");
-  await field.fill("An answer written on a phone, long enough to take the field to a second line and then a third one too.").catch(() => {});
-  await look("answering-typed");
-  await field.fill("@pi").catch(() => {});
-  await page.waitForTimeout(500);
-  await look("mention-list");
-  await field.fill("").catch(() => {});
-  await tap(page.getByRole("button", { name: "Stop answering" }), "Stop answering");
-
-  // the thread
-  if (await tap(message.locator(".answers"), "the answers of a message")) await look("thread");
-  const threadField = page.getByRole("dialog", { name: "Thread" }).getByRole("textbox").first();
-  if (await tap(threadField, "the thread's field")) await look("thread-field");
-  await esc();
-  await esc();
+  // answering opens the thread: a place of its own, with its own way out
+  await touch(message, "a message");
+  if (await tap(message.getByRole("button", { name: "Answer", exact: true }), "Answer")) {
+    const thread = page.getByRole("dialog", { name: "Thread" });
+    await look("thread");
+    const box = await thread.boundingBox();
+    if (!box || Math.abs(box.height - vh) > 1 || Math.abs(box.y) > 1 || box.width > vw + 1) report.push(`!! the thread is not the size of the screen: ${JSON.stringify(box)}`);
+    await reachable(thread.getByRole("button", { name: "Close the thread" }), "the button that closes the thread");
+    const threadFoot = await thread.locator(".composer").boundingBox();
+    if (threadFoot) {
+      const gap = vh - (threadFoot.y + threadFoot.height);
+      if (gap < SAFE.bottom - 1 || gap > SAFE.bottom + 10) report.push(`!! the field of the thread ends ${Math.round(gap)}px above the bottom of the screen; the home bar is ${SAFE.bottom}px`);
+    } else report.push("!! the thread has no field");
+    const threadField = thread.getByRole("textbox").first();
+    await tap(threadField, "the thread's field");
+    await threadField.fill("An answer written on a phone, long enough to take the field to a second line and then a third one too.");
+    await look("thread-typed");
+    await threadField.fill("@pi");
+    await page.waitForTimeout(500);
+    await look("thread-mention-list");
+    await threadField.fill("");
+    if (await tap(thread.getByRole("button", { name: "Emoji", exact: true }), "Emoji, in the thread")) await sheet("thread-emoji");
+    await tap(thread.getByRole("button", { name: "Close the thread" }), "close the thread");
+    await page.waitForTimeout(300);
+    if (await thread.count()) report.push("!! the thread did not close by its button");
+  }
+  // and by the count under the message
+  if (await tap(message.locator(".answers"), "the answers of a message")) {
+    await look("thread-by-its-answers");
+    await tap(page.getByRole("dialog", { name: "Thread" }).getByRole("button", { name: "Close the thread" }), "close the thread, again");
+  }
 
   // what the composer opens
+  const field = page.locator(".room-foot").getByRole("textbox", { name: "Message" });
+  await tap(field, "the message field");
+  await field.fill("A line written on a phone, long enough to take the field to a second line and then a third one too.");
+  await look("room-typed");
+  await field.fill("@pi");
+  await page.waitForTimeout(500);
+  await look("mention-list");
+  await field.fill("");
+  await field.blur();
   for (const [label, name] of [["Emoji", "composer-emoji"], ["Gif", "composer-gif"], ["Ask the room", "composer-poll"], ["Send later", "composer-later"]] as const) {
-    const button = page.locator(".composer, form").getByRole("button", { name: label, exact: true });
-    if ((await button.count()) === 0) continue;
-    if (await tap(button, label)) await look(name);
-    await esc();
-    // above the sheet, where the page shows through
-    await page.touchscreen.tap(20, 70);
-    await page.waitForTimeout(300);
+    const button = page.locator(".room-foot").getByRole("button", { name: label, exact: true });
+    await reachable(button, `${label}, under the field`);
+    if (await tap(button, label)) await sheet(name);
+    await beside(name, () => tap(button, `${label}, to close it beside`));
   }
 
-  // the room's own tools, and its pinned messages
-  for (const [selector, name] of [[".room-tools-toggle, .door", "room-tools"], ['[aria-label="Pinned messages"]', "pinned"]] as const) {
-    const control = page.locator(selector);
-    if ((await control.count()) === 0) continue;
-    if (await tap(control, name)) await look(name);
-    await esc();
-  }
+  // the room's pinned messages
+  const pins = page.locator('.room-tools [aria-label="Pinned messages"]');
+  await reachable(pins, "Pinned messages");
+  if (await tap(pins, "Pinned messages")) await sheet("pinned");
 
   // a person's card
-  if (await tap(page.locator(`#m-${last.id} .name, #m-${last.id} .author, #m-${last.id} button.who`), "a name")) await look("profile-card");
-  await esc();
+  if (await tap(bottom.locator("button.name").first(), "a name")) {
+    await look("profile-card");
+    const close = page.locator(".profile-scrim").getByRole("button", { name: "Close" });
+    await reachable(close, "the button that closes a person's card");
+    await tap(close, "close the card");
+    if (await page.locator(".profile-scrim").count()) report.push("!! a person's card did not close by its button");
+  }
 
-  // go anywhere
-  await page.keyboard.press("Control+k").catch(() => {});
-  await page.waitForTimeout(350);
-  await look("go-anywhere");
-  await esc();
+  // go anywhere, from the drawer: a phone has no Ctrl K
+  await tap(page.locator(".nav-toggle"), "the drawer's button");
+  if (await tap(page.locator(".portico").getByRole("button", { name: /Go to/ }), "Go to…")) {
+    await look("go-anywhere");
+    const where = page.getByRole("dialog", { name: "Go to a room or a person" });
+    const box = await where.boundingBox();
+    if (!box || box.x < -1 || box.x + box.width > vw + 1 || box.y < SAFE.top - 1 || box.y + box.height > vh + 1) report.push(`!! go anywhere is not inside the screen: ${JSON.stringify(box)}`);
+    const close = where.getByRole("button", { name: "Close" });
+    if (await close.count()) await tap(close, "close go anywhere");
+    else {
+      await page.touchscreen.tap(vw / 2, vh - SAFE.bottom - 20);
+      await page.waitForTimeout(400);
+    }
+    if (await where.count()) report.push("!! go anywhere has no way out for a finger");
+  }
+  if (await page.locator(".nav-open").count()) {
+    await page.touchscreen.tap(vw - 12, 320);
+    await page.waitForTimeout(400);
+  }
 
   for (const [path, name] of [
     [`/w/${slug}/c/${general.id}?night`, "room-again"],
@@ -250,13 +369,30 @@ test("piazza in a hand", async () => {
     await settle();
     await look(name);
     // and the foot of a long page
-    await page.evaluate(() => {
-      const stage = document.querySelector(".stage, main") as HTMLElement | null;
-      (stage ?? document.scrollingElement!).scrollTo?.(0, 99999);
+    // whatever scrolls on this page, to its end: the page itself does not
+    const moved = await page.evaluate(() => {
+      let moved = 0;
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".stage, .stage *"))) {
+        if (el.scrollHeight - el.clientHeight < 8) continue;
+        const flow = getComputedStyle(el).overflowY;
+        if (flow !== "auto" && flow !== "scroll") continue;
+        el.scrollTop = el.scrollHeight;
+        moved += el.scrollTop;
+      }
       window.scrollTo(0, 99999);
+      return moved + window.scrollY;
     });
     await page.waitForTimeout(250);
-    await look(`${name}-foot`);
+    if (moved > 0) {
+      await look(`${name}-foot`);
+      // the last thing on the page is above the home bar, where it can be read and pressed
+      const last = await page.evaluate(() => {
+        const all = Array.from(document.querySelectorAll<HTMLElement>(".stage button, .stage a, .stage input, .stage select, .stage p, .stage li")).filter((el) => el.getBoundingClientRect().height > 0 && !el.closest(".portico") && !(el.closest("details:not([open])") && !el.closest("summary")));
+        const el = all[all.length - 1];
+        return el ? Math.round(el.getBoundingClientRect().bottom) : 0;
+      });
+      if (last > vhAll - SAFE.bottom + 1) report.push(`!! ${name}: the foot of the page ends at ${last}, under the home bar (${vhAll - SAFE.bottom})`);
+    }
   }
 
   // signed out
@@ -274,4 +410,8 @@ test("piazza in a hand", async () => {
 
   writeFileSync(`${OUT}/report.md`, `engine ${ENGINE}, ${process.env.PHONE_DEVICE ?? "iPhone 13"}, ${DEVICE.viewport.width}x${DEVICE.viewport.height}\n\n${report.join("\n")}\n`);
   await browser.close();
+  // what a finger could not do, or what stood off the screen, fails the run:
+  // a line in a report nobody reads is how these were shipped once
+  const wrong = report.filter((line) => line.startsWith("!!"));
+  if (wrong.length) throw new Error(`${wrong.length} things are wrong on a phone:\n${wrong.join("\n")}`);
 });

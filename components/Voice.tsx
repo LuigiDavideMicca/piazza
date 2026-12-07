@@ -21,6 +21,7 @@ import {
   useVoice,
   type VoiceView,
 } from "@/lib/voice";
+import { Sheet } from "./Sheet";
 
 // What a call looks like. lib/voice.ts holds the call; everything here
 // only shows it: the button in a room's head, the line that says a call is
@@ -246,6 +247,7 @@ function Devices({ voice }: { voice: VoiceView }) {
         <Icon name="gear" />
       </button>
       {open && (
+        <Sheet onClose={() => setOpen(false)}>
         <div className="popover voice-devices-panel" role="dialog" aria-label={t("Microphone and camera")}>
           <label className="field">
             <span>{t("Microphone")}</span>
@@ -275,6 +277,7 @@ function Devices({ voice }: { voice: VoiceView }) {
             <Icon name="close" size={16} /> {t("close")}
           </button>
         </div>
+        </Sheet>
       )}
     </span>
   );

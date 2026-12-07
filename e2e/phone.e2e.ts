@@ -144,8 +144,20 @@ test("a room in a hand: every layer opens on the screen, closes at a touch, and 
   const threadPicker = page.getByRole("dialog", { name: "Pick an emoji" });
   await expect(threadPicker).toBeVisible();
   await page.waitForTimeout(260);
-  await onScreen(threadPicker, "the emoji of the thread above the keyboard", half);
-  await page.touchscreen.tap(24, 12);
+  // the sheet takes the focus from the field, and on a phone the keyboard
+  // goes with it: the sheet has the whole screen to stand on
+  expect(await threadField.evaluate((el) => el === document.activeElement), "the sheet took the focus from the field").toBe(false);
+  await expect(page.locator("html.keyboard-open"), "no field, no keyboard").toHaveCount(0);
+  await keyboard(page, null);
+  await onScreen(threadPicker, "the emoji of the thread");
+  // its own search field brings the keyboard back: the sheet stands above it
+  await threadPicker.getByRole("searchbox").tap();
+  await keyboard(page, half);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(1);
+  await onScreen(page.locator(".sheet-frame"), "the sheet of the emoji above the keyboard", half);
+  await onScreen(page.locator(".sheet-close"), "the way out of the sheet above the keyboard", half);
+  await page.locator(".sheet-close").tap();
+  await keyboard(page, null);
   await expect(threadPicker).toHaveCount(0);
   await expect(thread, "closing a layer over the thread leaves the thread open").toBeVisible();
   await thread.getByRole("button", { name: "Send" }).tap();
@@ -222,12 +234,22 @@ test("a room in a hand: every layer opens on the screen, closes at a touch, and 
   // the last message is still read above the field
   const log = await box(page.locator(".messages"));
   expect(log.height, "the room keeps room for its messages above the keyboard").toBeGreaterThan(110);
-  // a layer opened now stands above the keyboard too
+  // a layer opened now takes the focus, and the keyboard goes with the field
   await bar.getByRole("button", { name: "Emoji", exact: true }).tap();
   const picker = page.getByRole("dialog", { name: "Pick an emoji" });
   await expect(picker).toBeVisible();
   await page.waitForTimeout(260);
-  await onScreen(picker, "the emoji above the keyboard", left);
+  await expect(page.locator("html.keyboard-open"), "no field, no keyboard").toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--vv-height").trim()), "without a keyboard the app goes by the edges of the screen").toBe("");
+  await keyboard(page, null);
+  await onScreen(picker, "the emoji");
+  // its search field brings the keyboard back, and the sheet stands above it
+  await picker.getByRole("searchbox").tap();
+  await keyboard(page, left);
+  await expect(page.locator("html.keyboard-open")).toHaveCount(1);
+  await onScreen(page.locator(".sheet-frame"), "the sheet of the emoji above the keyboard", left);
+  await onScreen(page.locator(".sheet-close"), "the way out of the sheet above the keyboard", left);
+  await keyboard(page, null);
   await page.touchscreen.tap(24, 12);
   await expect(picker).toHaveCount(0);
   // answering with the keyboard up: the note of what is answered and the field both show
@@ -337,4 +359,75 @@ test("a room read from outside, the way back in, and who may do what fit a phone
   expect(await sideways(olga.page), "the settings do not scroll sideways").toBeLessThanOrEqual(0);
   await olga.context.close();
   await marco.context.close();
+});
+
+// The engine on a desk keeps nothing for a notch or a home bar, and an
+// iPhone keeps 59 and 34 pixels: what only goes wrong with them was shipped
+// once, unseen. The stylesheet reads them from four properties, set here.
+test("with an iPhone's notch and home bar: the app fills the screen, and the field sits on the home bar, once", async () => {
+  test.setTimeout(120_000);
+  const TOP = 59;
+  const BOTTOM = 34;
+  const ines = await someone("Ines");
+  const slug = `tacca-${run}`;
+  await api(ines, "POST", "/api/workspaces", { slug, name: "Una bottega con la tacca" });
+  const view = await api(ines, "GET", `/api/w/${slug}`);
+  const general = view.channels.find((c: any) => c.slug === "general");
+  const first = await api(ines, "POST", `/api/w/${slug}/channels/${general.id}/messages`, { body: "A message to answer under." });
+  const page = ines.page;
+  await page.goto(`/w/${slug}/c/${general.id}`);
+  await page.waitForLoadState("load");
+  await page.evaluate(
+    ([top, bottom]) => {
+      document.documentElement.style.setProperty("--safe-top", `${top}px`);
+      document.documentElement.style.setProperty("--safe-bottom", `${bottom}px`);
+    },
+    [TOP, BOTTOM],
+  );
+  const shell = await box(page.locator(".shell"));
+  expect(Math.round(shell.y), "the app starts at the top of the screen").toBe(0);
+  expect(Math.round(shell.height), "the app is as tall as the screen").toBe(HEIGHT);
+  const field = await box(page.locator(".room-foot .composer"));
+  const under = HEIGHT - (field.y + field.height);
+  expect(under, "the field keeps clear of the home bar").toBeGreaterThanOrEqual(BOTTOM - 1);
+  expect(under, "and is not lifted off the bottom by the home bar counted twice").toBeLessThanOrEqual(BOTTOM + 10);
+  expect((await box(page.locator(".nav-toggle"))).y, "the drawer's button is under the notch").toBeGreaterThanOrEqual(TOP);
+
+  // the drawer: inside the screen, with a way out of its own
+  await page.locator(".nav-toggle").tap();
+  const close = page.locator(".portico-close");
+  // it slides in
+  await page.waitForTimeout(400);
+  await onScreen(page.locator(".portico"), "the drawer");
+  expect((await box(close)).y, "the way out of the drawer is under the notch").toBeGreaterThanOrEqual(TOP);
+  await close.tap();
+  await expect(page.locator(".nav-open")).toHaveCount(0);
+
+  // a sheet: on the bottom edge, its way out on the screen, and closed by it
+  await page.locator(".room-foot").getByRole("button", { name: "Emoji", exact: true }).tap();
+  // it comes up
+  await page.waitForTimeout(300);
+  const frame = await onScreen(page.locator(".sheet-frame"), "the sheet");
+  expect(Math.round(frame.y + frame.height), "the sheet stands on the bottom of the screen").toBe(HEIGHT);
+  expect(frame.y, "the sheet leaves the page in sight under the notch").toBeGreaterThan(TOP + 40);
+  await onScreen(page.locator(".sheet-close"), "the way out of the sheet");
+  await page.locator(".sheet-close").tap();
+  await expect(page.locator(".sheet-layer")).toHaveCount(0);
+
+  // the thread: the size of the screen, its field on the home bar too
+  const message = page.locator(`#m-${first.id}`);
+  await message.locator(".body, .text, p").first().tap();
+  await message.getByRole("button", { name: "Answer", exact: true }).tap();
+  const thread = page.getByRole("dialog", { name: "Thread" });
+  await page.waitForTimeout(300);
+  const place = await box(thread);
+  expect(Math.round(place.height), "the thread is as tall as the screen").toBe(HEIGHT);
+  const answer = await box(thread.locator(".composer"));
+  const below = HEIGHT - (answer.y + answer.height);
+  expect(below, "the field of the thread keeps clear of the home bar").toBeGreaterThanOrEqual(BOTTOM - 1);
+  expect(below, "and is not lifted by it twice").toBeLessThanOrEqual(BOTTOM + 10);
+  expect((await box(thread.getByRole("button", { name: "Close the thread" }))).y, "the way out of the thread is under the notch").toBeGreaterThanOrEqual(TOP);
+  await thread.getByRole("button", { name: "Close the thread" }).tap();
+  await expect(thread).toHaveCount(0);
+  await ines.context.close();
 });

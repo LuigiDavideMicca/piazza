@@ -3,6 +3,7 @@ import type { Gif, GifResults } from "@/.borgo/api-types";
 import { usePopover } from "@/components/EmojiPicker";
 import { parts, useT } from "@/lib/i18n";
 import { byTouch } from "@/lib/viewport";
+import { Sheet } from "./Sheet";
 
 // the pictures come from this app's own address: only the server talks to
 // the gif service, with the key it keeps
@@ -32,6 +33,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (gif: Gif) => void; onC
   }, [query]);
 
   return (
+    <Sheet onClose={onClose}>
     <div className="popover gif-picker" ref={ref} role="dialog" aria-label={t("Pick a gif")}>
       {state.enabled ? (
         <>
@@ -61,5 +63,6 @@ export function GifPicker({ onPick, onClose }: { onPick: (gif: Gif) => void; onC
         </p>
       )}
     </div>
+    </Sheet>
   );
 }

@@ -381,14 +381,17 @@ export function Shell({
       </header>
 
       <nav className="portico" aria-label={t("Workspace")}>
+        <button type="button" className="ghost portico-close" onClick={() => setOpen(false)} aria-label={t("Close")} title={t("Close")}>
+          <Icon name="close" />
+        </button>
         <form method="get" action={`/w/${slug}/search`} className="search" role="search">
           <Icon name="search" size={16} />
           <input name="q" type="search" placeholder={t("Search the square")} aria-label={t("Search messages")} minLength={2} required />
         </form>
-        <button type="button" className="row jump" onClick={() => setSwitching(true)}>
+        <button type="button" className="row jump" onClick={() => (setOpen(false), setSwitching(true))}>
           <Icon name="arrow" size={16} /> <span className="row-name">{t("Go to…")}</span> <kbd>Ctrl K</kbd>
         </button>
-        <button type="button" className="row jump" onClick={() => setKeys(true)}>
+        <button type="button" className="row jump" onClick={() => (setOpen(false), setKeys(true))}>
           <Icon name="gear" size={16} /> <span className="row-name">{t("Keys")}</span> <kbd>?</kbd>
         </button>
 

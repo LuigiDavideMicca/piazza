@@ -14,6 +14,11 @@
 }
 
 :root {
+  // what a phone keeps for its notch and its home bar
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
@@ -1378,7 +1383,8 @@ span.row {
   }
 }
 
-.scrim {
+.scrim,
+.portico-close {
   display: none;
 }
 
@@ -4409,8 +4415,11 @@ html {
     -webkit-tap-highlight-color: transparent;
   }
 
-  // the app is as tall as what is visible, and stands where it is visible:
-  // lib/viewport.ts says how tall and where. Without it, the full height
+  // the app is pinned to the edges of the screen, which every phone browser
+  // gets right whatever bars of its own it shows. Only while a keyboard is up
+  // is it as tall as lib/viewport.ts says: the keyboard covers the page
+  // without resizing it. Measured all the time, it stood short of the bottom
+  // in browsers that count their own bars out of what is visible
   body:has(.shell) {
     overflow: hidden;
     overscroll-behavior: none;
@@ -4418,18 +4427,18 @@ html {
 
   .shell {
     position: fixed;
-    inset: var(--vv-top, 0px) 0 auto 0;
-    height: var(--vv-height, 100dvh);
+    inset: 0;
+    height: auto;
     grid-template:
-      "horizon" calc(58px + env(safe-area-inset-top, 0px))
+      "horizon" calc(58px + var(--safe-top))
       "stage" minmax(0, 1fr) / minmax(0, 1fr);
   }
 
   // the name of the place on one line, under the notch and clear of the
   // corners
   .horizon-title {
-    inset: calc(env(safe-area-inset-top, 0px) + 0.45rem) auto auto calc(env(safe-area-inset-left, 0px) + 0.6rem);
-    max-width: calc(100% - 1.2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    inset: calc(var(--safe-top) + 0.45rem) auto auto calc(var(--safe-left) + 0.6rem);
+    max-width: calc(100% - 1.2rem - var(--safe-left) - var(--safe-right));
     gap: 0.5rem;
     padding: 0.2rem 1rem 0.2rem 0.3rem;
   }
@@ -4451,6 +4460,11 @@ html {
   }
 
   // a keyboard leaves half a screen: the sky gives its place to the room
+  .keyboard-open :is(.shell, .thread-place, .profile-scrim, .lightbox, .voice-stage, .sheet-layer) {
+    inset: var(--vv-top, 0px) 0 auto 0;
+    height: var(--vv-height, 100%);
+  }
+
   .keyboard-open .shell {
     grid-template:
       "horizon" 0
@@ -4463,10 +4477,26 @@ html {
 
   // the drawer, clear of the notch and of the home bar
   .portico {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    padding-left: env(safe-area-inset-left, 0px);
+    padding-top: calc(var(--safe-top) + 0.6rem);
+    padding-left: calc(var(--safe-left) + 0.9rem);
     overscroll-behavior: contain;
+  }
+
+  .portico-foot {
+    margin-left: calc(-0.9rem - var(--safe-left));
+    padding-left: calc(1rem + var(--safe-left));
+    padding-bottom: calc(1rem + var(--safe-bottom));
+  }
+
+  // the way out of the drawer, for whoever does not tap beside it
+  .portico-close {
+    display: inline-flex;
+    align-self: flex-end;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    margin: 0 -0.3rem 0.2rem 0;
   }
 
   .nav-open .scrim {
@@ -4543,7 +4573,7 @@ html {
 
   // ---- the foot: the field, clear of the home bar
   .composer {
-    margin: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    margin: 0 0.5rem max(0.5rem, var(--safe-bottom));
   }
 
   .keyboard-open .composer {
@@ -4566,47 +4596,101 @@ html {
   // left the screen on the left, and a menu at the foot of the room opened
   // under the field. The list of people to name is not one: it belongs
   // above the word being written
-  .piazza .popover.popover:not(.suggest),
-  .piazza .door-panel.door-panel {
+  // components/Sheet.tsx draws it at the end of the document: a layer over
+  // the whole screen, a back that takes the taps, and the sheet standing on
+  // the bottom edge with its way out at the top
+  .sheet-layer {
     position: fixed;
-    inset: auto 0 auto 0;
-    // the bottom of what is visible, which a keyboard moves
-    top: calc(var(--vv-top, 0px) + var(--vv-height, 100dvh));
-    translate: 0 -100%;
-    z-index: 60;
-    width: auto;
-    max-width: none;
-    max-height: calc(var(--vv-height, 100dvh) - 3.2rem);
-    overflow-y: auto;
+    inset: 0;
+    z-index: 95;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    // the layer is not the page: it does not scroll it
     overscroll-behavior: contain;
-    margin: 0;
-    padding: 1.4rem 0.9rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
-    border-width: 1px 0 0;
-    border-radius: 20px 20px 0 0;
-    // the page behind it steps back
-    box-shadow:
-      0 0 0 100vmax rgba(8, 6, 4, 0.5),
-      0 -12px 40px -12px rgba(0, 0, 0, 0.5);
-    animation: sheet-up 0.18s ease-out;
-
-    // where a thumb would take it to put it away
-    &::before {
-      content: "";
-      position: absolute;
-      top: 0.5rem;
-      left: 50%;
-      width: 2.6rem;
-      height: 4px;
-      translate: -50% 0;
-      border-radius: 999px;
-      background: var(--line);
-    }
+    touch-action: manipulation;
   }
 
-  .keyboard-open .piazza .popover.popover:not(.suggest),
-  .keyboard-open .piazza .door-panel.door-panel {
-    max-height: calc(var(--vv-height, 100dvh) - 0.6rem);
-    padding-bottom: 0.7rem;
+  .sheet-back {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 6, 4, 0.55);
+    // ios sends no click to what is not marked as something to press
+    cursor: pointer;
+    animation: fade 0.15s ease-out;
+  }
+
+  .sheet-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    // never the whole screen: the page behind stays in sight above it, and
+    // the head of the sheet under the notch
+    max-height: calc(100% - var(--safe-top) - 5.5rem);
+    padding-bottom: var(--safe-bottom);
+    border-top: 1px solid var(--line);
+    border-radius: 20px 20px 0 0;
+    background: var(--paper-2);
+    color: var(--ink);
+    box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, 0.5);
+    animation: sheet-up 0.18s ease-out;
+  }
+
+  .keyboard-open .sheet-frame {
+    max-height: calc(100% - 0.4rem);
+    padding-bottom: 0;
+  }
+
+  .sheet-head {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 46px;
+    padding: 0 0.3rem;
+  }
+
+  .sheet-grip {
+    position: absolute;
+    top: 0.55rem;
+    left: 50%;
+    width: 2.6rem;
+    height: 4px;
+    translate: -50% 0;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .sheet-close {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+
+  // what is in the sheet is no longer a thing hung beside another: it fills
+  // the sheet and scrolls inside it
+  .piazza .sheet-frame > .popover.popover {
+    position: static;
+    inset: auto;
+    translate: none;
+    z-index: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    margin: 0;
+    padding: 0 0.9rem 0.9rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
   }
 
   // a menu in a sheet: each line is a thumb high
@@ -4619,25 +4703,25 @@ html {
   // the picker takes the width it is given, with whole columns
   .emoji-picker .emoji-grid {
     grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-    max-height: min(15rem, calc(var(--vv-height, 100dvh) - 14rem));
+    max-height: none;
   }
 
   // ---- a thread is a sheet as tall as what is visible, with its field at
   // the bottom of it: above the keyboard when there is one, as the room's is
   .thread-place {
     position: fixed;
-    inset: var(--vv-top, 0px) 0 auto 0;
+    inset: 0;
     z-index: 55;
     width: auto;
-    height: var(--vv-height, 100dvh);
-    padding-top: env(safe-area-inset-top, 0px);
+    height: auto;
+    padding-top: var(--safe-top);
     border-left: 0;
     box-shadow: none;
     overscroll-behavior: contain;
     animation: thread-up 0.18s ease-out;
 
     .composer {
-      margin: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+      margin: 0 0.5rem max(0.5rem, var(--safe-bottom));
     }
   }
 
@@ -4668,9 +4752,9 @@ html {
   // of the keyboard
   .profile-scrim {
     position: fixed;
-    inset: var(--vv-top, 0px) 0 auto 0;
-    height: var(--vv-height, 100dvh);
-    padding: calc(env(safe-area-inset-top, 0px) + 0.8rem) 0.8rem calc(env(safe-area-inset-bottom, 0px) + 0.8rem);
+    inset: 0;
+    height: auto;
+    padding: calc(var(--safe-top) + 0.8rem) 0.8rem calc(var(--safe-bottom) + 0.8rem);
     cursor: pointer;
 
     > * {
@@ -4681,15 +4765,25 @@ html {
   }
 
   .lightbox {
-    inset: var(--vv-top, 0px) 0 auto 0;
-    height: var(--vv-height, 100dvh);
-    padding: calc(env(safe-area-inset-top, 0px) + 0.6rem) 0.6rem calc(env(safe-area-inset-bottom, 0px) + 0.6rem);
+    inset: 0;
+    height: auto;
+    padding: calc(var(--safe-top) + 0.6rem) 0.6rem calc(var(--safe-bottom) + 0.6rem);
   }
 
   // the pages around the room: a page scrolls inside the stage, to its end
   // and clear of the home bar
-  .stage > :last-child {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+  .stage > :last-child:not(.room, .thread-place) {
+    padding-bottom: var(--safe-bottom);
+  }
+
+  // the pages that are not the app (the door, the account, the list of
+  // workspaces) start under the notch and end above the home bar too
+  .site-head {
+    padding-top: calc(1rem + var(--safe-top));
+  }
+
+  body:not(:has(.shell)) .piazza {
+    padding-bottom: var(--safe-bottom);
   }
 }
 
@@ -4702,13 +4796,11 @@ html {
 
 @keyframes sheet-up {
   from {
-    translate: 0 -100%;
     transform: translateY(24px);
     opacity: 0;
   }
 
   to {
-    translate: 0 -100%;
     transform: none;
     opacity: 1;
   }
@@ -5079,8 +5171,8 @@ html {
 .voice-ended {
   position: fixed;
   z-index: 85;
-  top: calc(var(--vv-top, 0px) + env(safe-area-inset-top, 0px) + 4.2rem);
-  right: calc(env(safe-area-inset-right, 0px) + 0.8rem);
+  top: calc(var(--vv-top, 0px) + var(--safe-top) + 4.2rem);
+  right: calc(var(--safe-right) + 0.8rem);
   width: min(26rem, calc(100vw - 1.6rem));
   margin: 0;
   border: 1px solid var(--line);
@@ -5277,8 +5369,8 @@ html {
 .voice-ring {
   position: fixed;
   z-index: 90;
-  top: calc(var(--vv-top, 0px) + env(safe-area-inset-top, 0px) + 1rem);
-  right: calc(env(safe-area-inset-right, 0px) + 1rem);
+  top: calc(var(--vv-top, 0px) + var(--safe-top) + 1rem);
+  right: calc(var(--safe-right) + 1rem);
   width: min(23rem, calc(100vw - 2rem));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -5328,10 +5420,10 @@ html {
   // and as tall as lib/viewport.ts says the screen is now
   .voice-stage {
     position: fixed;
-    inset: var(--vv-top, 0px) 0 auto 0;
-    height: var(--vv-height, 100dvh);
+    inset: 0;
+    height: auto;
     z-index: 80;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
 
   // two people: one above the other, each as wide as the screen
@@ -5362,10 +5454,6 @@ html {
   }
 
   // what the gear opens is a sheet like every other, above the stage
-  .piazza .voice-stage .popover.popover {
-    z-index: 95;
-    translate: 0 -100%;
-  }
 
   .voice-bar {
     padding-left: 0.7rem;

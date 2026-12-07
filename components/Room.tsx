@@ -14,6 +14,7 @@ import { ThreadPlace } from "@/components/Thread";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { Sheet } from "./Sheet";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -504,6 +505,7 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
       .catch(() => setPins([]));
   }, [base]);
   return (
+    <Sheet onClose={onClose}>
     <div className="popover pins" ref={ref} role="dialog" aria-label={t("Pinned messages")}>
       <h2>{t("Pinned")}</h2>
       {pins === null ? (
@@ -527,6 +529,7 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
         </ul>
       )}
     </div>
+    </Sheet>
   );
 }
 
@@ -634,6 +637,14 @@ export function Room({
   const [saved, setSaved] = useState(() => new Set(initialSaved));
   const [edit, setEdit] = useState({ id: 0, tick: 0 });
   const [touched, setTouched] = useState(0);
+  // the tools of a touched message are drawn under it. For a message at the
+  // foot of the room that was under the field, where no finger reaches: the
+  // room moves up by what it takes to show them
+  useEffect(() => {
+    if (!touched) return;
+    const frame = requestAnimationFrame(() => document.querySelector(`#m-${touched} .tools`)?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [touched]);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const keep = useRef<number | null>(null);

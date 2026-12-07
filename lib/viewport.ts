@@ -20,9 +20,22 @@ export function useVisualViewport() {
     let frame = 0;
     const tell = () => {
       frame = 0;
-      root.style.setProperty("--vv-height", `${Math.round(view.height)}px`);
-      root.style.setProperty("--vv-top", `${Math.max(0, Math.round(view.offsetTop))}px`);
-      root.classList.toggle("keyboard-open", window.innerHeight - view.height > 140);
+      // a keyboard is only up for a field. Some phone browsers report a
+      // shorter visible part for bars of their own: without this the app
+      // stood short of the bottom of the screen with no keyboard anywhere
+      const field = document.activeElement;
+      const typing = !!field && field instanceof HTMLElement && (field.matches("input, textarea, select") || field.isContentEditable);
+      const keyboard = typing && window.innerHeight - view.height > 140;
+      root.classList.toggle("keyboard-open", keyboard);
+      // said only while a keyboard is up: the rest of the time the
+      // stylesheet goes by the edges of the screen
+      if (keyboard) {
+        root.style.setProperty("--vv-height", `${Math.round(view.height)}px`);
+        root.style.setProperty("--vv-top", `${Math.max(0, Math.round(view.offsetTop))}px`);
+      } else {
+        root.style.removeProperty("--vv-height");
+        root.style.removeProperty("--vv-top");
+      }
     };
     // a keyboard sliding in fires a burst: one write per frame is enough
     const soon = () => {
@@ -32,7 +45,12 @@ export function useVisualViewport() {
     view.addEventListener("resize", soon);
     view.addEventListener("scroll", soon);
     window.addEventListener("orientationchange", soon);
+    // the field loses the keyboard before the browser says the screen is whole again
+    document.addEventListener("focusin", soon);
+    document.addEventListener("focusout", soon);
     return () => {
+      document.removeEventListener("focusin", soon);
+      document.removeEventListener("focusout", soon);
       if (frame) cancelAnimationFrame(frame);
       view.removeEventListener("resize", soon);
       view.removeEventListener("scroll", soon);

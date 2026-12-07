@@ -7,6 +7,7 @@ import { usePopover } from "@/components/EmojiPicker";
 import { useFrame } from "@/components/Shell";
 import { dateTime } from "@/lib/format";
 import { parts, useT } from "@/lib/i18n";
+import { Sheet } from "./Sheet";
 
 // What is done with a message besides answering it: kept for later, put
 // back among the unread, its address copied, carried to another room, and
@@ -96,6 +97,7 @@ export function MessageMore({
   };
 
   return (
+    <Sheet onClose={onClose}>
     <div className="popover more" ref={ref} role="dialog" aria-label={t("More for this message")}>
       {panel === "" && (
         <ul role="menu">
@@ -206,5 +208,6 @@ export function MessageMore({
         </p>
       )}
     </div>
+    </Sheet>
   );
 }

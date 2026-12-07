@@ -2,6 +2,7 @@ import { apiFetch } from "borgo-framework";
 import { useState } from "react";
 import { usePopover } from "@/components/EmojiPicker";
 import { useT } from "@/lib/i18n";
+import { Sheet } from "./Sheet";
 
 // the time as a datetime-local field writes it, in the reader's own zone
 const localStamp = (at: Date) => {
@@ -68,6 +69,7 @@ export function LaterPanel({ base, draft, onSent, onClose }: { base: string; dra
     }
   };
   return (
+    <Sheet onClose={onClose}>
     <div className="popover panel-form" ref={ref} role="dialog" aria-label={t("Send later")}>
       <h2>{t("Send later")}</h2>
       <p className="quiet">{t("What is written below is said at the time you choose, in your name. Until then it waits under Later, where it can be let go.")}</p>
@@ -81,6 +83,7 @@ export function LaterPanel({ base, draft, onSent, onClose }: { base: string; dra
         </p>
       )}
     </div>
+    </Sheet>
   );
 }
 
@@ -108,6 +111,7 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
   return (
     // not a form: it opens inside the composer's, and a form in a form is
     // dropped by the browser, leaving its button to send the message
+    <Sheet onClose={onClose}>
     <div
       className="popover panel-form"
       ref={ref}
@@ -152,5 +156,6 @@ export function AskPanel({ base, onAsked, onClose }: { base: string; onAsked: ()
         </p>
       )}
     </div>
+    </Sheet>
   );
 }

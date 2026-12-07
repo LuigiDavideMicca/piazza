@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EMOJI, findEmoji, recentEmoji, rememberEmoji } from "@/lib/emoji";
 import { useT } from "@/lib/i18n";
 import { byTouch } from "@/lib/viewport";
+import { Sheet } from "./Sheet";
 
 // closes on Escape and on a click anywhere else: a popover that has to be
 // dismissed by its own button is a dialog pretending
@@ -9,7 +10,13 @@ export function usePopover(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const away = (e: Event) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      const target = e.target as Element | null;
+      if (!ref.current || ref.current.contains(target)) return;
+      // as a sheet it has a back and a button of its own, which close it on
+      // the click: closing on the touch would leave the click that follows to
+      // land on whatever the page has under the finger
+      if (target?.closest?.(".sheet-layer")) return;
+      onClose();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -114,6 +121,7 @@ export function EmojiPicker({
     </div>
   );
   return (
+    <Sheet onClose={onClose}>
     <div className={`popover emoji-picker align-${align}`} ref={ref} role="dialog" aria-label={t("Pick an emoji")}>
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search: wine, party, thanks…")} aria-label={t("Search emoji")} autoFocus={!byTouch()} />
       {query.trim() ? (
@@ -154,5 +162,6 @@ export function EmojiPicker({
         </>
       )}
     </div>
+    </Sheet>
   );
 }

@@ -145,6 +145,12 @@ jobs:
       # webkit too: e2e/phone.e2e.ts runs in the engine an iphone runs
       - run: bunx playwright install --with-deps chromium webkit
       - run: bunx playwright test
+      # the same phone, driven the way a finger drives it: every layer opened and
+      # put away by what is on the screen, with a notch and a home bar. Anything a
+      # finger cannot reach or close fails the run
+      - run: bunx playwright test phone
+        env:
+          SHOTS: "1"
 
       # A backup nobody has restored is a hope. What the probes just wrote is dumped as
       # deploy/backup.sh dumps it, put back into an empty database as deploy/restore.sh puts it

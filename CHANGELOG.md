@@ -2,6 +2,19 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.5.1
+
+A phone again. 0.5.0 said piazza worked in a hand, and on a real iPhone it did not: its checks ran in an engine that keeps nothing for a notch or a home bar, and closed every layer with a key no phone has. Nothing to migrate, nothing to set.
+
+- **The field of a room sits at the bottom of the screen.** The room for the home bar was counted twice, in the room and in the thread: the field stood some seventy pixels up, over an empty band.
+- **The app is as tall as the screen.** It was sized by a measure of what is visible that phone browsers with bars of their own (Chrome on an iPhone, for one) report short: the app ended above the bottom of the screen. It is now pinned to the edges of the screen, and measured only while a keyboard is up.
+- **What opens over a room is a sheet that stays on the screen.** The emoji picker, the menu of a message, pinned messages, a poll, send later and the devices of a call were drawn inside the list they were opened from, and a phone's browser placed or cut them by that list: a sheet half off the screen. They are now drawn over the whole page.
+- **Every sheet has a button that closes it**, and so has the drawer. Until now the only way out was a touch on the page beside them, which is nowhere when a sheet has left the screen.
+- **A touch beside a sheet closes it and does nothing else.** It used to also press whatever the page had under the finger.
+- **The tools of a touched message are reachable.** For a message at the foot of the room they opened under the field.
+- **The drawer keeps its margins**, which the notch's own had replaced with none, and closes when it opens the list of rooms to go to.
+- The checks that should have caught this now exist: a run with an iPhone's notch and home bar, and one that drives every layer the way a finger does and fails on anything a finger cannot reach or close. A pass on real phones before a release stays the rule this one was shipped without.
+
 ## 0.5.0
 
 Six things a team asks of a chat before it moves in, and a phone that works. The seven migrations, `0023` to `0030` (there is no `0029`), run by themselves; nothing has to be set.
