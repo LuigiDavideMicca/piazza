@@ -319,7 +319,7 @@ try {
   expect(mine.body?.messages?.some((m: any) => m.body === "bob was here") && !mine.text.includes("a file for everybody"), "it holds that person's words and nobody else's");
   expect(!mine.text.includes("pbkdf2"), "and no password hash");
   const whole = await call(ada, "GET", `/api/w/${slug}/export`);
-  expect(whole.status === 200 && /\.zip"/.test(whole.headers.get("content-disposition") ?? "") && String(whole.body).startsWith("PK"), "an owner exports the workspace, as a zip (probes/data.ts reads it)");
+  expect(whole.status === 200 && /\.zip"/.test(whole.headers.get("content-disposition") ?? "") && (whole.text ?? "").startsWith("PK"), "an owner exports the workspace, as a zip (probes/data.ts reads it)");
   expect((await call(bob, "GET", `/api/w/${slug}/export`)).status === 403, "a member does not");
 
   // --- leaving for good ------------------------------------------------------------------
