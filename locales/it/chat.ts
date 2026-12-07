@@ -223,7 +223,7 @@ export const chat: Record<string, string> = {
   "A reminder": "Un promemoria",
   "{name} wrote to you": "{name} ti ha scritto",
   "You were mentioned in #{room}": "Ti hanno menzionato in #{room}",
-  "An answer in a conversation you follow": "Una risposta in una conversazione che segui",
+  "An answer in a conversation you follow": "Una risposta in un thread che segui",
   "a room": "una stanza",
   "Rooms and people": "Stanze e persone",
   "{n} in the square": "{n} in piazza",

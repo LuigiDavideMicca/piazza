@@ -9,7 +9,6 @@ export const voice: Record<string, string> = {
   "1 in the call": "1 人在通话中",
   "{n} in the call": "{n} 人在通话中",
   "It is full: {n} people at most.": "人数已满：最多 {n} 人。",
-  "Join": "加入",
   "Started a call. It is on now.": "发起了通话，正在进行中。",
   "Started a call that nobody joined.": "发起了通话，但没有人加入。",
   "Started a call. It lasted {time}, with up to {n} people.": "发起了通话。通话时长 {time}，最多时有 {n} 人。",
@@ -28,7 +27,7 @@ export const voice: Record<string, string> = {
   "the browser's choice": "由浏览器选择",
   "Camera": "摄像头",
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
-    "声音和画面从浏览器直接传到浏览器，并在两者之间加密。服务器不会收到它们，也不会录制任何内容。",
+    "声音和画面从一个浏览器传到另一个浏览器，并在两者之间加密。服务器收不到这些内容，任何内容都不会被录制。",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
     "一次通话最多容纳 {n} 人：每个浏览器都要向其他每个浏览器发送。更多人的通话需要媒体服务器，而这个 piazza 没有。",
   "Mute your microphone": "将麦克风静音",
@@ -44,7 +43,7 @@ export const voice: Record<string, string> = {
   "Waiting for an answer…": "正在等待对方接听……",
   "Nobody else is here yet. Whoever reads the room can join.": "这里还没有其他人。能阅读此频道的人都可以加入。",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
-    "你的浏览器和对方的浏览器无法互相连通。通话是从浏览器直接传到浏览器的，而有些网络不允许这样的连接通过。",
+    "你的浏览器和对方的浏览器无法互相连通。通话是从浏览器传到浏览器的，而有些网络不允许这样的连接通过。",
   "This server has no relay for such networks.": "此服务器没有为这类网络配置中继。",
   "Open the call": "打开通话",
   "{name} is calling you": "{name} 正在呼叫你",
@@ -71,10 +70,10 @@ export const voice: Record<string, string> = {
   "Somebody is already sharing a screen: one at a time.": "已经有人在共享屏幕：一次只能有一人共享。",
   "The screen was not shared.": "屏幕未共享。",
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
-    "{label}：谁发起的、在哪个频道、何时开始和结束，以及通话中最多时有多少人。这些信息与通话在频道中留下的那一行记录一起保存，并随那一行一起删除。还有谁加入过，只在通话期间保存在内存中，从不写入存储。",
+    "{label}：谁发起的、在哪个频道、何时开始和结束，以及通话中最多时有多少人。这些信息与通话在频道中留下的那一行记录一起保存，并随那一行一起删除。还有谁加入过，只在通话期间保存在内存中，从不写入任何存储。",
   "That a call took place": "进行过通话这一事实",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
-    "{label}从不到达此服务器：声音、画面和共享的屏幕从浏览器直接传到浏览器，并在两者之间加密（DTLS-SRTP）。不会录制任何内容。",
+    "{label}绝不会到达此服务器：声音、画面和共享的屏幕从一个浏览器传到另一个浏览器，并在两者之间加密（DTLS-SRTP）。任何内容都不会被录制。",
   "What is said and shown in a call": "通话中所说和所展示的内容",
   "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
     "{label}：为了建立连接，通话中的各个浏览器会互相告知可以连到自己的网络地址。这些地址经过此服务器，服务器只负责转交，不予保存；通话中其他人的浏览器会收到这些地址。",
@@ -83,4 +82,5 @@ export const voice: Record<string, string> = {
     "加入通话时，你的浏览器会向一台 STUN 服务器询问自己在外部看来的地址，这台 STUN 服务器由此服务器的运营者选定。它能看到你的地址，但看不到通话的任何内容。",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
     "如果浏览器之间无法直接连通，通话会经过为此服务器配置的中继（TURN）。中继能看到这两个浏览器的地址，以及它们之间传输的数据量。传输的内容在浏览器之间加密：中继既听不到，也看不到。",
+  "Take the call": "接听",
 };

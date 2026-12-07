@@ -7,10 +7,9 @@ export const voice: Record<string, string> = {
   "Talk aloud: call {name}": "Parla a voce: chiama {name}",
   "Talk aloud: start a call in this room": "Parla a voce: avvia una chiamata in questa stanza",
   "A call is on here": "Qui c'è una chiamata in corso",
-  "1 in the call": "1 nella chiamata",
-  "{n} in the call": "{n} nella chiamata",
+  "1 in the call": "1 in chiamata",
+  "{n} in the call": "{n} in chiamata",
   "It is full: {n} people at most.": "È piena: al massimo {n} persone.",
-  "Join": "Unisciti",
   "Started a call. It is on now.": "Ha avviato una chiamata. È in corso adesso.",
   "Started a call that nobody joined.": "Ha avviato una chiamata a cui non si è unito nessuno.",
   "Started a call. It lasted {time}, with up to {n} people.": "Ha avviato una chiamata. È durata {time}, con un massimo di {n} persone.",
@@ -43,11 +42,11 @@ export const voice: Record<string, string> = {
   "Leave the call": "Lascia la chiamata",
   "Talking aloud": "A voce",
   "Make the call small": "Rimpicciolisci la chiamata",
-  "Joining the call…": "Ti unisci alla chiamata…",
+  "Joining the call…": "Ti stai unendo alla chiamata…",
   "Waiting for an answer…": "In attesa di risposta…",
   "Nobody else is here yet. Whoever reads the room can join.": "Qui non c'è ancora nessun altro. Chiunque legga la stanza può unirsi.",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
-    "Il tuo browser e il loro non sono riusciti a raggiungersi. Una chiamata va da browser a browser, e alcune reti non lo lasciano passare.",
+    "Il tuo browser e il loro non sono riusciti a raggiungersi. Una chiamata va da browser a browser, e alcune reti non lo permettono.",
   "This server has no relay for such networks.": "Questo server non ha un relay per reti di questo tipo.",
   "Open the call": "Apri la chiamata",
 
@@ -61,10 +60,10 @@ export const voice: Record<string, string> = {
   "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
     "La chiamata si è interrotta: il server l'ha persa, come succede quando si riavvia. Avviala di nuovo.",
   "The browser was not allowed to use the microphone. You can listen, and nobody hears you. Allow the microphone for this site in the browser, then press the microphone button.":
-    "Il browser non ha avuto il permesso di usare il microfono. Puoi ascoltare, e nessuno ti sente. Consenti il microfono per questo sito nel browser, poi premi il pulsante del microfono.",
-  "No microphone was found. You can listen, and nobody hears you.": "Non è stato trovato nessun microfono. Puoi ascoltare, e nessuno ti sente.",
+    "Il browser non ha avuto il permesso di usare il microfono. Puoi ascoltare, ma nessuno ti sente. Consenti il microfono per questo sito nel browser, poi premi il pulsante del microfono.",
+  "No microphone was found. You can listen, and nobody hears you.": "Non è stato trovato nessun microfono. Puoi ascoltare, ma nessuno ti sente.",
   "The microphone and the camera need a secure connection (https), which this page does not have. You can listen, and nobody hears you.":
-    "Il microfono e la videocamera richiedono una connessione sicura (https), che questa pagina non ha. Puoi ascoltare, e nessuno ti sente.",
+    "Il microfono e la videocamera richiedono una connessione sicura (https), che questa pagina non ha. Puoi ascoltare, ma nessuno ti sente.",
   "You are already in a call. Leave it first.": "Sei già in una chiamata. Prima lasciala.",
   "This browser cannot make calls.": "Questo browser non può fare chiamate.",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
@@ -81,7 +80,7 @@ export const voice: Record<string, string> = {
   // the privacy page
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
     "{label}: chi l'ha avviata, in quale stanza, quando è iniziata e quando è finita, e quante persone vi hanno partecipato al massimo. Viene conservato insieme alla riga che la chiamata lascia nella stanza, ed eliminato con quella riga. Chi altro si è unito resta in memoria finché dura la chiamata e non viene mai scritto da nessuna parte.",
-  "That a call took place": "Il fatto che una chiamata c'è stata",
+  "That a call took place": "Il fatto che ci sia stata una chiamata",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
     "{label} non arriva mai a questo server: l'audio, il video e uno schermo condiviso vanno da browser a browser, cifrati tra loro (DTLS-SRTP). Niente viene registrato.",
   "What is said and shown in a call": "Ciò che si dice e si mostra in una chiamata",
@@ -92,4 +91,5 @@ export const voice: Record<string, string> = {
     "Quando ti unisci a una chiamata, il tuo browser chiede a un server STUN, scelto da chi gestisce questo server, con quale indirizzo viene visto. Quel server vede il tuo indirizzo, e niente della chiamata.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
     "Una chiamata tra browser che non riescono a raggiungersi direttamente passa da un relay (TURN) configurato per questo server. Il relay vede gli indirizzi dei due browser e quanti dati passano tra loro. Ciò che passa è cifrato tra i browser: il relay non può né sentirlo né vederlo.",
+  "Take the call": "Rispondi",
 };

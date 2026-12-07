@@ -136,10 +136,10 @@ export const workspace: Record<string, string> = {
   "{who} in #{room}": "{who} in #{room}",
   "Earlier matches": "Vroeëre resultate",
   "Order of the results": "Volgorde van die resultate",
-  "Best match first": "Beste passing eerste",
+  "Best match first": "Beste resultate eerste",
   "Newest first": "Nuutste eerste",
   '"words in a row"': '"woorde ná mekaar"',
-  "Nothing more matches {q}": "Niks meer pas by {q} nie",
+  "Nothing more matches {q}": "Niks anders pas by {q} nie",
   "More messages matching {q}": "Nog boodskappe wat by {q} pas",
   "The {n} best matches for {q}": "Die {n} boodskappe wat die beste by {q} pas",
   "More matches": "Nog resultate",
@@ -271,11 +271,11 @@ export const workspace: Record<string, string> = {
   "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
     "Niks wag nie. Waar jy genoem word, verskyn dit hier totdat jy dit gelees het; die antwoorde in drade wat jy volg, is onder Drade.",
   "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
-    "Waar jy genoem is en dit nog nie gelees het nie: in 'n kamer, sedert jy dit laas gelees het; in 'n draad, totdat jy dit oopmaak. Die antwoorde in drade wat jy volg, is onder Drade.",
+    "Waar jy genoem is en wat jy nog nie gelees het nie: in 'n kamer, sedert jy dit laas gelees het; in 'n draad, totdat jy dit oopmaak. Die antwoorde in drade wat jy volg, is onder Drade.",
 
   // the conversations one follows
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
-    "Nog geen draad om te volg nie. Dié waarin jy antwoord, genoem word of vra om te volg, verskyn hier, met wat nuut is.",
+    "Nog geen draad om te volg nie. 'n Draad waarin jy antwoord of genoem word, of wat jy vra om te volg, verskyn hier, met wat nuut daarin is.",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
     "Die drade wat jy volg, eers dié met iets nuuts. Wanneer jy een oopmaak, is dit gelees; waar 'n antwoord jou noem, wag dit eerder in Wag vir jou.",
   "Mark all as read": "Merk alles as gelees",
@@ -328,34 +328,34 @@ export const workspace: Record<string, string> = {
   "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
     "Gestuur. @channel en @here is hier net vir administrateurs: in jou boodskap is dit gewone woorde, en dit het vir niemand gelui nie.",
   "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
-    "Jy is nie in hierdie kamer nie. Dit is openbaar, so jy kan dit lees; sluit aan om daarin te skryf en dit op jou lys te hê.",
+    "Jy is nie in hierdie kamer nie. Dit is openbaar, dus kan jy dit lees; sluit aan om daarin te skryf en dit op jou lys te hê.",
   "Join {room}": "Sluit aan by {room}",
   Join: "Sluit aan",
   "not joined": "nie aangesluit nie",
-  "let @channel and @here be used here by whoever the workspace lets": "laat @channel en @here hier gebruik deur wie die werkruimte toelaat",
-  "keep @channel and @here for admins in this room": "hou @channel en @here in hierdie kamer vir administrateurs",
+  "let @channel and @here be used here by whoever the workspace lets": "laat @channel en @here hier gebruik word deur almal vir wie die werkruimte dit toelaat",
+  "keep @channel and @here for admins in this room": "reserveer @channel en @here in hierdie kamer vir administrateurs",
   "start newcomers in this room": "laat nuwelinge in hierdie kamer begin",
   "stop starting newcomers in this room": "hou op om nuwelinge in hierdie kamer te laat begin",
   "leave this room": "verlaat hierdie kamer",
   "yes, leave: I can still read it, and join again from All rooms": "ja, verlaat: ek kan dit steeds lees, en weer aansluit vanaf Alle kamers",
   "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
-    "'n Openbare kamer bly leesbaar vir elke lid. As jy dit verlaat, verdwyn dit van jou lys en hou sy ongelees-tellings en sy lui op; 'n boodskap wat jou noem, bereik jou steeds.",
+    "'n Openbare kamer bly leesbaar vir elke lid. As jy dit verlaat, verdwyn dit van jou lys en hou sy tellings van ongelese boodskappe en sy gelui op; 'n boodskap wat jou noem, bereik jou steeds.",
   "newcomers start here": "nuwelinge begin hier",
   "Rooms you are not in": "Kamers waarin jy nie is nie",
   "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
-    "Openbare kamers wat jy verlaat het, of waarin jy nie begin het nie. Elke lid kan 'n openbare kamer lees; as jy aansluit, kom dit op jou lys, met sy ongelees-tellings en sy lui.",
+    "Openbare kamers wat jy verlaat het, of waarin jy nie begin het nie. Elke lid kan 'n openbare kamer lees; as jy by een aansluit, kom dit op jou lys, met sy tellings van ongelese boodskappe en sy gelui.",
   "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
-    "Geen kamer is vir nuwelinge gemerk nie: wie by die werkruimte aansluit, begin in elke openbare kamer. Merk een vanuit sy instellings, en nuwelinge begin net in general en die gemerkte kamers.",
+    "Geen kamer is vir nuwelinge gemerk nie: wie by die werkruimte aansluit, begin in elke openbare kamer. Merk een in sy instellings, en nuwelinge begin net in general en die gemerkte kamers.",
   "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
     "Nuwelinge begin in general en in: {rooms}. Die ander openbare kamers kry hulle hier.",
   "In this workspace rooms are opened by its admins. Ask one of them for the room you need.":
-    "In hierdie werkruimte word kamers deur sy administrateurs oopgemaak. Vra een van hulle vir die kamer wat jy nodig het.",
+    "In hierdie werkruimte word kamers deur sy administrateurs geopen. Vra een van hulle vir die kamer wat jy nodig het.",
   "Who may do what": "Wie mag wat doen",
   "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
-    "Wat 'n lid hier mag doen, en wat vir die administrateurs gehou word. 'n Gas doen niks hiervan nie, en 'n eienaar alles. 'n Kamer kan @channel en @here uit sy eie instellings vir sy administrateurs hou.",
+    "Wat 'n lid hier mag doen, en wat vir die administrateurs gereserveer is. 'n Gas doen niks hiervan nie, en 'n eienaar alles. 'n Kamer kan @channel en @here in sy eie instellings vir sy administrateurs reserveer.",
   "The owner of the workspace decides these.": "Die eienaar van die werkruimte besluit hieroor.",
-  "Open a public room": "'n Openbare kamer oopmaak",
-  "Open a private room": "'n Privaat kamer oopmaak",
+  "Open a public room": "'n Openbare kamer open",
+  "Open a private room": "'n Private kamer open",
   "Invite people": "Mense nooi",
   "Call a whole room with @channel and @here": "'n Hele kamer roep met @channel en @here",
   "Pin messages": "Boodskappe vaspen",
@@ -363,7 +363,7 @@ export const workspace: Record<string, string> = {
   "every member": "elke lid",
   "admins only": "net administrateurs",
   "An owner can move some of these between the members and the admins, from the workspace settings.":
-    "'n Eienaar kan sommige hiervan tussen die lede en die administrateurs skuif, vanuit die werkruimte-instellings.",
+    "'n Eienaar kan sommige hiervan in die werkruimte-instellings tussen die lede en die administrateurs skuif.",
   "could not join the room": "kon nie by die kamer aansluit nie",
-  "Set who may do what": "Stel wie wat mag doen",
+  "Set who may do what": "Bepaal wie wat mag doen",
 };

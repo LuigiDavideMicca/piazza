@@ -246,7 +246,7 @@ export const workspace: Record<string, string> = {
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "Всё, что отправлено на адрес в виде {json}, появляется в его комнате от его имени. Писать туда может любой, у кого есть адрес: дайте его нужному сервису — и больше никому.",
   "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
-    "Инструменты, которые умеют отправлять вебхуки в формате Slack, могут писать на тот же адрес как есть; если добавить в конец {slack}, всё отправленное туда читается как формат Slack.",
+    "Инструменты, которые умеют отправлять вебхуки в формате Slack, могут отправлять их на этот же адрес без изменений; если добавить в его конец {slack}, всё отправленное туда читается как сообщения в формате Slack.",
   "{name} writes in #{room}": "{name} пишет в #{room}",
   Called: "Название",
   "Make the address": "Создать адрес",
@@ -269,7 +269,7 @@ export const workspace: Record<string, string> = {
   // waiting for you
   "Waiting for you": "Ждёт вас",
   "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
-    "Ничего не ждёт. Сообщения, где вас упомянули, показываются здесь, пока вы их не прочтёте; ответы в ветках, за которыми вы следите, — в разделе «Ветки».",
+    "Вас ничего не ждёт. Сообщения, где вас упомянули, показываются здесь, пока вы их не прочтёте; ответы в ветках, за которыми вы следите, — в разделе «Ветки».",
   "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
     "Сообщения, где вас упомянули и которые вы ещё не прочли: в комнате — с тех пор как вы читали её в последний раз, в ветке — пока вы её не откроете. Ответы в ветках, за которыми вы следите, — в разделе «Ветки».",
 
@@ -277,7 +277,7 @@ export const workspace: Record<string, string> = {
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
     "Пока нет веток, за которыми вы следите. Здесь появятся те, где вы ответили, где вас упомянули или за которыми вы решили следить, — вместе с новыми ответами.",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
-    "Ветки, за которыми вы следите; сначала те, где есть новое. Откройте ветку — и она будет прочитана; если в ответе вас упомянули, он ждёт в разделе «Ждёт вас».",
+    "Ветки, за которыми вы следите; сначала те, где есть новое. Открытая ветка считается прочитанной; если в ответе вас упомянули, он ждёт не здесь, а в разделе «Ждёт вас».",
   "Mark all as read": "Отметить всё прочитанным",
   "mark as read": "отметить прочитанным",
   "Words that call you": "Слова, которые зовут вас",
@@ -328,8 +328,8 @@ export const workspace: Record<string, string> = {
   "Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.":
     "Отправлено. Здесь @channel и @here доступны только администраторам: в вашем сообщении это обычные слова, и никто не получил уведомления.",
   "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
-    "Вы не состоите в этой комнате. Она открытая, поэтому читать её можно; вступите, чтобы писать в ней и видеть её в своём списке.",
-  "Join {room}": "Вступить в {room}",
+    "Вы не состоите в этой комнате. Она открытая, поэтому читать её можно; присоединитесь, чтобы писать в ней и видеть её в своём списке.",
+  "Join {room}": "Присоединиться к комнате {room}",
   Join: "Вступить",
   "not joined": "вы не в комнате",
   "let @channel and @here be used here by whoever the workspace lets": "разрешить @channel и @here здесь всем, кому это разрешает пространство",
@@ -338,13 +338,13 @@ export const workspace: Record<string, string> = {
   "stop starting newcomers in this room": "больше не добавлять новичков в эту комнату",
   "leave this room": "покинуть эту комнату",
   "yes, leave: I can still read it, and join again from All rooms":
-    "да, покинуть: я по-прежнему смогу её читать и вступить снова через «Все комнаты»",
+    "да, покинуть: я по-прежнему смогу её читать и снова присоединиться через «Все комнаты»",
   "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
-    "Открытую комнату по-прежнему может читать каждый участник. После выхода она исчезает из вашего списка, счётчики непрочитанного и уведомления прекращаются; сообщение с упоминанием вас всё равно дойдёт.",
+    "Открытую комнату по-прежнему может читать каждый участник. После выхода она исчезает из вашего списка, непрочитанное в ней больше не считается, и уведомления из неё не приходят; сообщение, где вас упомянули, всё равно до вас дойдёт.",
   "newcomers start here": "для новичков",
   "Rooms you are not in": "Комнаты, в которых вас нет",
   "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
-    "Открытые комнаты, которые вы покинули или в которые не были добавлены с самого начала. Открытую комнату может читать каждый участник; после вступления она появится в вашем списке — со счётчиками непрочитанного и уведомлениями.",
+    "Открытые комнаты, которые вы покинули или в которые не были добавлены с самого начала. Открытую комнату может читать каждый участник; если к ней присоединиться, она появится в вашем списке — со счётчиками непрочитанного и уведомлениями.",
   "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
     "Ни одна комната не отмечена для новичков: каждый, кто присоединяется к пространству, сразу оказывается во всех открытых комнатах. Отметьте комнату в её настройках — и новички будут попадать только в general и в отмеченные комнаты.",
   "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
@@ -365,6 +365,6 @@ export const workspace: Record<string, string> = {
   "admins only": "только администраторы",
   "An owner can move some of these between the members and the admins, from the workspace settings.":
     "Владелец может передать часть этого от участников администраторам и обратно — в настройках пространства.",
-  "could not join the room": "не удалось вступить в комнату",
+  "could not join the room": "не удалось присоединиться к комнате",
   "Set who may do what": "Задать, кто что может",
 };

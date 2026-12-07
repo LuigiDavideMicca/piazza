@@ -275,9 +275,9 @@ export const workspace: Record<string, string> = {
 
   // the conversations one follows
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
-    "Você ainda não segue nenhum tópico. Aqueles em que você responde, é mencionado ou pede para seguir aparecem aqui, com as novidades.",
+    "Você ainda não segue nenhum tópico. Um tópico em que você responde, em que mencionam você ou que você pede para seguir aparece aqui, com o que há de novo nele.",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
-    "Os tópicos que você segue, primeiro os que têm novidades. Abrir um deles marca como lido; se uma resposta menciona você, ela fica em À sua espera.",
+    "Os tópicos que você segue, primeiro os que têm novidades. Abrir um deles marca-o como lido; se uma resposta menciona você, ela fica em À sua espera, e não aqui.",
   "Mark all as read": "Marcar tudo como lido",
   "mark as read": "marcar como lido",
   "Words that call you": "Palavras que chamam você",
@@ -337,13 +337,13 @@ export const workspace: Record<string, string> = {
   "start newcomers in this room": "fazer os recém-chegados começarem nesta sala",
   "stop starting newcomers in this room": "não fazer mais os recém-chegados começarem nesta sala",
   "leave this room": "sair desta sala",
-  "yes, leave: I can still read it, and join again from All rooms": "sim, sair: ainda poderei ler a sala e entrar de novo em Todas as salas",
+  "yes, leave: I can still read it, and join again from All rooms": "sim, sair: ainda poderei ler a sala e voltar a entrar nela a partir de Todas as salas",
   "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
-    "Uma sala pública continua legível para todos os membros. Ao sair, ela some da sua lista e param as contagens de não lidas e os avisos; uma mensagem que mencione você ainda chega.",
+    "Uma sala pública continua legível para todos os membros. Ao sair, ela some da sua lista e param as contagens de não lidas e os toques dela; uma mensagem que mencione você ainda chega.",
   "newcomers start here": "os recém-chegados começam aqui",
   "Rooms you are not in": "Salas em que você não está",
   "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
-    "Salas públicas das quais você saiu ou nas quais não começou. Todo membro pode ler uma sala pública; ao entrar, ela aparece na sua lista, com as contagens de não lidas e os avisos.",
+    "Salas públicas das quais você saiu ou nas quais não começou. Todo membro pode ler uma sala pública; ao entrar, ela aparece na sua lista, com as contagens de não lidas e os toques.",
   "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
     "Nenhuma sala está marcada para os recém-chegados: quem entra no espaço de trabalho começa em todas as salas públicas. Marque uma nas configurações dela e os recém-chegados começarão só em general e nas salas marcadas.",
   "Newcomers start in general and in: {rooms}. They find the other public rooms here.":

@@ -8,8 +8,7 @@ export const voice: Record<string, string> = {
   "A call is on here": "ここで通話中です",
   "1 in the call": "1人が通話中",
   "{n} in the call": "{n}人が通話中",
-  "It is full: {n} people at most.": "満員です。最大{n}人までです。",
-  "Join": "参加",
+  "It is full: {n} people at most.": "満員です（最大{n}人）。",
   "Started a call. It is on now.": "通話を開始しました。現在通話中です。",
   "Started a call that nobody joined.": "通話を開始しましたが、誰も参加しませんでした。",
   "Started a call. It lasted {time}, with up to {n} people.": "通話を開始しました。通話時間は {time}、参加者は最大{n}人でした。",
@@ -30,7 +29,7 @@ export const voice: Record<string, string> = {
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
     "音声と映像は、ブラウザーからブラウザーへ、その間で暗号化されて送られます。サーバーはそれらを受け取らず、何も録音・録画されません。",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
-    "1つの通話に参加できるのは{n}人までです。それぞれのブラウザーが、ほかのすべてのブラウザーに送信するためです。それより大きな通話にはメディアサーバーが必要ですが、この piazza にはありません。",
+    "1つの通話に参加できるのは{n}人までです。それぞれのブラウザーが、ほかのすべてのブラウザーに送信するためです。それより多い人数の通話にはメディアサーバーが必要ですが、この piazza にはありません。",
   "Mute your microphone": "マイクをミュート",
   "Unmute your microphone": "マイクのミュートを解除",
   "Turn your camera off": "カメラをオフにする",
@@ -44,7 +43,7 @@ export const voice: Record<string, string> = {
   "Waiting for an answer…": "応答を待っています…",
   "Nobody else is here yet. Whoever reads the room can join.": "まだほかに誰もいません。このルームを読める人なら誰でも参加できます。",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
-    "あなたのブラウザーと相手のブラウザーが、互いに接続できませんでした。通話はブラウザーからブラウザーへ直接送られますが、ネットワークによってはそれを通しません。",
+    "あなたのブラウザーと相手のブラウザーが、互いに接続できませんでした。通話はブラウザーからブラウザーへ送られますが、ネットワークによってはその通信が通りません。",
   "This server has no relay for such networks.": "このサーバーには、そのようなネットワークのためのリレーがありません。",
   "Open the call": "通話を開く",
   "{name} is calling you": "{name} さんから着信です",
@@ -61,7 +60,7 @@ export const voice: Record<string, string> = {
   "You are already in a call. Leave it first.": "すでに別の通話に参加しています。先にその通話から退出してください。",
   "This browser cannot make calls.": "このブラウザーでは通話できません。",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
-    "この通話は満員です。ここでは1つの通話に参加できるのは{n}人までです。それより大きな通話にはメディアサーバーが必要ですが、この piazza にはありません。",
+    "この通話は満員です。ここでは1つの通話に参加できるのは{n}人までです。それより多い人数の通話にはメディアサーバーが必要ですが、この piazza にはありません。",
   "Could not join the call.": "通話に参加できませんでした。",
   "The server stopped hearing from this browser, and you left the call.": "サーバーにこのブラウザーからの応答が届かなくなったため、通話から退出しました。",
   "They cannot talk right now.": "相手は今、通話できません。",
@@ -71,7 +70,7 @@ export const voice: Record<string, string> = {
   "Somebody is already sharing a screen: one at a time.": "すでに誰かが画面を共有しています。共有できるのは一度に1人です。",
   "The screen was not shared.": "画面は共有されませんでした。",
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
-    "{label}：誰が開始したか、どのルームか、いつ始まりいつ終わったか、最大で何人が参加していたか。これらは、通話がルームに残す1行とともに保存され、その行とともに削除されます。ほかに誰が参加したかは、通話が続いている間だけメモリーに保持され、どこにも書き込まれません。",
+    "{label}：誰が開始したか、どのルームか、いつ始まりいつ終わったか、最大で何人が参加していたか。これらは、通話がルームに残す1行とともに保存され、その行とともに削除されます。ほかに誰が参加したかは、通話が続いている間だけメモリ上に保持され、どこにも書き込まれません。",
   "That a call took place": "通話があったという事実",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
     "{label}は、このサーバーには一切届きません。音声、映像、共有された画面は、ブラウザーからブラウザーへ、その間で暗号化されて（DTLS-SRTP）送られます。何も録音・録画されません。",
@@ -83,4 +82,5 @@ export const voice: Record<string, string> = {
     "通話に参加するとき、あなたのブラウザーは、このサーバーの運営者が選んだ STUN サーバーに、自分が外からどのアドレスに見えているかを問い合わせます。その STUN サーバーにはあなたのアドレスが見えますが、通話の内容は何も見えません。",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
     "互いに直接接続できないブラウザー同士の通話は、このサーバー用に設定されたリレー（TURN）を経由します。リレーには、2つのブラウザーのアドレスと、その間を流れるデータの量が見えます。流れる内容はブラウザー間で暗号化されており、リレーには聞くことも見ることもできません。",
+  "Take the call": "応答",
 };

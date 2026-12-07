@@ -265,8 +265,8 @@ export const account: Record<string, string> = {
     "有効：パスワードのあとに、認証アプリに表示される6桁の数字の入力が求められます。無効にするにはパスワードが必要です。",
   "Turn it off": "無効にする",
   "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
-    "認証アプリで、このQRコードを読み取るか、{link}を開くか、次のキーを入力してアカウントを追加してください：",
-  "QR code to scan with your authenticator app": "認証アプリで読み取るQRコード",
+    "認証アプリで、この QR コードを読み取るか、{link}を開くか、次のキーを入力してアカウントを追加してください：",
+  "QR code to scan with your authenticator app": "認証アプリで読み取る QR コード",
   "This server asks for it: once it is off, you set it up again before anything else opens.": "このサーバーでは2段階認証が必須です。無効にすると、再設定するまでほかの操作はできません。",
   "Set up your second step": "2段階認証を設定する",
   "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
@@ -324,7 +324,7 @@ export const account: Record<string, string> = {
   "asked of every account": "すべてのアカウントに必須",
   "asked of instance admins": "インスタンスの管理者に必須",
   "each account decides for itself": "各アカウントの任意",
-  "accounts without one: {n}": "未設定のアカウント：{n}",
+  "accounts without one: {n}": "未設定のアカウント：{n}件",
   "After {sso}: {state}": "{sso} でのログイン後：{state}",
   "piazza asks for its own second step too": "piazza の2段階認証も求める",
   "the second step is left to the sign-in service: piazza asks for none": "2段階認証はログインサービスに任せ、piazza では求めない",

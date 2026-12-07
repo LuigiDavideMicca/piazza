@@ -328,8 +328,8 @@ export const account: Record<string, string> = {
   "asked of instance admins": "pedida a quem administra a instância",
   "each account decides for itself": "cada conta decide por si",
   "accounts without one: {n}": "contas sem ela: {n}",
-  "After {sso}: {state}": "Depois de {sso}: {state}",
-  "piazza asks for its own second step too": "piazza pede também a sua própria segunda etapa",
+  "After {sso}: {state}": "Depois da entrada com {sso}: {state}",
+  "piazza asks for its own second step too": "piazza também pede uma segunda etapa própria",
   "the second step is left to the sign-in service: piazza asks for none":
     "a segunda etapa fica com o serviço de autenticação: piazza não pede nenhuma",
   "A reset link for @{username}.": "Um link de redefinição para @{username}.",

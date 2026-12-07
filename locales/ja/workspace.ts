@@ -278,7 +278,7 @@ export const workspace: Record<string, string> = {
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
     "フォロー中のスレッドはまだありません。返信したスレッド、メンションされたスレッド、フォローしたスレッドが、新しい返信とともにここに表示されます。",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
-    "フォロー中のスレッドです。新しい返信があるものが先に表示されます。開くと既読になります。メンションされた返信は「自分宛て」に表示されます。",
+    "フォロー中のスレッドです。新しい返信があるものが先に表示されます。開くと既読になります。メンションされた返信は、代わりに「自分宛て」に表示されます。",
   "Mark all as read": "すべて既読にする",
   "mark as read": "既読にする",
   "Words that call you": "通知キーワード",
@@ -353,7 +353,7 @@ export const workspace: Record<string, string> = {
   "In this workspace rooms are opened by its admins. Ask one of them for the room you need.": "このワークスペースでは、ルームを作成できるのは管理者だけです。必要なルームは管理者に依頼してください。",
   "Who may do what": "権限",
   "What a member may do here, and what is kept for the admins. A guest does none of these, and an owner all of them. A room may keep @channel and @here for its admins from its own settings.":
-    "メンバーがここでできることと、管理者だけに限ることを決めます。ゲストはどれもできず、オーナーはすべてできます。ルーム設定で、@channel と @here を管理者だけに限ることもできます。",
+    "メンバーがここでできることと、管理者だけに限られることです。ゲストはどれもできず、オーナーはすべてできます。ルームごとに、そのルームの設定で @channel と @here を管理者だけに限ることもできます。",
   "The owner of the workspace decides these.": "これらはワークスペースのオーナーが決めます。",
   "Open a public room": "公開ルームの作成",
   "Open a private room": "プライベートルームの作成",

@@ -274,7 +274,7 @@ export const account: Record<string, string> = {
   "This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
     "Este servidor pide a todas las cuentas un segundo paso al iniciar sesión. Configura el tuyo para continuar: hasta entonces, aquí no se abre nada más.",
   "This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.":
-    "Este servidor pide a quienes lo administran un segundo paso al iniciar sesión. Configura el tuyo para continuar: hasta entonces, aquí no se abre nada más.",
+    "Este servidor pide a sus administradores un segundo paso al iniciar sesión. Configura el tuyo para continuar: hasta entonces, aquí no se abre nada más.",
   "this link": "este enlace",
   "The six digits it shows now": "Los seis dígitos que muestra ahora",
   "Turn it on": "Activarlo",
@@ -324,7 +324,7 @@ export const account: Record<string, string> = {
   "Suspended accounts: {n}": "Cuentas suspendidas: {n}",
   "Second step at sign-in: {state}": "Segundo paso al iniciar sesión: {state}",
   "asked of every account": "se pide a todas las cuentas",
-  "asked of instance admins": "se pide a quienes administran la instancia",
+  "asked of instance admins": "se pide a los administradores de la instancia",
   "each account decides for itself": "cada cuenta decide por sí misma",
   "accounts without one: {n}": "cuentas que no lo tienen: {n}",
   "After {sso}: {state}": "Después de {sso}: {state}",

@@ -246,7 +246,7 @@ export const workspace: Record<string, string> = {
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "Tutto ciò che viene inviato all'indirizzo come {json} viene detto nella sua stanza, a suo nome. Chi ha l'indirizzo può scrivere lì: dallo al servizio che deve farlo, e a nessun altro.",
   "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
-    "Gli strumenti che parlano il formato dei webhook di Slack possono inviare allo stesso indirizzo così com'è; con {slack} aggiunto in fondo, tutto ciò che vi viene inviato è letto come formato di Slack.",
+    "Gli strumenti che usano il formato dei webhook di Slack possono inviare allo stesso indirizzo, così com'è; con {slack} aggiunto in fondo, tutto ciò che vi viene inviato viene letto come formato di Slack.",
   "{name} writes in #{room}": "{name} scrive in #{room}",
   Called: "Nome",
   "Make the address": "Crea l'indirizzo",
@@ -269,15 +269,15 @@ export const workspace: Record<string, string> = {
   // waiting for you
   "Waiting for you": "Ti aspetta",
   "Nothing is waiting. Where you are named shows here until you have read it; the answers in conversations you follow are under Threads.":
-    "Niente ti aspetta. I messaggi in cui ti menzionano compaiono qui finché non li hai letti; le risposte nelle conversazioni che segui sono in Thread.",
+    "Non c'è niente che ti aspetta. I messaggi in cui ti menzionano compaiono qui finché non li hai letti; le risposte nei thread che segui sono in Thread.",
   "Where you were named and have not read yet: in a room since you last read it, in a thread until you open it. The answers in conversations you follow are under Threads.":
-    "I messaggi in cui ti hanno menzionato e che non hai ancora letto: in una stanza, da quando l'hai letta l'ultima volta; in un thread, finché non lo apri. Le risposte nelle conversazioni che segui sono in Thread.",
+    "I messaggi in cui ti hanno menzionato e che non hai ancora letto: in una stanza, da quando l'hai letta l'ultima volta; in un thread, finché non lo apri. Le risposte nei thread che segui sono in Thread.",
 
   // the conversations one follows
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
-    "Ancora nessuna conversazione da seguire. Quelle in cui rispondi, in cui ti menzionano o che chiedi di seguire compaiono qui, con le novità.",
+    "Ancora nessun thread da seguire. Quelli in cui rispondi, in cui ti menzionano o che chiedi di seguire compaiono qui, con le novità.",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
-    "Le conversazioni che segui, prima quelle con novità. Aprirne una la segna come letta; se una risposta ti menziona, la trovi invece in Ti aspetta.",
+    "I thread che segui, prima quelli con novità. Aprirne uno lo segna come letto; se una risposta ti menziona, la trovi invece in Ti aspetta.",
   "Mark all as read": "Segna tutto come letto",
   "mark as read": "segna come letto",
   "Words that call you": "Parole che ti chiamano",
@@ -357,7 +357,7 @@ export const workspace: Record<string, string> = {
   "Open a public room": "Aprire una stanza pubblica",
   "Open a private room": "Aprire una stanza privata",
   "Invite people": "Invitare persone",
-  "Call a whole room with @channel and @here": "Chiamare un'intera stanza con @channel e @here",
+  "Call a whole room with @channel and @here": "Avvisare un'intera stanza con @channel e @here",
   "Pin messages": "Fissare messaggi",
   "Add emoji": "Aggiungere emoji",
   "every member": "ogni membro",

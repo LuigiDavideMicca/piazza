@@ -246,7 +246,7 @@ export const workspace: Record<string, string> = {
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "Todo lo que se envíe a la dirección como {json} se dice en su sala, en su nombre. Quien tenga la dirección puede escribir allí: dásela al servicio que deba hacerlo, y a nadie más.",
   "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
-    "Las herramientas que hablan el formato de webhooks de Slack pueden enviar a la misma dirección tal cual; con {slack} añadido al final, todo lo que se envíe allí se lee como formato de Slack.",
+    "Las herramientas que usan el formato de webhooks de Slack pueden enviar a la misma dirección tal cual; con {slack} añadido al final, todo lo que se envíe allí se lee como formato de Slack.",
   "{name} writes in #{room}": "{name} escribe en #{room}",
   Called: "Nombre",
   "Make the address": "Crear la dirección",
@@ -275,9 +275,9 @@ export const workspace: Record<string, string> = {
 
   // the conversations one follows
   "No conversation to follow yet. One you answer in, are named in or ask to follow shows here, with what is new in it.":
-    "Todavía no sigues ningún hilo. Aquellos en los que respondes, te mencionan o pides seguir aparecen aquí, con sus novedades.",
+    "Todavía no sigues ningún hilo. Aquellos en los que respondes, en los que te mencionan o que pides seguir aparecen aquí, con sus novedades.",
   "The conversations you follow, those with something new first. Opening one reads it; where an answer names you, it waits in Waiting for you instead.":
-    "Los hilos que sigues, primero los que tienen novedades. Al abrir uno queda leído; si una respuesta te menciona, la encuentras en Lo que te espera.",
+    "Los hilos que sigues, primero los que tienen novedades. Al abrir uno queda leído; si una respuesta te menciona, la encuentras en cambio en Lo que te espera.",
   "Mark all as read": "Marcar todo como leído",
   "mark as read": "marcar como leído",
   "Words that call you": "Palabras que te llaman",
@@ -339,11 +339,11 @@ export const workspace: Record<string, string> = {
   "leave this room": "salir de esta sala",
   "yes, leave: I can still read it, and join again from All rooms": "sí, salir: podré seguir leyéndola y volver a unirme desde Todas las salas",
   "A public room stays readable to every member. Leaving takes it off your list and stops its unread counts and its ringing; a message that names you still reaches you.":
-    "Una sala pública sigue siendo legible para todos los miembros. Al salir desaparece de tu lista y dejan de llegarte sus no leídos y sus avisos; un mensaje que te mencione te sigue llegando.",
+    "Una sala pública sigue siendo legible para todos los miembros. Al salir desaparece de tu lista y se detienen sus contadores de mensajes sin leer y sus avisos; un mensaje que te mencione te sigue llegando.",
   "newcomers start here": "los recién llegados empiezan aquí",
   "Rooms you are not in": "Salas en las que no estás",
   "Public rooms you left, or did not start in. Every member can read a public room; joining one puts it on your list, with its unread counts and its ringing.":
-    "Salas públicas de las que saliste o en las que no empezaste. Cualquier miembro puede leer una sala pública; al unirte aparece en tu lista, con sus no leídos y sus avisos.",
+    "Salas públicas de las que saliste o en las que no empezaste. Cualquier miembro puede leer una sala pública; al unirte aparece en tu lista, con sus contadores de mensajes sin leer y sus avisos.",
   "No room is marked for newcomers: whoever joins the workspace starts in every public room. Mark one from its settings, and newcomers start in general and the marked rooms only.":
     "Ninguna sala está marcada para los recién llegados: quien se une al espacio de trabajo empieza en todas las salas públicas. Marca una desde su configuración y los recién llegados empezarán solo en general y en las salas marcadas.",
   "Newcomers start in general and in: {rooms}. They find the other public rooms here.":
@@ -364,6 +364,6 @@ export const workspace: Record<string, string> = {
   "admins only": "solo los administradores",
   "An owner can move some of these between the members and the admins, from the workspace settings.":
     "Un propietario puede pasar algunas de estas cosas de los miembros a los administradores, o al revés, desde la configuración del espacio de trabajo.",
-  "could not join the room": "no se pudo entrar en la sala",
+  "could not join the room": "no fue posible unirse a la sala",
   "Set who may do what": "Establecer quién puede hacer qué",
 };

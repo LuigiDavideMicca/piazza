@@ -538,7 +538,7 @@ export function VoiceDock({ members, meId, max }: { members: Person[]; meId: num
               autoFocus
               onClick={() => joinVoice({ slug: ring.workspace, channelId: ring.channelId, title: ring.fromName, kind: "dm", max }, meId)}
             >
-              <Icon name="phone" size={15} /> {t("Answer")}
+              <Icon name="phone" size={15} /> {t("Take the call")}
             </button>
             <button type="button" className="button small quiet-button" onClick={() => declineRing()}>
               {t("Not now")}

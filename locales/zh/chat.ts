@@ -59,7 +59,7 @@ export const chat: Record<string, string> = {
   "Open the thread": "打开话题",
   "Close the thread": "关闭话题",
   "earlier answers": "更早的回复",
-  "later answers": "更新的回复",
+  "later answers": "更晚的回复",
   Answers: "回复",
   "last at {time}": "最后回复于 {time}",
   "This message was deleted.": "此消息已删除。",

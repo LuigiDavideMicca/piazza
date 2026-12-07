@@ -327,9 +327,9 @@ export const account: Record<string, string> = {
   "asked of instance admins": "gevra van administrateurs van die instansie",
   "each account decides for itself": "elke rekening besluit self",
   "accounts without one: {n}": "rekeninge daarsonder: {n}",
-  "After {sso}: {state}": "Ná {sso}: {state}",
+  "After {sso}: {state}": "Ná intekening met {sso}: {state}",
   "piazza asks for its own second step too": "piazza vra ook sy eie tweede stap",
-  "the second step is left to the sign-in service: piazza asks for none": "die tweede stap word aan die intekendiens oorgelaat: piazza vra geen nie",
+  "the second step is left to the sign-in service: piazza asks for none": "die tweede stap word aan die intekendiens oorgelaat: piazza vra nie een nie",
   "A reset link for @{username}.": "'n Herstelskakel vir @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "Oorhandig dit self: dit werk een keer, 'n dag lank, en wie dit ook al het, stel die wagwoord.",

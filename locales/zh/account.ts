@@ -255,7 +255,7 @@ export const account: Record<string, string> = {
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
     "已开启：输入密码后，还需要输入身份验证器应用显示的六位数字。关闭它需要输入密码。",
   "Turn it off": "关闭",
-  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:": "在身份验证器应用中，扫描此二维码、通过{link}添加账号，或者手动输入以下密钥：",
+  "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:": "在身份验证器应用中添加账号，可以扫描此二维码、打开{link}，或者手动输入以下密钥：",
   "QR code to scan with your authenticator app": "供身份验证器应用扫描的二维码",
   "This server asks for it: once it is off, you set it up again before anything else opens.": "此服务器要求开启两步验证：关闭后，需要重新设置才能继续使用其他功能。",
   "Set up your second step": "设置两步验证",
@@ -314,7 +314,7 @@ export const account: Record<string, string> = {
   "each account decides for itself": "由每个账号自行决定",
   "accounts without one: {n}": "尚未开启的账号：{n}",
   "After {sso}: {state}": "通过 {sso} 登录后：{state}",
-  "piazza asks for its own second step too": "piazza 还会要求自己的两步验证",
+  "piazza asks for its own second step too": "piazza 仍会要求完成自己的两步验证",
   "the second step is left to the sign-in service: piazza asks for none": "两步验证交由登录服务负责，piazza 不再另行要求",
   "A reset link for @{username}.": "@{username} 的重置链接。",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":

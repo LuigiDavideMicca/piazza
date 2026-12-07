@@ -9,7 +9,6 @@ export const voice: Record<string, string> = {
   "1 in the call": "1 in die oproep",
   "{n} in the call": "{n} in die oproep",
   "It is full: {n} people at most.": "Dis vol: hoogstens {n} mense.",
-  "Join": "Sluit aan",
   "Started a call. It is on now.": "Het 'n oproep begin. Dit is nou aan die gang.",
   "Started a call that nobody joined.": "Het 'n oproep begin waarby niemand aangesluit het nie.",
   "Started a call. It lasted {time}, with up to {n} people.": "Het 'n oproep begin. Dit het {time} geduur, met tot {n} mense.",
@@ -30,9 +29,9 @@ export const voice: Record<string, string> = {
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
     "Klank en beeld gaan van blaaier na blaaier, tussen hulle geënkripteer. Die bediener ontvang dit nie, en niks word opgeneem nie.",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
-    "'n Oproep hou tot {n} mense: elke blaaier stuur na elke ander een. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
+    "'n Oproep het plek vir tot {n} mense: elke blaaier stuur na elke ander een. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
   "Mute your microphone": "Demp jou mikrofoon",
-  "Unmute your microphone": "Ontdemp jou mikrofoon",
+  "Unmute your microphone": "Skakel jou mikrofoon weer aan",
   "Turn your camera off": "Skakel jou kamera af",
   "Turn your camera on": "Skakel jou kamera aan",
   "Stop sharing your screen": "Hou op om jou skerm te deel",
@@ -42,7 +41,7 @@ export const voice: Record<string, string> = {
   "Make the call small": "Maak die oproep klein",
   "Joining the call…": "Sluit tans by die oproep aan…",
   "Waiting for an answer…": "Wag dat iemand antwoord…",
-  "Nobody else is here yet. Whoever reads the room can join.": "Nog niemand anders is hier nie. Elkeen wat die kamer lees, kan aansluit.",
+  "Nobody else is here yet. Whoever reads the room can join.": "Niemand anders is nog hier nie. Elkeen wat die kamer lees, kan aansluit.",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
     "Jou blaaier en die ander persoon s'n kon mekaar nie bereik nie. 'n Oproep gaan van blaaier na blaaier, en sommige netwerke laat dit nie deur nie.",
   "This server has no relay for such networks.": "Hierdie bediener het geen relay vir sulke netwerke nie.",
@@ -61,7 +60,7 @@ export const voice: Record<string, string> = {
   "You are already in a call. Leave it first.": "Jy is reeds in 'n oproep. Verlaat dit eers.",
   "This browser cannot make calls.": "Hierdie blaaier kan nie oproepe maak nie.",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
-    "Hierdie oproep is vol: {n} mense is die meeste wat 'n oproep hier hou. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
+    "Hierdie oproep is vol: {n} mense is die meeste waarvoor 'n oproep hier plek het. 'n Groter oproep het 'n mediabediener nodig, wat hierdie piazza nie het nie.",
   "Could not join the call.": "Kon nie by die oproep aansluit nie.",
   "The server stopped hearing from this browser, and you left the call.": "Die bediener het niks meer van hierdie blaaier gehoor nie, en jy het die oproep verlaat.",
   "They cannot talk right now.": "Die ander persoon kan nie nou praat nie.",
@@ -71,7 +70,7 @@ export const voice: Record<string, string> = {
   "Somebody is already sharing a screen: one at a time.": "Iemand deel reeds 'n skerm: een op 'n slag.",
   "The screen was not shared.": "Die skerm is nie gedeel nie.",
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
-    "{label}: wie dit begin het, in watter kamer, wanneer dit begin en geëindig het, en hoeveel mense hoogstens daarin was. Dit word bewaar saam met die reël wat die oproep in die kamer laat, en saam met daardie reël geskrap. Wie nog aangesluit het, word in die geheue gehou solank die oproep duur en word nooit neergeskryf nie.",
+    "{label}: wie dit begin het, in watter kamer, wanneer dit begin en geëindig het, en hoeveel mense hoogstens daarin was. Dit word bewaar saam met die reël wat die oproep in die kamer agterlaat, en saam met daardie reël geskrap. Wie nog aangesluit het, word in die geheue gehou solank die oproep duur en word nooit neergeskryf nie.",
   "That a call took place": "Dat 'n oproep plaasgevind het",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
     "{label} bereik nooit hierdie bediener nie: klank, beeld en 'n gedeelde skerm gaan van blaaier na blaaier, tussen hulle geënkripteer (DTLS-SRTP). Niks word opgeneem nie.",
@@ -83,4 +82,5 @@ export const voice: Record<string, string> = {
     "Wanneer jy by 'n oproep aansluit, vra jou blaaier vir 'n STUN-bediener, gekies deur wie ook al hierdie bediener bedryf, by watter adres dit gesien word. Daardie STUN-bediener sien jou adres, en niks van die oproep nie.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
     "'n Oproep tussen blaaiers wat mekaar nie direk kan bereik nie, gaan deur 'n relay (TURN) wat vir hierdie bediener opgestel is. Dit sien die adresse van die twee blaaiers en hoeveel tussen hulle deurgaan. Wat deurgaan, is tussen die blaaiers geënkripteer: die relay kan dit nie hoor of sien nie.",
+  "Take the call": "Antwoord",
 };

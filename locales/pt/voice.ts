@@ -9,7 +9,6 @@ export const voice: Record<string, string> = {
   "1 in the call": "1 na chamada",
   "{n} in the call": "{n} na chamada",
   "It is full: {n} people at most.": "Está cheia: no máximo {n} pessoas.",
-  "Join": "Entrar",
   "Started a call. It is on now.": "Iniciou uma chamada. Ela está em andamento.",
   "Started a call that nobody joined.": "Iniciou uma chamada em que ninguém entrou.",
   "Started a call. It lasted {time}, with up to {n} people.": "Iniciou uma chamada. Durou {time}, com até {n} pessoas.",
@@ -28,7 +27,7 @@ export const voice: Record<string, string> = {
   "the browser's choice": "a escolha do navegador",
   "Camera": "Câmera",
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
-    "O som e a imagem vão de navegador a navegador, criptografados entre eles. O servidor não os recebe, e nada é gravado.",
+    "O som e a imagem vão de navegador a navegador, cifrados entre eles. O servidor não os recebe, e nada é gravado.",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
     "Uma chamada comporta até {n} pessoas: cada navegador envia para todos os outros. Uma chamada maior precisa de um servidor de mídia, que esta piazza não tem.",
   "Mute your microphone": "Silenciar seu microfone",
@@ -74,13 +73,14 @@ export const voice: Record<string, string> = {
     "{label}: quem a iniciou, em que sala, quando começou e terminou, e quantas pessoas estiveram nela no máximo. Isso é guardado junto com a linha que a chamada deixa na sala, e apagado junto com essa linha. Quem mais entrou fica na memória enquanto a chamada dura e nunca é gravado em disco.",
   "That a call took place": "Que houve uma chamada",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
-    "{label} nunca chega a este servidor: o som, a imagem e uma tela compartilhada vão de navegador a navegador, criptografados entre eles (DTLS-SRTP). Nada é gravado.",
+    "{label} nunca chega a este servidor: o som, a imagem e uma tela compartilhada vão de navegador a navegador, cifrados entre eles (DTLS-SRTP). Nada é gravado.",
   "What is said and shown in a call": "O que se diz e se mostra em uma chamada",
   "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
     "{label}: para se conectarem, os navegadores de uma chamada informam uns aos outros os endereços de rede em que podem ser alcançados. Esses endereços passam por este servidor, que os repassa e não os guarda, e os navegadores das outras pessoas da chamada os recebem.",
   "Network addresses in a call": "Endereços de rede em uma chamada",
   "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
-    "Quando você entra em uma chamada, seu navegador pergunta a um servidor STUN, escolhido por quem administra este servidor, em que endereço ele é visto. Esse servidor STUN vê seu endereço, e nada da chamada.",
+    "Quando você entra em uma chamada, seu navegador pergunta a um servidor STUN, escolhido por quem cuida deste servidor, em que endereço ele é visto. Esse servidor STUN vê seu endereço, e nada da chamada.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
-    "Uma chamada entre navegadores que não conseguem se alcançar diretamente passa por um relay (TURN) configurado para este servidor. Ele vê os endereços dos dois navegadores e o volume do que passa entre eles. O que passa vai criptografado entre os navegadores: o relay não consegue ouvir nem ver.",
+    "Uma chamada entre navegadores que não conseguem se alcançar diretamente passa por um relay (TURN) configurado para este servidor. O relay vê os endereços dos dois navegadores e o volume do que passa entre eles. O que passa vai cifrado entre os navegadores: o relay não consegue ouvir nem ver.",
+  "Take the call": "Atender",
 };

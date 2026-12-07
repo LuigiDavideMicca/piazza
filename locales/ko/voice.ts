@@ -3,13 +3,12 @@ export const voice: Record<string, string> = {
   "Show the call": "통화 보기",
   "Join the call": "통화 참여",
   "Start a call": "통화 시작",
-  "Talk aloud: call {name}": "말로 이야기하기: {name} 님에게 통화 걸기",
+  "Talk aloud: call {name}": "말로 이야기하기: {name} 님에게 전화 걸기",
   "Talk aloud: start a call in this room": "말로 이야기하기: 이 채널에서 통화 시작",
   "A call is on here": "여기서 통화가 진행 중이에요",
   "1 in the call": "통화 중 1명",
   "{n} in the call": "통화 중 {n}명",
   "It is full: {n} people at most.": "자리가 다 찼어요. 최대 {n}명까지 참여할 수 있어요.",
-  "Join": "참여",
   "Started a call. It is on now.": "통화를 시작했어요. 지금 진행 중이에요.",
   "Started a call that nobody joined.": "통화를 시작했지만 아무도 참여하지 않았어요.",
   "Started a call. It lasted {time}, with up to {n} people.": "통화를 시작했어요. {time} 동안 이어졌고, 가장 많을 때 {n}명이 함께했어요.",
@@ -28,9 +27,9 @@ export const voice: Record<string, string> = {
   "the browser's choice": "브라우저 선택에 따름",
   "Camera": "카메라",
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
-    "소리와 영상은 브라우저에서 브라우저로 직접 전달되고, 두 브라우저 사이에서 암호화돼요. 서버는 이를 받지 않고, 아무것도 녹음·녹화되지 않아요.",
+    "소리와 영상은 브라우저에서 브라우저로 전달되고, 두 브라우저 사이에서 암호화돼요. 서버는 이를 받지 않고, 아무것도 녹음·녹화되지 않아요.",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
-    "통화에는 최대 {n}명까지 참여할 수 있어요. 모든 브라우저가 다른 모든 브라우저에 직접 보내기 때문이에요. 더 큰 통화에는 미디어 서버가 필요한데, 이 piazza에는 미디어 서버가 없어요.",
+    "통화에는 최대 {n}명까지 참여할 수 있어요. 모든 브라우저가 다른 모든 브라우저에 보내기 때문이에요. 인원이 더 많은 통화에는 미디어 서버가 필요한데, 이 piazza에는 미디어 서버가 없어요.",
   "Mute your microphone": "마이크 음소거",
   "Unmute your microphone": "마이크 음소거 해제",
   "Turn your camera off": "카메라 끄기",
@@ -45,12 +44,12 @@ export const voice: Record<string, string> = {
   "Nobody else is here yet. Whoever reads the room can join.":
     "아직 다른 사람이 없어요. 이 채널을 읽을 수 있는 사람은 누구나 참여할 수 있어요.",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
-    "내 브라우저와 상대방의 브라우저가 서로 연결되지 못했어요. 통화는 브라우저에서 브라우저로 직접 전달되는데, 일부 네트워크는 이를 통과시키지 않아요.",
+    "내 브라우저와 상대방의 브라우저가 서로 연결되지 못했어요. 통화는 브라우저에서 브라우저로 전달되는데, 일부 네트워크는 이를 통과시키지 않아요.",
   "This server has no relay for such networks.": "이 서버에는 그런 네트워크를 위한 중계 서버가 없어요.",
   "Open the call": "통화 열기",
-  "{name} is calling you": "{name} 님이 전화를 걸고 있어요",
+  "{name} is calling you": "{name} 님에게서 전화가 왔어요",
   "Not now": "나중에",
-  "You are no longer in this room, so you left its call.": "더 이상 이 채널에 속해 있지 않아서 이 채널의 통화에서 나갔어요.",
+  "You are no longer in this room, so you left its call.": "이제 이 채널에 참여하고 있지 않아서 이 채널의 통화에서 나갔어요.",
   "You joined this call from another tab or device.": "다른 탭이나 기기에서 이 통화에 참여했어요.",
   "The call was cut off: the server lost it, as happens when it restarts. Start it again.":
     "통화가 끊겼어요. 서버가 다시 시작될 때처럼 서버에서 통화 정보가 사라졌어요. 통화를 다시 시작해 주세요.",
@@ -62,7 +61,7 @@ export const voice: Record<string, string> = {
   "You are already in a call. Leave it first.": "이미 통화 중이에요. 먼저 그 통화에서 나가 주세요.",
   "This browser cannot make calls.": "이 브라우저에서는 통화할 수 없어요.",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
-    "이 통화는 자리가 다 찼어요. 여기서는 통화 하나에 최대 {n}명까지 참여할 수 있어요. 더 큰 통화에는 미디어 서버가 필요한데, 이 piazza에는 미디어 서버가 없어요.",
+    "이 통화는 자리가 다 찼어요. 여기서는 통화 하나에 최대 {n}명까지 참여할 수 있어요. 인원이 더 많은 통화에는 미디어 서버가 필요한데, 이 piazza에는 미디어 서버가 없어요.",
   "Could not join the call.": "통화에 참여하지 못했어요.",
   "The server stopped hearing from this browser, and you left the call.":
     "서버가 이 브라우저로부터 더 이상 신호를 받지 못해서 통화에서 나갔어요.",
@@ -76,7 +75,7 @@ export const voice: Record<string, string> = {
     "{label}: 누가 시작했는지, 어느 채널에서였는지, 언제 시작하고 끝났는지, 가장 많을 때 몇 명이 참여했는지. 통화가 채널에 남기는 한 줄과 함께 보관되고, 그 줄과 함께 삭제됩니다. 그 밖에 누가 참여했는지는 통화가 이어지는 동안에만 메모리에 있고, 어디에도 기록되지 않습니다.",
   "That a call took place": "통화가 있었다는 사실",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
-    "{label}은 이 서버에 전혀 전달되지 않습니다. 소리, 영상, 공유된 화면은 브라우저에서 브라우저로 직접 전달되고, 두 브라우저 사이에서 암호화됩니다(DTLS-SRTP). 아무것도 녹음·녹화되지 않습니다.",
+    "{label}은 이 서버에 전혀 전달되지 않습니다. 소리, 영상, 공유된 화면은 브라우저에서 브라우저로 전달되고, 두 브라우저 사이에서 암호화됩니다(DTLS-SRTP). 아무것도 녹음·녹화되지 않습니다.",
   "What is said and shown in a call": "통화에서 말하고 보여 주는 내용",
   "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
     "{label}: 연결하기 위해, 통화에 참여한 브라우저들은 자신에게 연결할 수 있는 네트워크 주소를 서로 알려 줍니다. 이 주소는 이 서버를 거쳐 가며, 서버는 주소를 전달만 하고 보관하지 않습니다. 통화에 참여한 다른 사람들의 브라우저가 이 주소를 받습니다.",
@@ -85,4 +84,5 @@ export const voice: Record<string, string> = {
     "통화에 참여하면, 내 브라우저는 이 서버의 운영자가 선택한 STUN 서버에 자신이 어떤 주소로 보이는지 물어봅니다. 그 STUN 서버는 내 주소를 볼 수 있지만, 통화의 내용은 전혀 볼 수 없습니다.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
     "서로 직접 연결할 수 없는 브라우저 사이의 통화는 이 서버용으로 설정된 중계 서버(TURN)를 거칩니다. 중계 서버는 두 브라우저의 주소와 그 사이를 오가는 데이터의 양을 볼 수 있습니다. 오가는 내용은 브라우저 사이에서 암호화되어 있어, 중계 서버는 이를 듣거나 볼 수 없습니다.",
+  "Take the call": "받기",
 };
