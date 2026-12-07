@@ -240,6 +240,7 @@ test("piazza in a hand", async () => {
     [`/w/${slug}/saved`, "saved"],
     [`/w/${slug}/files`, "files"],
     [`/w/${slug}/search?q=notes`, "search"],
+    [`/w/${slug}/threads`, "threads"],
     [`/w/${slug}/settings`, "workspace-settings"],
     ["/settings", "account"],
     ["/app", "workspaces"],
