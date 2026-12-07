@@ -83,6 +83,8 @@ jobs:
         run: |
           docker run -d --name minio -p 127.0.0.1:9100:9000 -e MINIO_ROOT_USER=piazzaci -e MINIO_ROOT_PASSWORD=piazzaci-not-a-secret -e MINIO_DEFAULT_BUCKETS=piazza-ci bitnamilegacy/minio:latest
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null && break; sleep 1; done
+          # ready is not the bucket made: the image makes it a moment after it answers
+          for i in $(seq 1 60); do docker exec minio test -d /bitnami/minio/data/piazza-ci && break; sleep 1; done
           STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-ci STORAGE_TEST_S3_ACCESS_KEY=piazzaci STORAGE_TEST_S3_SECRET_KEY=piazzaci-not-a-secret go test ./storage -run S3 -v
           export STORAGE=s3 S3_ENDPOINT=http://127.0.0.1:9100 S3_BUCKET=piazza-ci S3_PREFIX=app S3_PATH_STYLE=true S3_ACCESS_KEY_ID=piazzaci S3_SECRET_ACCESS_KEY=piazzaci-not-a-secret
           bun run start > app10.log 2>&1 & echo $! > app.pid
