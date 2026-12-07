@@ -123,6 +123,12 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | `MAX_MEMBERS` | `0` | The people in one workspace. Whoever is deactivated holds no place, and is brought back only into a free one. A list of addresses longer than the places left is refused whole. |
 | `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. The shipped compose file does not pass it to the app: there the limits are on whatever `.env` says. |
 
+### The security log
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `SECURITY_LOG_DAYS` | `365` | Days a line of the [security log](security-log.md) is kept: sign-ins and failed ones, browsers signed out, passwords, addresses and second steps changed, bot tokens made and used, webhooks, exports, and what owners and instance admins did. Older lines are deleted at start and every hour, five thousand at a time. `0` keeps every line; anything but a whole number from `0` to `3650` stops the server at start. |
+
 ### Attempt limits
 
 Counted in the app's memory, per address for whoever is not signed in and per account for whoever is. A restart forgives everybody.

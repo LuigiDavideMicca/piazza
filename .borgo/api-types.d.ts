@@ -53,6 +53,27 @@ export interface AdminOverview {
   ssoSecondStep: string;
   sso: string;
   withoutTwoStep: number;
+  securityLogDays: number;
+}
+
+export interface SecurityEvent {
+  id: number;
+  at: string;
+  kind: string;
+  outcome: string;
+  reason: string;
+  actor: string;
+  subject: string;
+  workspace: string;
+  target: string;
+  network: string;
+  agent: string;
+  byOther: boolean;
+}
+
+export interface SecurityEvents {
+  events: Array<SecurityEvent> | null;
+  hasMore: boolean;
 }
 
 export interface AdminUser {
@@ -1380,6 +1401,8 @@ declare module "borgo-framework" {
     "DELETE /api/admin/jobs/{id}": { response: Done };
     "POST /api/admin/jobs/{id}/retry": { response: Done };
     "GET /api/admin/overview": { response: AdminOverview };
+    "GET /api/admin/security": { response: SecurityEvents };
+    "GET /api/admin/security/export": { response: unknown };
     "GET /api/admin/users": { response: AdminUsers };
     "DELETE /api/admin/users/{user}": { response: Done };
     "POST /api/admin/users/{user}/admin": { response: Done; request: AdminGrant$Request };
@@ -1407,6 +1430,7 @@ declare module "borgo-framework" {
     "POST /api/password/reset/{token}": { response: Done; request: NewPassword$Request };
     "GET /api/profile": { response: Profile };
     "PATCH /api/profile": { response: Profile; request: ProfilePatch$Request };
+    "GET /api/profile/activity": { response: SecurityEvents };
     "DELETE /api/profile/avatar": { response: Profile };
     "POST /api/profile/avatar": { response: Profile; request: AvatarForm$Request; multipart: true };
     "POST /api/profile/delete": { response: Done; request: AccountDeletion$Request };
@@ -1518,6 +1542,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
+    "GET /api/w/{workspace}/security": { response: SecurityEvents };
+    "GET /api/w/{workspace}/security/export": { response: unknown };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };

@@ -424,4 +424,9 @@ export const workspace: Record<string, string> = {
   "brought back:": "het teruggebring:",
   "set a guest's last day:": "het 'n gas se laaste dag gestel:",
   "reached their last day as a guest": "het hul laaste dag as gas bereik",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "Bot-tokens gemaak, gebruik en weggeneem, webhooks, rolle verander, mense die deur gewys, instellings en uitvoere, nuutste eerste: wie dit gedoen het, van watter netwerk en met watter blaaier. Gelees deur die eienaars. Intekeninge behoort aan elke persoon self en is nie hier nie.",
+  "Back to the workspace settings": "Terug na die werkruimte-instellings",
+  "The security log": "Die sekuriteitslog",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "Tokens, webhooks, rolle en uitvoere, met die netwerk en die blaaier: vir eienaars.",
 };

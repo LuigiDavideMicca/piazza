@@ -149,4 +149,7 @@ export const pages: Record<string, string> = {
   "Ask us": "向我们询问",
   "Get in touch with {name}": "联系 {name}",
   ", ": "、",
+  // the security log
+  "A security log": "安全日志",
+  "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.": "{label}：每次你登录或有人试图以你的身份登录、退出登录、修改密码、地址或两步验证，以及你对工作区的密钥和成员所做的操作，都会附带请求来自的网络（地址只保留前三段）和浏览器类型。从不记录密码、验证码或任何人写的内容。你可以在设置中查看自己的；工作区的所有者查看与该工作区有关的；运行本服务器的人可以查看全部。保留一年，除非他们另有设置。",
 };

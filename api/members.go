@@ -142,12 +142,14 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not change the role")
 		return
 	}
+	was := target.Role
 	target.Role = in.Role
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(target.UserID, r.PathValue("workspace"))
 	// a guest holds only the rooms they were let into
 	recheckSockets(target.UserID)
 	noted(r, m.WorkspaceID, "role", nameOf(r.Context(), target.UserID)+" is now "+string(in.Role))
+	audit(r, Event{Kind: "role.changed", Workspace: m.WorkspaceID, Subject: target.UserID, Target: string(was) + " to " + string(in.Role)})
 	borgo.JSON(w, http.StatusOK, target)
 }
 
@@ -235,6 +237,7 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 		noted(r, m.WorkspaceID, "left", "")
 	} else {
 		noted(r, m.WorkspaceID, "removed", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "member.removed", Workspace: m.WorkspaceID, Subject: id})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

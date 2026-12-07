@@ -1,0 +1,316 @@
+import type { SecurityEvent } from "@/.borgo/api-types";
+import { Icon } from "@/components/bits";
+import { dateTime, useHydrated } from "@/lib/format";
+import { useT, type Translate } from "@/lib/i18n";
+
+// The security log as the pages show it: each line in words, the network it
+// came from (cut to its /24 or /48 by the server, never whole) and the
+// browser's family. The api's words for each kind are api/audit.go's.
+
+// what happened, in words that follow who did it
+const DID: Record<string, string> = {
+  "signin.password": "signed in with the password",
+  "signin.provider": "signed in through the sign-in service",
+  "signin.second-step": "signed in with the second step",
+  signout: "signed out",
+  "session.closed": "signed a browser out",
+  "session.revoked-all": "signed every other browser out",
+  "password.changed": "changed the password",
+  "password.reset": "set a new password from a reset link",
+  "email.changed": "changed the email address",
+  "twostep.on": "turned the second step on",
+  "twostep.off": "turned the second step off",
+  "recovery.used": "used a recovery code",
+  "account.deleted": "deleted the account",
+  "export.account": "downloaded a copy of the account",
+  "export.workspace": "downloaded the export of the workspace",
+  "export.log": "downloaded the security log",
+  "token.created": "made a token for the bot",
+  "token.rotated": "gave a new token to the bot",
+  "token.revoked": "took the token away from the bot",
+  "token.used": "used its token for the first time today",
+  "webhook.created": "made the incoming webhook",
+  "webhook.removed": "removed the incoming webhook",
+  "webhook.rotated": "gave a new secret to the webhook",
+  "outgoing.created": "made the outgoing webhook",
+  "outgoing.removed": "removed the outgoing webhook",
+  "role.changed": "changed the role of",
+  "member.removed": "showed the door to",
+  "settings.changed": "changed a setting:",
+  "workspace.renamed": "renamed the workspace:",
+  "workspace.closed": "closed the workspace",
+  "admin.suspended": "suspended the account of",
+  "admin.let-back-in": "let back in the account of",
+  "admin.granted": "made an instance admin of",
+  "admin.revoked": "took the admin flag from",
+  "admin.reset-link": "wrote a password reset link for",
+  "admin.account-deleted": "deleted the account of",
+};
+
+// what was tried and did not happen, said with nobody in front of it
+const TRIED: Record<string, string> = {
+  "signin.password": "A sign-in with the password failed",
+  "signin.provider": "A sign-in through the sign-in service failed",
+  "signin.second-step": "A second step at sign-in failed",
+  "password.changed": "A change of password was refused",
+  "email.changed": "A change of email address was refused",
+  "twostep.off": "Turning the second step off was refused",
+};
+
+// why, in the api's fixed words
+const WHY: Record<string, string> = {
+  "wrong password": "wrong password",
+  "no such account": "no such account",
+  suspended: "the account is suspended",
+  "wrong code": "wrong code",
+  "too many codes": "too many codes tried",
+  "provider unreachable": "the sign-in service did not answer",
+  "provider refused": "the sign-in service said no",
+  "address not verified": "the address is not verified there",
+  "address not allowed": "an address this server does not take",
+};
+
+// the kinds, by their first word, as the filter offers them
+export const GROUPS: Record<string, string> = {
+  signin: "Sign-ins",
+  signout: "Sign-outs",
+  session: "Browsers signed out",
+  password: "Passwords",
+  email: "Email addresses",
+  twostep: "Second step",
+  recovery: "Recovery codes",
+  token: "Bot tokens",
+  webhook: "Incoming webhooks",
+  outgoing: "Outgoing webhooks",
+  export: "Exports",
+  role: "Roles",
+  member: "Removals",
+  settings: "Settings",
+  workspace: "The workspace itself",
+  admin: "What instance admins did",
+  account: "Accounts deleted",
+};
+
+// the groups a workspace's own lines fall in
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "role", "member", "settings", "workspace"];
+
+function targetOf(e: SecurityEvent, t: Translate) {
+  if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
+  if (e.kind === "role.changed") {
+    const [from, to] = e.target.split(" to ");
+    return to ? `${t(from)} → ${t(to)}` : e.target;
+  }
+  return e.target;
+}
+
+// one line, in words: who did what to whom, or what was tried and failed
+export function sentence(e: SecurityEvent, t: Translate) {
+  const failed = e.outcome === "failed";
+  const object = targetOf(e, t);
+  const whom = e.subject && e.subject !== e.actor ? e.subject : "";
+  if (failed) {
+    const said = t(TRIED[e.kind] ?? "Refused: {kind}", { kind: e.kind });
+    return (
+      <>
+        {said}
+        {whom && (
+          <>
+            {" "}
+            · <strong>{whom}</strong>
+          </>
+        )}
+        {object && <> · {object}</>}
+      </>
+    );
+  }
+  // with nobody signed in to have done it - a reset link opened - the
+  // account it was done to is who did it
+  const who = e.actor || (e.byOther ? "" : e.subject);
+  return (
+    <>
+      {who ? <strong>{who}</strong> : e.byOther ? t("An instance admin") : t("Somebody")} {t(DID[e.kind] ?? e.kind)}
+      {e.actor && whom && (
+        <>
+          {" "}
+          <strong>{whom}</strong>
+        </>
+      )}
+      {object && e.kind !== "token.used" && <> {object}</>}
+    </>
+  );
+}
+
+// where it came from: the network, the browser's family, the workspace
+function whereFrom(e: SecurityEvent, t: Translate, showWorkspace: boolean) {
+  const bits: string[] = [];
+  if (e.agent) {
+    const [browser, system] = e.agent.split(" on ");
+    bits.push(system ? t("{browser} on {system}", { browser, system }) : browser);
+  }
+  if (e.network) bits.push(t("from {network}", { network: e.network }));
+  if (showWorkspace && e.workspace) bits.push(`/w/${e.workspace}`);
+  return bits.join(" · ");
+}
+
+export function EventLine({ e, showWorkspace = false }: { e: SecurityEvent; showWorkspace?: boolean }) {
+  const t = useT();
+  const local = useHydrated();
+  const from = whereFrom(e, t, showWorkspace);
+  return (
+    <li className={e.outcome === "failed" ? "failed" : undefined}>
+      <time dateTime={e.at}>{dateTime(e.at, local)}</time>
+      <div>
+        <span className="said">
+          {e.outcome === "failed" && (
+            <span className="role role-guest">
+              <Icon name="warn" size={12} /> {t("failed")}
+            </span>
+          )}{" "}
+          {sentence(e, t)}
+          {e.reason && <span className="quiet"> ({t(WHY[e.reason] ?? e.reason)})</span>}
+        </span>
+        {from && <small className="quiet">{from}</small>}
+      </div>
+    </li>
+  );
+}
+
+export type LogFilters = { kind: string; from: string; to: string };
+
+const query = (f: LogFilters, more: Record<string, string> = {}) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...f, ...more })) if (v) q.set(k, v);
+  return q.toString();
+};
+
+// The whole log of a place, filtered: what kind, from which day to which.
+// page is where the page lives (with ?tab=… when it needs one), api where
+// the export is downloaded from; both get the filters as they are.
+export function SecurityLog({
+  events,
+  hasMore,
+  filters,
+  page,
+  keep = {},
+  api,
+  groups,
+  showWorkspace = false,
+}: {
+  events: SecurityEvent[];
+  hasMore: boolean;
+  filters: LogFilters;
+  page: string;
+  keep?: Record<string, string>;
+  api: string;
+  groups: string[];
+  showWorkspace?: boolean;
+}) {
+  const t = useT();
+  const join = (path: string, q: string) => (q ? `${path}${path.includes("?") ? "&" : "?"}${q}` : path);
+  return (
+    <div className="security-log">
+      <form method="get" className="stack inline log-filters">
+        {Object.entries(keep).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <label className="field">
+          <span>{t("What")}</span>
+          <select name="kind" defaultValue={filters.kind}>
+            <option value="">{t("everything")}</option>
+            {groups.map((g) => (
+              <option key={g} value={g}>
+                {t(GROUPS[g] ?? g)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("First day")}</span>
+          <input type="date" name="from" defaultValue={filters.from} />
+        </label>
+        <label className="field">
+          <span>{t("Last day")}</span>
+          <input type="date" name="to" defaultValue={filters.to} />
+        </label>
+        <button type="submit" className="button small">
+          {t("Show")}
+        </button>
+      </form>
+      <p className="log-exports">
+        <span className="quiet">{t("Download what is shown:")}</span>{" "}
+        <a className="button small quiet-button" href={join(api, query(filters, { format: "csv" }))} download>
+          <Icon name="download" size={15} /> CSV
+        </a>{" "}
+        <a className="button small quiet-button" href={join(api, query(filters, { format: "json" }))} download>
+          <Icon name="download" size={15} /> JSON
+        </a>
+      </p>
+      {events.length === 0 ? (
+        <p className="quiet">{t("Nothing in the log for that.")}</p>
+      ) : (
+        <ul className="record security-lines">
+          {events.map((e) => (
+            <EventLine key={e.id} e={e} showWorkspace={showWorkspace} />
+          ))}
+        </ul>
+      )}
+      {hasMore && (
+        <p>
+          <a className="button quiet" href={join(page, query({ ...filters, ...keep } as LogFilters, { before: String(events[events.length - 1].id) }))}>
+            {t("Earlier")}
+          </a>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// the filters a page was asked for, as the api takes them
+export function filtersOf(url: URL): LogFilters {
+  const day = (name: string) => {
+    const v = url.searchParams.get(name) ?? "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+  };
+  const kind = url.searchParams.get("kind") ?? "";
+  return { kind: /^[a-z-]{1,20}(\.[a-z-]{1,30})?$/.test(kind) ? kind : "", from: day("from"), to: day("to") };
+}
+
+// The account's own: its last sign-ins and what changed on it, and what to
+// do when one of them was not its person.
+export function RecentActivity({ events }: { events: SecurityEvent[] }) {
+  const t = useT();
+  return (
+    <div className="recent-activity" id="activity">
+      <strong>{t("Recent activity")}</strong>
+      <p className="quiet">{t("Sign-ins to your account, failed ones too, and what changed on it: with the network it came from, never the whole address.")}</p>
+      {events.length === 0 ? (
+        <p className="quiet">{t("Nothing yet.")}</p>
+      ) : (
+        <ul className="record security-lines">
+          {events.map((e) => (
+            <EventLine key={e.id} e={e} />
+          ))}
+        </ul>
+      )}
+      <details className="fold not-me">
+        <summary>{t("This wasn't me")}</summary>
+        <div className="stack">
+          <p>{t("Then somebody else may know your password. Do both, in this order:")}</p>
+          <ol>
+            <li>
+              <a href="#others">{t("Sign every other browser out")}</a>
+              {" — "}
+              {t("whoever it was is signed out wherever they are.")}
+            </li>
+            <li>
+              <a href="#password">{t("Change your password")}</a>
+              {" — "}
+              {t("the old one opens nothing from then on.")}
+            </li>
+          </ol>
+          <p className="quiet">{t("And if you have no second step yet, set one up: a password alone is one secret, and it was not kept.")}</p>
+        </div>
+      </details>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
+import { GROUPS, SecurityLog, filtersOf, type LogFilters } from "@/components/SecurityLog";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
@@ -17,17 +18,19 @@ export const head = titled(({ t }) => t("Admin"));
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("tab");
-  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" ? asked : "people";
+  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" ? asked : "people";
   const q = (url.searchParams.get("q") ?? "").trim();
   const before = Number(url.searchParams.get("before")) || 0;
   const page: Record<string, string | number> = before ? { q, before } : { q };
+  const filters = filtersOf(url);
   try {
-    const [overview, people, places, log, work] = await Promise.all([
+    const [overview, people, places, log, work, security] = await Promise.all([
       api("GET /api/admin/overview"),
       tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
       tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
       tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
       tab === "work" ? api("GET /api/admin/jobs") : null,
+      tab === "security" ? api("GET /api/admin/security", { query: before ? { ...filters, before } : filters }) : null,
     ]);
     return {
       overview,
@@ -37,7 +40,9 @@ export async function loader({ api, request, session }: LoaderContext) {
       users: people?.users ?? [],
       workspaces: places?.workspaces ?? [],
       actions: log?.actions ?? [],
-      hasMore: log?.hasMore ?? false,
+      events: security?.events ?? [],
+      filters,
+      hasMore: log?.hasMore ?? security?.hasMore ?? false,
       work: work ?? { counts: [], dead: [] },
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
@@ -89,7 +94,7 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
-type Tab = "people" | "workspaces" | "log" | "work";
+type Tab = "people" | "workspaces" | "log" | "work" | "security";
 
 type Props = {
   overview: AdminOverview;
@@ -99,6 +104,8 @@ type Props = {
   users: AdminUser[];
   workspaces: AdminWorkspace[];
   actions: AdminAction[];
+  events: SecurityEvent[];
+  filters: LogFilters;
   hasMore: boolean;
   work: AdminWork;
   total: number;
@@ -120,7 +127,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, before, users, workspaces, actions, hasMore, work, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, total, origin, meId, actionData }: Props) {
   const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
@@ -231,8 +238,29 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
         <a href="/admin?tab=work" className={tab === "work" ? "on" : undefined} aria-current={tab === "work" ? "page" : undefined}>
           {t("Work")}
         </a>
+        <a href="/admin?tab=security" className={tab === "security" ? "on" : undefined} aria-current={tab === "security" ? "page" : undefined}>
+          {t("Security log")}
+        </a>
       </nav>
       {tab === "work" && <Work work={work} />}
+      {tab === "security" && (
+        <>
+          <p className="quiet">
+            {t("Sign-ins and failed ones, keys made and used, and what admins and owners did, newest first: each with the network it came from, cut to its /24 or /48, and the browser's family. Never a password, a code, a token or anything anybody said.")}{" "}
+            {overview.securityLogDays > 0 ? t("A line is kept {n} days.", { n: overview.securityLogDays }) : t("Every line is kept.")}
+          </p>
+          <SecurityLog
+            events={events}
+            hasMore={hasMore}
+            filters={filters}
+            page="/admin"
+            keep={{ tab: "security" }}
+            api="/api/admin/security/export"
+            groups={Object.keys(GROUPS)}
+            showWorkspace
+          />
+        </>
+      )}
       {tab === "log" && (
         <>
           <p className="quiet">

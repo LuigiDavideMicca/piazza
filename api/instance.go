@@ -45,6 +45,8 @@ type instanceConfig struct {
 	// the identity provider signed in
 	requireTwoStep secondstep.Require
 	ssoSecondStep  secondstep.AfterProvider
+	// days a line of the security log is kept, 0 for good
+	securityLogDays int
 }
 
 var instance = readInstance(env.Must())
@@ -78,6 +80,7 @@ func readInstance(e env.Server) instanceConfig {
 		maxWorkspaces:     max(0, int(e.MAX_WORKSPACES_PER_USER)),
 		maxMembers:        max(0, int(e.MAX_MEMBERS)),
 		rateLimits:        e.RATE_LIMITS,
+		securityLogDays:   int(e.SECURITY_LOG_DAYS),
 	}
 	// a value nobody recognises is refused by name at boot, like every other
 	// malformed variable: a typo in SIGNUPS must not read as "open"
@@ -99,6 +102,10 @@ func readInstance(e env.Server) instanceConfig {
 	}
 	if c.ssoSecondStep, err = secondstep.ParseAfterProvider(e.SSO_SECOND_STEP); err != nil {
 		log.Fatalf("piazza: %v", err)
+	}
+	// a fraction or a negative is a typo, and a typo must not empty the log
+	if e.SECURITY_LOG_DAYS != float64(c.securityLogDays) || c.securityLogDays < 0 || c.securityLogDays > 3650 {
+		log.Fatalf("piazza: SECURITY_LOG_DAYS: expected a whole number of days from 1 to 3650, or 0 to keep every line, got %v", e.SECURITY_LOG_DAYS)
 	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)

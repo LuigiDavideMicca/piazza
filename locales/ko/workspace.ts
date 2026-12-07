@@ -421,4 +421,9 @@ export const workspace: Record<string, string> = {
   "brought back:": "다시 활성화함:",
   "set a guest's last day:": "게스트의 마지막 날을 설정함:",
   "reached their last day as a guest": "게스트로서 마지막 날이 지남",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "봇 토큰의 생성·사용·회수, 웹훅, 역할 변경, 내보낸 사람, 설정과 내보내기를 최신순으로: 누가, 어느 네트워크에서, 어떤 브라우저로 했는지. 소유자만 읽습니다. 로그인은 각자의 것이라 여기에 없습니다.",
+  "Back to the workspace settings": "워크스페이스 설정으로 돌아가기",
+  "The security log": "보안 로그",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "토큰, 웹훅, 역할, 내보내기를 네트워크와 브라우저와 함께: 소유자용.",
 };

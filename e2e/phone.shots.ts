@@ -4,7 +4,7 @@
 // Nothing here asserts; e2e/phone.e2e.ts holds what must stay true.
 import { devices, test, webkit, chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { BASE, api, run, type Person } from "./kit";
+import { BASE, api, instanceAdmin, run, type Person } from "./kit";
 
 const OUT = process.env.PHONE_OUT ?? "test-results/phone";
 const ENGINE = process.env.PHONE_ENGINE ?? "webkit";
@@ -122,6 +122,15 @@ test("piazza in a hand", async () => {
   for (const emoji of ["👍", "🎉", "❤️", "😂", "🙏", "🔥", "👀", "✅"]) await api(ada, "POST", `${G}/messages/${asked.id}/reactions`, { emoji }).catch(() => {});
   const last = await say(piero, `@${ada.username} the notes read well. One typo, fixed.`);
   await api(ada, "POST", `${W}/reminders`, { note: "tag the release", remindAt: new Date(Date.now() + 5 * 3600_000).toISOString(), messageId: 0, channelId: 0 }).catch(() => {});
+
+  // lines for the security log to show: a bot with a long name, a role
+  // changed, and a password that was wrong, from another browser
+  await api(ada, "POST", `${W}/bots`, { name: "The nightly deploys of the whole shop" }).catch(() => {});
+  await api(ada, "POST", `${W}/members/role`, { username: piero.username, role: "admin" }).catch(() => {});
+  const guesser = await browser.newContext({ baseURL: BASE, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0" });
+  await (await guesser.newPage()).goto("/login");
+  await api({ context: guesser }, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }).catch(() => {});
+  await guesser.close();
 
   const page = ada.page;
   const room = `/w/${slug}/c/${general.id}`;
@@ -368,6 +377,7 @@ test("piazza in a hand", async () => {
     [`/w/${slug}/search?q=notes`, "search"],
     [`/w/${slug}/threads`, "threads"],
     [`/w/${slug}/settings`, "workspace-settings"],
+    [`/w/${slug}/security`, "workspace-security"],
     ["/settings", "account"],
     ["/app", "workspaces"],
     ["/admin", "admin"],
@@ -493,6 +503,52 @@ test("piazza in a hand", async () => {
     await page.locator(".invites").first().scrollIntoViewIfNeeded().catch(() => {});
     await look("people-waiting");
   }
+
+  // recent activity on the account's page, and what "this wasn't me" opens
+  await page.goto("/settings");
+  await settle();
+  await page.evaluate(() => document.getElementById("activity")?.scrollIntoView({ block: "start" }));
+  await settle(300);
+  await look("account-activity");
+  if (await tap(page.locator("#activity summary"), "this wasn't me")) {
+    await page.evaluate(() => document.querySelector("#activity .not-me")?.scrollIntoView({ block: "center" }));
+    await settle(300);
+    await look("account-not-me");
+    await reachable(page.locator("#activity .not-me a").first(), "the way to sign the others out");
+    if (await tap(page.locator("#activity .not-me a").first(), "sign every other browser out")) {
+      await settle(300);
+      await reachable(page.getByRole("button", { name: "Sign the others out" }), "the button that signs the others out");
+    }
+  }
+  // the filters of the workspace's log, opened by a finger
+  await page.goto(`/w/${slug}/security`);
+  await settle();
+  for (const [control, what] of [
+    [page.getByRole("button", { name: "Show" }), "the log's Show button"],
+    [page.getByRole("link", { name: "CSV" }), "the log's CSV download"],
+  ] as const) {
+    await control.first().scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(200);
+    await reachable(control, what);
+  }
+
+  // the instance's security log, as its admin holds it
+  const { defaultBrowserType: _engine, ...held } = DEVICE;
+  const root = await instanceAdmin(browser, { ...held, baseURL: BASE, locale: "en-GB" });
+  await root.context.addInitScript(BARS);
+  for (const [path, name] of [["/admin?tab=security", "admin-security"], ["/admin?tab=security&kind=signin", "admin-security-signins"]] as const) {
+    await root.page.goto(path);
+    await root.page.waitForLoadState("load");
+    await root.page.waitForTimeout(700);
+    // the admin page's numbers come first: the log is under its tabs
+    await root.page.evaluate(() => document.querySelector(".tabs")?.scrollIntoView({ block: "start" }));
+    await root.page.waitForTimeout(300);
+    n += 1;
+    const file = `${String(n).padStart(2, "0")}-${name}`;
+    await root.page.screenshot({ path: `${OUT}/${file}.png` });
+    report.push(`## ${file}`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  }
+  if (!root.page.url().includes("tab=security")) report.push("!! the instance admin was not let into the security log");
 
   // signed out
   const outside = await browser.newContext({ ...(({ defaultBrowserType: _, ...d }) => d)(DEVICE), baseURL: BASE, locale: "en-GB" });

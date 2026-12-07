@@ -350,6 +350,7 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "password.changed", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "current", "that is not your current password")
 		return
 	}
@@ -361,6 +362,7 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not change the password")
 		return
 	}
+	audit(r, Event{Kind: "password.changed"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -375,6 +377,7 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not sign the other sessions out")
 		return
 	}
+	audit(r, Event{Kind: "session.revoked-all"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 

@@ -78,6 +78,14 @@ export default function Privacy({ instance }: { instance: Instance }) {
           <li>
             {parts(
               t(
+                "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.",
+              ),
+              { label: label(t("A security log")) },
+            )}
+          </li>
+          <li>
+            {parts(
+              t(
                 "{label}: messages kept for later, reminders, words that call you, the hours you asked not to be rung and the place you said you are in, a second step at sign-in if you turned it on (its secret, and your recovery codes as hashes).",
               ),
               { label: label(t("What you set for yourself")) },

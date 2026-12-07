@@ -176,6 +176,7 @@ func closeSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// its open sockets are asked again who they are, and are nobody
 	recheckSockets(me.UserID)
+	audit(r, Event{Kind: "session.closed", Target: agentOfSession(r.Context(), id)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -186,6 +187,11 @@ func closeSession(w http.ResponseWriter, r *http.Request) {
 type loginProbe struct {
 	code   string
 	userID int64
+	// the account the name led to, second step or not: for the security
+	// log, which names whose sign-in failed and never what was typed
+	found int64
+	// the code that let them in was one kept for a lost phone
+	recovery bool
 	// a second step is on for the account: a code is wanted
 	wanted bool
 	// what the authenticator shares, opened. "" when the stored one did
@@ -202,6 +208,9 @@ type probeKey struct{}
 // account up. One that does not open leaves the second step wanted and
 // unanswerable by the app: the door stays shut, it is not left ajar
 func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool, last int64) {
+	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok {
+		p.found = userID
+	}
 	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok && enabled && stored != "" {
 		p.userID, p.wanted, p.last = userID, true, last
 		id := strconv.FormatInt(userID, 10)
@@ -243,7 +252,8 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var form struct {
-		Code string `json:"code"`
+		Username string `json:"username"`
+		Code     string `json:"code"`
 	}
 	_ = json.Unmarshal(raw, &form)
 	probe := &loginProbe{code: strings.TrimSpace(form.Code)}
@@ -252,14 +262,20 @@ func login(w http.ResponseWriter, r *http.Request) {
 	held := &heldResponse{header: http.Header{}}
 	auth.LoginHandler(held, inner)
 	signedIn := held.status == 0 || held.status == http.StatusOK
+	if held.status == http.StatusUnauthorized {
+		failedSignIn(r, probe, form.Username)
+	}
 	if !signedIn || !probe.wanted {
 		if signedIn {
 			noteSession(r, held)
+			audit(r, Event{Kind: "signin.password", Actor: probe.found})
 		}
 		held.send(w)
 		return
 	}
 	if probe.code == "" {
+		// the password was right and the code is still to come: a step, not
+		// yet a sign-in, and not a failure
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "enter the code your authenticator shows", Field: "code"})
 		return
 	}
@@ -268,16 +284,50 @@ func login(w http.ResponseWriter, r *http.Request) {
 	// trusts its people's pace, and this is what stands between a stolen
 	// password and the account
 	if ok, wait := limits.allow("second-step|user|"+strconv.FormatInt(probe.userID, 10), 6, 5*time.Minute); !ok {
+		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "too many codes", Nobody: true, Subject: probe.userID})
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
 	}
 	if !secondStep(r.Context(), probe) {
+		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: probe.userID})
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 		return
 	}
 	noteSession(r, held)
+	signedInWithCode(r, probe, "password")
 	held.send(w)
+}
+
+// failedSignIn writes down a password that did not open an account. Whose
+// account it was is said when there is one; what was typed is never kept - a
+// password typed into the name's field is the commonest slip there is - and
+// a name that matches nobody is written as nobody.
+func failedSignIn(r *http.Request, probe *loginProbe, typed string) {
+	e := Event{Kind: "signin.password", Failed: true, Nobody: true, Subject: probe.found, Reason: "wrong password"}
+	if probe.found == 0 {
+		// no account answers to it, or a suspended one does: Lookup reads
+		// only the ones that may sign in
+		var id int64
+		err := db.DB.QueryRowContext(r.Context(),
+			`select id from users where (username = $1 or email = $1) and suspended_at is not null`,
+			strings.ToLower(strings.TrimSpace(typed))).Scan(&id)
+		if err == nil {
+			e.Subject, e.Reason = id, "suspended"
+		} else {
+			e.Reason = "no such account"
+		}
+	}
+	audit(r, e)
+}
+
+// signedInWithCode writes down a sign-in that the second step finished, and
+// the recovery code it spent if it was one
+func signedInWithCode(r *http.Request, probe *loginProbe, after string) {
+	audit(r, Event{Kind: "signin.second-step", Actor: probe.userID, Target: after})
+	if probe.recovery {
+		audit(r, Event{Kind: "recovery.used", Actor: probe.userID})
+	}
 }
 
 // the browser that just signed in is written down as it is now, with what
@@ -315,6 +365,7 @@ func secondStep(ctx context.Context, p *loginProbe) bool {
 		return false
 	}
 	n, _ := res.RowsAffected()
+	p.recovery = n == 1
 	return n == 1
 }
 
@@ -450,6 +501,7 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 	if err := revokeSessions(w, r, me, ""); err != nil {
 		log.Printf("two-step: other sessions were not closed: %v", err)
 	}
+	audit(r, Event{Kind: "twostep.on"})
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
 }
 
@@ -478,6 +530,7 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "twostep.off", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
@@ -488,6 +541,7 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 	// where REQUIRE_TWO_STEP asks this account for one, its open sockets are
 	// asked again who may hold them, and hold nothing until it is back on
 	recheckSockets(me.UserID)
+	audit(r, Event{Kind: "twostep.off"})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -521,5 +575,6 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "twostep.off", Subject: id})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

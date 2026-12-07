@@ -64,6 +64,7 @@ services:
       MAX_STORAGE_MB: "${MAX_STORAGE_MB:-0}"
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
+      SECURITY_LOG_DAYS: "${SECURITY_LOG_DAYS:-365}"
       GIPHY_API_KEY: "${GIPHY_API_KEY:-}"
       # passed on when .env sets them and left unset when it does not: an
       # empty value is not the same as none. piazza's own first, then borgo's

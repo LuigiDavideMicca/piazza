@@ -1,0 +1,68 @@
+# The security log
+
+From 0.6 piazza writes down who signed in and from where, who tried and failed, and what was done to accounts, keys and workspaces. Each person reads their own, a workspace's owners read their workspace's, and the instance's admins read all of it.
+
+## The rule
+
+**Nothing in the log is a secret, nothing in it is what anybody said, and no address in it is whole.**
+
+- No password, typed right or wrong, and no code of a second step or of a lost phone. A sign-in that failed says whose account it was tried on, when there is one, and why it failed (*wrong password*, *no such account*, *suspended*, *wrong code*): never what was typed. A name that matches no account is written as nobody, because a password typed into the name's field is the commonest slip there is.
+- No token, webhook address, signing secret or session id. A bot is named by its name, a browser by its family.
+- No message, file or anything else written in a room.
+- No whole address: the address a request came from is cut to its network, as the access log cuts it - an IPv4 address to its /24 (`203.0.113.0/24`), an IPv6 one to its /48 (`2001:db8:abcd::/48`).
+- No user agent as it was sent: only its family, one of a fixed list (*Firefox on Windows*, *Safari on iOS*, *curl*, *Python*...). The rest is as particular as a fingerprint, and whoever sends it chooses every byte.
+
+Handlers hand the log names and fixed words. Everything they hand over passes through one function, `audit.Clean` in [`audit/audit.go`](../audit/audit.go), which hides whatever has the shape of a secret - a `pz_` token, a long run of hex or base32, a recovery code, six digits or more - and cuts any address in the words to its network, so a slip in a handler is caught there. `go test ./audit` and `go test ./api -run SecurityLog` hold the rule, and [`probes/audit.ts`](../probes/audit.ts) checks the table of a running server for every secret it used.
+
+## What is written
+
+| Kind | When |
+| --- | --- |
+| `signin.password`, `signin.provider` | a sign-in with the password or through the identity provider, and each that failed, with why |
+| `signin.second-step` | the code after the password or the provider: right, wrong, or too many tried |
+| `recovery.used` | a code kept for a lost phone signed somebody in |
+| `signout`, `session.closed`, `session.revoked-all` | signing out, closing one browser, signing every other browser out |
+| `password.changed`, `password.reset`, `email.changed` | a change, and one refused for a wrong password; a new password from a reset link. The addresses are not written |
+| `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin |
+| `token.created`, `token.rotated`, `token.revoked`, `token.used` | a bot's token. *Used* is written once a day per token, the first time it opens something that day, not on every call |
+| `webhook.created`, `webhook.removed`, `outgoing.created`, `outgoing.removed` | incoming and outgoing webhooks |
+| `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken |
+| `role.changed`, `member.removed`, `settings.changed`, `workspace.renamed`, `workspace.closed` | what owners and admins did to a workspace: a role (from what to what), somebody shown the door, who may do what and how long messages are kept, its name, closing it |
+| `admin.suspended`, `admin.let-back-in`, `admin.granted`, `admin.revoked`, `admin.reset-link`, `admin.account-deleted`, `account.deleted` | what an instance admin did to an account, and an account deleted by its own person |
+
+Each line has the time, the kind, *ok* or *failed* and why, who did it and to whom (by username, as it was then: an account can be deleted, the line stays), the workspace when it is a workspace's, what it was done to by name, the network and the browser's family.
+
+Sign-in attempts refused by the attempt limits before the password is checked are not written: a flood of them would fill the log with nothing. For the same reason a failed return from the identity provider is written thirty times a minute per address at most.
+
+## Who reads what
+
+- **Each person**, in *Settings*, under *Recent activity*: their last thirty sign-ins, failed ones included, the browsers they closed, and what changed on their account - by them, or by an instance admin, whose own network and browser are not shown. *This wasn't me* says what to do: sign every other browser out, then change the password.
+- **A workspace's owners**, from *Workspace settings* → *The security log*: what touched its keys, its people and its settings. Never another workspace's lines, and never a sign-in: those are each person's and the instance's. Admins of the workspace who are not owners keep reading its record of what was done; this log is not theirs.
+- **The instance's admins**, on the admin page, under *Security log*: everything.
+
+A bot's token reads none of it.
+
+## Export
+
+Both logs download as CSV or JSON, oldest first, filtered as the page is: by kind (a word such as `signin`, or a kind such as `token.used`) and by days, from and to, both included, counted in UTC. One export holds at most 100,000 lines: ask for a longer period in parts. Thirty exports an hour per account. Taking one is itself a line of the log.
+
+```
+GET /api/admin/security/export?format=csv&kind=signin&from=2026-01-01&to=2026-01-31
+GET /api/w/{workspace}/security/export?format=json&kind=token
+```
+
+A cell that begins with `=`, `+`, `-`, `@`, a tab or a return - a workspace or a bot can be named `=HYPERLINK(...)` - is begun with an apostrophe in the CSV, so that a spreadsheet shows it and does not run it.
+
+## How long it is kept
+
+`SECURITY_LOG_DAYS`, a year unless set: a line older than that is deleted, five thousand at a time, when the server starts and every hour. `0` keeps every line. The log is kept apart from a workspace's record and outlives the workspace it names: closing a workspace is itself a line, read by the instance's admins.
+
+## Adding a line
+
+From a handler, one line where the thing happens:
+
+```go
+audit(r, Event{Kind: "member.deactivated", Workspace: m.WorkspaceID, Subject: id})
+```
+
+and from a job, with no request: `auditFrom(ctx, Event{...})`. `Event` is in [`api/audit.go`](../api/audit.go); only `Kind` is needed. The actor is whoever is signed in on the request unless named (`Actor`, or `Nobody` for a sign-in that failed); `Subject` is whose account it is about and defaults to the actor's own on an event of no workspace; `Workspace` makes it a workspace's line; `Target` names what it was done to; `Failed` and `Reason` say it did not happen and why. A new kind needs its words in `components/SecurityLog.tsx`.

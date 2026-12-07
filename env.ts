@@ -136,6 +136,11 @@ export const env = defineEnv({
     // messages and uploads. Off only for tests: a proxy does not know a
     // person from an address
     RATE_LIMITS: { type: "boolean", default: true },
+
+    // -- the security log ----------------------------------------------------
+    // days a line of the security log is kept: sign-ins, failed ones, keys
+    // made and used, what admins did. 0 keeps every line; 1 to 3650 otherwise
+    SECURITY_LOG_DAYS: { type: "number", default: 365 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

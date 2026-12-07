@@ -168,6 +168,8 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
+	// whoever opened the link is nobody yet: the account is the subject
+	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -266,6 +268,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !matches {
+		audit(r, Event{Kind: "email.changed", Failed: true, Reason: "wrong password"})
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
@@ -285,6 +288,9 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 			log.Printf("withdraw tokens: %v", err)
 		}
 		sendVerification(r.Context(), me.UserID, email, p.DisplayName)
+		// the addresses are not written: the log says it changed, the
+		// account says to what
+		audit(r, Event{Kind: "email.changed"})
 	}
 	p, _, err = loadProfile(r, me.UserID)
 	if err != nil {
@@ -464,6 +470,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
+	who := nameOf(r.Context(), me.UserID)
 	held, err := deleteAccount(r.Context(), me.UserID)
 	if errors.Is(err, errHoldsWorkspaces) {
 		fail(w, http.StatusConflict, heldWords(held))
@@ -474,6 +481,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
+	audit(r, Event{Kind: "account.deleted", ActorName: who})
 	recheckSockets(me.UserID)
 	borgo.ClearSession(w)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -583,5 +591,6 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Messages = append(out.Messages, m)
 	}
+	audit(r, Event{Kind: "export.account"})
 	download(w, "piazza-"+me.Username+".json", out)
 }

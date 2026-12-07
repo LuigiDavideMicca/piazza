@@ -148,4 +148,7 @@ export const pages: Record<string, string> = {
   "If these terms change in a way that matters, the people with an account are told before it takes effect.": "이 약관이 중요하게 바뀌는 경우, 효력이 생기기 전에 계정이 있는 사람들에게 알립니다.",
   "Ask us": "문의하기",
   "Get in touch with {name}": "{name} 님에게 연락하기",
+  // the security log
+  "A security log": "보안 로그",
+  "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.": "{label}: 내가 로그인하거나 누군가 나로 로그인하려 할 때, 로그아웃, 비밀번호·주소·2단계 인증 변경, 워크스페이스의 키와 사람들에게 한 일을, 요청이 온 네트워크(주소의 앞 세 부분만)와 브라우저 종류와 함께 기록합니다. 비밀번호, 코드, 누군가 쓴 내용은 절대 기록하지 않습니다. 내 기록은 설정에서 볼 수 있고, 워크스페이스 소유자는 그 워크스페이스에 관한 것을, 이 서버 운영자는 전부를 볼 수 있습니다. 운영자가 따로 정하지 않으면 1년 동안 보관됩니다.",
 };

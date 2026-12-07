@@ -498,6 +498,7 @@ func renameWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "renamed", name)
+	audit(r, Event{Kind: "workspace.renamed", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Name: name, Role: m.Role})
 }
 

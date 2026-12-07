@@ -262,6 +262,8 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 ## Looking after it
 
+**The security log** is on the admin page, under *Security log*: every sign-in and failed one, what changed on accounts, keys and workspaces, and what you and the other admins did, with the network each came from and the browser's family, filtered by kind and day and downloaded as CSV or JSON. It is kept a year; `SECURITY_LOG_DAYS` changes that. [The security log](security-log.md) says what it holds and what it never does.
+
 - `GET /readyz` answers 200 while piazza can do its work, which includes a database that answers, and 503 naming what failed otherwise: point an uptime monitor at it. `GET /healthz` answers 200 while the app's two processes are up and asks nothing else; it is what the container's own health check uses, because restarting the app does not bring a database back.
 - `docker compose logs -f app` is where a refused boot explains itself: a missing or malformed variable is named.
 - `/admin` shows who is here and what each workspace weighs, and which version is running. The version is the tag the image was built from, so the page and the image cannot disagree; an `:edge` image says `edge-` and its commit, an image built by hand says `dev`, and the app run from a checkout without Docker says `0.5.0-dev`.
