@@ -157,7 +157,7 @@ test("two people face to face: one calls, the other is rung and answers, they he
   const ring = marco.page.locator(".voice-ring");
   await expect(ring).toContainText("Olga is calling you");
   expect(await given(marco.page), "being rung opens no microphone").toEqual([]);
-  await ring.getByRole("button", { name: "Answer" }).click();
+  await ring.getByRole("button", { name: "Take the call" }).click();
   await expect(ring).toBeHidden();
   await expect(marco.page.locator(".voice-stage")).toBeVisible();
 
@@ -362,7 +362,7 @@ test("a call in a hand: the stage is the whole screen, its controls are on it, a
   await marco.page.goto(`/w/${slug}/c/${dm.id}`);
 
   await olga.page.getByRole("button", { name: "Start a call" }).tap();
-  await marco.page.locator(".voice-ring").getByRole("button", { name: "Answer" }).tap();
+  await marco.page.locator(".voice-ring").getByRole("button", { name: "Take the call" }).tap();
   await connected(olga.page, marco);
   await hears(olga.page, marco);
 
