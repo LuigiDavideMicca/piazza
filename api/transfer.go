@@ -19,6 +19,7 @@ import (
 
 	"piazza/archive"
 	"piazza/db"
+	"piazza/env"
 	"piazza/jobs"
 )
 
@@ -57,7 +58,16 @@ var transferKinds = []jobs.Kind{
 func init() { workKinds = append(workKinds, transferKinds...) }
 
 // where the files are: beside the uploads, never inside a path a request names
-func transferDir() string { return filepath.Join(uploads.Dir, "transfers") }
+//
+// Not in the store: an archive being received grows a piece at a time, which
+// no bucket does, and a zip is read from anywhere in it, which a bucket does
+// one request at a time. Both are on the disk under UPLOAD_DIR whatever
+// STORAGE says - the volume the compose file mounts there in either case -
+// for as long as the transfer lives, a day at most, and an export only until
+// it is downloaded.
+var transferRoot = filepath.Join(env.Must().UPLOAD_DIR, "transfers")
+
+func transferDir() string { return transferRoot }
 
 var transferIDRe = regexp.MustCompile(`^[a-f0-9]{32}$`)
 

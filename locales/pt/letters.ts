@@ -42,4 +42,7 @@ export const letters: Record<string, string> = {
   "November": "novembro",
   "December": "dezembro",
   "Its letters, and what it tells a closed browser, are written in it too.": "Os e-mails dele, e o que ele diz a um navegador fechado, também são escritos nessa língua.",
+
+  // claiming what an import kept
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "O que {name} escreveu em {workspace} antes de chegar ao piazza espera por você lá, com o seu nome.",
 };

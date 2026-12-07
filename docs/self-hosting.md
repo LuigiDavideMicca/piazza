@@ -278,6 +278,7 @@ A private room the owner is not in **is** in it: the export is the workspace, fo
 - **Limits.** The archive is held to `IMPORT_MAX_MB`, and what it unpacks to to ten times that and 500,000 entries, counted as it is read and not as the zip claims. A file over `MAX_UPLOAD_MB` and the files past `MAX_STORAGE_MB` are left out; the people past `MAX_MEMBERS` come in deactivated. Each is counted in the report.
 - **A hostile archive is refused whole**: a name with `..`, an absolute path, a backslash, a name twice, or more unpacked than it says. Nothing is ever unpacked by a name the archive gives.
 - Unread marks start from the import: nothing imported is new to anybody, and nobody is rung.
+- **Where the archives wait.** The files of the messages are read from and written to wherever the server keeps files - the disk, or the bucket of `STORAGE=s3` - exactly as an upload is. The export being written and the archive being received are not: a zip is read from anywhere in it and an upload grows a piece at a time, neither of which a bucket does. They wait in `transfers/` under `UPLOAD_DIR`, the volume the compose file mounts in either case, for a day at most and an export only until it is downloaded. So an export or an import needs as much free disk as the archive weighs, for that long - on a small disk with files in a bucket, keep `IMPORT_MAX_MB` to what the disk holds.
 
 ### From Slack
 

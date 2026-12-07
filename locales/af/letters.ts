@@ -66,4 +66,7 @@ export const letters: Record<string, string> = {
   // the language setting
   "Its letters, and what it tells a closed browser, are written in it too.":
     "Sy e-posse, en wat dit vir 'n toe blaaier sê, word ook in hierdie taal geskryf.",
+
+  // claiming what an import kept
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Wat {name} in {workspace} geskryf het voordat dit na piazza gekom het, wag daar vir jou, onder jou naam.",
 };

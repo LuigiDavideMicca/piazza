@@ -51,4 +51,7 @@ export const letters: Record<string, string> = {
   December: "декабря",
   "Its letters, and what it tells a closed browser, are written in it too.":
     "На нём же piazza пишет вам письма и уведомления в закрытый браузер.",
+
+  // claiming what an import kept
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Всё, что написано от имени {name} в «{workspace}» до переезда в piazza, ждёт вас там, под вашим именем.",
 };

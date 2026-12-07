@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"piazza/db"
+	"piazza/storage"
 )
 
 // Against a database, as the security log's tests are:
@@ -85,6 +86,15 @@ func holdings(t *testing.T, workspaceID int64) []string {
 	return out
 }
 
+// the files on a disk of the test's own, or - with STORAGE=s3 set - in the
+// bucket the S3_ settings name, so the same round trip runs on both
+func useStore(t *testing.T) {
+	transferRoot = t.TempDir()
+	if os.Getenv("STORAGE") != "s3" {
+		store = storage.Disk{Dir: t.TempDir()}
+	}
+}
+
 func importInto(t *testing.T, w *world, kind, path string, by int64) (*TransferReport, int64, error) {
 	address := "imp-" + randomHex(4)
 	tr, err := newTransfer(w.ctx, db.DB, kind, by, 0, "running", address, "Imported", 0)
@@ -105,7 +115,7 @@ func importInto(t *testing.T, w *world, kind, path string, by int64) (*TransferR
 func TestTransferRoundTrip(t *testing.T) {
 	openForLog(t)
 	ctx := context.Background()
-	uploads.Dir, emojiFiles.Dir = t.TempDir(), t.TempDir()
+	useStore(t)
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
 
@@ -130,7 +140,7 @@ func TestTransferRoundTrip(t *testing.T) {
 	w.exec(`insert into poll_options (message_id, position, label) values ($1, 1, 'no')`, poll)
 	w.exec(`insert into poll_votes (option_id, user_id) values ($1, $2)`, yes, member)
 	file := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'the file') returning id`, general, guest)
-	stored, err := uploads.SaveReader("notes.txt", strings.NewReader("hello, file"), 1<<20)
+	stored, err := uploads.SaveReader(ctx, "notes.txt", strings.NewReader("hello, file"), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +246,7 @@ func TestTransferRoundTrip(t *testing.T) {
 func TestTransferFromSlack(t *testing.T) {
 	openForLog(t)
 	ctx := context.Background()
-	uploads.Dir, emojiFiles.Dir = t.TempDir(), t.TempDir()
+	useStore(t)
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
 	admin := w.user("Importer", true)

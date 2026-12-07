@@ -13,6 +13,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 // A placeholder is the account an import made for somebody the archive
@@ -97,9 +98,8 @@ func inviteToClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	if email != "" && mailEnabled() {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
-			to, subject, body := inviteLetter(email, me.DisplayName, workspace, invite)
-			body += "\n\nWhat " + name + " wrote in " + workspace + " before it came to piazza is waiting for you there, under your name."
-			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], to, subject, body); err != nil {
+			l := claimLetterIn(inviteTongue(r.Context(), email, me.UserID), me.DisplayName, workspace, name, invite, link("/invite/"+invite.Token))
+			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, l.Subject, l.Body); err != nil {
 				log.Printf("claim letter: %v", err)
 				fail(w, http.StatusInternalServerError, broke)
 				return
@@ -117,8 +117,13 @@ func inviteToClaim(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusCreated, invite)
 }
 
-// said in the letter that carries an invite to claim
-const claimLetterWords = "What was written under this name before the workspace came to piazza is waiting for you there: accepting the invite makes it yours."
+// claimLetterIn is the invite's letter, in the reader's language, with a
+// line that says what waits for them
+func claimLetterIn(code, by, workspace, name string, i Invite, url string) letter {
+	l := inviteLetterIn(code, by, workspace, i, url)
+	l.Body = paragraphs(l.Body, lang.T(code, "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.", "name", name, "workspace", workspace))
+	return l
+}
 
 // acceptClaim is acceptInvite for an invite that hands over a placeholder:
 // the invite's row is locked, and this answers.

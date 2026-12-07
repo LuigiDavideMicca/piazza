@@ -66,4 +66,7 @@ export const letters: Record<string, string> = {
   // the language, in your settings
   "Its letters, and what it tells a closed browser, are written in it too.":
     "Sus correos, y lo que dice a un navegador cerrado, también están en este idioma.",
+
+  // claiming what an import kept
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Lo que {name} escribió en {workspace} antes de llegar a piazza te espera allí, con tu nombre.",
 };

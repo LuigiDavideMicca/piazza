@@ -4,16 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"time"
 
 	"piazza/archive"
 	"piazza/db"
+	"piazza/storage"
 )
 
 // What an owner's export holds, and what it does not.
@@ -302,9 +302,12 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			return nil
 		}
-		f, err := os.Open(filepath.Join(uploads.Dir, key))
-		if err != nil {
+		f, err := uploads.Open(ctx, key)
+		if errors.Is(err, storage.ErrNotFound) {
 			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("file %s: %w", key, err)
 		}
 		defer f.Close()
 		if err := out.Entry(archive.FileEntry(key), f); err != nil {
@@ -321,9 +324,12 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := os.Open(filepath.Join(emojiFiles.Dir, key))
-		if err != nil {
+		f, err := emojiFiles.Open(ctx, key)
+		if errors.Is(err, storage.ErrNotFound) {
 			continue
+		}
+		if err != nil {
+			return fmt.Errorf("emoji %s: %w", name, err)
 		}
 		err = out.Entry("emoji/"+name, f)
 		f.Close()

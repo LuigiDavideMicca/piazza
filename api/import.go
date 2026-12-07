@@ -181,6 +181,10 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 		return nil, err
 	}
 	ok = true
+	// the small copies of the pictures, as for any upload
+	for _, key := range in.pictures {
+		thumbsLater(ctx, key)
+	}
 	for _, s := range src.Skipped() {
 		in.skip(s.Code, s.Count)
 	}
@@ -238,6 +242,7 @@ type importer struct {
 	// bytes of files kept, against MAX_STORAGE_MB
 	stored     int64
 	saved      []string
+	pictures   []string
 	savedEmoji []string
 	report     TransferReport
 	skipped    skipList
@@ -554,7 +559,7 @@ func (in *importer) bringEmoji() error {
 			in.skip("emoji", 1)
 			continue
 		}
-		stored, err := emojiFiles.SaveReader(e.Name, rc, maxEmojiBytes)
+		stored, err := emojiFiles.SaveReader(in.ctx, e.Name, rc, maxEmojiBytes)
 		rc.Close()
 		if err != nil {
 			in.skip("emoji", 1)
@@ -924,7 +929,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(name, rc, instance.maxUploadBytes)
+	stored, err := uploads.SaveReader(in.ctx, name, rc, instance.maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)
@@ -934,6 +939,9 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 		return fmt.Errorf("a file: %w", err)
 	}
 	in.saved = append(in.saved, stored.Key)
+	if strings.HasPrefix(stored.Type, "image/") {
+		in.pictures = append(in.pictures, stored.Key)
+	}
 	if instance.maxStorageBytes > 0 && in.stored+stored.Size > instance.maxStorageBytes {
 		uploads.Remove(stored.Key)
 		in.saved = in.saved[:len(in.saved)-1]
