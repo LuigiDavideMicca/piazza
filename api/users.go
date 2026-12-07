@@ -134,7 +134,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 		return User{}, err
 	}
 	if invited != "" {
-		if _, err := tx.ExecContext(ctx, `update invites set claimed_by = $2 where token = $1`, invited, user.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `update invites set claimed_by = case when max_uses = 1 then $2::bigint end, accounts = accounts + 1 where token = $1`, invited, user.ID); err != nil {
 			return User{}, err
 		}
 	}
@@ -162,12 +162,15 @@ func maySignUp(ctx context.Context, tx *sql.Tx, invite string) (string, error) {
 		return "", nil
 	}
 	if instance.signups == "invite" {
+		// a link for many starts no more accounts than it lets people in,
+		// and belongs to none of them
 		var token string
+		secret, hash := inviteKeys(invite)
 		err := tx.QueryRowContext(ctx,
 			`select i.token from invites i
-			  where i.token = $1 and i.claimed_by is null and `+inviteAlive+`
+			  where `+inviteIs+` and i.claimed_by is null and i.accounts < i.max_uses and `+inviteAlive+`
 			    for update of i`,
-			strings.TrimSpace(invite)).Scan(&token)
+			secret, hash).Scan(&token)
 		if err == nil {
 			return token, nil
 		}

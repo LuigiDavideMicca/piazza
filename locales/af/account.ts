@@ -406,4 +406,8 @@ export const account: Record<string, string> = {
   "throw away": "gooi weg",
   "Back in the queue, with all its attempts.": "Terug in die tou, met al sy pogings.",
   "Thrown away.": "Weggegooi.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.":
+    "Jy sal as {role} aansluit tot {date}, en die kamers sien waarin jy ingelaat word.",
 };

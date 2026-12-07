@@ -406,4 +406,7 @@ export const account: Record<string, string> = {
   "throw away": "выбросить",
   "Back in the queue, with all its attempts.": "Снова в очереди, со всеми попытками.",
   "Thrown away.": "Выброшено.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "Вы войдёте как {role} до {date} и увидите комнаты, в которые вас пустят.",
 };

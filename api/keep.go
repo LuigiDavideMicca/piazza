@@ -94,7 +94,7 @@ type FoundList struct {
 // wherever they may still be read
 const readableJoin = `
   join channels c on c.id = m.channel_id and c.workspace_id = $1
-  join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
+  join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2 and ` + presentMem + `
   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2`
 
 const readableWhere = ` m.deleted_at is null and ` + access.ReadableSQL

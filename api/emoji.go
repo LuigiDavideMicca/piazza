@@ -163,7 +163,7 @@ func serveEmoji(w http.ResponseWriter, r *http.Request) {
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select e.type, e.name from custom_emoji e
 		   join memberships m on m.workspace_id = e.workspace_id and m.user_id = $2
-		  where e.key = $1`, s.Key, me.UserID).Scan(&s.Type, &s.Name); err != nil {
+		  where e.key = $1 and `+present("m"), s.Key, me.UserID).Scan(&s.Type, &s.Name); err != nil {
 		fail(w, http.StatusNotFound, "no such picture")
 		return
 	}

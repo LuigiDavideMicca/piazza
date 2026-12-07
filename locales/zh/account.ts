@@ -392,4 +392,7 @@ export const account: Record<string, string> = {
   "throw away": "丢弃",
   "Back in the queue, with all its attempts.": "已重新排队，尝试次数已全部恢复。",
   "Thrown away.": "已丢弃。",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "你将以 {role} 身份加入，截至 {date}，并能看到你被加入的房间。",
 };

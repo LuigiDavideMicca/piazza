@@ -404,4 +404,7 @@ export const account: Record<string, string> = {
   "throw away": "破棄",
   "Back in the queue, with all its attempts.": "試行回数をすべて戻して、キューに戻しました。",
   "Thrown away.": "破棄しました。",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "{role} として {date} まで参加し、招き入れられたルームを見ることになります。",
 };

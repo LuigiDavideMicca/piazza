@@ -403,4 +403,7 @@ export const account: Record<string, string> = {
   "throw away": "버리기",
   "Back in the queue, with all its attempts.": "모든 시도 횟수와 함께 다시 대기열에 넣었습니다.",
   "Thrown away.": "버렸습니다.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.": "{date}까지 {role}(으)로 참여하며, 초대받은 방을 보게 됩니다.",
 };

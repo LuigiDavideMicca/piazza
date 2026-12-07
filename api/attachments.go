@@ -121,7 +121,7 @@ func downloadAttachment(w http.ResponseWriter, r *http.Request) {
 		   from attachments a
 		   join channels c on c.id = a.channel_id
 		   join memberships m on m.workspace_id = c.workspace_id and m.user_id = $2
-		  where a.id = $1`, r.PathValue("id"), me.UserID,
+		  where a.id = $1 and `+present("m"), r.PathValue("id"), me.UserID,
 	).Scan(&s.Key, &channelID, &s.Name, &s.Type, &s.Size, &m.WorkspaceID, &m.UserID, &m.Role)
 	if err == nil {
 		_, err = readableChannel(r.Context(), channelID, m)

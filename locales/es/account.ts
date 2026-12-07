@@ -407,4 +407,8 @@ export const account: Record<string, string> = {
   "throw away": "descartar",
   "Back in the queue, with all its attempts.": "De vuelta en la cola, con todos sus intentos.",
   "Thrown away.": "Descartado.",
+
+  // a guest's invite, with a last day
+  "You would join as {role} until {date}, and see the rooms you are let into.":
+    "Entrarías como {role} hasta el {date}, y verías las salas a las que te den acceso.",
 };

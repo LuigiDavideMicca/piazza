@@ -37,7 +37,7 @@ func init() {
 		case "workspace":
 			var in bool
 			err := db.DB.QueryRowContext(r.Context(),
-				`select exists (select 1 from memberships where workspace_id = $1 and user_id = $2)`,
+				`select exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = $2 and `+present("m")+`)`,
 				id, me.UserID).Scan(&in)
 			return err == nil && in
 		case "channel":
@@ -45,7 +45,7 @@ func init() {
 			if err := db.DB.QueryRowContext(r.Context(),
 				`select m.workspace_id, m.user_id, m.role
 				   from memberships m join channels c on c.workspace_id = m.workspace_id
-				  where c.id = $1 and m.user_id = $2`, id, me.UserID,
+				  where c.id = $1 and m.user_id = $2 and `+present("m"), id, me.UserID,
 			).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
 				return false
 			}
@@ -64,7 +64,7 @@ func init() {
 				`select m.workspace_id, m.user_id, m.role, c.id
 				   from messages msg join channels c on c.id = msg.channel_id
 				   join memberships m on m.workspace_id = c.workspace_id
-				  where msg.id = $1 and m.user_id = $2`, id, me.UserID,
+				  where msg.id = $1 and m.user_id = $2 and `+present("m"), id, me.UserID,
 			).Scan(&m.WorkspaceID, &m.UserID, &m.Role, &channelID); err != nil {
 				return false
 			}

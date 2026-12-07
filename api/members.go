@@ -115,8 +115,9 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// a last day is a guest's: made a member, they stay for as long as members do
 	_, err = tx.ExecContext(r.Context(),
-		`update memberships set role = $1 where workspace_id = $2 and user_id = $3`,
+		`update memberships set role = $1, until = case when $1 = 'guest' then until end where workspace_id = $2 and user_id = $3`,
 		string(in.Role), m.WorkspaceID, target.UserID)
 	if err == nil && in.Role == RoleGuest && target.Role != RoleGuest {
 		// for a member, a row in a public channel only remembers what they
@@ -178,10 +179,15 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such workspace")
 		return
 	}
+	// somebody away from the workspace is still somebody it can let go of
+	// for good: what they wrote stays, their place and their rooms do not
 	var target Membership
+	var away bool
 	if err := tx.QueryRowContext(r.Context(),
-		`select workspace_id, user_id, role from memberships where workspace_id = $1 and user_id = $2`,
-		m.WorkspaceID, id).Scan(&target.WorkspaceID, &target.UserID, &target.Role); err != nil {
+		`select workspace_id, user_id, role, false from memberships where workspace_id = $1 and user_id = $2
+		 union all
+		 select workspace_id, user_id, role, true from memberships_away where workspace_id = $1 and user_id = $2`,
+		m.WorkspaceID, id).Scan(&target.WorkspaceID, &target.UserID, &target.Role, &away); err != nil {
 		fail(w, http.StatusNotFound, "no such member")
 		return
 	}
@@ -193,7 +199,8 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if target.Role == RoleOwner {
+	// an owner who is away is no owner the workspace counts on
+	if target.Role == RoleOwner && !away {
 		if n, err := owners(r.Context(), tx, m.WorkspaceID); err != nil || n < 2 {
 			fail(w, http.StatusConflict, "a workspace keeps at least one owner")
 			return
@@ -212,6 +219,10 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.ExecContext(r.Context(),
 			`delete from memberships where workspace_id = $1 and user_id = $2`, m.WorkspaceID, id)
 	}
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`delete from memberships_away where workspace_id = $1 and user_id = $2`, m.WorkspaceID, id)
+	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, "could not remove them")
 		return
@@ -229,6 +240,10 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 }
 
 type Invite struct {
+	// what the page names it by: the secret is not kept, so it cannot be
+	ID int64 `json:"id"`
+	// the link's secret. Given once, when the invite is written; read back
+	// afterwards only for the invites written before 0.6, which kept it
 	Token     string    `json:"token"`
 	Role      Role      `json:"role"`
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -237,6 +252,20 @@ type Invite struct {
 	Email string `json:"email"`
 	// whether a letter went out with it
 	Sent bool `json:"sent"`
+	// how many people may walk in through it, and how many have
+	MaxUses int `json:"maxUses"`
+	Uses    int `json:"uses"`
+	// for a guest: their last day in the workspace
+	Until *time.Time `json:"until"`
+	// the rooms whoever walks in lands in, besides everybody's
+	Rooms []string `json:"rooms"`
+	// who walked in through a link for many, the latest first
+	UsedBy []InviteUse `json:"usedBy"`
+}
+
+type InviteUse struct {
+	Name string    `json:"name"`
+	At   time.Time `json:"at"`
 }
 
 type InviteList struct {
@@ -246,21 +275,64 @@ type InviteList struct {
 type NewInvite struct {
 	Role  Role   `json:"role"`
 	Email string `json:"email"`
+	// a link for many: how many people may walk in through it, up to
+	// maxUses. Nothing, or one, is an invite for one person
+	MaxUses int `json:"maxUses"`
+	// how many days the link stays open, up to linkDays; nothing is a week
+	Days int `json:"days"`
+	// for a guest: their last day. Nothing is no end
+	Until *time.Time `json:"until"`
+	// rooms to land in besides the ones every newcomer starts in
+	Rooms []int64 `json:"rooms"`
 }
 
-const inviteLife = 7 * 24 * time.Hour
+const (
+	inviteLife = 7 * 24 * time.Hour
+	// a link for many is a door left open: how wide, and for how long, has a
+	// ceiling, so that a link passed further than meant lets in a crowd
+	// and not the whole internet, and closes by itself within a month
+	maxUses  = 500
+	linkDays = 30
+	// a few rooms to start in; more is a workspace's defaults to set
+	maxInviteRooms = 20
+	// how far ahead a guest's last day may be set
+	guestYears = 5
+)
 
 // An invite carries its writer's standing, and is worth what that is worth
 // today: one that makes an admin needs its writer still an owner, any other
 // needs them still an admin - or still a member, where the workspace lets
 // its members invite, and for as long as it does. Demoted, removed or gone,
-// or the setting taken back, they leave no doors open behind them. For
-// "invites i".
-const inviteAlive = `i.used_at is null and i.expires_at > now()
+// or the setting taken back, they leave no doors open behind them. A link
+// for many is alive while it has room left; one for a guest, while the
+// guest's last day is still ahead. For "invites i".
+const inviteAlive = `i.used_at is null and i.revoked_at is null and i.uses < i.max_uses and i.expires_at > now()
+	and (i.until is null or i.until > now())
 	and exists (
 		select 1 from memberships o
 		 where o.workspace_id = i.workspace_id and o.user_id = i.created_by
 		   and ` + access.InviteStandsSQL + `)`
+
+// The two ways a link is kept: the SHA-256 of its secret, from 0.6 on, or
+// the secret itself, before. hashed says which of the two a row holds, so a
+// hash read out of a stolen database is no secret here. The first half
+// finds the row by its key; the second asks it the right way. For
+// "invites i", with the secret as $1 and its hash as $2: inviteKeys.
+const inviteIs = `i.token in ($1, $2) and i.token = case when i.hashed then $2 else $1 end`
+
+func inviteKeys(secret string) (string, string) {
+	secret = strings.TrimSpace(secret)
+	return secret, tokenHash(secret)
+}
+
+// a new link's secret: what goes in the link, and in a letter
+func inviteSecret() (string, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw), nil
+}
 
 // The rooms a newcomer starts in. While the workspace has marked none, that
 // is every public room, as it always was, and nothing is written here. Once
@@ -281,6 +353,116 @@ func land(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) error {
 	return err
 }
 
+// The rooms an invite may name, by the hand that wrote it: a public room
+// for a member or an admin is one they could walk into by themselves, so
+// whoever may invite names it. A private room, or any room for a guest, is
+// a door only an admin opens - addChannelMember's rule - and a private one
+// only from inside it. Asked when the invite is written, by the writer's
+// role then, and again when somebody walks in, by the role they hold now.
+// $1 the workspace, $2 the rooms, $3 the writer, $4 the role invited.
+const inviteRoomsSQL = `
+	select c.id, c.kind, c.name from channels c
+	  join memberships o on o.workspace_id = c.workspace_id and o.user_id = $3
+	 where c.workspace_id = $1 and c.id = any($2) and c.kind in ('public', 'private') and c.archived_at is null
+	   and (o.role in ('admin', 'owner') or (c.kind = 'public' and $4 <> 'guest'))
+	   and (c.kind = 'public' or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $3))`
+
+type invitedRoom struct {
+	id   int64
+	kind string
+	name string
+}
+
+func inviteRooms(ctx context.Context, db querier, workspaceID int64, rooms []int64, writer int64, role Role) ([]invitedRoom, error) {
+	rows, err := db.QueryContext(ctx, inviteRoomsSQL, workspaceID, rooms, writer, string(role))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []invitedRoom
+	for rows.Next() {
+		var c invitedRoom
+		if err := rows.Scan(&c.id, &c.kind, &c.name); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// the rooms an invite names, each once, every one of them a room this hand
+// may let somebody into; false having already answered
+func checkInviteRooms(w http.ResponseWriter, r *http.Request, m Membership, role Role, asked []int64) ([]int64, bool) {
+	seen := map[int64]bool{}
+	var rooms []int64
+	for _, id := range asked {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			rooms = append(rooms, id)
+		}
+	}
+	if len(rooms) == 0 {
+		return []int64{}, true
+	}
+	if len(rooms) > maxInviteRooms {
+		failField(w, http.StatusBadRequest, "rooms", "an invite names "+strconv.Itoa(maxInviteRooms)+" rooms at most")
+		return nil, false
+	}
+	found, err := inviteRooms(r.Context(), db.DB, m.WorkspaceID, rooms, m.UserID, role)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the rooms")
+		return nil, false
+	}
+	if len(found) != len(rooms) {
+		failField(w, http.StatusForbidden, "rooms", "you can name the public rooms you are in; a private room, or any room for a guest, is an admin's to open")
+		return nil, false
+	}
+	return rooms, true
+}
+
+// a guest's last day, as an invite or the people page sets it: ahead, and
+// not beyond guestYears. Nothing is no end. False having already answered
+func checkUntil(w http.ResponseWriter, role Role, until *time.Time) bool {
+	if until == nil {
+		return true
+	}
+	if role != RoleGuest {
+		failField(w, http.StatusBadRequest, "until", "only a guest has a last day")
+		return false
+	}
+	if !until.After(time.Now()) || until.After(time.Now().AddDate(guestYears, 0, 0)) {
+		failField(w, http.StatusBadRequest, "until", "a last day is a date ahead, within "+strconv.Itoa(guestYears)+" years")
+		return false
+	}
+	return true
+}
+
+// what lands the newcomer in the rooms their invite names: the ones that
+// still stand for it, by what its writer may do now. A guest and a private
+// room take a key; a member in a public room is let back in where land
+// wrote them out
+func landInRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, rooms []int64, writer int64, role Role) error {
+	if len(rooms) == 0 {
+		return nil
+	}
+	found, err := inviteRooms(ctx, tx, workspaceID, rooms, writer, role)
+	if err != nil {
+		return err
+	}
+	for _, c := range found {
+		if c.kind == "private" || role == RoleGuest {
+			_, err = tx.ExecContext(ctx,
+				`insert into channel_members (channel_id, user_id, last_read_at) values ($1, $2, now()) on conflict do nothing`, c.id, userID)
+		} else {
+			_, err = tx.ExecContext(ctx, `delete from channel_left where channel_id = $1 and user_id = $2`, c.id, userID)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // forgetLeft takes away what a person walked out of in one workspace
 func forgetLeft(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) error {
 	_, err := tx.ExecContext(ctx,
@@ -291,12 +473,19 @@ func forgetLeft(ctx context.Context, tx *sql.Tx, workspaceID, userID int64) erro
 
 // MAX_MEMBERS, asked where a person is about to be let in
 func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {
+	room, err := roomFor(ctx, workspaceID)
+	return room == 0, err
+}
+
+// how many more people the workspace holds on this server; -1 for no limit.
+// Whoever is away holds no place: bringing them back asks for one
+func roomFor(ctx context.Context, workspaceID int64) (int, error) {
 	if instance.maxMembers == 0 {
-		return false, nil
+		return -1, nil
 	}
 	var n int
 	err := db.DB.QueryRowContext(ctx, `select count(*) from memberships where workspace_id = $1`, workspaceID).Scan(&n)
-	return n >= instance.maxMembers, err
+	return max(instance.maxMembers-n, 0), err
 }
 
 func fullWords() string {
@@ -304,7 +493,8 @@ func fullWords() string {
 }
 
 // Who writes invites is the workspace's to say: its admins, as it ships,
-// or every member. For whom is not: access.MayInviteAs.
+// or every member. For whom is not: access.MayInviteAs. An invite for one
+// person, or a link for many, up to maxUses, open up to linkDays.
 //
 //borgo:route POST /api/w/{workspace}/invites
 func createInvite(w http.ResponseWriter, r *http.Request) {
@@ -320,16 +510,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if in.Role == "" {
-		in.Role = RoleMember
-	}
-	// ownership is handed over to somebody who is already here, never mailed
-	if _, known := roleRank[in.Role]; !known || in.Role == RoleOwner {
-		failField(w, http.StatusBadRequest, "role", "an invite is for an admin, a member or a guest")
-		return
-	}
-	if !access.MayInviteAs(string(m.Role), string(in.Role)) {
-		fail(w, http.StatusForbidden, "only an owner can invite an admin")
+	if !inviteRole(w, m, &in.Role) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Email))
@@ -337,19 +518,44 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "email", "that does not look like an email address")
 		return
 	}
+	if in.MaxUses == 0 {
+		in.MaxUses = 1
+	}
+	if in.MaxUses < 1 || in.MaxUses > maxUses {
+		failField(w, http.StatusBadRequest, "maxUses", "a link lets in between 1 and "+strconv.Itoa(maxUses)+" people")
+		return
+	}
+	if in.MaxUses > 1 && email != "" {
+		failField(w, http.StatusBadRequest, "email", "a link for many is passed on, not sent to one address")
+		return
+	}
+	life := inviteLife
+	if in.Days != 0 {
+		if in.Days < 1 || in.Days > linkDays {
+			failField(w, http.StatusBadRequest, "days", "a link stays open between 1 and "+strconv.Itoa(linkDays)+" days")
+			return
+		}
+		life = time.Duration(in.Days) * 24 * time.Hour
+	}
+	if !checkUntil(w, in.Role, in.Until) {
+		return
+	}
+	rooms, ok := checkInviteRooms(w, r, m, in.Role, in.Rooms)
+	if !ok {
+		return
+	}
 	if !throttleUser(w, me.UserID, "invite", 40, time.Hour, "that is a lot of invites for one hour") {
+		return
+	}
+	// a door for many is opened less often than a door for one
+	if in.MaxUses > 1 && !throttleUser(w, me.UserID, "invite-link", 10, time.Hour, "that is a lot of links for one hour") {
 		return
 	}
 	if full, err := workspaceFull(r.Context(), m.WorkspaceID); err != nil || full {
 		fail(w, http.StatusConflict, fullWords())
 		return
 	}
-	raw := make([]byte, 24)
-	if _, err := rand.Read(raw); err != nil {
-		fail(w, http.StatusInternalServerError, "could not create the invite")
-		return
-	}
-	invite := Invite{Token: hex.EncodeToString(raw), Role: in.Role, ExpiresAt: time.Now().Add(inviteLife), CreatedBy: me.DisplayName, Email: email}
+	invite := Invite{Role: in.Role, ExpiresAt: time.Now().Add(life), CreatedBy: me.DisplayName, Email: email, MaxUses: in.MaxUses, Until: in.Until, Rooms: []string{}, UsedBy: []InviteUse{}}
 	// the invite and the letter that carries it are kept together, or neither
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -357,21 +563,17 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(r.Context(),
-		`insert into invites (token, workspace_id, role, created_by, expires_at, email) values ($1, $2, $3, $4, $5, nullif($6, ''))`,
-		invite.Token, m.WorkspaceID, string(invite.Role), me.UserID, invite.ExpiresAt, email,
-	); err != nil {
+	if invite.Token, err = inviteSecret(); err == nil {
+		invite.ID, err = writeInvite(r.Context(), tx, m.WorkspaceID, me.UserID, invite, rooms)
+	}
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create the invite")
 		return
 	}
 	if email != "" && mailEnabled() {
-		var workspace string
-		if err := tx.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&workspace); err == nil {
-			err = sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, me.DisplayName+" invites you to "+workspace+" on piazza",
-				me.DisplayName+" invites you to join "+workspace+", a workspace on piazza, as "+string(in.Role)+".\n\n"+
-					"Walk in through this link:\n\n"+link("/invite/"+invite.Token)+"\n\n"+
-					"It opens the door once, and for a week. If you do not know "+me.DisplayName+", ignore this letter.")
-			if err != nil {
+		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
+			to, subject, body := inviteLetter(email, me.DisplayName, workspace, invite)
+			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], to, subject, body); err != nil {
 				log.Printf("invite letter: %v", err)
 				fail(w, http.StatusInternalServerError, "could not create the invite")
 				return
@@ -384,8 +586,195 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wakeWork()
-	noted(r, m.WorkspaceID, "invited", strings.TrimSpace("as "+string(in.Role)+" "+email))
+	what := "as " + string(in.Role)
+	if in.MaxUses > 1 {
+		what = "a link for " + strconv.Itoa(in.MaxUses) + " " + what
+	}
+	noted(r, m.WorkspaceID, "invited", strings.TrimSpace(what+" "+email))
 	borgo.JSON(w, http.StatusCreated, invite)
+}
+
+// the role an invite is for: a member when none is said, never an owner -
+// ownership is handed over to somebody who is already here, never mailed -
+// and never above the hand that writes it. False having already answered
+func inviteRole(w http.ResponseWriter, m Membership, role *Role) bool {
+	if *role == "" {
+		*role = RoleMember
+	}
+	if _, known := roleRank[*role]; !known || *role == RoleOwner {
+		failField(w, http.StatusBadRequest, "role", "an invite is for an admin, a member or a guest")
+		return false
+	}
+	if !access.MayInviteAs(string(m.Role), string(*role)) {
+		fail(w, http.StatusForbidden, "only an owner can invite an admin")
+		return false
+	}
+	return true
+}
+
+// the row of a new invite: the hash of its secret, never the secret
+func writeInvite(ctx context.Context, x querier, workspaceID, writer int64, i Invite, rooms []int64) (int64, error) {
+	var id int64
+	err := x.QueryRowContext(ctx,
+		`insert into invites (token, hashed, workspace_id, role, created_by, expires_at, email, max_uses, until, rooms)
+		 values ($1, true, $2, $3, $4, $5, nullif($6, ''), $7, $8, $9) returning id`,
+		tokenHash(i.Token), workspaceID, string(i.Role), writer, i.ExpiresAt, i.Email, i.MaxUses, i.Until, rooms,
+	).Scan(&id)
+	return id, err
+}
+
+func workspaceName(ctx context.Context, workspaceID int64) (string, error) {
+	var name string
+	err := db.DB.QueryRowContext(ctx, `select name from workspaces where id = $1`, workspaceID).Scan(&name)
+	return name, err
+}
+
+func inviteLetter(email, by, workspace string, i Invite) (string, string, string) {
+	as := string(i.Role)
+	if i.Until != nil {
+		as += ", until " + i.Until.UTC().Format("2 January 2006")
+	}
+	return email, by + " invites you to " + workspace + " on piazza",
+		by + " invites you to join " + workspace + ", a workspace on piazza, as " + as + ".\n\n" +
+			"Walk in through this link:\n\n" + link("/invite/"+i.Token) + "\n\n" +
+			"It opens the door once, until " + i.ExpiresAt.UTC().Format("2 January 2006") + ". If you do not know " + by + ", ignore this letter."
+}
+
+type NewInvites struct {
+	// the addresses, up to maxBulk, each sent an invite of its own
+	Emails []string   `json:"emails"`
+	Role   Role       `json:"role"`
+	Until  *time.Time `json:"until"`
+	Rooms  []int64    `json:"rooms"`
+}
+
+type InvitesWritten struct {
+	// one per address. Where no letter went out, its link is here, and only
+	// here: it is not kept
+	Invites []Invite `json:"invites"`
+}
+
+const maxBulk = 100
+
+// Many people at once: an invite of its own for each address, for one
+// person and a week, as one written by hand. Sent by mail where this server
+// sends mail; otherwise the links come back, once. All of them, or none:
+// one address that is not one refuses the lot, and says which.
+//
+//borgo:route POST /api/w/{workspace}/invites/bulk
+func createInvites(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleMember)
+	if !ok {
+		return
+	}
+	if !permit(w, r, m, access.Invite, nil) {
+		return
+	}
+	in, err := borgo.Bind[NewInvites](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !inviteRole(w, m, &in.Role) {
+		return
+	}
+	seen := map[string]bool{}
+	var emails, bad []string
+	for _, raw := range in.Emails {
+		for _, e := range strings.FieldsFunc(raw, func(c rune) bool { return c == ',' || c == ';' || c == ' ' || c == '\n' || c == '\r' || c == '\t' }) {
+			e = strings.ToLower(strings.TrimSpace(e))
+			if e == "" || seen[e] {
+				continue
+			}
+			seen[e] = true
+			if !emailRe.MatchString(e) || len(e) > 254 {
+				bad = append(bad, e)
+				continue
+			}
+			emails = append(emails, e)
+		}
+	}
+	if len(bad) > 0 {
+		failField(w, http.StatusBadRequest, "emails", "these do not look like email addresses: "+cutTo(strings.Join(bad, ", "), 200))
+		return
+	}
+	if len(emails) == 0 {
+		failField(w, http.StatusBadRequest, "emails", "write at least one address")
+		return
+	}
+	if len(emails) > maxBulk {
+		failField(w, http.StatusBadRequest, "emails", "up to "+strconv.Itoa(maxBulk)+" addresses at once")
+		return
+	}
+	if !checkUntil(w, in.Role, in.Until) {
+		return
+	}
+	rooms, ok := checkInviteRooms(w, r, m, in.Role, in.Rooms)
+	if !ok {
+		return
+	}
+	if !throttleUser(w, me.UserID, "invite-bulk", 5, time.Hour, "that is a lot of invites for one hour") {
+		return
+	}
+	// a hundred invites into a workspace with room for ten is ninety
+	// people turned away at the door: said now, to whoever writes them
+	room, err := roomFor(r.Context(), m.WorkspaceID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not create the invites")
+		return
+	}
+	if room == 0 {
+		fail(w, http.StatusConflict, fullWords())
+		return
+	}
+	if room > 0 && len(emails) > room {
+		failField(w, http.StatusConflict, "emails", "this workspace has room for "+strconv.Itoa(room)+" more people on this server")
+		return
+	}
+	const broke = "could not create the invites"
+	tx, err := db.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	defer tx.Rollback()
+	expires := time.Now().Add(inviteLife)
+	out := InvitesWritten{Invites: make([]Invite, 0, len(emails))}
+	for _, email := range emails {
+		i := Invite{Role: in.Role, ExpiresAt: expires, CreatedBy: me.DisplayName, Email: email, MaxUses: 1, Until: in.Until, Rooms: []string{}, UsedBy: []InviteUse{}}
+		if i.Token, err = inviteSecret(); err == nil {
+			i.ID, err = writeInvite(r.Context(), tx, m.WorkspaceID, me.UserID, i, rooms)
+		}
+		if err != nil {
+			fail(w, http.StatusInternalServerError, broke)
+			return
+		}
+		out.Invites = append(out.Invites, i)
+	}
+	// the letters are queued in the same transaction: a hundred invites and
+	// their hundred letters, or none. The queue sends them a few at a time
+	if mailEnabled() {
+		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
+			for k := range out.Invites {
+				to, subject, body := inviteLetter(out.Invites[k].Email, me.DisplayName, workspace, out.Invites[k])
+				if err := sendMail(r.Context(), tx, "invite:"+tokenHash(out.Invites[k].Token)[:16], to, subject, body); err != nil {
+					log.Printf("invite letter: %v", err)
+					fail(w, http.StatusInternalServerError, broke)
+					return
+				}
+				out.Invites[k].Sent = true
+				// sent: the link is the letter's, and no copy of it travels back
+				out.Invites[k].Token = ""
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	wakeWork()
+	noted(r, m.WorkspaceID, "invited", strconv.Itoa(len(emails))+" people as "+string(in.Role))
+	borgo.JSON(w, http.StatusCreated, out)
 }
 
 //borgo:route GET /api/w/{workspace}/invites
@@ -399,9 +788,13 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	// the link is the invite: an admin who could read an owner's invite for
 	// an admin could hand it to anybody, themselves included. And a member
-	// who may invite reads the ones they wrote: an admin's are an admin's
+	// who may invite reads the ones they wrote: an admin's are an admin's.
+	// The secret comes back only for an invite written before 0.6, which
+	// kept it; since then the database holds its hash and nothing else
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select i.token, i.role, i.expires_at, coalesce(u.display_name, 'someone who left'), coalesce(i.email, '')
+		`select i.id, case when i.hashed then '' else i.token end, i.role, i.expires_at, coalesce(u.display_name, 'someone who left'), coalesce(i.email, ''),
+		        i.max_uses, i.uses, i.until,
+		        coalesce((select string_agg(c.name, chr(10) order by c.name) from channels c where c.id = any(i.rooms) and c.workspace_id = i.workspace_id), '')
 		   from invites i left join users u on u.id = i.created_by
 		  where i.workspace_id = $1 and i.claimed_by is null and `+inviteAlive+`
 		    and (i.role <> 'admin' or $2 = 'owner')
@@ -413,17 +806,52 @@ func listInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	out := InviteList{Invites: []Invite{}}
+	at := map[int64]int{}
+	var many []int64
 	for rows.Next() {
-		var i Invite
-		if err := rows.Scan(&i.Token, &i.Role, &i.ExpiresAt, &i.CreatedBy, &i.Email); err != nil {
+		i := Invite{UsedBy: []InviteUse{}, Rooms: []string{}}
+		var rooms string
+		if err := rows.Scan(&i.ID, &i.Token, &i.Role, &i.ExpiresAt, &i.CreatedBy, &i.Email, &i.MaxUses, &i.Uses, &i.Until, &rooms); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read the invites")
 			return
 		}
+		if rooms != "" {
+			i.Rooms = strings.Split(rooms, "\n")
+		}
+		if i.MaxUses > 1 {
+			at[i.ID] = len(out.Invites)
+			many = append(many, i.ID)
+		}
 		out.Invites = append(out.Invites, i)
+	}
+	rows.Close()
+	if len(many) > 0 {
+		used, err := db.DB.QueryContext(r.Context(),
+			`select iu.invite_id, u.display_name, iu.used_at from invite_uses iu join users u on u.id = iu.user_id
+			  where iu.invite_id = any($1) order by iu.used_at desc`, many)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not read the invites")
+			return
+		}
+		defer used.Close()
+		for used.Next() {
+			var id int64
+			var u InviteUse
+			if err := used.Scan(&id, &u.Name, &u.At); err != nil {
+				fail(w, http.StatusInternalServerError, "could not read the invites")
+				return
+			}
+			i := &out.Invites[at[id]]
+			i.UsedBy = append(i.UsedBy, u)
+		}
 	}
 	borgo.JSON(w, http.StatusOK, out)
 }
 
+// Taken back by its secret, as every invite was before it had a number. An
+// admin takes back any; a member who may invite, their own. A link for many
+// keeps its row, and the record of who walked in through it.
+//
 //borgo:route DELETE /api/w/{workspace}/invites/{token}
 func revokeInvite(w http.ResponseWriter, r *http.Request) {
 	me, m, ok := require(w, r, RoleMember)
@@ -433,11 +861,43 @@ func revokeInvite(w http.ResponseWriter, r *http.Request) {
 	if !permit(w, r, m, access.Invite, nil) {
 		return
 	}
-	// an admin takes back any; a member who may invite, their own
+	secret, hash := inviteKeys(r.PathValue("token"))
 	res, err := db.DB.ExecContext(r.Context(),
-		`delete from invites where token = $1 and workspace_id = $2 and used_at is null and ($3 or created_by = $4)`,
-		r.PathValue("token"), m.WorkspaceID, m.Role.atLeast(RoleAdmin), me.UserID,
+		`update invites i set revoked_at = now()
+		  where `+inviteIs+` and i.workspace_id = $3 and i.used_at is null and i.revoked_at is null and ($4 or i.created_by = $5)`,
+		secret, hash, m.WorkspaceID, m.Role.atLeast(RoleAdmin), me.UserID,
 	)
+	revoked(w, r, m, res, err)
+}
+
+// taken back by its number, as the people page knows it
+//
+//borgo:route POST /api/w/{workspace}/invites/{id}/revoke
+func revokeInviteByID(w http.ResponseWriter, r *http.Request) {
+	me, m, ok := require(w, r, RoleMember)
+	if !ok {
+		return
+	}
+	if !permit(w, r, m, access.Invite, nil) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "invite id must be a number")
+		return
+	}
+	// the same line listInvites draws: an owner's invite for an admin is
+	// not an admin's to see, nor to take back
+	res, err := db.DB.ExecContext(r.Context(),
+		`update invites set revoked_at = now()
+		  where id = $1 and workspace_id = $2 and used_at is null and revoked_at is null
+		    and ($3 or created_by = $4) and (role <> 'admin' or $5 = 'owner')`,
+		id, m.WorkspaceID, m.Role.atLeast(RoleAdmin), me.UserID, string(m.Role),
+	)
+	revoked(w, r, m, res, err)
+}
+
+func revoked(w http.ResponseWriter, r *http.Request, m Membership, res sql.Result, err error) {
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not revoke the invite")
 		return
@@ -458,20 +918,23 @@ type InviteInfo struct {
 	Slug      string `json:"slug"`
 	Role      Role   `json:"role"`
 	InvitedBy string `json:"invitedBy"`
+	// for a guest: their last day
+	Until *time.Time `json:"until"`
 }
 
 //borgo:route GET /api/invites/{token}
 func readInvite(w http.ResponseWriter, r *http.Request) {
 	// a visitor not signed in is user 0, who has claimed nothing
 	me, _ := borgo.GetSession[Me](r)
+	secret, hash := inviteKeys(r.PathValue("token"))
 	var info InviteInfo
 	err := db.DB.QueryRowContext(r.Context(),
-		`select w.name, w.slug, i.role, coalesce(u.display_name, 'someone')
+		`select w.name, w.slug, i.role, coalesce(u.display_name, 'someone'), i.until
 		   from invites i join workspaces w on w.id = i.workspace_id
 		   left join users u on u.id = i.created_by
-		  where i.token = $1 and `+inviteAlive+`
-		    and (i.claimed_by is null or i.claimed_by = $2)`, r.PathValue("token"), me.UserID,
-	).Scan(&info.Workspace, &info.Slug, &info.Role, &info.InvitedBy)
+		  where `+inviteIs+` and `+inviteAlive+`
+		    and (i.claimed_by is null or i.claimed_by = $3)`, secret, hash, me.UserID,
+	).Scan(&info.Workspace, &info.Slug, &info.Role, &info.InvitedBy, &info.Until)
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
 		return
@@ -487,6 +950,7 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const broke = "could not accept the invite"
+	secret, hash := inviteKeys(r.PathValue("token"))
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -494,30 +958,41 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var ws Workspace
+	var inviteID, writer int64
+	var until *time.Time
+	var rooms string
 	// walking in changes who holds the workspace, so it waits its turn with
 	// the role changes: the writer's ownership is read after any demotion
 	// this would race. For update: two people race one link, and the second
-	// finds it used
+	// finds it used - or, on a link for many, finds one use fewer left
 	err = tx.QueryRowContext(r.Context(),
-		`select w.id from invites i join workspaces w on w.id = i.workspace_id where i.token = $1 for update of w`,
-		r.PathValue("token")).Scan(&ws.ID)
+		`select w.id from invites i join workspaces w on w.id = i.workspace_id where `+inviteIs+` for update of w`,
+		secret, hash).Scan(&ws.ID)
 	if err == nil {
 		err = tx.QueryRowContext(r.Context(),
-			`select w.id, w.slug, w.name, i.role
+			`select w.id, w.slug, w.name, i.role, i.id, i.created_by, i.until, array_to_string(i.rooms, ',')
 			   from invites i join workspaces w on w.id = i.workspace_id
-			  where i.token = $1 and `+inviteAlive+`
-			    and (i.claimed_by is null or i.claimed_by = $2)
-			    for update of i`, r.PathValue("token"), me.UserID,
-		).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role)
+			  where `+inviteIs+` and `+inviteAlive+`
+			    and (i.claimed_by is null or i.claimed_by = $3)
+			    for update of i`, secret, hash, me.UserID,
+		).Scan(&ws.ID, &ws.Slug, &ws.Name, &ws.Role, &inviteID, &writer, &until, &rooms)
 	}
 	if err != nil {
 		fail(w, http.StatusNotFound, "this invite was used, revoked, or has expired")
 		return
 	}
-	var inside bool
+	var inside, away bool
 	if err := tx.QueryRowContext(r.Context(),
-		`select exists (select 1 from memberships where workspace_id = $1 and user_id = $2)`, ws.ID, me.UserID).Scan(&inside); err != nil {
+		`select exists (select 1 from memberships where workspace_id = $1 and user_id = $2),
+		        exists (select 1 from memberships_away where workspace_id = $1 and user_id = $2)`, ws.ID, me.UserID).Scan(&inside, &away); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	// whoever was deactivated is brought back by the workspace's admins, not
+	// by any link that happens to be open, and a guest's last day is not
+	// put off by an invite for a longer one
+	if away {
+		fail(w, http.StatusForbidden, "your place in this workspace is on hold: ask its admins to bring you back")
 		return
 	}
 	if !inside {
@@ -526,9 +1001,12 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if ws.Role != RoleGuest {
+		until = nil
+	}
 	res, err := tx.ExecContext(r.Context(),
-		`insert into memberships (workspace_id, user_id, role) values ($1, $2, $3) on conflict do nothing`,
-		ws.ID, me.UserID, string(ws.Role))
+		`insert into memberships (workspace_id, user_id, role, until) values ($1, $2, $3, $4) on conflict do nothing`,
+		ws.ID, me.UserID, string(ws.Role), until)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
@@ -538,20 +1016,40 @@ func acceptInvite(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusConflict, ErrorBody{Error: "you are already in " + ws.Name, Field: ws.Slug})
 		return
 	}
-	// a guest is in no room until somebody lets them into one
+	// a guest is in no room until somebody lets them into one - or the
+	// invite does
 	if ws.Role != RoleGuest {
-		if err := land(r.Context(), tx, ws.ID, me.UserID); err != nil {
-			fail(w, http.StatusInternalServerError, broke)
-			return
-		}
+		err = land(r.Context(), tx, ws.ID, me.UserID)
 	}
-	if _, err := tx.ExecContext(r.Context(),
-		`update invites set used_at = now(), used_by = $2 where token = $1`, r.PathValue("token"), me.UserID,
-	); err != nil || tx.Commit() != nil {
+	if err == nil {
+		err = landInRooms(r.Context(), tx, ws.ID, me.UserID, idsOf(rooms), writer, ws.Role)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`update invites set uses = uses + 1, used_by = $2, used_at = case when uses + 1 >= max_uses then now() end where id = $1`,
+			inviteID, me.UserID)
+	}
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(),
+			`insert into invite_uses (invite_id, user_id) values ($1, $2)
+			 on conflict (invite_id, user_id) do update set used_at = now()`, inviteID, me.UserID)
+	}
+	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	workspaceChanged(ws.ID, ws.Slug)
 	noted(r, ws.ID, "joined", "as "+string(ws.Role))
 	borgo.JSON(w, http.StatusOK, ws)
+}
+
+// the rooms an invite keeps, as array_to_string wrote them
+func idsOf(list string) []int64 {
+	var out []int64
+	for _, part := range strings.Split(list, ",") {
+		if id, err := strconv.ParseInt(part, 10, 64); err == nil {
+			out = append(out, id)
+		}
+	}
+	return out
 }

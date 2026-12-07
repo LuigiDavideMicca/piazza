@@ -120,7 +120,7 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | `MAX_UPLOAD_MB` | `25` | One file. `0` is refused at boot: a file needs a size limit. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
 | `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
-| `MAX_MEMBERS` | `0` | The people in one workspace. |
+| `MAX_MEMBERS` | `0` | The people in one workspace. Whoever is deactivated holds no place, and is brought back only into a free one. A list of addresses longer than the places left is refused whole. |
 | `RATE_LIMITS` | `1` | The attempt limits below. Off only for tests. The shipped compose file does not pass it to the app: there the limits are on whatever `.env` says. |
 
 ### Attempt limits
@@ -136,7 +136,7 @@ Counted in the app's memory, per address for whoever is not signed in and per ac
 | Messages | 20 in 10 seconds and 1500 an hour, per account |
 | Uploads | 40 a minute, per account |
 | Reactions, searches, gif searches | 60, 40, 60 a minute, per account |
-| Invites, rooms | 40, 30 an hour, per account |
+| Invites, rooms | 40, 30 an hour, per account; of the invites, 10 links for many and 5 lists of addresses |
 | Workspaces | 5 a day, per account |
 
 Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account, after a password and after the identity provider together), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).
