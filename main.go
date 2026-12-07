@@ -12,6 +12,7 @@ import (
 
 	"piazza/api"
 	"piazza/db"
+	"piazza/lang"
 	"piazza/sealed"
 )
 
@@ -36,6 +37,11 @@ func main() {
 	// what an earlier piazza stored plain is sealed, and what a previous key
 	// sealed is sealed again with this one
 	api.SealStored()
+	// the letters' languages are built into the binary by bun run build; a
+	// binary built by go alone writes them in English, and says so
+	if !lang.Built() {
+		log.Printf("piazza: built without the language tables: letters and notifications are in English. Run bun scripts/locales.ts before go build")
+	}
 	api.StartSweeper()
 	api.StartClock()
 	// a browser whose time is over is signed out of its open sockets too

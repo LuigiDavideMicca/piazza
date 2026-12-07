@@ -1,0 +1,1 @@
+scripts/locales.ts writes each language here as <code>.json before every build. They are not kept in git: the tables under locales/ are.

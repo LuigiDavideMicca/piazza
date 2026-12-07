@@ -426,12 +426,9 @@ func ringDue(ctx context.Context) {
 		if here[d.workspaceID][d.userID] {
 			continue
 		}
-		words := d.Note
-		if strings.TrimSpace(words) == "" {
-			words = "About a message you asked to be reminded of"
-		}
-		pushNoteTo(ctx, tx, 0, []int64{d.userID}, "reminder:"+itoa(d.ID), pushNote{
-			Title: "Reminder", Body: excerpt(words), URL: "/w/" + d.Workspace + "/later", Tag: "piazza-reminder-" + itoa(d.ID),
+		pushNoteTo(ctx, tx, 0, []int64{d.userID}, "reminder:"+itoa(d.ID), func(code string) pushNote {
+			title, body := reminderNote(code, d.Note)
+			return pushNote{Title: title, Body: body, URL: "/w/" + d.Workspace + "/later", Tag: "piazza-reminder-" + itoa(d.ID)}
 		}, 12*time.Hour)
 	}
 	if err := tx.Commit(); err != nil {

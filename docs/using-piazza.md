@@ -245,7 +245,9 @@ A server can ask for the second step: of its admins, or of every account. If it 
 
 ## The language
 
-piazza speaks English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans. In Settings, *Language · Lingua* chooses one; left on *as your browser asks*, it is the first of those your browser asks for, and English when it asks for none of them. What people write stays as they wrote it. A few things are in English whatever you choose: the About, Privacy and Terms pages and the front page, the letters piazza sends, what the server says when it refuses something, and the lines of a workspace's record.
+piazza speaks English, Italian, Spanish, Portuguese, Russian, Chinese, Japanese, Korean and Afrikaans. In Settings, *Language · Lingua* chooses one; left on *as your browser asks*, it is the first of those your browser asks for, and English when it asks for none of them. What people write stays as they wrote it.
+
+The letters piazza sends you - a reset, a confirmation, a mention you missed, the day's letter - and what it tells a closed browser are written in the same language. A page can ask your browser each time; a letter cannot, so while the setting is *as your browser asks*, letters follow what your browser asked for when you signed up, or when you last saved the setting. An invite to an address with no account is written in the language of whoever sends it. What the server says when it refuses something is shown in your language too; a script calling the api is answered in English. The lines of a workspace's record stay in English.
 
 ## For whoever keeps a workspace
 

@@ -207,12 +207,10 @@ func sendVerification(ctx context.Context, userID int64, email, displayName stri
 	if !mailEnabled() {
 		return
 	}
+	code := tongueOfUser(ctx, userID)
 	_, err := newEmailToken(ctx, userID, "verify", email, verifyLife, func(token string) (string, string) {
-		return "Confirm your address on piazza",
-			"Ciao " + displayName + ",\n\n" +
-				"confirm that this address is yours by opening this link:\n\n" +
-				link("/verify/"+token) + "\n\n" +
-				"It works for three days. If you did not create an account on piazza, ignore this letter: nothing happens without the link."
+		l := verifyLetter(code, displayName, link("/verify/"+token))
+		return l.Subject, l.Body
 	})
 	if err != nil {
 		log.Printf("verification letter: %v", err)

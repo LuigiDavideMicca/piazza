@@ -2,7 +2,7 @@ import { apiFetch, revalidate } from "borgo-framework";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 
 // The workspace's own emoji, kept by its admins, or by every member where
 // the workspace says so: a small picture and the name it is typed by. An
@@ -87,7 +87,7 @@ export function EmojiShelf() {
       </div>
       {said && (
         <p className="error" role="alert">
-          {t(said)}
+          {refused(t, said)}
         </p>
       )}
     </section>

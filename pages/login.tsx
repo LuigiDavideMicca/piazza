@@ -1,7 +1,7 @@
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
@@ -133,7 +133,7 @@ function PasswordForm({ next, actionData, autoFocus }: { next: string; actionDat
       )}
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
       <button type="submit" className="button">

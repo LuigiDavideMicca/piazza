@@ -2,7 +2,7 @@ import { CsrfField, redirect, type ActionContext, type LoaderContext } from "bor
 import type { Found } from "@/.borgo/api-types";
 import { FoundList } from "@/components/FoundList";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Waiting for you"), { in: "workspace" });
@@ -52,7 +52,7 @@ export default function Inbox({ items, words, actionData }: { items: Found[]; wo
           </label>
           {actionData?.error && (
             <p className="error" role="alert">
-              {t(actionData.error)}
+              {refused(t, actionData.error)}
             </p>
           )}
           <button type="submit" className="button small">

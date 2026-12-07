@@ -7,7 +7,7 @@ import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
 import { titled } from "@/lib/head";
-import { lasting, parts, useT } from "@/lib/i18n";
+import { lasting, parts, refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Admin"));
@@ -250,7 +250,7 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
 
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
       {actionData?.done && (

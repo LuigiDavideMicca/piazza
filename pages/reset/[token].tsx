@@ -83,7 +83,7 @@ export default function Reset({ who, instance, closed, actionData }: { who: Rese
         <label className={bad("again") ? "field bad" : "field"}>
           <span>{t("And again")}</span>
           <input name="again" type="password" autoComplete="new-password" minLength={instance.passwordMin} required />
-          {bad("again") && <small role="alert">{t(actionData?.error ?? "")}</small>}
+          {bad("again") && <small role="alert">{refused(t, actionData?.error ?? "")}</small>}
         </label>
         {actionData?.error && !actionData.field && (
           <p className="error" role="alert">

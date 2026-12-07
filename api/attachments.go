@@ -5,13 +5,13 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
 	"piazza/env"
+	"piazza/lang"
 )
 
 // where the bytes live, what they are and how they go back out are borgo's;
@@ -97,8 +97,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 }
 
 func storageFullWords() string {
-	return "this workspace has used the " + strconv.FormatInt(instance.maxStorageBytes>>20, 10) +
-		" MB of files it may keep here: deleting messages with files makes room"
+	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", instance.maxStorageBytes>>20)
 }
 
 // Served by go, not by public/: an attachment in a private channel is as

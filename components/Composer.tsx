@@ -6,7 +6,7 @@ import { EmojiPicker } from "@/components/EmojiPicker";
 import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
 import { GifPicker } from "@/components/GifPicker";
 import { fileSize, plain } from "@/lib/format";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 import { byTouch } from "@/lib/viewport";
 
@@ -368,7 +368,7 @@ export function Composer({
         )}
         {error ? (
           <p className="error" role="alert">
-            {error}
+            {refused(t, error)}
           </p>
         ) : notice ? (
           <p className="hint notice-quiet" role="status">

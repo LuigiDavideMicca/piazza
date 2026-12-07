@@ -3,7 +3,7 @@ import type { InviteInfo } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { dateTime, useHydrated } from "@/lib/format";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { said } from "@/lib/server";
 
 export const head = titled<{ invite: InviteInfo | null }>(({ t }, { invite }) => invite?.workspace ?? t("This door is closed"));
@@ -75,7 +75,7 @@ export default function InvitePage({
       <Plaza>
         <h1>{t("This door is closed")}</h1>
         <p className="lead">
-          {actionData?.error && actionData.error !== GONE ? t(actionData.error) : t("The invite was used, revoked, or has expired. Ask whoever sent it for a new one.")}
+          {actionData?.error && actionData.error !== GONE ? refused(t, actionData.error) : t("The invite was used, revoked, or has expired. Ask whoever sent it for a new one.")}
         </p>
         <p>
           <a className="button quiet-button" href="/app">

@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"piazza/lang"
 	"strconv"
 	"strings"
 	"sync"
@@ -101,7 +102,7 @@ func throttle(w http.ResponseWriter, key string, most int, per time.Duration, wh
 	}
 	seconds := int(wait/time.Second) + 1
 	w.Header().Set("Retry-After", strconv.Itoa(seconds))
-	fail(w, http.StatusTooManyRequests, what+". Try again "+waitWords(seconds))
+	fail(w, http.StatusTooManyRequests, lang.Say("{what}. Try again {when}", "what", what, "when", waitWords(seconds)))
 	return false
 }
 
@@ -110,9 +111,9 @@ func waitWords(seconds int) string {
 	case seconds < 60:
 		return "in a moment"
 	case seconds < 3600:
-		return "in " + strconv.Itoa(seconds/60+1) + " minutes"
+		return lang.Say("in {n} minutes", "n", seconds/60+1)
 	default:
-		return "in " + strconv.Itoa(seconds/3600+1) + " hours"
+		return lang.Say("in {n} hours", "n", seconds/3600+1)
 	}
 }
 

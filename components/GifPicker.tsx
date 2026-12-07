@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Gif, GifResults } from "@/.borgo/api-types";
 import { usePopover } from "@/components/EmojiPicker";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { byTouch } from "@/lib/viewport";
 import { Sheet } from "./Sheet";
 
@@ -39,7 +39,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (gif: Gif) => void; onC
         <>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search for a gif")} aria-label={t("Search gifs")} autoFocus={!byTouch()} />
           {state.error ? (
-            <p className="error pad">{state.error}</p>
+            <p className="error pad">{refused(t, state.error)}</p>
           ) : state.loading ? (
             <p className="quiet pad">{t("looking…")}</p>
           ) : state.gifs.length === 0 ? (

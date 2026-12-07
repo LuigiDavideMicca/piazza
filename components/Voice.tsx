@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Person, VoiceNote } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import {
   canShareScreen,
   chooseCamera,
@@ -521,7 +521,7 @@ export function VoiceDock({ members, meId, max }: { members: Person[]; meId: num
       {voice.status !== "idle" && !voice.small && <Stage voice={voice} members={byId} />}
       {voice.status === "idle" && voice.ended && (
         <p className="voice-ended" role="status">
-          <Icon name="phone" size={16} /> <span>{t(voice.ended.text, voice.ended.vars)}</span>
+          <Icon name="phone" size={16} /> <span>{voice.ended.vars ? t(voice.ended.text, voice.ended.vars) : refused(t, voice.ended.text)}</span>
           <button type="button" className="ghost" aria-label={t("close")} onClick={() => forgetEnded()}>
             <Icon name="close" size={15} />
           </button>

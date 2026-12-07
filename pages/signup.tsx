@@ -2,7 +2,7 @@ import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext }
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { parts, refused, useT } from "@/lib/i18n";
+import { parts, pickLocale, refused, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
 import { instanceOf, said } from "@/lib/server";
 
@@ -28,6 +28,9 @@ export async function action({ request, api }: ActionContext) {
     displayName: String(form.get("displayName") ?? "").trim(),
     password: String(form.get("password") ?? ""),
     invite: inviteIn(next),
+    // the language this page was asked in: what the account's letters are
+    // written in until its person chooses one
+    language: pickLocale(null, request.headers.get("accept-language")),
   };
   try {
     await api("POST /api/signup", { body });
@@ -36,11 +39,11 @@ export async function action({ request, api }: ActionContext) {
       // the api answers {error, field}; the field is what the form needs to
       // point at the right input
       const detail = said(error);
-      const { password: _, invite: __, ...values } = body;
+      const { password: _, invite: __, language: ___, ...values } = body;
       return { error: detail.error ?? "could not create the account", field: detail.field, values };
     }
     if (error instanceof ApiError && error.status === 503) {
-      const { password: _, invite: __, ...values } = body;
+      const { password: _, invite: __, language: ___, ...values } = body;
       return { error: "too many people are signing up at once. Try again in a moment", values };
     }
     throw error;
@@ -146,7 +149,7 @@ export default function SignUp({ next, instance, actionData }: { next: string; i
         )}
         {actionData?.error && !actionData.field && (
           <p className="error" role="alert">
-            {t(actionData.error)}
+            {refused(t, actionData.error)}
           </p>
         )}
         <button type="submit" className="button">

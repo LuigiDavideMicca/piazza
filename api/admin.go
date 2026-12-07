@@ -12,6 +12,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 	"piazza/policy"
 )
 
@@ -450,7 +451,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	who := nameOf(r.Context(), id)
 	held, err := deleteAccount(r.Context(), id)
 	if errors.Is(err, errHoldsWorkspaces) {
-		fail(w, http.StatusConflict, "they are the only owner of "+strings.Join(held, ", ")+": delete those workspaces first, or have them hand them over")
+		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over", "workspaces", strings.Join(held, ", ")))
 		return
 	}
 	if err != nil {

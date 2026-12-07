@@ -388,6 +388,9 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 type LanguageChoice struct {
 	// "en", "it", or "" to follow the browser
 	Language string `json:"language"`
+	// the language the browser asks for now, as the page heard it: what
+	// letters follow while Language is "". Kept only when piazza speaks it
+	Browser string `json:"browser"`
 }
 
 // the languages the interface is written in: lib/i18n.tsx has the same list
@@ -409,7 +412,9 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "language", "piazza is not written in that language yet")
 		return
 	}
-	if _, err := db.DB.ExecContext(r.Context(), `update users set language = $1 where id = $2`, in.Language, me.UserID); err != nil {
+	if _, err := db.DB.ExecContext(r.Context(),
+		`update users set language = $1, browser_language = coalesce(nullif($3, ''), browser_language) where id = $2`,
+		in.Language, me.UserID, spokenOrNone(in.Browser)); err != nil {
 		fail(w, http.StatusInternalServerError, "could not save that")
 		return
 	}

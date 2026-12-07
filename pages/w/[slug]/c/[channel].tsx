@@ -5,7 +5,7 @@ import { Room } from "@/components/Room";
 import { VoiceBanner, VoiceButton } from "@/components/Voice";
 import { useFrame } from "@/components/Shell";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
 type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[]; waits: ThreadUnread[] };
@@ -174,7 +174,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
               <div className="door-panel">
                 {actionData?.error && (
                   <p className="error" role="alert">
-                    {t(actionData.error)}
+                    {refused(t, actionData.error)}
                   </p>
                 )}
                 {canManage && (

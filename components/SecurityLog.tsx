@@ -1,7 +1,7 @@
 import type { SecurityEvent } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { dateTime, useHydrated } from "@/lib/format";
-import { useT, type Translate } from "@/lib/i18n";
+import { refused, useT, type Translate } from "@/lib/i18n";
 
 // The security log as the pages show it: each line in words, the network it
 // came from (cut to its /24 or /48 by the server, never whole) and the
@@ -123,7 +123,7 @@ export function sentence(e: SecurityEvent, t: Translate) {
     const said = t(TRIED[e.kind] ?? "Refused: {kind}", { kind: e.kind });
     return (
       <>
-        {said}
+        {refused(t, said)}
         {whom && (
           <>
             {" "}

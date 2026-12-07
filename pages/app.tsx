@@ -4,7 +4,7 @@ import { Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Your workspaces"));
@@ -164,7 +164,7 @@ export default function AppHome({
       )}
       {actionData?.error && (
         <p className="error" role="alert">
-          {t(actionData.error)}
+          {refused(t, actionData.error)}
         </p>
       )}
     </Plaza>

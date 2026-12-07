@@ -5,5 +5,7 @@ import { account } from "./account";
 import { site } from "./site";
 import { pages } from "./pages";
 import { voice } from "./voice";
+import { refusals } from "./refusals";
+import { letters } from "./letters";
 
-export const pt: Record<string, string> = { ...pages, ...site, ...account, ...workspace, ...chat, ...voice };
+export const pt: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice };

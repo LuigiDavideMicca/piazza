@@ -13,7 +13,7 @@ import { noteRoom, readRoom } from "@/lib/voice";
 import { ThreadPlace } from "@/components/Thread";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
 
 const GROUP_WITHIN = 5 * 60_000;
@@ -429,7 +429,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
         )}
         {error && (
           <p className="error" role="alert">
-            {error}
+            {refused(t, error)}
           </p>
         )}
       </div>

@@ -2,7 +2,7 @@ import { CsrfField, redirect, type ActionContext, type LoaderContext } from "bor
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { parts, useT } from "@/lib/i18n";
+import { parts, refused, useT } from "@/lib/i18n";
 import { instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Forgot your password?"));
@@ -105,7 +105,7 @@ function ForgotForm({ actionData, autoFocus }: { actionData?: Data; autoFocus?: 
       <label className={actionData?.error ? "field bad" : "field"}>
         <span>{t("Email")}</span>
         <input name="email" type="email" defaultValue={actionData?.email} autoComplete="email" autoFocus={autoFocus} required />
-        {actionData?.error && <small role="alert">{t(actionData.error)}</small>}
+        {actionData?.error && <small role="alert">{refused(t, actionData.error)}</small>}
       </label>
       <button type="submit" className="button">
         {t("Send the link")}
