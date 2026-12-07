@@ -4,15 +4,15 @@ export const letters: Record<string, string> = {
   "Reset your piazza password": "Restablece tu contraseña de piazza",
   "Ciao {name},": "Hola, {name}:",
   "somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:":
-    "alguien, esperamos que tú, ha pedido restablecer la contraseña de tu cuenta de piazza. Elige una nueva aquí:",
+    "Alguien, esperamos que tú, ha pedido restablecer la contraseña de tu cuenta de piazza. Elige una nueva aquí:",
   "The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.":
-    "El enlace funciona una sola vez, durante una hora. Si no fuiste tú, ignora este correo: la contraseña se queda como está.",
+    "El enlace funciona una sola vez, durante una hora. Si no has sido tú, ignora este correo: la contraseña se queda como está.",
 
   // confirming an address
   "Confirm your address on piazza": "Confirma tu dirección en piazza",
-  "confirm that this address is yours by opening this link:": "confirma que esta dirección es tuya abriendo este enlace:",
+  "confirm that this address is yours by opening this link:": "Confirma que esta dirección es tuya abriendo este enlace:",
   "It works for three days. If you did not create an account on piazza, ignore this letter: nothing happens without the link.":
-    "Funciona durante tres días. Si no creaste una cuenta en piazza, ignora este correo: sin el enlace no pasa nada.",
+    "Funciona durante tres días. Si no has creado una cuenta en piazza, ignora este correo: sin el enlace no pasa nada.",
 
   // an invite
   "{by} invites you to join {workspace}, a workspace on piazza, as {role}.":
@@ -45,7 +45,7 @@ export const letters: Record<string, string> = {
 
   // a call, a reminder
   "Open piazza to answer": "Abre piazza para responder",
-  "About a message you asked to be reminded of": "Sobre un mensaje que pediste que te recordaran",
+  "About a message you asked to be reminded of": "Sobre un mensaje del que pediste un recordatorio",
   Reminder: "Recordatorio",
 
   // a date, as a letter writes it

@@ -13,16 +13,16 @@ export const letters: Record<string, string> = {
   "Walk in through this link:": "이 링크로 들어오세요:",
   "It opens the door once, until {date}. If you do not know {by}, ignore this letter.": "이 링크는 {date}까지 한 번만 쓸 수 있어요. {by} 님을 모른다면 이 메일은 무시해 주세요.",
   "(a file)": "(파일)",
-  "{name} mentioned you in #{room}": "{name} 님이 #{room}에서 나를 멘션했어요",
+  "{name} mentioned you in #{room}": "{name} 님이 #{room}에서 회원님을 멘션했어요",
   "{name}, in #{room}:": "#{room}의 {name} 님:",
-  "{name}, in a conversation with you:": "나와의 대화에서 {name} 님:",
+  "{name}, in a conversation with you:": "회원님과의 대화에서 {name} 님:",
   "Read it and answer:": "읽고 답장하기:",
   "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.": "메시지가 올라왔을 때 자리에 없어서 이 메일을 보내 드렸어요. 메일은 채널마다 15분에 최대 한 통이에요.",
   "To stop them: {link}": "그만 받으려면: {link}",
-  "a conversation with you": "나와의 대화",
+  "a conversation with you": "회원님과의 대화",
   "1 message is waiting for you": "읽지 않은 메시지가 1개 있어요",
   "{n} messages are waiting for you": "읽지 않은 메시지가 {n}개 있어요",
-  "Since the last letter, in the rooms you read:": "지난 메일 이후, 내가 읽는 채널에서:",
+  "Since the last letter, in the rooms you read:": "지난 메일 이후, 회원님이 읽는 채널에서:",
   "One letter a day at most, and none when nothing waits. To stop them: {link}": "메일은 하루에 최대 한 통이며, 기다리는 메시지가 없으면 보내지 않아요. 그만 받으려면: {link}",
   "{name} in #{room}": "#{room}의 {name} 님",
   "Open piazza to answer": "piazza를 열어 답장하세요",
@@ -44,5 +44,5 @@ export const letters: Record<string, string> = {
   "Its letters, and what it tells a closed browser, are written in it too.": "piazza가 보내는 이메일과 닫힌 브라우저에 보내는 알림도 이 언어로 쓰여요.",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{name} 님이 piazza로 옮기기 전 {workspace}에서 쓴 글이 내 이름으로 그곳에서 기다리고 있어요.",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{workspace}이(가) piazza로 옮겨 오기 전에 {name} 님이 쓴 글이 그곳에서 회원님 이름으로 기다리고 있어요.",
 };

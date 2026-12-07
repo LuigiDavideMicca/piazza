@@ -18,11 +18,11 @@ export const letters: Record<string, string> = {
   "{by} invites you to join {workspace}, a workspace on piazza, as {role}.":
     "{by} ti invita a entrare in {workspace}, un'area di lavoro su piazza, come {role}.",
   "{by} invites you to join {workspace}, a workspace on piazza, as {role} until {date}.":
-    "{by} ti invita a entrare in {workspace}, un'area di lavoro su piazza, come {role} fino al {date}.",
+    "{by} ti invita a entrare in {workspace}, un'area di lavoro su piazza, come {role} fino al giorno {date}.",
   "{by} invites you to {workspace} on piazza": "{by} ti invita in {workspace} su piazza",
   "Walk in through this link:": "Entra da questo link:",
   "It opens the door once, until {date}. If you do not know {by}, ignore this letter.":
-    "Apre la porta una volta sola, fino al {date}. Se non conosci {by}, ignora questa email.",
+    "Apre la porta una volta sola, fino al giorno {date}. Se non conosci {by}, ignora questa email.",
 
   // somebody wrote while you were away
   "(a file)": "(un file)",
@@ -68,5 +68,5 @@ export const letters: Record<string, string> = {
     "Anche le sue email, e ciò che dice a un browser chiuso, sono scritte in questa lingua.",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Ciò che {name} ha scritto in {workspace} prima che arrivasse su piazza ti aspetta lì, con il tuo nome.",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Ciò che {name} ha scritto in {workspace} prima del passaggio a piazza ti aspetta lì, con il tuo nome.",
 };
