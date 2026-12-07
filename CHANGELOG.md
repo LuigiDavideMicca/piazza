@@ -2,6 +2,14 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.6.0
+
+- **A security log.** Sign-ins with the password, through the identity provider and with the second step, and the ones that failed with why (never what was typed); signing out and browsers signed out; passwords, addresses and second steps changed, recovery codes used; bot tokens made, given anew, taken away and used (once a day per token, not every call); webhooks made and removed; exports; roles changed, people shown the door, settings, a workspace renamed or closed; what instance admins did to accounts. Each line has the time, who and to whom, the network the request came from - cut to its /24 or /48, never the whole address - and the browser's family, never its user agent. Migration `0035` adds the table; nothing has to be set.
+- **Who reads it.** Each person reads their own sign-ins and what changed on their account under *Recent activity* in Settings, with *This wasn't me* pointing to signing every other browser out and changing the password. A workspace's owners read what touched its keys, people and settings from *Workspace settings*; never another workspace's lines, never anybody's sign-ins. Instance admins read everything on the admin page, under *Security log*.
+- **Filtered and downloaded** by kind and by days, as CSV or JSON, up to 100,000 lines at a time. A cell a spreadsheet would run as a formula is begun with an apostrophe.
+- **Kept a year**: `SECURITY_LOG_DAYS` (`365`; `0` keeps every line), swept every hour in batches. The log outlives the workspaces it names. The privacy page says it is kept.
+- What it may never hold - a secret, a message, a whole address - is written down in [the security log](docs/security-log.md) and checked by tests and by a probe. Sign-in attempts refused by the attempt limits before the password is checked are not written.
+
 ## 0.5.1
 
 A phone again. 0.5.0 said piazza worked in a hand, and on a real iPhone it did not: its checks ran in an engine that keeps nothing for a notch or a home bar, and closed every layer with a key no phone has. Nothing to migrate, nothing to set.

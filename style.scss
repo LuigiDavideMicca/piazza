@@ -4322,6 +4322,72 @@ a.me {
   }
 }
 
+// the security log: a line in words, and under it where it came from
+.security-lines {
+  li {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  li > div {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .role {
+    vertical-align: 0.1em;
+  }
+
+  small {
+    overflow-wrap: anywhere;
+  }
+}
+
+.security-log .log-filters {
+  flex-wrap: wrap;
+}
+
+.log-exports {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recent-activity {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0;
+
+  // a finger's height: it is what somebody worried looks for
+  .not-me summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .not-me ol {
+    display: grid;
+    gap: 0.4rem;
+    padding-left: 1.2rem;
+    list-style: decimal;
+  }
+}
+
+.tabs {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 820px) {
+  // on a phone the time goes above the line: two columns leave the words a
+  // finger's width
+  .security-lines li {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
 .integrations {
   h3 {
     margin: 1.2rem 0 0.2rem;

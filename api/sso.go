@@ -77,7 +77,23 @@ type ssoTrip struct {
 	Next     string `json:"x"`
 }
 
+// why a sign-in through the provider ended without one, as the log says it
+var ssoReasons = map[string]string{
+	"sso-down":       "provider unreachable",
+	"sso-failed":     "provider refused",
+	"sso-unverified": "address not verified",
+	"sso-domain":     "address not allowed",
+	"sso-no-account": "no such account",
+}
+
 func ssoBack(w http.ResponseWriter, r *http.Request, note string) {
+	// the callback is open to anybody with a browser, and a failure costs it
+	// nothing: thirty lines a minute from one address, and the rest unwritten
+	if reason, ok := ssoReasons[note]; ok {
+		if written, _ := limits.allow("sso-log|ip|"+clientIP(r), 30, time.Minute); written {
+			audit(r, Event{Kind: "signin.provider", Failed: true, Nobody: true, Reason: reason})
+		}
+	}
 	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, "/login?note="+note, http.StatusSeeOther)
 }
@@ -166,6 +182,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, "sso-failed")
 		return
 	}
+	audit(r, Event{Kind: "signin.provider", Actor: me.UserID})
 	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, safeNextPath(trip.Next), http.StatusSeeOther)
 }

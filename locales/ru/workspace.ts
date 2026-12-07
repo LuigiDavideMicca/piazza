@@ -367,4 +367,9 @@ export const workspace: Record<string, string> = {
     "Владелец может передать часть этого от участников администраторам и обратно — в настройках пространства.",
   "could not join the room": "не удалось присоединиться к комнате",
   "Set who may do what": "Задать, кто что может",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "Созданные, использованные и отозванные токены ботов, вебхуки, изменённые роли, удалённые люди, настройки и экспорты, сначала новые: кто это сделал, из какой сети и в каком браузере. Читают владельцы. Входы принадлежат каждому человеку, и их здесь нет.",
+  "Back to the workspace settings": "Назад к настройкам пространства",
+  "The security log": "Журнал безопасности",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "Токены, вебхуки, роли и экспорты, с сетью и браузером: для владельцев.",
 };

@@ -37,6 +37,8 @@ type AdminOverview struct {
 	SSO            string `json:"sso"`
 	// accounts of people, not suspended, that have no second step
 	WithoutTwoStep int `json:"withoutTwoStep"`
+	// SECURITY_LOG_DAYS: how long a line of the security log is kept, 0 for good
+	SecurityLogDays int `json:"securityLogDays"`
 }
 
 type AdminUser struct {
@@ -88,6 +90,7 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 	o := AdminOverview{
 		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+		SecurityLogDays: instance.securityLogDays,
 	}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
@@ -319,8 +322,10 @@ func adminSuspend(w http.ResponseWriter, r *http.Request) {
 	if in.Suspended {
 		recheckSockets(id)
 		record(r, "suspended", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.suspended", Subject: id})
 	} else {
 		record(r, "let back in", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.let-back-in", Subject: id})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -374,8 +379,10 @@ func adminGrant(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Admin {
 		record(r, "made an instance admin of", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.granted", Subject: id})
 	} else {
 		record(r, "took the admin flag from", nameOf(r.Context(), id))
+		audit(r, Event{Kind: "admin.revoked", Subject: id})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -408,6 +415,7 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record(r, "wrote a password reset link for", nameOf(r.Context(), id))
+	audit(r, Event{Kind: "admin.reset-link", Subject: id})
 	borgo.JSON(w, http.StatusCreated, ResetLink{Path: "/reset/" + token, ExpiresAt: time.Now().Add(24 * time.Hour)})
 }
 
@@ -430,6 +438,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	recheckSockets(id)
 	record(r, "deleted the account of", who)
+	audit(r, Event{Kind: "admin.account-deleted", Subject: id, SubjectName: who})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -454,5 +463,6 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record(r, "deleted the workspace", "/w/"+slug)
+	audit(r, Event{Kind: "workspace.closed", Workspace: id, Target: "/w/" + slug})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { Instance, Profile, SessionEntry } from "@/.borgo/api-types";
+import type { Instance, Profile, SecurityEvent, SessionEntry } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
+import { RecentActivity } from "@/components/SecurityLog";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { LOCALES, useT } from "@/lib/i18n";
@@ -14,8 +15,13 @@ import { fields, instanceOf, refusal } from "@/lib/server";
 export const head = titled(({ t }) => t("You"));
 
 export async function loader(context: LoaderContext) {
-  const [profile, instance, signedIn] = await Promise.all([context.api("GET /api/profile"), instanceOf(context), context.api("GET /api/profile/sessions")]);
-  return { profile, instance, sessions: signedIn.sessions ?? [] };
+  const [profile, instance, signedIn, activity] = await Promise.all([
+    context.api("GET /api/profile"),
+    instanceOf(context),
+    context.api("GET /api/profile/sessions"),
+    context.api("GET /api/profile/activity"),
+  ]);
+  return { profile, instance, sessions: signedIn.sessions ?? [], activity: activity.events ?? [] };
 }
 
 export async function action(context: ActionContext) {
@@ -121,11 +127,13 @@ export default function Settings({
   profile,
   instance,
   sessions,
+  activity,
   actionData,
 }: {
   profile: Profile;
   instance: Instance;
   sessions: SessionEntry[];
+  activity: SecurityEvent[];
   actionData?: Data;
 }) {
   const t = useT();
@@ -327,7 +335,7 @@ export default function Settings({
         <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
       </section>
 
-      <section className="settings-block">
+      <section className="settings-block" id="password">
         <h2>{t("Password")}</h2>
         <form method="post" className="stack">
           <CsrfField />
@@ -477,7 +485,8 @@ export default function Settings({
         </div>
         <TwoStep on={profile.twoStep} asked={instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin)} />
         <Browsers initial={sessions} />
-        <div className="switch-row">
+        <RecentActivity events={activity} />
+        <div className="switch-row" id="others">
           <div>
             <strong>{t("Signed in somewhere you should not be?")}</strong>
             <p className="quiet">{t("Sign every other browser out. This one stays.")}</p>

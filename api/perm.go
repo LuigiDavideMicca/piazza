@@ -285,6 +285,7 @@ func setPermission(w http.ResponseWriter, r *http.Request) {
 		// every frame of the workspace shows what its person may do
 		workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 		noted(r, m.WorkspaceID, "permission", access.Decided(p, level))
+		audit(r, Event{Kind: "settings.changed", Workspace: m.WorkspaceID, Target: access.Decided(p, level)})
 	}
 	borgo.JSON(w, http.StatusOK, PermissionSetting{Permission: string(p), Level: string(level), Default: string(access.Default(p))})
 }

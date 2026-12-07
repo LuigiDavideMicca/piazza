@@ -124,6 +124,7 @@ func setRetention(w http.ResponseWriter, r *http.Request) {
 		what = "messages are kept " + strconv.Itoa(in.Days) + " days"
 	}
 	noted(r, m.WorkspaceID, "retention", what)
+	audit(r, Event{Kind: "settings.changed", Workspace: m.WorkspaceID, Target: what})
 	// from now, not from the sweeper's next hour: what the owner just asked for is true when the page comes back
 	if in.Days > 0 {
 		go sweepOld(context.Background())

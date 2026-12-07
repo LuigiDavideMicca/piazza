@@ -28,6 +28,9 @@ export default defineConfig({
       BORGO_HOST: "127.0.0.1",
       // a suite signs up and writes faster than a person does
       RATE_LIMITS: "0",
+      // the account e2e/kit.ts's instanceAdmin signs in as, for the pages
+      // only an instance admin sees
+      INSTANCE_ADMINS: process.env.INSTANCE_ADMINS ?? "e2eadmin",
     },
   },
 });

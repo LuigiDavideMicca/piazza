@@ -218,6 +218,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, wait := limits.allow("second-step|user|"+strconv.FormatInt(waiting.me.UserID, 10), 6, 5*time.Minute); !ok {
+		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "too many codes", Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
@@ -234,6 +235,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 	if probe.secret != "" {
 		probe.code = strings.TrimSpace(in.Code)
 		if probe.code == "" || !secondStep(r.Context(), probe) {
+			audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
 			refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 			return
 		}
@@ -247,5 +249,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not sign you in")
 		return
 	}
+	probe.userID = waiting.me.UserID
+	signedInWithCode(r, probe, "provider")
 	borgo.JSON(w, http.StatusOK, SSOSignedIn{Next: safeNextPath(waiting.next)})
 }

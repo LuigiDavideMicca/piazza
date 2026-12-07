@@ -54,3 +54,17 @@ export async function workspace(prefix: string, title: string, owner: Person, ot
   const general = (view.channels as Array<{ id: number; slug: string }>).find((c) => c.slug === "general")!;
   return { slug, W, general, room: `/w/${slug}/c/${general.id}` };
 }
+
+// the instance admin playwright.config.ts names: made the first time, signed
+// in as after that, in a browser of its own
+export const ADMIN = "e2eadmin";
+export async function instanceAdmin(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Person> {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  await page.goto("/login");
+  const password = "correct horse battery staple";
+  const signed =
+    (await api({ context }, "POST", "/api/signup", { email: `${ADMIN}@example.test`, username: ADMIN, displayName: "Admin", password }).catch(() => null)) ??
+    (await api({ context }, "POST", "/api/login", { username: ADMIN, password }));
+  return { context, page, id: signed.userId, username: ADMIN, name: "Admin" };
+}

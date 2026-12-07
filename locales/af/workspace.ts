@@ -366,4 +366,9 @@ export const workspace: Record<string, string> = {
     "'n Eienaar kan sommige hiervan in die werkruimte-instellings tussen die lede en die administrateurs skuif.",
   "could not join the room": "kon nie by die kamer aansluit nie",
   "Set who may do what": "Bepaal wie wat mag doen",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "Bot-tokens gemaak, gebruik en weggeneem, webhooks, rolle verander, mense die deur gewys, instellings en uitvoere, nuutste eerste: wie dit gedoen het, van watter netwerk en met watter blaaier. Gelees deur die eienaars. Intekeninge behoort aan elke persoon self en is nie hier nie.",
+  "Back to the workspace settings": "Terug na die werkruimte-instellings",
+  "The security log": "Die sekuriteitslog",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "Tokens, webhooks, rolle en uitvoere, met die netwerk en die blaaier: vir eienaars.",
 };

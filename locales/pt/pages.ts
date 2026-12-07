@@ -148,4 +148,7 @@ export const pages: Record<string, string> = {
   "If these terms change in a way that matters, the people with an account are told before it takes effect.": "Se estes termos mudarem de um jeito que importa, as pessoas que têm conta são avisadas antes que a mudança entre em vigor.",
   "Ask us": "Pergunte-nos",
   "Get in touch with {name}": "Entre em contato com {name}",
+  // the security log
+  "A security log": "Um registro de segurança",
+  "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.": "{label}: cada vez que você entra ou alguém tenta entrar como você, sai, muda a senha, o endereço ou a segunda etapa, e o que você faz com as chaves e as pessoas de um espaço de trabalho, com a rede de onde veio (o endereço reduzido às suas três primeiras partes) e o tipo de navegador. Nunca uma senha, um código ou o que alguém escreveu. Você lê o seu nas configurações; os donos de um espaço de trabalho leem o que o afetou; quem administra este servidor lê tudo. Guardado por um ano, a menos que tenha decidido outra coisa.",
 };

@@ -28,7 +28,7 @@ func tokenMay(path string) bool {
 		return false
 	}
 	// and not the keys to the workspace itself
-	for _, mine := range []string{"/integrations", "/bots", "/webhooks", "/outgoing", "/invites", "/members", "/retention", "/actions", "/emoji", "/groups"} {
+	for _, mine := range []string{"/integrations", "/bots", "/webhooks", "/outgoing", "/invites", "/members", "/retention", "/actions", "/emoji", "/groups", "/security"} {
 		if strings.Contains(path, mine) {
 			return false
 		}
@@ -45,12 +45,13 @@ func withToken(next http.Handler) http.Handler {
 			return
 		}
 		var me Me
-		var id int64
+		var id, workspaceID int64
 		var seen *time.Time
+		var usedToday bool
 		err := db.DB.QueryRowContext(r.Context(),
-			`select t.id, u.id, u.username, u.display_name, t.last_used_at
+			`select t.id, t.workspace_id, u.id, u.username, u.display_name, t.last_used_at, coalesce(t.used_on = current_date, false)
 			   from api_tokens t join users u on u.id = t.user_id
-			  where t.token_hash = $1 and u.suspended_at is null`, tokenHash(token)).Scan(&id, &me.UserID, &me.Username, &me.DisplayName, &seen)
+			  where t.token_hash = $1 and u.suspended_at is null`, tokenHash(token)).Scan(&id, &workspaceID, &me.UserID, &me.Username, &me.DisplayName, &seen, &usedToday)
 		if err != nil {
 			fail(w, http.StatusUnauthorized, "that token opens nothing here")
 			return
@@ -67,6 +68,17 @@ func withToken(next http.Handler) http.Handler {
 		}
 		if seen == nil || time.Since(*seen) > 5*time.Minute {
 			db.DB.ExecContext(r.Context(), `update api_tokens set last_used_at = now() where id = $1`, id)
+		}
+		// the security log hears of a token once a day, the first time it
+		// opens something that day: a script's every call would bury the rest.
+		// The day is marked first, so two calls at once write one line
+		if !usedToday {
+			if res, err := db.DB.ExecContext(r.Context(),
+				`update api_tokens set used_on = current_date where id = $1 and used_on is distinct from current_date`, id); err == nil {
+				if n, _ := res.RowsAffected(); n == 1 {
+					audit(r, Event{Kind: "token.used", Actor: me.UserID, ActorName: "@" + me.Username, Workspace: workspaceID, Target: me.DisplayName})
+				}
+			}
 		}
 		me.Script = true
 		next.ServeHTTP(w, borgo.WithSession(r, me))

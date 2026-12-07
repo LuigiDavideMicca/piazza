@@ -367,4 +367,9 @@ export const workspace: Record<string, string> = {
     "これらの一部は、オーナーがワークスペース設定でメンバーと管理者のどちらに許可するかを変更できます。",
   "could not join the room": "ルームに参加できませんでした",
   "Set who may do what": "権限を設定",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "ボットのトークンの作成・使用・取り消し、Webhook、ロールの変更、外されたメンバー、設定とエクスポートを新しい順に：誰が、どのネットワークから、どのブラウザーで行ったか。オーナーだけが読めます。ログインは各自のもので、ここにはありません。",
+  "Back to the workspace settings": "ワークスペース設定に戻る",
+  "The security log": "セキュリティログ",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "トークン、Webhook、ロール、エクスポートを、ネットワークとブラウザー付きで：オーナー向け。",
 };

@@ -148,4 +148,7 @@ export const pages: Record<string, string> = {
   "If these terms change in a way that matters, the people with an account are told before it takes effect.": "As hierdie voorwaardes verander op 'n manier wat saak maak, word die mense met 'n rekening ingelig voordat dit in werking tree.",
   "Ask us": "Vra ons",
   "Get in touch with {name}": "Kontak {name}",
+  // the security log
+  "A security log": "'n Sekuriteitslog",
+  "{label}: each time you sign in or somebody tries to as you, sign out, change your password, address or second step, and what you do to a workspace's keys and people, with the network it came from (the address cut to its first three parts) and the kind of browser. Never a password, a code or what anybody wrote. You read your own in your settings; a workspace's owners read what touched it; whoever runs this server reads it all. Kept a year unless they chose otherwise.": "{label}: elke keer as jy inteken of iemand probeer om as jy in te teken, uitteken, jou wagwoord, adres of tweede stap verander, en wat jy aan 'n werkruimte se sleutels en mense doen, met die netwerk waarvandaan dit gekom het (die adres afgesny tot sy eerste drie dele) en die soort blaaier. Nooit 'n wagwoord, 'n kode of wat iemand geskryf het nie. Jy lees joune in jou instellings; 'n werkruimte se eienaars lees wat dit geraak het; wie hierdie bediener bestuur, lees alles. Een jaar gehou, tensy hulle anders besluit het.",
 };

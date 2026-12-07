@@ -247,6 +247,7 @@ func createBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "bot-made", name)
+	audit(r, Event{Kind: "token.created", Workspace: m.WorkspaceID, Target: name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: bot.UserID, Name: name, Secret: token})
 }
@@ -263,15 +264,19 @@ func rollBotToken(w http.ResponseWriter, r *http.Request) {
 	token := newToken()
 	var name string
 	err := db.DB.QueryRowContext(r.Context(),
-		`update api_tokens t set token_hash = $1, last_used_at = null from users u
+		`update api_tokens t set token_hash = $1, last_used_at = null, used_on = null from users u
 		  where u.id = t.user_id and t.user_id = $2 and t.workspace_id = $3 returning u.display_name`, tokenHash(token), id, m.WorkspaceID).Scan(&name)
 	if err != nil {
 		fail(w, http.StatusNotFound, "no such bot")
 		return
 	}
 	noted(r, m.WorkspaceID, "bot-rekeyed", name)
+	audit(r, Event{Kind: "token.rotated", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Secret{ID: id, Name: name, Secret: token})
 }
+
+// what the security log calls taking each away: a bot's token stops opening anything
+var removedKind = map[string]string{"bot": "token.revoked", "webhook": "webhook.removed", "outgoing-hook": "outgoing.removed"}
 
 // removeBot takes away the account an integration spoke as, and with it
 // whatever was hung on it. What it said stays, as said by somebody gone.
@@ -287,6 +292,7 @@ func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
 		return
 	}
 	noted(r, m.WorkspaceID, what+"-removed", name)
+	audit(r, Event{Kind: removedKind[what], Workspace: m.WorkspaceID, Target: name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -375,6 +381,7 @@ func createWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "webhook-made", name+" into #"+c.Name)
+	audit(r, Event{Kind: "webhook.created", Workspace: m.WorkspaceID, Target: name + " into #" + c.Name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: token, URL: instance.publicURL + "/api/hooks/" + token})
 }
@@ -648,6 +655,7 @@ func createOutgoing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noted(r, m.WorkspaceID, "outgoing-hook-made", name+" from #"+c.Name+" to "+target.Host)
+	audit(r, Event{Kind: "outgoing.created", Workspace: m.WorkspaceID, Target: name + " from #" + c.Name + " to " + target.Host})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: secret})
 }

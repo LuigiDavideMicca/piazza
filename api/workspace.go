@@ -168,6 +168,7 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	swept()
+	audit(r, Event{Kind: "workspace.closed", Workspace: m.WorkspaceID, Target: "/w/" + r.PathValue("workspace")})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -218,6 +219,7 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const broke = "could not gather the workspace"
+	audit(r, Event{Kind: "export.workspace", Workspace: m.WorkspaceID})
 	out := workspaceExport{ExportedAt: time.Now().UTC(), Address: r.PathValue("workspace"), Rooms: []exportedRoom{}}
 	if err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&out.Name); err != nil {
 		fail(w, http.StatusInternalServerError, broke)

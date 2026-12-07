@@ -360,4 +360,9 @@ export const workspace: Record<string, string> = {
   "An owner can move some of these between the members and the admins, from the workspace settings.": "所有者可以在工作区设置中，将其中部分权限在成员与管理员之间调整。",
   "could not join the room": "无法加入频道",
   "Set who may do what": "设置权限",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "机器人令牌的创建、使用和收回，webhook，角色变更，被请出的成员，设置和导出，最新的在前：谁做的、来自哪个网络、用的什么浏览器。仅所有者可读。登录记录属于每个人自己，不在这里。",
+  "Back to the workspace settings": "返回工作区设置",
+  "The security log": "安全日志",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "令牌、webhook、角色和导出，附带网络和浏览器：供所有者查看。",
 };

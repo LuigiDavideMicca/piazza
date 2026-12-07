@@ -264,6 +264,14 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
         <section className="panel" id="record">
           <h2>{t("What was done here")}</h2>
           <p className="quiet">{t("Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.")}</p>
+          {owner && (
+            <p>
+              <a className="button small quiet-button" href={`/w/${slug}/security`}>
+                <Icon name="shield" size={15} /> {t("The security log")}
+              </a>{" "}
+              <span className="quiet">{t("Tokens, webhooks, roles and exports, with the network and the browser: for owners.")}</span>
+            </p>
+          )}
           <ul className="record">
             {actions.map((a) => (
               <li key={a.id}>

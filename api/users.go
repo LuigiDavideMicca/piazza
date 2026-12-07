@@ -189,7 +189,15 @@ func currentUser(w http.ResponseWriter, r *http.Request) {
 func init() {
 	borgo.Handle("POST /api/signup", borgo.Signup(&auth, register))
 	borgo.Handle("POST /api/login", login)
-	borgo.Handle("POST /api/logout", auth.LogoutHandler)
+	borgo.Handle("POST /api/logout", logout)
+}
+
+// borgo's own, with a line in the security log for whoever was signed in
+func logout(w http.ResponseWriter, r *http.Request) {
+	if _, ok := borgo.GetSession[Me](r); ok {
+		audit(r, Event{Kind: "signout"})
+	}
+	auth.LogoutHandler(w, r)
 }
 
 func isUnique(err error, constraint string) bool {

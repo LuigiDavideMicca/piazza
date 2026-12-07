@@ -366,4 +366,9 @@ export const workspace: Record<string, string> = {
     "Un propietario puede pasar algunas de estas cosas de los miembros a los administradores, o al revés, desde la configuración del espacio de trabajo.",
   "could not join the room": "no fue posible unirse a la sala",
   "Set who may do what": "Establecer quién puede hacer qué",
+  // the security log
+  "Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.": "Tokens de bots creados, usados y retirados, webhooks, roles cambiados, personas a las que se enseñó la puerta, ajustes y exportaciones, lo más reciente primero: quién lo hizo, desde qué red y con qué navegador. Lo leen los propietarios. Los inicios de sesión son de cada persona y no están aquí.",
+  "Back to the workspace settings": "Volver a la configuración del espacio de trabajo",
+  "The security log": "El registro de seguridad",
+  "Tokens, webhooks, roles and exports, with the network and the browser: for owners.": "Tokens, webhooks, roles y exportaciones, con la red y el navegador: para los propietarios.",
 };
