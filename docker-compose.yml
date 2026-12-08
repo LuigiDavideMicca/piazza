@@ -109,6 +109,8 @@ services:
       BORGO_METRICS:
       BORGO_METRICS_TOKEN:
       BORGO_ACCESS_LOG:
+      # 1: no search engine lists this instance (X-Robots-Tag on every answer, robots.txt disallows all)
+      BORGO_NOINDEX:
       BORGO_LOG_FORMAT:
       BORGO_SHUTDOWN_DELAY:
       SESSION_SECRET_PREVIOUS:

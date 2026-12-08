@@ -43,6 +43,7 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | `SESSION_SECURE` | `0` | `1` behind https: the cookies get the Secure attribute. |
 | `PIAZZA_DOMAIN` | unset | Compose, https profile: the domain Caddy gets a certificate for. |
 | `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in Caddy's data volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
+| `BORGO_NOINDEX` | unset | `1`: no search engine is asked to list this instance. Every answer carries `X-Robots-Tag: noindex, nofollow` and `/robots.txt` disallows everything, whatever `public/robots.txt` says. For a server that is a family's or a company's and nobody else's. From 0.7. |
 | `PIAZZA_BIND`, `PIAZZA_PORT` | `0.0.0.0`, `3000` | Compose: the interface and port the app is published on. `127.0.0.1` once a proxy is in front. |
 | `PIAZZA_IMAGE` | `ghcr.io/luigidavidemicca/piazza:latest` | Compose: the image to run. Pin a version here. |
 | `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept with `STORAGE=disk`. A volume. |
