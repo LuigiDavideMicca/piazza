@@ -2,7 +2,7 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
-## 0.7.0 (not released yet)
+## 0.7.0
 
 Built on borgo 1.3. Migrations `0043` to `0049` run by themselves; nothing has to be set.
 
