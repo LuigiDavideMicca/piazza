@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { apiFetch, subscribe } from "borgo-framework";
+import { apiFetch } from "borgo-framework";
 import type { Attachment, Draft, Gif, Message, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
@@ -14,7 +14,7 @@ import { clock } from "@/lib/recording";
 import { Recorder, VoicePlayer, type Recorded } from "@/components/VoiceMessage";
 import { CommandMenu, run as runCommand, useCommands, type Entry } from "@/components/Commands";
 import { asking, matching, typed } from "@/lib/commands";
-import { SAVE_AFTER_MS, TAB, adopt, readLocal, restore, writeLocal } from "@/lib/drafts";
+import { SAVE_AFTER_MS, TAB, adopt, onDraft, readLocal, restore, writeLocal } from "@/lib/drafts";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -171,7 +171,7 @@ export function Composer({
 
   // the same draft, changed on another device or in another tab
   useEffect(() => {
-    const mine = subscribe(`user:${me.userId}`, (event, data) => {
+    return onDraft((event, data) => {
       if (event === "drafts") {
         setOnlyHere(Boolean(data.local));
         onlyHereRef.current = Boolean(data.local);
@@ -187,8 +187,7 @@ export function Composer({
       // what is being written here stands, and goes up at the next pause
       else if (draftRef.current !== body) saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
     });
-    return () => mine.close();
-  }, [me.userId, roomId, thread, view.workspace.slug]);
+  }, [roomId, thread, view.workspace.slug]);
 
   useEffect(() => {
     writeLocal(draftKey, draft);

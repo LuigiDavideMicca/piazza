@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { apiFetch } from "borgo-framework";
 import type { Channel, SidebarSection } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
@@ -114,8 +114,10 @@ export function RoomLists({ slug, live, sections, setSections, active, online }:
     call(`/api/w/${slug}/channels/${room}/section`, "PUT", { section, before });
   }
 
-  // dragging, where there is a mouse: a finger moves a room from its header
-  const draggable = !byTouch();
+  // dragging, where there is a mouse: a finger moves a room from its header.
+  // Asked of the browser once the page is in it: the server knows no pointer
+  const [draggable, setDraggable] = useState(true);
+  useEffect(() => setDraggable(!byTouch()), []);
   const dragOver = (section: number, before = 0) => (e: DragEvent) => {
     if (!dragging || !e.dataTransfer.types.includes(DRAGGED)) return;
     e.preventDefault();

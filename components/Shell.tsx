@@ -10,6 +10,7 @@ import type { Channel, Presence, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
+import { heardDraft } from "@/lib/drafts";
 import { Sky, Skyline } from "@/components/Skyline";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
@@ -231,6 +232,9 @@ export function Shell({
     };
     const mine = subscribe(`user:${me.userId}`, (event, data) => {
       if (event === "changed" && data.workspace === slug) refresh();
+      // a draft changed on another device or tab, or where drafts are kept:
+      // the composers on this page hear it from here, on this socket
+      if (event === "draft" || event === "drafts") heardDraft(event, data);
       if (event === "reminder" && data.workspace === slug) {
         ring();
         setRung((n) => n + 1);

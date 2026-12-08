@@ -10,7 +10,7 @@ export type Person = { context: BrowserContext; page: Page; id: number; username
 
 // the api as this person's browser calls it: same cookies, with the token
 // the double-submit check asks for
-export async function api(person: Pick<Person, "context">, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, data?: unknown) {
+export async function api(person: Pick<Person, "context">, method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", path: string, data?: unknown) {
   const request: APIRequestContext = person.context.request;
   const base = BASE;
   const csrf = (await person.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";

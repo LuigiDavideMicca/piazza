@@ -13,6 +13,18 @@ export const TYPING_MS = 4000;
 export const SAVE_AFTER_MS = 700;
 
 export type Local = { text: string; at: number };
+
+// What the frame's socket hears about drafts, handed to the composers on the
+// page: one socket for the person, not one more for each field
+type Heard = (event: "draft" | "drafts", data: any) => void;
+const listeners = new Set<Heard>();
+export function heardDraft(event: "draft" | "drafts", data: any) {
+  for (const listen of listeners) listen(event, data);
+}
+export function onDraft(listen: Heard) {
+  listeners.add(listen);
+  return () => void listeners.delete(listen);
+}
 export type Remote = { body: string; updatedAt?: string | null };
 
 // read what this browser kept: the words, and when they were written. A
