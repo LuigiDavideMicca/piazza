@@ -1,6 +1,6 @@
 module piazza
 
-go 1.27.0
+go 1.27.4
 
 tool github.com/LuigiDavideMicca/borgo/cmd/borgogen
 
@@ -9,7 +9,7 @@ tool github.com/LuigiDavideMicca/borgo/cmd/borgogen
 // replace github.com/LuigiDavideMicca/borgo => ../borgo
 
 require (
-	github.com/LuigiDavideMicca/borgo v1.2.0
+	github.com/LuigiDavideMicca/borgo v1.3.0
 	github.com/jackc/pgx/v5 v5.13.0
 	golang.org/x/image v0.48.0
 )
