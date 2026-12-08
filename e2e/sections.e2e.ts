@@ -43,8 +43,12 @@ test("sections of one's own sidebar: made, filled by dragging and from the heade
 
   // and one dragged in with the mouse, before it
   await page.goto(room);
-  await side().locator("a.row", { hasText: "vault" }).dragTo(section("Clients").locator("li", { hasText: "acme" }));
-  await expect(section("Clients").locator("a.row")).toHaveText([/vault/, /acme/]);
+  // a drag before the sidebar has hydrated lands on rows with no handlers
+  // yet: the drag is tried again until the page takes it
+  await expect(async () => {
+    await side().locator("a.row", { hasText: "vault" }).dragTo(section("Clients").locator("li", { hasText: "acme" }));
+    await expect(section("Clients").locator("a.row")).toHaveText([/vault/, /acme/], { timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await expect(section("Clients", other).locator("a.row")).toHaveText([/vault/, /acme/]);
 
   // folded: what waits there and the room open now are still shown
