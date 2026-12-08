@@ -141,7 +141,8 @@ export function StatisticsView({ stats, scope, page, exportUrl, keep = {} }: { s
   ];
   return (
     <div className="statistics">
-      <form method="get" action={page} className="stats-range">
+      {/* keyed by the range shown: a link to another range is a client navigation, and the fields follow it */}
+      <form method="get" action={page} className="stats-range" key={`${stats.from}/${stats.to}/${stats.by}`}>
         {Object.entries(keep).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}

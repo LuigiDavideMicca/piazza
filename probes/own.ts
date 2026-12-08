@@ -53,10 +53,14 @@ r = await call(marco, "GET", `${W}/sections`);
 expect((r.body.sections as any[]).find((s) => s.id === clients)?.rooms.length === 0, "a room taken away leaves the section");
 
 // --- drafts ------------------------------------------------------------------------
+// a room taken away sent the person's sockets to dial again: a new one listens
+bell.ws.close();
+const ear = socket(marco, `user:${marco.id}`);
+await ear.opened;
 r = await call(marco, "PUT", `${G}/draft`, { thread: 0, body: "the plan, half", tab: "probe" });
 expect(r.status === 200 && r.body.body === "the plan, half" && r.body.updatedAt, `a draft is kept (${r.status})`);
 await settle();
-expect(bell.heard("draft").some((e) => e.data.body === "the plan, half" && e.data.tab === "probe"), "and said to its person's tabs, with the tab that wrote it");
+expect(ear.heard("draft").some((e) => e.data.body === "the plan, half" && e.data.tab === "probe"), "and said to its person's tabs, with the tab that wrote it");
 r = await call(olga, "GET", `${G}/draft`);
 expect(r.status === 200 && r.body.body === "", `nobody else reads it (${JSON.stringify(r.body.body)})`);
 r = await call(marco, "PUT", `${G}/draft`, { thread: 0, body: "x".repeat(8001), tab: "probe" });
@@ -100,5 +104,5 @@ expect(r.status === 200 && String(r.headers.get("content-type")).includes("text/
 r = await call(olga, "GET", "/api/admin/statistics");
 expect(r.status === 404, `the instance's are nobody's but its admins' (${r.status})`);
 
-bell.ws.close();
+ear.ws.close();
 done();
