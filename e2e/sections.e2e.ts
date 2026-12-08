@@ -5,7 +5,7 @@ test("sections of one's own sidebar: made, filled by dragging and from the heade
   test.setTimeout(90_000);
   const olga = await person(browser, "olga");
   const marco = await person(browser, "marco");
-  const { slug, W, room } = await workspace("s1", "Sections", olga, [[marco, "member"]]);
+  const { slug, W, room } = await workspace("sect", "Sections", olga, [[marco, "member"]]);
   const clients = await api(olga, "POST", `${W}/channels`, { slug: "acme", name: "acme", kind: "public", topic: "" });
   const vault = await api(olga, "POST", `${W}/channels`, { slug: "vault", name: "vault", kind: "private", topic: "" });
   await api(olga, "POST", `${W}/channels/${vault.id}/members`, { userId: marco.id });
