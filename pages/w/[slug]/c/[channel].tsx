@@ -3,7 +3,7 @@ import type { ChannelDetail, Message, ThreadUnread, WorkspaceView } from "@/.bor
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { Room } from "@/components/Room";
 import { VoiceBanner, VoiceButton } from "@/components/Voice";
-import { useFrame } from "@/components/Shell";
+import { useFrame, useSections } from "@/components/Shell";
 import { titled } from "@/lib/head";
 import { refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
@@ -113,7 +113,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
   const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave);
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
   // the section of this person's sidebar the room is in, if any
-  const sections = view.sections ?? [];
+  const sections = useSections() ?? view.sections ?? [];
   const section = sections.find((s) => (s.rooms ?? []).includes(channel.id))?.id ?? 0;
   // somebody alone in a workspace they can invite into is told how
   const alone = everyone.length < 2 && (view.workspace.role === "owner" || view.workspace.role === "admin");

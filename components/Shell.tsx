@@ -6,7 +6,7 @@ import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch, navigate, subscribe, type Session } from "borgo-framework";
-import type { Channel, Presence, WorkspaceView } from "@/.borgo/api-types";
+import type { Channel, Presence, SidebarSection, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
@@ -24,6 +24,11 @@ export function useFrame() {
   if (!frame) throw new Error("useFrame is for pages under pages/w/[slug]/, inside the workspace layout");
   return frame;
 }
+
+// the sections of the sidebar as they are now, changed in this tab or
+// another: a room's header offers them, and must not wait for a reload
+const SectionsContext = createContext<SidebarSection[] | null>(null);
+export const useSections = () => useContext(SectionsContext);
 
 // any page inside the frame can show somebody's card
 const ProfileContext = createContext<(userId: number) => void>(() => {});
@@ -212,14 +217,19 @@ export function Shell({
 
   useEffect(() => {
     let gone = false;
+    // two changes close together ask twice, and the answers may come back
+    // the other way round: only the latest question's answer is drawn
+    let asked = 0;
     const refresh = async () => {
+      const mine = (asked += 1);
       // a server that is restarting answers nothing: the next event asks again
       const res = await fetch(`/api/w/${slug}`).catch(() => null);
-      if (gone || !res) return;
+      if (gone || !res || mine !== asked) return;
       // shown the door while the page was open
       if (res.status === 404 || res.status === 401) return location.assign("/app");
       if (!res.ok) return;
       const fresh: WorkspaceView = await res.json();
+      if (mine !== asked) return;
       setChannels(fresh.channels ?? []);
       setMembers(fresh.members ?? []);
       setSections(fresh.sections ?? []);
@@ -364,6 +374,7 @@ export function Shell({
 
   return (
     <ProfileContext.Provider value={setCard}>
+    <SectionsContext.Provider value={sections}>
     <div className={open ? "shell nav-open" : "shell"}>
       <header className="horizon">
         <Sky />
@@ -513,6 +524,7 @@ export function Shell({
       {switching && <Switcher slug={slug} channels={channels} onClose={() => setSwitching(false)} />}
       {keys && <Shortcuts onClose={() => setKeys(false)} />}
     </div>
+    </SectionsContext.Provider>
     </ProfileContext.Provider>
   );
 }
