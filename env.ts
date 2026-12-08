@@ -156,6 +156,13 @@ export const env = defineEnv({
     // are held to MAX_UPLOAD_MB as well, like any file
     VOICE_MESSAGE_SECONDS: { type: "number", default: 300 },
 
+    // -- what is inside files -----------------------------------------------
+    // the words of a pdf, a docx and a text file are read by this server,
+    // in the background and in pure Go, so that search finds the file by
+    // them: "on" or "off". Off, no file is read, and what had been read is
+    // forgotten at the next start
+    FILE_SEARCH: { default: "on" },
+
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by
     // email are on when SMTP_HOST, MAIL_FROM and PUBLIC_URL are all set.

@@ -127,6 +127,8 @@ type WorkspaceView struct {
 	// many seconds at most
 	VoiceMessages       bool `json:"voiceMessages"`
 	VoiceMessageSeconds int  `json:"voiceMessageSeconds"`
+	// search finds a file by the words inside it
+	FileSearch bool `json:"fileSearch"`
 	// what waits for the reader in the threads they follow: counted beside
 	// the rooms, not in them
 	Threads ThreadCounts `json:"threads"`
@@ -426,7 +428,7 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20),
 		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
-		VoiceMessages: instance.voiceMessages, VoiceMessageSeconds: instance.voiceMessageSeconds}
+		VoiceMessages: instance.voiceMessages, VoiceMessageSeconds: instance.voiceMessageSeconds, FileSearch: instance.fileSearch}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)

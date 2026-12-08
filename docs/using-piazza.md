@@ -155,6 +155,8 @@ A filter alone is a search, newest first: `from:ada has:file` lists every file A
 
 A search by words alone also shows, above the first page of messages, the people and the files those words name. A hit that carries files says which.
 
+**Inside files.** A file is found by the words inside it too, when it is a pdf, a Word document (`.docx`) or a file of text - notes, markdown, csv, json, source code. Every word must be in the file, as for a message; the file is shown with the piece of its words around the first one, marked. The words are read by the server a few seconds after the file is sent, so a file sent this instant is found a moment later. Only the first 100,000 characters of a file and its first 300 pages are read. Not read: a pdf with a password, a scan (its words are a picture), a picture, a sound, a spreadsheet or a presentation. As with everything else, a file is found only by somebody who can read the room it was sent in, and no longer once its message is deleted. Whoever runs the server can turn this off.
+
 *Pinned* keeps the messages a room wants at hand.
 
 ## Keys

@@ -92,6 +92,8 @@ services:
       # messages said into the microphone: on, up to five minutes, as shipped
       VOICE_MESSAGES:
       VOICE_MESSAGE_SECONDS:
+      # the words inside a pdf, a docx or a text file, read for search: on as shipped
+      FILE_SEARCH:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"

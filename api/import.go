@@ -185,6 +185,10 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 	for _, key := range in.pictures {
 		thumbsLater(ctx, key)
 	}
+	// and the words of the files that have some, for search
+	for _, key := range in.readable {
+		wordsLater(ctx, key)
+	}
 	for _, s := range src.Skipped() {
 		in.skip(s.Code, s.Count)
 	}
@@ -243,6 +247,7 @@ type importer struct {
 	stored     int64
 	saved      []string
 	pictures   []string
+	readable   []string
 	savedEmoji []string
 	report     TransferReport
 	skipped    skipList
@@ -958,8 +963,12 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 			stored.Type = kind
 		}
 	}
-	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, voice_ms, wave) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size, voiceMs, wave); err != nil {
+	words := wordsState(stored.Name, stored.Type)
+	if words == "" {
+		in.readable = append(in.readable, stored.Key)
+	}
+	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, voice_ms, wave, words) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size, voiceMs, wave, words); err != nil {
 		return err
 	}
 	in.report.Files++

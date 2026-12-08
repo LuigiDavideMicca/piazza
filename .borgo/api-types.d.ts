@@ -601,6 +601,7 @@ export interface WorkspaceView {
   voiceRelay: boolean;
   voiceMessages: boolean;
   voiceMessageSeconds: number;
+  fileSearch: boolean;
   threads: ThreadCounts;
   deactivated: Array<number> | null;
 }
@@ -1083,6 +1084,7 @@ export interface FileEntry {
   at: string;
   channelName: string;
   channelKind: string;
+  snippet: string;
 }
 
 export interface FileList {

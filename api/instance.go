@@ -61,6 +61,8 @@ type instanceConfig struct {
 	// the longest one may be, in seconds
 	voiceMessages       bool
 	voiceMessageSeconds int
+	// the words inside files are read, for search to find them by
+	fileSearch bool
 }
 
 var instance = readInstance(env.Must())
@@ -155,6 +157,13 @@ func readInstance(e env.Server) instanceConfig {
 	case "off":
 	default:
 		log.Fatalf(`piazza: VOICE_MESSAGES: expected "on" or "off", got %q`, e.VOICE_MESSAGES)
+	}
+	switch strings.ToLower(strings.TrimSpace(e.FILE_SEARCH)) {
+	case "on":
+		c.fileSearch = true
+	case "off":
+	default:
+		log.Fatalf(`piazza: FILE_SEARCH: expected "on" or "off", got %q`, e.FILE_SEARCH)
 	}
 	c.voiceMessageSeconds = int(e.VOICE_MESSAGE_SECONDS)
 	if float64(c.voiceMessageSeconds) != e.VOICE_MESSAGE_SECONDS || c.voiceMessageSeconds < 10 || c.voiceMessageSeconds > 1800 {

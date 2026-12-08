@@ -38,7 +38,7 @@ jobs:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
-      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang storage picture archive)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang storage picture archive filetext)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
@@ -46,10 +46,10 @@ jobs:
       # what the security log may hold, how long a session lasts and which passwords are refused;
       # and the queue of work done after a request, on the database of this job, in a schema of its own;
       # the small copies of pictures, where the files are kept on the disk (the bucket is below), and
-      # the readers of a workspace archive and of a Slack export
-      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage ./archive
+      # the readers of a workspace archive and of a Slack export, and what is read out of a pdf, a docx or a text file
+      - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage ./archive ./filetext
       # the security log's own rule and its sweep, against the database
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice'
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -69,7 +69,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings realtime square faces talk rooms perms people find guard record push later voice audit; do
+          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -90,7 +90,7 @@ jobs:
           bun run start > app10.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           grep -q "files are kept in the bucket piazza-ci" app10.log
-          for probe in pictures attachments recordings faces; do
+          for probe in pictures attachments recordings filewords faces; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           kill "$(cat app.pid)"; sleep 3

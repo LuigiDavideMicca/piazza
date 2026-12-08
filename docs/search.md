@@ -124,9 +124,15 @@ If the build is interrupted - the container stopped, the database restarted - po
 
 After the update every message written or edited costs the database some 50 microseconds more, which is the fold and the grams of a message of ordinary length.
 
+## Inside files
+
+From 0.7 the words of a pdf, a `.docx` and a file of text are read by the work queue (`api/filewords.go`, package `filetext`) and kept in `attachment_words`: as they were, for the line a result shows, and folded by `search_fold`, for an index on `search_pairs(folded)` - the same grams as the messages' (migrations `0044` and `0045`). A question asks that index for the pairs of its terms and checks each longer term against the folded words with `strpos`, as it does for messages, under the same rule of who may read what: a file is found when its message is not deleted and its room is one the searcher may read, the condition `readableWhere` puts on every list of files. They are the files of the first page of a search by words, after the ones whose name matches, eight at most, the newest first; they are not weighed.
+
+What is read is bounded before it is complete: 32 MB of file, 128 MB inflated in all, 300 pages, 100,000 characters, thirty seconds, one file at a time. A pdf is read without its cross-reference table - every object is found where it begins, and the objects of object streams by the stream's own index - and its text through each font's map to Unicode, or Windows' code page for a simple font without one. Where a word ends is guessed from where each run of text is put: a line drawn in pieces, as browsers print Chinese and Japanese, is not cut by spaces that were never there. Not read: an encrypted pdf, the text of a scan, a font that maps its glyphs to nothing, LZW and image filters. `FILE_SEARCH=off` reads nothing and forgets what was read.
+
 ## What is not there
 
 - Accents are not folded away, and there is no stemming: `invoice` finds `invoices` because it is part of it, `ran` does not find `run`.
 - No list of words too common to look for.
-- A search across workspaces, or of the files' contents.
+- A search across workspaces.
 - The weights are constants in `query/ask.go`, chosen by reading results and not fitted to anybody's judgments of them.

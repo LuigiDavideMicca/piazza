@@ -144,6 +144,16 @@ A message said into the microphone and sent as a recording. The browser records 
 
 The api takes as a voice message only a file whose first bytes are WebM, Ogg or MP4, and serves it as audio, as a download a page cannot open as itself. `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, the upload limit of 40 files a minute, retention, deletion and the export and import of a workspace treat it as the file it is. The microphone needs https, as calls do; the shipped `BORGO_PERMISSIONS_POLICY` already lets piazza's own pages ask for it.
 
+## What is inside files
+
+Search finds a file by the words inside it: a pdf, a Word document (`.docx`) and a file that is text (notes, markdown, csv, json, source code). The work queue reads each one a moment after it is uploaded, one file at a time, in pure Go: no other program is run and nothing is fetched. A reading is bounded - 32 MB of file, 128 MB of what it unpacks to, 300 pages, 100,000 characters kept, thirty seconds - and a pdf with a password, a broken file or one with no words is passed over, once. The words are kept in the database beside the file (`attachment_words`), with an index like the messages' own, and go with the file: deleted, swept by retention, gone with its room. They are not in a workspace's export; an import reads them again.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `FILE_SEARCH` | `on` | `on` or `off`. Off, no file is read and search looks at names only; at the next start what had been read is deleted from the database. Turned on again, the files are read again, fifty at a time, from the oldest. Any other value is refused at boot. |
+
+On an instance that upgrades, the files sent before are read by a backfill that starts by itself, fifty at a time, as the small copies of pictures were in 0.6.
+
 ## Mail
 
 On when `SMTP_HOST`, `MAIL_FROM` and `PUBLIC_URL` are all set.

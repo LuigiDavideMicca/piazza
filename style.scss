@@ -4618,6 +4618,15 @@ a.me {
     font-weight: 600;
     overflow-wrap: anywhere;
   }
+
+  // the words of a file around what was looked for
+  .file-snippet {
+    margin: 0.2rem 0 0.1rem;
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--line);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 .search-hint code {

@@ -21,6 +21,9 @@ type FileEntry struct {
 	At          time.Time  `json:"at"`
 	ChannelName string     `json:"channelName"`
 	ChannelKind string     `json:"channelKind"`
+	// found by the words inside it: the piece of them around what was
+	// looked for. "" for a file found by its name, or listed
+	Snippet string `json:"snippet"`
 }
 
 type FileList struct {

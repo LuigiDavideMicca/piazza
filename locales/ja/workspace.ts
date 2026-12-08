@@ -499,4 +499,8 @@ export const workspace: Record<string, string> = {
   "that archive is bigger than this server takes (IMPORT_MAX_MB)": "そのアーカイブはこのサーバーで受け付けられる大きさを超えています（IMPORT_MAX_MB）",
   "could not begin the import": "インポートを開始できませんでした",
   "could not start the import": "インポートを始められませんでした",
+
+  // search inside files
+  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "ファイルは名前で見つかるほか、pdf、Word 文書、テキストファイルの中の言葉でも見つかります。",
+  "Words read from files": "ファイルから読み取った言葉",
 };

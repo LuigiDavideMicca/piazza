@@ -121,9 +121,9 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		stored.Type = voiceKind
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb, voice_ms, wave)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb, voiceMs, wave,
+		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb, voice_ms, wave, words)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb, voiceMs, wave, wordsState(stored.Name, stored.Type),
 	); err != nil {
 		removeAttachments([]string{stored.Key})
 		fail(w, http.StatusInternalServerError, "could not record the upload")
@@ -131,6 +131,10 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	if thumb == "" {
 		thumbsLater(r.Context(), stored.Key)
+	}
+	// and its words, for search, when it is a kind whose words are read
+	if wordsState(stored.Name, stored.Type) == "" {
+		wordsLater(r.Context(), stored.Key)
 	}
 	a := Attachment{ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size, Width: width, Height: height}
 	if voiceKind != "" {

@@ -491,4 +491,8 @@ export const workspace: Record<string, string> = {
   "that archive is bigger than this server takes (IMPORT_MAX_MB)": "该压缩包超出了本服务器的大小上限（IMPORT_MAX_MB）",
   "could not begin the import": "无法开始导入",
   "could not start the import": "无法启动导入",
+
+  // search inside files
+  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "可以按文件名查找文件，也可以按 pdf、Word 文档或文本文件中的文字查找。",
+  "Words read from files": "从文件中读取的文字",
 };
