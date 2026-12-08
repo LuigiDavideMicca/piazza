@@ -258,4 +258,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "已停用",
+
+  // a voice message, said and heard
+  "Recording a voice message": "正在录制语音消息",
+  "Throw the recording away": "丢弃这段录音",
+  "Recording. Press send to stop and send it.": "正在录音。按发送即可停止并发送。",
+  "Opening the microphone…": "正在打开麦克风…",
+  "Stop and send the voice message": "停止并发送语音消息",
+  "Pause the voice message": "暂停语音消息",
+  "Play the voice message": "播放语音消息",
+  "Where in the voice message": "语音消息的播放位置",
+  "this browser cannot play it: download it": "此浏览器无法播放：请下载",
+  "nothing was recorded: try again": "什么也没录到：请重试",
+  "this browser cannot record sound": "此浏览器无法录音",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "piazza 无权使用你的麦克风：请在浏览器设置中允许本网站使用，然后重试",
+  "no microphone was found": "没有找到麦克风",
+  "the microphone could not be opened": "无法打开麦克风",
+  "voice message": "语音消息",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "录音已达到 {n} 的上限并停止：它在这里等待发送。",
+  "Record a voice message": "录制语音消息",
+  "Record a voice message, up to {n}": "录制语音消息，最长 {n}",
 };

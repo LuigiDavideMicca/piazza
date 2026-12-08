@@ -369,4 +369,10 @@ export const refusals: Record<string, string> = {
   "the import could not be finished: nothing of it was kept": "가져오기를 끝내지 못했어요. 가져온 내용은 하나도 남기지 않았어요",
   "the export could not be written: try again, and tell whoever runs this server if it fails again": "내보내기 파일을 쓰지 못했어요. 다시 시도해 보고, 또 실패하면 서버 운영자에게 알려 주세요",
   "on this server workspaces are brought in by its admins: ask one of them": "이 서버에서는 관리자가 워크스페이스를 가져와요. 관리자에게 부탁해 주세요",
+
+  // voice messages
+  "this server takes no voice messages: its operator turned them off": "이 서버는 음성 메시지를 받지 않아요. 운영자가 꺼 두었어요",
+  "a voice message says how long it lasts": "음성 메시지에는 길이가 있어야 해요",
+  "a voice message lasts {n} seconds at most": "음성 메시지는 최대 {n}초까지예요",
+  "a voice message is a recording: webm, ogg or mp4 audio": "음성 메시지는 webm, ogg, mp4 오디오 녹음이어야 해요",
 };

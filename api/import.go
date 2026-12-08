@@ -949,8 +949,17 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 		return nil
 	}
 	in.stored += stored.Size
-	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes) values ($1, $2, $3, $4, $5, $6, $7)`,
-		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size); err != nil {
+	// a voice message stays one when what the archive says of it agrees
+	// with its bytes, and is played as the sound it is
+	var voiceMs, wave any
+	if f.VoiceMs > 0 {
+		var kind string
+		if kind, voiceMs, wave = importedVoice(f.Mime, stored.Type, f.VoiceMs, f.Wave); kind != "" {
+			stored.Type = kind
+		}
+	}
+	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, voice_ms, wave) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size, voiceMs, wave); err != nil {
 		return err
 	}
 	in.report.Files++

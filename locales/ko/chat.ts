@@ -262,4 +262,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "비활성화됨",
+
+  // a voice message, said and heard
+  "Recording a voice message": "음성 메시지 녹음 중",
+  "Throw the recording away": "녹음 버리기",
+  "Recording. Press send to stop and send it.": "녹음 중이에요. 보내기를 누르면 녹음을 멈추고 보내요.",
+  "Opening the microphone…": "마이크를 여는 중…",
+  "Stop and send the voice message": "녹음을 멈추고 음성 메시지 보내기",
+  "Pause the voice message": "음성 메시지 일시 정지",
+  "Play the voice message": "음성 메시지 재생",
+  "Where in the voice message": "음성 메시지 재생 위치",
+  "this browser cannot play it: download it": "이 브라우저에서는 재생할 수 없어요. 내려받아 주세요",
+  "nothing was recorded: try again": "아무것도 녹음되지 않았어요. 다시 시도해 주세요",
+  "this browser cannot record sound": "이 브라우저에서는 소리를 녹음할 수 없어요",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "piazza가 마이크를 쓸 수 없어요. 브라우저 설정에서 이 사이트에 마이크를 허용한 뒤 다시 시도해 주세요",
+  "no microphone was found": "마이크를 찾지 못했어요",
+  "the microphone could not be opened": "마이크를 열지 못했어요",
+  "voice message": "음성 메시지",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "녹음이 최대 길이인 {n}에 이르러 멈췄어요. 여기서 보내기를 기다리고 있어요.",
+  "Record a voice message": "음성 메시지 녹음",
+  "Record a voice message, up to {n}": "음성 메시지 녹음(최대 {n})",
 };

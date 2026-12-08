@@ -133,6 +133,17 @@ Signalling is limited to 300 requests in 10 seconds per person, whatever `RATE_L
 
 Notifications to a closed browser (web push) have no variable: the server makes its key the first time one is needed and keeps it in the database. They work only where piazza is reached over https.
 
+## Voice messages
+
+A message said into the microphone and sent as a recording. The browser records it (Opus in WebM in Chrome, Edge and Firefox; AAC in MP4 in Safari and in every browser on an iPhone) and sends it as a file, with how long it lasts and its shape - 48 numbers of how loud it was, measured as it was recorded. The server keeps the recording where the files are, `STORAGE` and all, and never listens to it.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `VOICE_MESSAGES` | `on` | `on` or `off`. Off, nobody sees the microphone in the composer and the api takes no recording; the voice messages already sent stay, and play. Any other value is refused at boot. |
+| `VOICE_MESSAGE_SECONDS` | `300` | The longest a recording may be, in whole seconds from 10 to 1800; outside that the app does not start. The browser stops at it, and the api refuses one that says it is longer. Its bytes are held to `MAX_UPLOAD_MB` like any file: five minutes weigh about 2 MB. |
+
+The api takes as a voice message only a file whose first bytes are WebM, Ogg or MP4, and serves it as audio, as a download a page cannot open as itself. `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, the upload limit of 40 files a minute, retention, deletion and the export and import of a workspace treat it as the file it is. The microphone needs https, as calls do; the shipped `BORGO_PERMISSIONS_POLICY` already lets piazza's own pages ask for it.
+
 ## Mail
 
 On when `SMTP_HOST`, `MAIL_FROM` and `PUBLIC_URL` are all set.

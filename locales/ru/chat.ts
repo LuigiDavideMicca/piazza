@@ -262,4 +262,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "отключён",
+
+  // a voice message, said and heard
+  "Recording a voice message": "Запись голосового сообщения",
+  "Throw the recording away": "Удалить запись",
+  "Recording. Press send to stop and send it.": "Идёт запись. Нажмите «отправить», чтобы остановить и отправить её.",
+  "Opening the microphone…": "Включаем микрофон…",
+  "Stop and send the voice message": "Остановить и отправить голосовое сообщение",
+  "Pause the voice message": "Поставить голосовое сообщение на паузу",
+  "Play the voice message": "Прослушать голосовое сообщение",
+  "Where in the voice message": "Позиция в голосовом сообщении",
+  "this browser cannot play it: download it": "этот браузер не может его воспроизвести: скачайте файл",
+  "nothing was recorded: try again": "ничего не записалось: попробуйте ещё раз",
+  "this browser cannot record sound": "этот браузер не умеет записывать звук",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "у piazza нет доступа к микрофону: разрешите его для этого сайта в настройках браузера и попробуйте ещё раз",
+  "no microphone was found": "микрофон не найден",
+  "the microphone could not be opened": "не удалось включить микрофон",
+  "voice message": "голосовое сообщение",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "Запись дошла до предела в {n} и остановилась: она ждёт здесь отправки.",
+  "Record a voice message": "Записать голосовое сообщение",
+  "Record a voice message, up to {n}": "Записать голосовое сообщение длиной до {n}",
 };

@@ -262,4 +262,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "無効化済み",
+
+  // a voice message, said and heard
+  "Recording a voice message": "ボイスメッセージを録音中",
+  "Throw the recording away": "録音を破棄",
+  "Recording. Press send to stop and send it.": "録音中です。送信を押すと録音を止めて送信します。",
+  "Opening the microphone…": "マイクを開いています…",
+  "Stop and send the voice message": "録音を止めてボイスメッセージを送信",
+  "Pause the voice message": "ボイスメッセージを一時停止",
+  "Play the voice message": "ボイスメッセージを再生",
+  "Where in the voice message": "ボイスメッセージの再生位置",
+  "this browser cannot play it: download it": "このブラウザでは再生できません。ダウンロードしてください",
+  "nothing was recorded: try again": "何も録音されませんでした。もう一度試してください",
+  "this browser cannot record sound": "このブラウザでは録音できません",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "piazza にマイクの使用が許可されていません。ブラウザの設定でこのサイトに許可してから、もう一度試してください",
+  "no microphone was found": "マイクが見つかりません",
+  "the microphone could not be opened": "マイクを開けませんでした",
+  "voice message": "ボイスメッセージ",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "録音は上限の {n} に達して止まりました。ここで送信を待っています。",
+  "Record a voice message": "ボイスメッセージを録音",
+  "Record a voice message, up to {n}": "ボイスメッセージを録音（最長 {n}）",
 };

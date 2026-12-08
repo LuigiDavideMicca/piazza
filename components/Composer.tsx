@@ -10,6 +10,8 @@ import { parts, refused, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 import { byTouch } from "@/lib/viewport";
 import { sendFile } from "@/lib/upload";
+import { clock } from "@/lib/recording";
+import { Recorder, VoicePlayer, type Recorded } from "@/components/VoiceMessage";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -29,6 +31,9 @@ type Going = {
   again: boolean;
   preview: string;
   stop?: () => void;
+  // a voice message: how long, its shape, and whether it goes as soon as
+  // it is up - stopped by its button - or waits to be sent
+  voice?: { ms: number; wave: string; sendNow: boolean };
 };
 let goingKey = 0;
 
@@ -74,6 +79,12 @@ export function Composer({
   const { view } = useFrame();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
   const [panel, setPanel] = useState<"" | "emoji" | "gif" | "ask" | "later">("");
+  // a voice message being said: the field gives its place to the recorder
+  const [recording, setRecording] = useState(false);
+  // asked of the browser once the page is in it: the server draws no microphone
+  const [canRecord, setCanRecord] = useState(false);
+  useEffect(() => setCanRecord(typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia), []);
+  const mayRecord = view.voiceMessages && canRecord;
   const [alsoInRoom, setAlsoInRoom] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -149,11 +160,11 @@ export function Composer({
     [],
   );
 
-  function upload(list: File[]) {
+  function upload(list: File[], voice?: Going["voice"]) {
     const room = MAX_FILES - files.length - going.filter((g) => !g.error).length;
     if (list.length > room) setError(t("up to {n} files on a message", { n: MAX_FILES }));
     for (const file of list.slice(0, Math.max(0, room))) {
-      const g: Going = { key: (goingKey += 1), file, sent: 0, total: file.size, error: "", again: false, preview: PICTURES.has(file.type) ? URL.createObjectURL(file) : "" };
+      const g: Going = { key: (goingKey += 1), file, sent: 0, total: file.size, error: "", again: false, preview: PICTURES.has(file.type) ? URL.createObjectURL(file) : "", voice };
       setGoing((now) => [...now, g]);
       // refused here, before the bytes travel only to be turned away
       if (file.size > maxUploadMb * 1024 * 1024) {
@@ -167,16 +178,25 @@ export function Composer({
   async function start(g: Going) {
     const form = new FormData();
     form.append("file", g.file, g.file.name || "pasted.png");
+    if (g.voice) {
+      form.append("voiceMs", String(g.voice.ms));
+      if (g.voice.wave) form.append("wave", g.voice.wave);
+    }
     const sending = sendFile(`${base}/attachments`, form, (sent, total) => change(g.key, { sent, total: total || g.file.size }));
     change(g.key, { stop: sending.stop, error: "", sent: 0 });
     try {
       const { status, body } = await sending.done;
       if (status === 201) {
         const stored = body as Attachment;
-        setFiles((now) => [...now, stored]);
-        if (g.preview) setLocal((now) => ({ ...now, [stored.id]: g.preview }));
         setGoing((now) => now.filter((o) => o.key !== g.key));
         setError("");
+        // a voice message stopped by its button goes now, with what is written
+        if (g.voice?.sendNow) {
+          send([stored]);
+          return;
+        }
+        setFiles((now) => [...now, stored]);
+        if (g.preview) setLocal((now) => ({ ...now, [stored.id]: g.preview }));
       } else if (status === 413) {
         change(g.key, { error: t("over the {mb} MB a file may weigh", { mb: maxUploadMb }) });
       } else if (body?.field === "storage") {
@@ -228,16 +248,19 @@ export function Composer({
     await apiFetch(file.url, { method: "DELETE" }).catch(() => {});
   }
 
-  async function send() {
+  // just: a voice message that has just gone up, sent the moment it is,
+  // whatever else is still on its way
+  async function send(just: Attachment[] = []) {
     const body = draft.trim();
-    if ((!body && files.length === 0) || sending || uploading > 0) return;
+    const carried = [...files, ...just];
+    if ((!body && carried.length === 0) || (sending && just.length === 0) || (uploading > 0 && just.length === 0)) return;
     const sent = draft;
     setSending(true);
     try {
       const res = await apiFetch(`${base}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body, attachments: files.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
+        body: JSON.stringify({ body, attachments: carried.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
       });
       if (res.ok) {
         const message: Message = await res.json();
@@ -254,9 +277,12 @@ export function Composer({
         setAlsoInRoom(false);
         onCancelReply();
       } else {
+        // what was just recorded waits in the composer to be sent again
+        if (just.length) setFiles((now) => [...now, ...just]);
         setError((await res.json().catch(() => null))?.error ?? t("that could not be sent"));
       }
     } catch {
+      if (just.length) setFiles((now) => [...now, ...just]);
       setError(t("that could not be sent: the connection dropped"));
     } finally {
       setSending(false);
@@ -302,6 +328,17 @@ export function Composer({
       lastTyping.current = now;
       apiFetch(`${base}/typing`, { method: "POST" }).catch(() => {});
     }
+  }
+
+  // a recording done: it goes up as any file does, with its length and shape
+  function recorded({ file, ms, wave }: Recorded, sendNow: boolean) {
+    setRecording(false);
+    if (file.size > maxUploadMb * 1024 * 1024) {
+      setError(t("over the {mb} MB a file may weigh", { mb: maxUploadMb }));
+      return;
+    }
+    if (!sendNow) setNotice(t("The recording reached its {n} and stopped: it waits here to be sent.", { n: clock(view.voiceMessageSeconds * 1000) }));
+    upload([file], { ms, wave, sendNow });
   }
 
   return (
@@ -365,10 +402,16 @@ export function Composer({
       {(files.length > 0 || going.length > 0 || fetching > 0) && (
         <ul className="pending">
           {files.map((f) => (
-            <li key={f.id}>
-              {f.mime.startsWith("image/") && !f.huge ? <img src={local[f.id] ?? (f.tiny || f.url)} alt="" /> : <Icon name="file" />}
-              <span className="file-name">{f.filename}</span>
-              <span className="quiet">{fileSize(f.bytes)}</span>
+            <li key={f.id} className={f.voiceMs > 0 ? "pending-voice" : undefined}>
+              {f.voiceMs > 0 ? (
+                <VoicePlayer file={f} compact />
+              ) : (
+                <>
+                  {f.mime.startsWith("image/") && !f.huge ? <img src={local[f.id] ?? (f.tiny || f.url)} alt="" /> : <Icon name="file" />}
+                  <span className="file-name">{f.filename}</span>
+                  <span className="quiet">{fileSize(f.bytes)}</span>
+                </>
+              )}
               <button type="button" className="ghost" onClick={() => discard(f)} aria-label={t("Remove {file}", { file: f.filename })}>
                 <Icon name="close" size={14} />
               </button>
@@ -376,10 +419,10 @@ export function Composer({
           ))}
           {going.map((g) => {
             const share = g.total > 0 ? Math.min(100, Math.round((g.sent / g.total) * 100)) : 0;
-            const name = g.file.name || t("a file");
+            const name = g.voice ? t("voice message") : g.file.name || t("a file");
             return (
               <li key={`going-${g.key}`} className={g.error ? "going failed" : "going"}>
-                {g.preview ? <img src={g.preview} alt="" /> : <Icon name="file" />}
+                {g.preview ? <img src={g.preview} alt="" /> : <Icon name={g.voice ? "mic" : "file"} />}
                 <span className="going-body">
                   <span className="file-name">{name}</span>
                   {g.error ? (
@@ -421,7 +464,19 @@ export function Composer({
           {fetching > 0 && <li className="quiet">{t("uploading…")}</li>}
         </ul>
       )}
+      {recording && (
+        <Recorder
+          maxSeconds={view.voiceMessageSeconds}
+          onDone={recorded}
+          onCancel={() => setRecording(false)}
+          onError={(words) => {
+            setRecording(false);
+            setError(words);
+          }}
+        />
+      )}
       <textarea
+        hidden={recording}
         ref={area}
         rows={1}
         value={draft}
@@ -439,7 +494,7 @@ export function Composer({
           }
         }}
       />
-      <div className="composer-bar">
+      <div className="composer-bar" hidden={recording}>
         <input
           ref={picker}
           type="file"
@@ -495,9 +550,27 @@ export function Composer({
             })}
           </p>
         )}
-        <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label={t("Send")}>
-          <Icon name="send" />
-        </button>
+        {mayRecord && !draft.trim() && files.length === 0 && going.length === 0 && fetching === 0 ? (
+          // nothing written yet: the button that sends is the one that records
+          <button
+            type="button"
+            className="button send record"
+            onClick={() => {
+              setError("");
+              setNotice("");
+              setPanel("");
+              setRecording(true);
+            }}
+            aria-label={t("Record a voice message")}
+            title={t("Record a voice message, up to {n}", { n: clock(view.voiceMessageSeconds * 1000) })}
+          >
+            <Icon name="mic" />
+          </button>
+        ) : (
+          <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label={t("Send")}>
+            <Icon name="send" />
+          </button>
+        )}
       </div>
     </form>
   );

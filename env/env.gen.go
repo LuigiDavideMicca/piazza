@@ -143,6 +143,12 @@ type Server struct {
 	// a string, optional: nil when unset
 	VOICE_TURN_SECRET *string
 
+	// a string, default "on"
+	VOICE_MESSAGES string
+
+	// a number, default 300
+	VOICE_MESSAGE_SECONDS float64
+
 	// a string, optional: nil when unset
 	SMTP_HOST *string
 
@@ -224,6 +230,8 @@ var vars = []borgo.EnvVar{
 	{Name: "VOICE_STUN_URLS", Type: "string", Optional: true},
 	{Name: "VOICE_TURN_URLS", Type: "string", Optional: true},
 	{Name: "VOICE_TURN_SECRET", Type: "string", Optional: true},
+	{Name: "VOICE_MESSAGES", Type: "string", Default: "on"},
+	{Name: "VOICE_MESSAGE_SECONDS", Type: "number", Default: float64(300)},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
 	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
@@ -330,6 +338,8 @@ func Load() (Server, error) {
 	if x, ok := v["VOICE_TURN_SECRET"].(string); ok {
 		s.VOICE_TURN_SECRET = &x
 	}
+	s.VOICE_MESSAGES = v["VOICE_MESSAGES"].(string)
+	s.VOICE_MESSAGE_SECONDS = v["VOICE_MESSAGE_SECONDS"].(float64)
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x
 	}

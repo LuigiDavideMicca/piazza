@@ -141,6 +141,10 @@ type File struct {
 	Name  string `json:"name"`
 	Mime  string `json:"mime"`
 	Bytes int64  `json:"bytes"`
+	// a voice message: how long it lasts, in milliseconds, and its shape.
+	// Absent for any other file, and in an archive of before 0.7
+	VoiceMs int    `json:"voiceMs,omitempty"`
+	Wave    string `json:"wave,omitempty"`
 }
 
 type Reaction struct {

@@ -2,6 +2,12 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## Unreleased
+
+Migration `0043` runs by itself; nothing has to be set.
+
+- **Voice messages.** With nothing written, the composer's button is a microphone: a recording with a timer, sent with the arrow or thrown away with the bin, up to five minutes (`VOICE_MESSAGE_SECONDS`), and played in the room with its length and its shape, drawn from how loud it was as it was said. The browser asks for the microphone when the button is pressed and is let go of it as soon as the recording stops; one refused says how to allow it. It is a file like any other - `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, the bucket, retention, deletion, the workspace's export and import, and the same check before anybody hears it - that the api takes only as WebM, Ogg or MP4 audio and serves only as a sound. `VOICE_MESSAGES=off` takes no new ones. Migration `0043` adds its length and shape to the attachments.
+
 ## 0.6.0
 
 What whoever runs piazza for a company asks before handing it over: who may sign in and how, who is in and until when, a log of who did what to the doors, and work that is not lost when the server restarts. Migrations `0031` to `0042` run by themselves (not every number in between is used); nothing has to be set, and with nothing set every door works as in 0.5.

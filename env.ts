@@ -147,6 +147,15 @@ export const env = defineEnv({
     VOICE_TURN_URLS: { optional: true },
     VOICE_TURN_SECRET: { optional: true },
 
+    // -- voice messages ------------------------------------------------------
+    // a message said into the microphone and sent as a recording: "on" or
+    // "off". Off, nobody sees the microphone in the composer, and the api
+    // takes no recording. One already sent stays, and plays
+    VOICE_MESSAGES: { default: "on" },
+    // the longest a recording may be, in seconds, 10 to 1800. Its bytes
+    // are held to MAX_UPLOAD_MB as well, like any file
+    VOICE_MESSAGE_SECONDS: { type: "number", default: 300 },
+
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by
     // email are on when SMTP_HOST, MAIL_FROM and PUBLIC_URL are all set.

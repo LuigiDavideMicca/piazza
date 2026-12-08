@@ -89,6 +89,9 @@ services:
       VOICE_STUN_URLS:
       VOICE_TURN_URLS:
       VOICE_TURN_SECRET:
+      # messages said into the microphone: on, up to five minutes, as shipped
+      VOICE_MESSAGES:
+      VOICE_MESSAGE_SECONDS:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"

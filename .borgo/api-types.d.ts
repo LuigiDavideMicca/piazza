@@ -259,6 +259,8 @@ export interface Instance {
   voiceMax: number;
   voiceRelay: boolean;
   voiceStun: boolean;
+  voiceMessages: boolean;
+  voiceMessageSeconds: number;
 }
 
 export interface InviteInfo {
@@ -597,6 +599,8 @@ export interface WorkspaceView {
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
+  voiceMessages: boolean;
+  voiceMessageSeconds: number;
   threads: ThreadCounts;
   deactivated: Array<number> | null;
 }
@@ -680,6 +684,8 @@ export interface ChannelPatch$Request {
 // is optional and admits null whatever its Go type is.
 export interface AttachmentForm$Request {
   file?: globalThis.Blob | null;
+  voiceMs?: number | null;
+  wave?: string | null;
 }
 
 export interface Attachment {
@@ -694,6 +700,8 @@ export interface Attachment {
   thumb: string;
   tiny: string;
   huge: boolean;
+  voiceMs: number;
+  wave: string;
 }
 
 // ChannelInvite as encoding/json reads it, which is not

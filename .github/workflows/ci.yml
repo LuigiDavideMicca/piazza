@@ -49,7 +49,7 @@ jobs:
       # the readers of a workspace archive and of a Slack export
       - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage ./archive
       # the security log's own rule and its sweep, against the database
-      - run: go test ./api -run 'SecurityLog|Transfer'
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -69,7 +69,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures realtime square faces talk rooms perms people find guard record push later voice audit; do
+          for probe in identity attachments pictures recordings realtime square faces talk rooms perms people find guard record push later voice audit; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -90,7 +90,7 @@ jobs:
           bun run start > app10.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           grep -q "files are kept in the bucket piazza-ci" app10.log
-          for probe in pictures attachments faces; do
+          for probe in pictures attachments recordings faces; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           kill "$(cat app.pid)"; sleep 3

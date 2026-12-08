@@ -262,4 +262,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "gedeaktiveer",
+
+  // a voice message, said and heard
+  "Recording a voice message": "'n Stemboodskap word opgeneem",
+  "Throw the recording away": "Gooi die opname weg",
+  "Recording. Press send to stop and send it.": "Besig om op te neem. Druk stuur om die opname te stop en te stuur.",
+  "Opening the microphone…": "Die mikrofoon word oopgemaak…",
+  "Stop and send the voice message": "Stop en stuur die stemboodskap",
+  "Pause the voice message": "Pouseer die stemboodskap",
+  "Play the voice message": "Speel die stemboodskap",
+  "Where in the voice message": "Waar in die stemboodskap",
+  "this browser cannot play it: download it": "hierdie blaaier kan dit nie speel nie: laai dit af",
+  "nothing was recorded: try again": "niks is opgeneem nie: probeer weer",
+  "this browser cannot record sound": "hierdie blaaier kan nie klank opneem nie",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "piazza mag nie jou mikrofoon gebruik nie: laat dit vir hierdie werf toe in die blaaier se instellings, en probeer dan weer",
+  "no microphone was found": "geen mikrofoon is gevind nie",
+  "the microphone could not be opened": "die mikrofoon kon nie oopgemaak word nie",
+  "voice message": "stemboodskap",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "Die opname het sy {n} bereik en gestop: dit wag hier om gestuur te word.",
+  "Record a voice message": "Neem 'n stemboodskap op",
+  "Record a voice message, up to {n}": "Neem 'n stemboodskap op, tot {n}",
 };

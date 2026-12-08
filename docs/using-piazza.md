@@ -41,6 +41,14 @@ Whether you may still write in that room is asked when the time comes. If you ha
 
 The button beside the clock is *Ask the room*: a question and two to ten choices, with a tick for *more than one choice may be made*. The question is a message like any other, with its choices under it. Each choice is a button that shows how many chose it; pressing it again takes your choice back. Votes are open, as a show of hands is: resting on a choice shows who chose it. Whoever asked can *close it*, and so can an admin; a closed question keeps its count and takes no more.
 
+### Saying it aloud
+
+With nothing written, the button that sends is a microphone: *Record a voice message*. The browser asks for the microphone the first time, and only then; the composer becomes a row with a red dot, the time said out of the time allowed (five minutes unless whoever runs the server says otherwise), and how loud you are now. The arrow stops and sends it at once, with anything that waits in the composer; the bin throws it away and nothing leaves your browser. At the limit the recording stops by itself and waits in the composer, to be listened to, sent or removed like any file. The microphone is let go the moment the recording stops.
+
+In the room a voice message is a button, the shape of what was said, and how long it lasts. Press the button to hear it, and the shape to jump to that point (the arrow keys move five seconds). One voice plays at a time. A browser that cannot play the kind of file another made - an old one, mostly - offers it to download instead. It is a file like any other: it counts towards what the workspace may keep, it is found among the files as a *voice message*, it goes with its message, and whoever cannot read the room cannot hear it. Nothing is written down of what it says.
+
+If you refused the microphone, the composer says so and how to allow it: in the browser's settings for this site. A page reached over plain `http://` (other than `localhost`) is never given a microphone by a browser.
+
 ## Mentioning people
 
 - `@name` mentions one person. Start typing after the `@` and pick from the list with the arrows and `Enter` or `Tab`.

@@ -262,4 +262,24 @@ export const chat: Record<string, string> = {
 
   // what a deactivated person wrote
   deactivated: "disattivato",
+
+  // a voice message, said and heard
+  "Recording a voice message": "Registrazione di un messaggio vocale",
+  "Throw the recording away": "Butta via la registrazione",
+  "Recording. Press send to stop and send it.": "Registrazione in corso. Premi invia per fermarla e inviarla.",
+  "Opening the microphone…": "Apro il microfono…",
+  "Stop and send the voice message": "Ferma e invia il messaggio vocale",
+  "Pause the voice message": "Metti in pausa il messaggio vocale",
+  "Play the voice message": "Ascolta il messaggio vocale",
+  "Where in the voice message": "Punto del messaggio vocale",
+  "this browser cannot play it: download it": "questo browser non riesce a riprodurlo: scaricalo",
+  "nothing was recorded: try again": "non è stato registrato nulla: riprova",
+  "this browser cannot record sound": "questo browser non sa registrare l'audio",
+  "piazza may not use your microphone: allow it for this site in the browser's settings, then try again": "piazza non ha il permesso di usare il microfono: consentilo per questo sito nelle impostazioni del browser, poi riprova",
+  "no microphone was found": "non è stato trovato nessun microfono",
+  "the microphone could not be opened": "non è stato possibile aprire il microfono",
+  "voice message": "messaggio vocale",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "La registrazione è arrivata ai suoi {n} e si è fermata: aspetta qui di essere inviata.",
+  "Record a voice message": "Registra un messaggio vocale",
+  "Record a voice message, up to {n}": "Registra un messaggio vocale, fino a {n}",
 };
