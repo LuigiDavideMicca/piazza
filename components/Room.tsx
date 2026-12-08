@@ -4,12 +4,14 @@ import { MessageMore } from "@/components/MessageMore";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, ThreadUnread } from "@/.borgo/api-types";
+import { VoicePlayer } from "@/components/VoiceMessage";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker";
 import { useFrame, useProfile } from "@/components/Shell";
 import { VoiceLine } from "@/components/Voice";
 import { noteRoom, readRoom } from "@/lib/voice";
+import { draftKey } from "@/lib/drafts";
 import { ThreadPlace } from "@/components/Thread";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
@@ -348,7 +350,11 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
         {(message.attachments ?? []).length > 0 && (
           <ul className="files">
             {(message.attachments ?? []).map((a) =>
-              INLINE.has(a.mime) && !a.huge ? (
+              a.voiceMs > 0 ? (
+                <li key={a.id} className="voice">
+                  <VoicePlayer file={a} />
+                </li>
+              ) : INLINE.has(a.mime) && !a.huge ? (
                 <li key={a.id} className="picture">
                   <a
                     href={a.url}
@@ -1132,7 +1138,7 @@ export function Room({
       ) : (
         <Composer
           base={base}
-          draftKey={`piazza-draft-${channel.id}`}
+          draftKey={draftKey(me.userId, String(channel.id))}
           placeholder={channel.kind === "dm" ? t("Write to {name}", { name: title }) : t("Say something in #{room}", { room: title })}
           people={[
             ...readers.filter((p) => p.id !== me.userId),

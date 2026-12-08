@@ -187,6 +187,11 @@ expect(r.status === 201 && r.body.secret.length === 48, `an admin points a word 
 const secret = r.body.secret as string;
 r = await call(olga, "POST", `${W}/outgoing`, { name: "Everything", channelId: general.id, url: "http://127.0.0.1:5191/all", trigger: "" });
 const allSecret = r.body.secret as string;
+// a word that begins with a slash is a command of the room, in the composer's menu, for whoever reads it
+r = await call(marco, "GET", `${G}/commands`);
+expect(r.status === 200 && JSON.stringify(r.body.commands) === JSON.stringify(mode === "any" ? [{ command: "/weather", bot: "Weather" }] : []), `the room's commands are its bots' slashed words (${JSON.stringify(r.body)})`);
+r = await call(sam, "GET", `${G}/commands`);
+expect(r.status === 404, `nobody outside the workspace reads them (${r.status})`);
 for (const [what, body] of [
   ["a file address", { name: "x", channelId: general.id, url: "file:///etc/passwd", trigger: "" }],
   ["a password in it", { name: "x", channelId: general.id, url: "https://user:pass@example.com/", trigger: "" }],

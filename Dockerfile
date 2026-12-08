@@ -17,7 +17,8 @@ RUN bun run build
 
 RUN mkdir /out \
  && cp -r package.json bun.lock tsconfig.json env.ts index.html public pages .borgo dist /out/ \
- && for d in islands components lib locales middleware.ts; do [ -e "$d" ] && cp -r "$d" /out/; done; \
+ && rm -rf /out/.borgo/cache \
+ && for d in islands components lib locales middleware.ts fonts.ts fonts images images.ts; do [ -e "$d" ] && cp -r "$d" /out/; done; \
     cd /out && bun install --production
 
 FROM oven/bun:1.4-slim

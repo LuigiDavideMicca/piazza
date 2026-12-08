@@ -49,6 +49,9 @@ export async function action(context: ActionContext) {
         await api("PUT /api/profile/language", { body: { language: field("language"), browser: pickLocale(null, context.request.headers.get("accept-language")) } });
         // a whole new page: every word on it changes
         return redirect("/settings");
+      case "drafts":
+        await api("PUT /api/profile/drafts", { body: { local: field("local") === "on" } });
+        return { done: "drafts" };
       case "digest":
         await api("PUT /api/profile/digest", { body: { on: field("digest") === "on" } });
         return { done: "digest" };
@@ -512,8 +515,25 @@ export default function Settings({
         <h2>{t("Your data")}</h2>
         <div className="switch-row">
           <div>
+            <strong>{t("Keep drafts on this device only")}</strong>
+            <p className="quiet">
+              {profile.draftsLocal
+                ? t("What you start writing stays in the browser you write it in, and nowhere else. Another device does not see it.")
+                : t("What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.", { n: instance.draftDays })}
+            </p>
+            <Saved when={actionData?.done === "drafts"}>{t("Saved.")}</Saved>
+          </div>
+          <form method="post">
+            <CsrfField />
+            <input type="hidden" name="intent" value="drafts" />
+            <input type="hidden" name="local" value={profile.draftsLocal ? "off" : "on"} />
+            <button type="submit" className={profile.draftsLocal ? "switch on" : "switch"} role="switch" aria-checked={profile.draftsLocal} aria-label={t("Keep drafts on this device only")} />
+          </form>
+        </div>
+        <div className="switch-row">
+          <div>
             <strong>{t("Take a copy")}</strong>
-            <p className="quiet">{t("Your profile, the workspaces you are in and every message you wrote, as one JSON file.")}</p>
+            <p className="quiet">{t("Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.")}</p>
           </div>
           <a className="button small quiet-button" href="/api/profile/export" download>
             <Icon name="download" size={16} /> {t("Download")}

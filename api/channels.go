@@ -123,12 +123,22 @@ type WorkspaceView struct {
 	Voice      bool `json:"voice"`
 	VoiceMax   int  `json:"voiceMax"`
 	VoiceRelay bool `json:"voiceRelay"`
+	// whether a message may be said into the microphone here, and for how
+	// many seconds at most
+	VoiceMessages       bool `json:"voiceMessages"`
+	VoiceMessageSeconds int  `json:"voiceMessageSeconds"`
+	// search finds a file by the words inside it
+	FileSearch bool `json:"fileSearch"`
 	// what waits for the reader in the threads they follow: counted beside
 	// the rooms, not in them
 	Threads ThreadCounts `json:"threads"`
 	// who of the workspace is away from it for now: what they wrote stays,
 	// under their name, with a mark that says so
 	Deactivated []int64 `json:"deactivated"`
+	// this person's own sections of the sidebar, in their order
+	Sections []SidebarSection `json:"sections"`
+	// this person keeps what they half write on the device only
+	DraftsLocal bool `json:"draftsLocal"`
 }
 
 type ChannelDetail struct {
@@ -421,7 +431,8 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20),
-		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay()}
+		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
+		VoiceMessages: instance.voiceMessages, VoiceMessageSeconds: instance.voiceMessageSeconds, FileSearch: instance.fileSearch}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -453,6 +464,12 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		view.Deactivated, err = awayFrom(r.Context(), m.WorkspaceID)
+	}
+	if err == nil {
+		view.Sections, err = sectionsFor(r.Context(), m, view.Channels)
+	}
+	if err == nil {
+		view.DraftsLocal, err = draftsLocal(r.Context(), m.UserID)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)

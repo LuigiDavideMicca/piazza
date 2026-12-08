@@ -23,7 +23,7 @@ var Version = func() string {
 	if v := strings.TrimPrefix(strings.TrimSpace(os.Getenv("PIAZZA_VERSION")), "v"); v != "" {
 		return v
 	}
-	return "0.6.0-dev"
+	return "0.7.0-dev"
 }()
 
 // What whoever runs this instance decided, read once. The same image serves
@@ -57,6 +57,16 @@ type instanceConfig struct {
 	// "creators", and the bytes the archive may weigh
 	workspaceImport string
 	importMaxBytes  int64
+	// a message said into the microphone: whether one may be sent, and
+	// the longest one may be, in seconds
+	voiceMessages       bool
+	voiceMessageSeconds int
+	// the words inside files are read, for search to find them by
+	fileSearch bool
+	// days a draft kept on the server lasts untouched
+	draftDays int
+	// the smallest count the statistics show as it is
+	statsMinCount int
 }
 
 var instance = readInstance(env.Must())
@@ -93,6 +103,15 @@ func readInstance(e env.Server) instanceConfig {
 		securityLogDays:   int(e.SECURITY_LOG_DAYS),
 		workspaceImport:   strings.ToLower(strings.TrimSpace(e.WORKSPACE_IMPORT)),
 		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
+		draftDays:         int(e.DRAFT_DAYS),
+		statsMinCount:     int(e.STATS_MIN_COUNT),
+	}
+	if e.DRAFT_DAYS != float64(c.draftDays) || c.draftDays < 1 || c.draftDays > 365 {
+		log.Fatalf("piazza: DRAFT_DAYS: expected a whole number of days from 1 to 365, got %v", e.DRAFT_DAYS)
+	}
+	// below three, a count on a day can be one person's
+	if e.STATS_MIN_COUNT != float64(c.statsMinCount) || c.statsMinCount < 3 || c.statsMinCount > 100 {
+		log.Fatalf("piazza: STATS_MIN_COUNT: expected a whole number from 3 to 100, got %v", e.STATS_MIN_COUNT)
 	}
 	// a value nobody recognises is refused by name at boot, like every other
 	// malformed variable: a typo in SIGNUPS must not read as "open"
@@ -144,6 +163,24 @@ func readInstance(e env.Server) instanceConfig {
 	c.passwordMin = int(e.PASSWORD_MIN_LENGTH)
 	if float64(c.passwordMin) != e.PASSWORD_MIN_LENGTH || c.passwordMin < policy.MinPasswordFloor || c.passwordMin > policy.MaxPasswordFloor {
 		log.Fatalf("piazza: PASSWORD_MIN_LENGTH: a whole number from 8 to 128, got %v", e.PASSWORD_MIN_LENGTH)
+	}
+	switch strings.ToLower(strings.TrimSpace(e.VOICE_MESSAGES)) {
+	case "on":
+		c.voiceMessages = true
+	case "off":
+	default:
+		log.Fatalf(`piazza: VOICE_MESSAGES: expected "on" or "off", got %q`, e.VOICE_MESSAGES)
+	}
+	switch strings.ToLower(strings.TrimSpace(e.FILE_SEARCH)) {
+	case "on":
+		c.fileSearch = true
+	case "off":
+	default:
+		log.Fatalf(`piazza: FILE_SEARCH: expected "on" or "off", got %q`, e.FILE_SEARCH)
+	}
+	c.voiceMessageSeconds = int(e.VOICE_MESSAGE_SECONDS)
+	if float64(c.voiceMessageSeconds) != e.VOICE_MESSAGE_SECONDS || c.voiceMessageSeconds < 10 || c.voiceMessageSeconds > 1800 {
+		log.Fatalf("piazza: VOICE_MESSAGE_SECONDS: a whole number of seconds from 10 to 1800, got %v", e.VOICE_MESSAGE_SECONDS)
 	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
@@ -198,6 +235,15 @@ type Instance struct {
 	VoiceMax   int  `json:"voiceMax"`
 	VoiceRelay bool `json:"voiceRelay"`
 	VoiceStun  bool `json:"voiceStun"`
+	// a message said into the microphone may be sent, and how many seconds
+	// it may last
+	VoiceMessages       bool `json:"voiceMessages"`
+	VoiceMessageSeconds int  `json:"voiceMessageSeconds"`
+	// days a draft kept on the server lasts untouched: the privacy page
+	// and the settings say so
+	DraftDays int `json:"draftDays"`
+	// the smallest count the statistics show
+	StatsMinCount int `json:"statsMinCount"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -236,6 +282,11 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		VoiceMax:          voiceConfig.Max,
 		VoiceRelay:        voiceConfig.Relay(),
 		VoiceStun:         len(voiceConfig.Stun) > 0,
+
+		VoiceMessages:       instance.voiceMessages,
+		VoiceMessageSeconds: instance.voiceMessageSeconds,
+		DraftDays:           instance.draftDays,
+		StatsMinCount:       instance.statsMinCount,
 	})
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -215,6 +216,17 @@ func search(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			defer files.Close()
 			out.Files, _, _ = scanFiles(files, 8)
+		}
+		// and the files whose words hold what was asked: after those named
+		// by it, each once
+		inside, err := filesByWords(r.Context(), &ask)
+		if err != nil {
+			log.Printf("search: files: %v", err)
+		}
+		for _, f := range inside {
+			if !slices.ContainsFunc(out.Files, func(o FileEntry) bool { return o.File.ID == f.File.ID }) {
+				out.Files = append(out.Files, f)
+			}
 		}
 	}
 	borgo.JSON(w, http.StatusOK, out)

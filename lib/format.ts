@@ -112,7 +112,7 @@ export type Block = {
 };
 
 const inlineToken =
-  /(?<code>`[^`\n]+`)|(?<bold>\*\*[^*\n]+\*\*)|(?<strike>~~[^~\n]+~~)|(?<italic>(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_])_[^_\s][^_\n]*_(?![\w_]))|(?<url>https?:\/\/[^\s<>"]+)|(?<mention>(?<![a-z0-9._@-])@[a-z0-9][a-z0-9._-]{1,30})|(?<short>(?<![a-z0-9:]):[a-z0-9_+-]{2,30}:(?![a-z0-9:]))/gi;
+  /(?<code>`[^`\n]+`)|(?<bold>\*\*[^*\n]+\*\*)|(?<strike>~~[^~\n]+~~)|(?<italic>(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_\\])_[^_\s][^_\n]*_(?![\w_]))|(?<url>https?:\/\/[^\s<>"]+)|(?<mention>(?<![a-z0-9._@-])@[a-z0-9][a-z0-9._-]{1,30})|(?<short>(?<![a-z0-9:]):[a-z0-9_+-]{2,30}:(?![a-z0-9:]))/gi;
 
 // a line cut into what it says, how it says it, who it names and where it
 // points. A name is a mention only when somebody who reads the room carries

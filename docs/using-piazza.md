@@ -25,6 +25,8 @@ The colour in a block of code comes from the shape of comments, strings, numbers
 
 `:name:` works for every emoji in the picker, by any of the words it is found by there: `:thumbs_up:` and `:yes:` are the same hand. A name that belongs to no emoji stays as you typed it. A workspace can add small pictures of its own, typed the same way; the picker lists them first, under *This workspace's*.
 
+**A draft follows you.** What you start writing in a room or a thread and do not send waits there for you: in this browser at once, and - a moment after you stop typing - on the server, so that the phone shows what the laptop began. Open the same room in another tab or on another device and the words are there; change them in one and the others follow, but never while you are typing in them: what you are writing right now always wins, and goes up at your next pause. Sending clears it everywhere. Only the words are kept, never a file on its way, and only you can read them: not the workspace's owners, not its export. A draft goes when you send it, when you can no longer read the room, and after 30 days untouched (`DRAFT_DAYS`). *Settings → Your data → Keep drafts on this device only* keeps them in the browser alone, and lets go at once of every draft the server held.
+
 Up to ten files go with a message: paste them, drop them on the room, or pick them. A picture is shown, an audio or video file plays in the room, anything else is a download. A pdf has *read here* beside it, which opens it over the room, as a picture opens.
 
 ### The card under a link
@@ -40,6 +42,36 @@ Whether you may still write in that room is asked when the time comes. If you ha
 ### Asking the room
 
 The button beside the clock is *Ask the room*: a question and two to ten choices, with a tick for *more than one choice may be made*. The question is a message like any other, with its choices under it. Each choice is a button that shows how many chose it; pressing it again takes your choice back. Votes are open, as a show of hands is: resting on a choice shows who chose it. Whoever asked can *close it*, and so can an admin; a closed question keeps its count and takes no more.
+
+### Commands
+
+A slash at the start of the composer opens the list of commands, each with what follows it and what it does; typing narrows the list, the arrows move in it, `Tab` (or `Enter`) takes one, and `Esc` puts the list away. `Enter` on a command typed whole does it.
+
+| You type | It does |
+| --- | --- |
+| `/status 🌴 on holiday for 3d` | sets your status: an emoji if the first word is one, the words, and how long (`for 30m`, `for 2h`, `for 1d`, `for 1w`); `/status` alone clears it |
+| `/away`, `/away for 2h` | goes quiet - nothing rings, as with *quiet from now* in Settings - and sets your status to 💤 away; without a time, until `/back` |
+| `/back` | rings again, and takes the away status off |
+| `/mute`, `/unmute` | this room rings only when you are named, or for everything: the bell in the room's header |
+| `/topic the new topic` | changes the room's topic (an admin's, as from the gear); `/topic` alone clears it |
+| `/invite @name` | lets somebody into this room, as *Let somebody in* does |
+| `/leave` | leaves this room |
+| `/poll "Lunch?" "Pizza" "Sushi"` | asks the room a question with those choices; `Lunch? \| Pizza \| Sushi` works too |
+| `/remind 30m call Ada`, `/remind tomorrow the invoices` | a reminder of your own, as from [Later](#later): `in` before the time is allowed, and *tomorrow* is nine in the morning |
+| `/shrug no idea` | sends *no idea ¯\\\_(ツ)\_/¯* |
+| `/me waves` | sends *waves*, in italics |
+
+Each command does what the same button does, and is asked what the button is asked: a member's `/topic` is refused as the gear would refuse it, and says why. The words *for*, *in* and *tomorrow* are written in English whatever the language of the page. A thread's composer has the commands that are not about the room. A room whose admins made an [outgoing webhook](integrations.md) with a word that begins with a slash, like `/deploy`, lists that word too, with the bot that hears it: it is sent as the message it always was, for the bot to answer.
+
+A slash that names no command is not sent: the composer says so. To send words that begin with a slash, begin with two - `//shrug` is sent as `/shrug`. A path, like `/etc/hosts`, is words already.
+
+### Saying it aloud
+
+With nothing written, the button that sends is a microphone: *Record a voice message*. The browser asks for the microphone the first time, and only then; the composer becomes a row with a red dot, the time said out of the time allowed (five minutes unless whoever runs the server says otherwise), and how loud you are now. The arrow stops and sends it at once, with anything that waits in the composer; the bin throws it away and nothing leaves your browser. At the limit the recording stops by itself and waits in the composer, to be listened to, sent or removed like any file. The microphone is let go the moment the recording stops.
+
+In the room a voice message is a button, the shape of what was said, and how long it lasts. Press the button to hear it, and the shape to jump to that point (the arrow keys move five seconds). One voice plays at a time. A browser that cannot play the kind of file another made - an old one, mostly - offers it to download instead. It is a file like any other: it counts towards what the workspace may keep, it is found among the files as a *voice message*, it goes with its message, and whoever cannot read the room cannot hear it. Nothing is written down of what it says.
+
+If you refused the microphone, the composer says so and how to allow it: in the browser's settings for this site. A page reached over plain `http://` (other than `localhost`) is never given a microphone by a browser.
 
 ## Mentioning people
 
@@ -147,6 +179,8 @@ A filter alone is a search, newest first: `from:ada has:file` lists every file A
 
 A search by words alone also shows, above the first page of messages, the people and the files those words name. A hit that carries files says which.
 
+**Inside files.** A file is found by the words inside it too, when it is a pdf, a Word document (`.docx`) or a file of text - notes, markdown, csv, json, source code. Every word must be in the file, as for a message; the file is shown with the piece of its words around the first one, marked. The words are read by the server a few seconds after the file is sent, so a file sent this instant is found a moment later. Only the first 100,000 characters of a file and its first 300 pages are read. Not read: a pdf with a password, a scan (its words are a picture), a picture, a sound, a spreadsheet or a presentation. As with everything else, a file is found only by somebody who can read the room it was sent in, and no longer once its message is deleted. Whoever runs the server can turn this off.
+
 *Pinned* keeps the messages a room wants at hand.
 
 ## Keys
@@ -160,6 +194,7 @@ A search by words alone also shows, above the first page of messages, the people
 | `Enter` / `Shift` + `Enter` | send / new line |
 | `↑` in an empty composer | edit the last thing you said |
 | `@` | name somebody, a group, or the room |
+| `/` at the start of a message | a command: your status, the room, a question, a reminder |
 | `:name:` | an emoji by its name |
 | `Tab` | take the suggestion |
 | `Esc` | cancel an answer, or close what is open |
@@ -169,6 +204,8 @@ What opens over the page - a menu, a picker, a thread, a picture - holds the key
 ## Rooms
 
 **Kept at the top.** The star in a room's header keeps that room at the top of your own list, under *Kept at the top*, whatever kind of room it is. It is your list: nobody else's changes.
+
+**Sections of your own.** *New section*, under the rooms in the sidebar, makes a section with a name you choose - *Clients*, *Team* - and you put rooms and conversations in it: drag one onto the section with a mouse, or, on a phone or from the keyboard, choose the section from the menu in the room's header, beside the star. A room is in one section at a time; dragged onto *Rooms*, *Behind closed doors* or *Face to face*, or set to *in no section*, it goes back there. A room in a section shows there, starred or not. The heading folds a section and opens it again - folded, it still shows the room you are in and the ones with something waiting, with the count beside its name - and its three dots rename it, move it up or down, or delete it, which puts its rooms back where they were. Up to 50 sections in a workspace, each name up to 40 characters, no two alike. They are yours alone, in each workspace: kept by the server, the same on your phone and your laptop, and changed in every open tab at once. A room you can no longer read is in none of them, and goes from them for good; deleting your account takes them with it, and *Take a copy* in your settings has them.
 
 **How a room rings.** Beside the star, each room has three levels, for you alone:
 
@@ -271,6 +308,8 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 **The security log.** For the owner, from *What was done here*: the bot tokens made, used (once a day) and taken away, the webhooks made and removed, the roles changed, the people shown the door, the settings and the name changed, and the exports taken, each with who did it, the network it came from and the kind of browser. *What* and the days filter it; *CSV* and *JSON* download what is shown. Sign-ins are each person's own and are not in it. [The security log](security-log.md) says what is never written there.
 
 **Taking it with you.** The owner prepares the export under *Take it with you*: every room, private and archived ones included, with everything said in them, the files, the people, the groups and the emoji, as one zip that piazza reads back - here or on another server. It is ready after a moment, or a while for a big workspace; *Download the export* works once, for a day. Conversations face to face are never in it: they belong to the people in them, who each take their own from their account. [Moving a workspace](self-hosting.md#moving-a-workspace) says what is in it.
+
+**Statistics.** *Statistics*, in the sidebar of the owners and admins, says how the workspace is used, in counts: messages and the people who wrote them, files sent and their size, voice messages, calls, and the members - by day or by week, over the last 30 days, 90 days, a year, or any range of up to two years. Each count is a chart and, under *The same numbers as a table*, a table; *Download as CSV* gives the same numbers, and *The rooms as CSV* the rooms. Below, the public rooms by name, and the private rooms and the conversations each counted together, never named. What the statistics never say: who wrote what, how much any one person wrote, who writes most, or a word of what was said. Where fewer than three people wrote in a room on a day (`STATS_MIN_COUNT`), nothing of what happened there is shown - not its messages, files, voice messages or calls - and it is left out of every total, every week and every sum of rooms, so that no subtraction finds it again; a count with nothing else in it shows as *fewer than 3*, drawn as a dashed stub. Days are in UTC. The numbers are counted every hour from the messages and files themselves, and kept as counts: a message deleted later, or taken by retention, is still in the day it was written. A server that upgrades counts the two years before it at its first start. The members are counted from the members there are: for the days before the first count, whoever has left since is not in that line. *Size of all files sent* adds up the files of the rooms and days shown, from the first count on, and does not shrink when a file is deleted. Whoever runs the server reads the same for the whole instance, by workspace, at `/admin` → *Statistics*.
 
 **How long things are kept.** The owner chooses how long messages are kept: for good, or 7, 30, 90 or 180 days, a year, or two years. Past that time a message is deleted with its files, for everybody and for good. It starts the moment the choice is saved, which is why the button asks first, and then runs every hour. A pinned message stays: pinning is how something is said to matter past its day. A workspace that chose nothing keeps everything.
 

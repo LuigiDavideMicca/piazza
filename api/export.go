@@ -345,7 +345,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 const exportMessages = `
 select m.id, m.user_id, m.body, m.created_at, m.edited_at, m.reply_to, m.thread_root, m.also_in_room,
        m.pinned_at is not null, m.pinned_by, m.fwd_author, m.fwd_body, m.fwd_room,
-       coalesce((select json_agg(json_build_object('ref', a.id, 'name', a.filename, 'mime', a.mime, 'bytes', a.bytes) order by a.created_at, a.id)
+       coalesce((select json_agg(json_strip_nulls(json_build_object('ref', a.id, 'name', a.filename, 'mime', a.mime, 'bytes', a.bytes, 'voiceMs', a.voice_ms, 'wave', a.wave)) order by a.created_at, a.id)
                    from attachments a where a.message_id = m.id), '[]'),
        coalesce((select json_agg(json_build_object('emoji', r.emoji, 'user', r.user_id) order by r.emoji, r.created_at)
                    from reactions r where r.message_id = m.id), '[]'),

@@ -369,4 +369,13 @@ export const refusals: Record<string, string> = {
   "the import could not be finished: nothing of it was kept": "не удалось завершить импорт: ничего из него не сохранено",
   "the export could not be written: try again, and tell whoever runs this server if it fails again": "не удалось записать экспорт: попробуйте ещё раз, а если снова не выйдет, сообщите тому, кто управляет этим сервером",
   "on this server workspaces are brought in by its admins: ask one of them": "на этом сервере пространства переносят администраторы: попросите кого-нибудь из них",
+
+  // voice messages
+  "this server takes no voice messages: its operator turned them off": "этот сервер не принимает голосовые сообщения: оператор сервера их отключил",
+  "a voice message says how long it lasts": "у голосового сообщения должна быть указана длительность",
+  "a voice message lasts {n} seconds at most": "длительность голосового сообщения — не больше {n} с",
+  "a voice message is a recording: webm, ogg or mp4 audio": "голосовое сообщение — это запись: аудио webm, ogg или mp4",
+
+  // slash commands
+  "could not read the room's commands": "не удалось прочитать команды комнаты",
 };

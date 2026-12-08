@@ -369,4 +369,13 @@ export const refusals: Record<string, string> = {
   "the import could not be finished: nothing of it was kept": "インポートを完了できませんでした。何も保存されていません",
   "the export could not be written: try again, and tell whoever runs this server if it fails again": "エクスポートを書き出せませんでした。もう一度試し、それでも失敗する場合はサーバーの運営者に知らせてください",
   "on this server workspaces are brought in by its admins: ask one of them": "このサーバーでは、ワークスペースの取り込みは管理者が行います。管理者に依頼してください",
+
+  // voice messages
+  "this server takes no voice messages: its operator turned them off": "このサーバーではボイスメッセージを使えません。運営者が無効にしています",
+  "a voice message says how long it lasts": "ボイスメッセージの長さを指定してください",
+  "a voice message lasts {n} seconds at most": "ボイスメッセージは{n}秒までです",
+  "a voice message is a recording: webm, ogg or mp4 audio": "ボイスメッセージは webm、ogg、mp4 のいずれかの音声です",
+
+  // slash commands
+  "could not read the room's commands": "ルームのコマンドを読み込めませんでした",
 };

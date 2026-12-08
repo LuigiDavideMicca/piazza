@@ -147,6 +147,22 @@ export const env = defineEnv({
     VOICE_TURN_URLS: { optional: true },
     VOICE_TURN_SECRET: { optional: true },
 
+    // -- voice messages ------------------------------------------------------
+    // a message said into the microphone and sent as a recording: "on" or
+    // "off". Off, nobody sees the microphone in the composer, and the api
+    // takes no recording. One already sent stays, and plays
+    VOICE_MESSAGES: { default: "on" },
+    // the longest a recording may be, in seconds, 10 to 1800. Its bytes
+    // are held to MAX_UPLOAD_MB as well, like any file
+    VOICE_MESSAGE_SECONDS: { type: "number", default: 300 },
+
+    // -- what is inside files -----------------------------------------------
+    // the words of a pdf, a docx and a text file are read by this server,
+    // in the background and in pure Go, so that search finds the file by
+    // them: "on" or "off". Off, no file is read, and what had been read is
+    // forgotten at the next start
+    FILE_SEARCH: { default: "on" },
+
     // -- mail ----------------------------------------------------------------
     // any smtp relay: password resets, address confirmation and invites by
     // email are on when SMTP_HOST, MAIL_FROM and PUBLIC_URL are all set.
@@ -180,6 +196,16 @@ export const env = defineEnv({
     // days a line of the security log is kept: sign-ins, failed ones, keys
     // made and used, what admins did. 0 keeps every line; 1 to 3650 otherwise
     SECURITY_LOG_DAYS: { type: "number", default: 365 },
+
+    // -- what a person writes, and what admins read of it ----------------------
+    // days a draft kept on the server for its writer - the words half
+    // written in a room, so they follow them to another device - lasts
+    // untouched before it is let go of: 1 to 365
+    DRAFT_DAYS: { type: "number", default: 30 },
+    // the smallest count the statistics of a workspace show: anything below
+    // it, in a room or on a day, is shown as "fewer than", so that nobody
+    // can be picked out of a number. 3 to 100
+    STATS_MIN_COUNT: { type: "number", default: 3 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

@@ -10,6 +10,7 @@ const KEYS: Array<[string[], string]> = [
   [["↑"], "Edit the last thing you said, from an empty message"],
   [["@"], "Name somebody, a group, or the room"],
   [[":name:"], "An emoji by its name, like :tada:"],
+  [["/"], "A command, at the start of a message: your status, the room, a question, a reminder"],
   [["Tab"], "Take the suggestion"],
   [["Esc"], "Close what is open, or stop answering"],
 ];

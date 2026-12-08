@@ -84,7 +84,7 @@ The theme is the village. Every person is a house on the horizon of every page, 
 
 ## Develop it
 
-Prerequisites: [Bun](https://bun.sh) >= 1.4, [Go](https://go.dev) >= 1.27, Docker for the database.
+Prerequisites: [Bun](https://bun.sh) >= 1.4.5, [Go](https://go.dev) >= 1.27.4, Docker for the database.
 
 ```bash
 bun install

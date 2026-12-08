@@ -89,6 +89,15 @@ services:
       VOICE_STUN_URLS:
       VOICE_TURN_URLS:
       VOICE_TURN_SECRET:
+      # messages said into the microphone: on, up to five minutes, as shipped
+      VOICE_MESSAGES:
+      VOICE_MESSAGE_SECONDS:
+      # the words inside a pdf, a docx or a text file, read for search: on as shipped
+      FILE_SEARCH:
+      # a draft kept for its writer lasts 30 days untouched, and statistics
+      # hold back what fewer than 3 people wrote, as shipped
+      DRAFT_DAYS:
+      STATS_MIN_COUNT:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"
@@ -109,6 +118,8 @@ services:
       BORGO_METRICS:
       BORGO_METRICS_TOKEN:
       BORGO_ACCESS_LOG:
+      # 1: no search engine lists this instance (X-Robots-Tag on every answer, robots.txt disallows all)
+      BORGO_NOINDEX:
       BORGO_LOG_FORMAT:
       BORGO_SHUTDOWN_DELAY:
       SESSION_SECRET_PREVIOUS:

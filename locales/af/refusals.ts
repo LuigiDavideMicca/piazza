@@ -369,4 +369,13 @@ export const refusals: Record<string, string> = {
   "the import could not be finished: nothing of it was kept": "die invoer kon nie voltooi word nie: niks daarvan is gehou nie",
   "the export could not be written: try again, and tell whoever runs this server if it fails again": "die uitvoer kon nie geskryf word nie: probeer weer, en sê vir wie ook al hierdie bediener bestuur as dit weer misluk",
   "on this server workspaces are brought in by its admins: ask one of them": "op hierdie bediener bring die administrateurs werkruimtes in: vra een van hulle",
+
+  // voice messages
+  "this server takes no voice messages: its operator turned them off": "hierdie bediener aanvaar geen stemboodskappe nie: die persoon wat dit bestuur, het dit afgeskakel",
+  "a voice message says how long it lasts": "'n stemboodskap moet sê hoe lank dit duur",
+  "a voice message lasts {n} seconds at most": "'n stemboodskap duur hoogstens {n} sekondes",
+  "a voice message is a recording: webm, ogg or mp4 audio": "'n stemboodskap is 'n opname: webm-, ogg- of mp4-klank",
+
+  // slash commands
+  "could not read the room's commands": "kon nie die kamer se opdragte lees nie",
 };

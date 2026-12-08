@@ -21,6 +21,9 @@ type FileEntry struct {
 	At          time.Time  `json:"at"`
 	ChannelName string     `json:"channelName"`
 	ChannelKind string     `json:"channelKind"`
+	// found by the words inside it: the piece of them around what was
+	// looked for. "" for a file found by its name, or listed
+	Snippet string `json:"snippet"`
 }
 
 type FileList struct {
@@ -31,7 +34,8 @@ type FileList struct {
 
 const filesPage = 60
 
-const fileSelect = `select a.id, a.channel_id, a.filename, a.mime, a.bytes, coalesce(a.width, 0), coalesce(a.height, 0), a.thumb, m.id, coalesce(u.display_name, 'deleted user'),
+const fileSelect = `select a.id, a.channel_id, a.filename, a.mime, a.bytes, coalesce(a.width, 0), coalesce(a.height, 0), a.thumb,
+        coalesce(a.voice_ms, 0), coalesce(a.wave, ''), m.id, coalesce(u.display_name, 'deleted user'),
         m.created_at, c.name, c.kind
    from attachments a
    join messages m on m.id = a.message_id
@@ -46,7 +50,7 @@ func scanFiles(rows interface {
 		var f FileEntry
 		var thumb string
 		if err := rows.Scan(&f.File.ID, &f.File.ChannelID, &f.File.Filename, &f.File.Mime, &f.File.Bytes,
-			&f.File.Width, &f.File.Height, &thumb, &f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind); err != nil {
+			&f.File.Width, &f.File.Height, &thumb, &f.File.VoiceMs, &f.File.Wave, &f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind); err != nil {
 			return nil, false, err
 		}
 		f.File.finish(thumb)

@@ -143,6 +143,15 @@ type Server struct {
 	// a string, optional: nil when unset
 	VOICE_TURN_SECRET *string
 
+	// a string, default "on"
+	VOICE_MESSAGES string
+
+	// a number, default 300
+	VOICE_MESSAGE_SECONDS float64
+
+	// a string, default "on"
+	FILE_SEARCH string
+
 	// a string, optional: nil when unset
 	SMTP_HOST *string
 
@@ -178,6 +187,12 @@ type Server struct {
 
 	// a number, default 365
 	SECURITY_LOG_DAYS float64
+
+	// a number, default 30
+	DRAFT_DAYS float64
+
+	// a number, default 3
+	STATS_MIN_COUNT float64
 }
 
 var vars = []borgo.EnvVar{
@@ -224,6 +239,9 @@ var vars = []borgo.EnvVar{
 	{Name: "VOICE_STUN_URLS", Type: "string", Optional: true},
 	{Name: "VOICE_TURN_URLS", Type: "string", Optional: true},
 	{Name: "VOICE_TURN_SECRET", Type: "string", Optional: true},
+	{Name: "VOICE_MESSAGES", Type: "string", Default: "on"},
+	{Name: "VOICE_MESSAGE_SECONDS", Type: "number", Default: float64(300)},
+	{Name: "FILE_SEARCH", Type: "string", Default: "on"},
 	{Name: "SMTP_HOST", Type: "string", Optional: true},
 	{Name: "SMTP_PORT", Type: "port", Default: 587},
 	{Name: "SMTP_USERNAME", Type: "string", Optional: true},
@@ -236,6 +254,8 @@ var vars = []borgo.EnvVar{
 	{Name: "IMPORT_MAX_MB", Type: "number", Default: float64(1024)},
 	{Name: "RATE_LIMITS", Type: "boolean", Default: true},
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
+	{Name: "DRAFT_DAYS", Type: "number", Default: float64(30)},
+	{Name: "STATS_MIN_COUNT", Type: "number", Default: float64(3)},
 }
 
 // Load reads the variables, every refusal named.
@@ -330,6 +350,9 @@ func Load() (Server, error) {
 	if x, ok := v["VOICE_TURN_SECRET"].(string); ok {
 		s.VOICE_TURN_SECRET = &x
 	}
+	s.VOICE_MESSAGES = v["VOICE_MESSAGES"].(string)
+	s.VOICE_MESSAGE_SECONDS = v["VOICE_MESSAGE_SECONDS"].(float64)
+	s.FILE_SEARCH = v["FILE_SEARCH"].(string)
 	if x, ok := v["SMTP_HOST"].(string); ok {
 		s.SMTP_HOST = &x
 	}
@@ -350,6 +373,8 @@ func Load() (Server, error) {
 	s.IMPORT_MAX_MB = v["IMPORT_MAX_MB"].(float64)
 	s.RATE_LIMITS = v["RATE_LIMITS"].(bool)
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
+	s.DRAFT_DAYS = v["DRAFT_DAYS"].(float64)
+	s.STATS_MIN_COUNT = v["STATS_MIN_COUNT"].(float64)
 	return s, nil
 }
 

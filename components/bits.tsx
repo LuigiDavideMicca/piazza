@@ -42,6 +42,7 @@ const PATHS: Record<string, string> = {
   star: "M12 4l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z",
   poll: "M5 20V10M12 20V4M19 20v-7",
   more: "M6 12h.01M12 12h.01M18 12h.01",
+  chevron: "M9 6l6 6-6 6",
   phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z",
   hangup: "M3 14.5c5-5 13-5 18 0l-2.4 2.4-3.6-1.5v-2.6a9 9 0 0 0-6 0v2.6l-3.6 1.5z",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6",
@@ -49,6 +50,9 @@ const PATHS: Record<string, string> = {
   video: "M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5",
   videooff: "M9 7h6v6M15 15.5V17H3V7h3.5M15 10.5l6-3.5v10l-3-1.8M3 3l18 18",
   screen: "M3 5h18v11H3zM8 20h8M12 16v4",
+  play: "M8 5v14l11-7z",
+  pause: "M8 5v14M16 5v14",
+  stop: "M7 7h10v10H7z",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

@@ -92,6 +92,20 @@ export default function Privacy({ instance }: { instance: Instance }) {
             )}
           </li>
           <li>
+            {parts(
+              t(
+                "{label}: what you have started writing in a room or a thread and not sent yet, so that you can finish it on another device: words only, never a file. Only you can read it. It goes when you send it, when you can no longer read the room, and after {n} days untouched. If you choose in your settings to keep drafts on your device only, it never reaches this server.",
+                { n: instance.draftDays },
+              ),
+              { label: label(t("Your drafts")) },
+            )}
+          </li>
+          <li>
+            {parts(t("{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data."), {
+              label: label(t("How you arranged your sidebar")),
+            })}
+          </li>
+          <li>
             {parts(t("{label}, if you turned notifications on: the address your browser's maker gave it, and the keys to seal what is sent there. It is forgotten when you turn them off."), {
               label: label(t("A way to reach your browser when it is closed")),
             })}
@@ -136,7 +150,8 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <p>
           {t(
             "Two cookies at most, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects forms against forgery. Neither is set while you read the public pages without being signed in: the sign-in cookie comes when you sign in, the other with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the square to, the emoji you used lately and whether you want notifications.",
-          )}
+          )}{" "}
+          {t("A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.")}
         </p>
 
         <h2>{t("Who can read it")}</h2>
@@ -144,6 +159,12 @@ export default function Privacy({ instance }: { instance: Instance }) {
           <li>{t("A message is read by the people who may read its room: every member for a public room, the people added for a private one, the two of you face to face.")}</li>
           <li>{t("An owner of a workspace can export its public rooms and the private rooms they are in. Nobody can export a conversation face to face but the two people in it.")}</li>
           <li>{t("Your name, username, picture, status and role are seen by the people you share a workspace with. Your email address is not shown to them.")}</li>
+          <li>
+            {t(
+              "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.",
+              { n: instance.statsMinCount },
+            )}
+          </li>
           <li>{t("{operator} has the access to the database and its backups that running a server implies.", { operator })}</li>
         </ul>
 

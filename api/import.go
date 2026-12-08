@@ -185,6 +185,10 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 	for _, key := range in.pictures {
 		thumbsLater(ctx, key)
 	}
+	// and the words of the files that have some, for search
+	for _, key := range in.readable {
+		wordsLater(ctx, key)
+	}
 	for _, s := range src.Skipped() {
 		in.skip(s.Code, s.Count)
 	}
@@ -243,6 +247,7 @@ type importer struct {
 	stored     int64
 	saved      []string
 	pictures   []string
+	readable   []string
 	savedEmoji []string
 	report     TransferReport
 	skipped    skipList
@@ -949,8 +954,21 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 		return nil
 	}
 	in.stored += stored.Size
-	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes) values ($1, $2, $3, $4, $5, $6, $7)`,
-		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size); err != nil {
+	// a voice message stays one when what the archive says of it agrees
+	// with its bytes, and is played as the sound it is
+	var voiceMs, wave any
+	if f.VoiceMs > 0 {
+		var kind string
+		if kind, voiceMs, wave = importedVoice(f.Mime, stored.Type, f.VoiceMs, f.Wave); kind != "" {
+			stored.Type = kind
+		}
+	}
+	words := wordsState(stored.Name, stored.Type)
+	if words == "" {
+		in.readable = append(in.readable, stored.Key)
+	}
+	if err := in.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, voice_ms, wave, words) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		stored.Key, messageID, channelID, author, stored.Name, stored.Type, stored.Size, voiceMs, wave, words); err != nil {
 		return err
 	}
 	in.report.Files++

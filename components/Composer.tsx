@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "borgo-framework";
-import type { Attachment, Gif, Message, Person } from "@/.borgo/api-types";
+import type { Attachment, Draft, Gif, Message, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
 import { GifPicker } from "@/components/GifPicker";
-import { fileSize, plain } from "@/lib/format";
+import { fileSize, plain, useHydrated } from "@/lib/format";
 import { parts, refused, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 import { byTouch } from "@/lib/viewport";
 import { sendFile } from "@/lib/upload";
+import { clock } from "@/lib/recording";
+import { Recorder, VoicePlayer, type Recorded } from "@/components/VoiceMessage";
+import { CommandMenu, run as runCommand, useCommands, type Entry } from "@/components/Commands";
+import { asking, matching, typed } from "@/lib/commands";
+import { SAVE_AFTER_MS, TAB, adopt, onDraft, readLocal, restore, writeLocal } from "@/lib/drafts";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -29,6 +34,9 @@ type Going = {
   again: boolean;
   preview: string;
   stop?: () => void;
+  // a voice message: how long, its shape, and whether it goes as soon as
+  // it is up - stopped by its button - or waits to be sent
+  voice?: { ms: number; wave: string; sendNow: boolean };
 };
 let goingKey = 0;
 
@@ -71,30 +79,127 @@ export function Composer({
   // said quietly, where the hint is: nothing went wrong, something is to be known
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
-  const { view } = useFrame();
+  const { view, me } = useFrame();
+  const hydrated = useHydrated();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
+  // the commands a slash at the start of the field opens: the one picked,
+  // and whether Escape put the menu away for what is typed now
+  const commands = useCommands(base, thread);
+  const [commandPick, setCommandPick] = useState(0);
+  const [commandsShut, setCommandsShut] = useState(false);
   const [panel, setPanel] = useState<"" | "emoji" | "gif" | "ask" | "later">("");
+  // a voice message being said: the field gives its place to the recorder
+  const [recording, setRecording] = useState(false);
+  // asked of the browser once the page is in it: the server draws no microphone
+  const [canRecord, setCanRecord] = useState(false);
+  useEffect(() => setCanRecord(typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia), []);
+  const mayRecord = view.voiceMessages && canRecord;
   const [alsoInRoom, setAlsoInRoom] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
 
-  // what was half written in this room is still there on the way back
+  // What was half written here is still there on the way back: from this
+  // browser at once, then from the server, which has what was written on
+  // the person's other devices (lib/drafts.ts). Unless they keep their
+  // drafts on this device only, in their settings
+  const [onlyHere, setOnlyHere] = useState(view.draftsLocal);
+  useEffect(() => setOnlyHere(view.draftsLocal), [view.draftsLocal]);
+  const onlyHereRef = useRef(onlyHere);
+  onlyHereRef.current = onlyHere;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  // what the server holds, as far as this tab knows; whether it has been
+  // asked yet; when a key was last pressed here
+  const synced = useRef("");
+  const ready = useRef(false);
+  const typedAt = useRef(0);
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const roomId = Number(/\/channels\/(\d+)/.exec(base)?.[1] ?? 0);
+
+  async function save(text: string, keepalive = false) {
+    clearTimeout(saving.current);
+    if (onlyHereRef.current || !ready.current || text === synced.current) return;
+    const res = await apiFetch(`${base}/draft`, {
+      method: "PUT",
+      keepalive,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ thread, body: text, tab: TAB }),
+    }).catch(() => null);
+    // not kept: tried again at the next change
+    if (!res?.ok) return;
+    synced.current = text;
+    // typed on, or sent, while it was on its way: the field as it is now goes too
+    if (draftRef.current !== text) saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+  }
+
   useEffect(() => {
-    try {
-      setDraft(localStorage.getItem(draftKey) ?? "");
-    } catch {}
+    let gone = false;
+    const local = readLocal(draftKey);
+    setDraft(local.text);
+    synced.current = "";
+    ready.current = false;
+    if (view.draftsLocal) return;
+    const opened = Date.now();
+    apiFetch(`${base}/draft${thread ? `?thread=${thread}` : ""}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Draft>) : null))
+      .then((remote) => {
+        if (gone) return;
+        ready.current = true;
+        if (!remote) return;
+        synced.current = remote.body;
+        // typing started before the answer came: what is typed stands
+        if (typedAt.current > opened) return void save(draftRef.current);
+        const { text, push } = restore(local, remote);
+        setDraft(text);
+        if (push) save(text);
+      })
+      .catch(() => {
+        ready.current = true;
+      });
+    // what waits to go, goes as the field does
+    const leave = () => {
+      if (draftRef.current !== synced.current) save(draftRef.current, true);
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      gone = true;
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
   }, [draftKey]);
+
+  // the same draft, changed on another device or in another tab
   useEffect(() => {
-    try {
-      if (draft) localStorage.setItem(draftKey, draft);
-      else localStorage.removeItem(draftKey);
-    } catch {}
+    return onDraft((event, data) => {
+      if (event === "drafts") {
+        setOnlyHere(Boolean(data.local));
+        onlyHereRef.current = Boolean(data.local);
+        synced.current = "";
+        if (!data.local) save(draftRef.current);
+        return;
+      }
+      if (event !== "draft" || data.workspace !== view.workspace.slug || data.channelId !== roomId || data.thread !== thread || data.tab === TAB) return;
+      const body: string = data.body ?? "";
+      const take = adopt({ draft: draftRef.current, synced: synced.current, typedAt: typedAt.current, focused: document.activeElement === area.current });
+      synced.current = body;
+      if (take) setDraft(body);
+      // what is being written here stands, and goes up at the next pause
+      else if (draftRef.current !== body) saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+    });
+  }, [roomId, thread, view.workspace.slug]);
+
+  useEffect(() => {
+    writeLocal(draftKey, draft);
+    if (!onlyHere && ready.current && draft !== synced.current) {
+      clearTimeout(saving.current);
+      saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+    }
     const el = area.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [draft, draftKey]);
+  }, [draft, draftKey, onlyHere]);
 
   useEffect(() => {
     if (replyingTo) area.current?.focus();
@@ -126,6 +231,20 @@ export function Composer({
     });
   }
 
+  const askedCommand = asking(draft);
+  const commandMatches = askedCommand !== null && !commandsShut ? matching(commands, askedCommand).slice(0, 8) : [];
+  const commandPicked = commandMatches[Math.min(commandPick, commandMatches.length - 1)];
+
+  function completeCommand(entry: Entry) {
+    const text = `/${entry.name} `;
+    setDraft(text);
+    setCommandPick(0);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(text.length, text.length);
+    });
+  }
+
   function complete(person: Person) {
     if (!suggest) return;
     insert(`@${person.username} `, suggest.from);
@@ -149,11 +268,11 @@ export function Composer({
     [],
   );
 
-  function upload(list: File[]) {
+  function upload(list: File[], voice?: Going["voice"]) {
     const room = MAX_FILES - files.length - going.filter((g) => !g.error).length;
     if (list.length > room) setError(t("up to {n} files on a message", { n: MAX_FILES }));
     for (const file of list.slice(0, Math.max(0, room))) {
-      const g: Going = { key: (goingKey += 1), file, sent: 0, total: file.size, error: "", again: false, preview: PICTURES.has(file.type) ? URL.createObjectURL(file) : "" };
+      const g: Going = { key: (goingKey += 1), file, sent: 0, total: file.size, error: "", again: false, preview: PICTURES.has(file.type) ? URL.createObjectURL(file) : "", voice };
       setGoing((now) => [...now, g]);
       // refused here, before the bytes travel only to be turned away
       if (file.size > maxUploadMb * 1024 * 1024) {
@@ -167,16 +286,25 @@ export function Composer({
   async function start(g: Going) {
     const form = new FormData();
     form.append("file", g.file, g.file.name || "pasted.png");
+    if (g.voice) {
+      form.append("voiceMs", String(g.voice.ms));
+      if (g.voice.wave) form.append("wave", g.voice.wave);
+    }
     const sending = sendFile(`${base}/attachments`, form, (sent, total) => change(g.key, { sent, total: total || g.file.size }));
     change(g.key, { stop: sending.stop, error: "", sent: 0 });
     try {
       const { status, body } = await sending.done;
       if (status === 201) {
         const stored = body as Attachment;
-        setFiles((now) => [...now, stored]);
-        if (g.preview) setLocal((now) => ({ ...now, [stored.id]: g.preview }));
         setGoing((now) => now.filter((o) => o.key !== g.key));
         setError("");
+        // a voice message stopped by its button goes now, with what is written
+        if (g.voice?.sendNow) {
+          send([stored]);
+          return;
+        }
+        setFiles((now) => [...now, stored]);
+        if (g.preview) setLocal((now) => ({ ...now, [stored.id]: g.preview }));
       } else if (status === 413) {
         change(g.key, { error: t("over the {mb} MB a file may weigh", { mb: maxUploadMb }) });
       } else if (body?.field === "storage") {
@@ -228,19 +356,64 @@ export function Composer({
     await apiFetch(file.url, { method: "DELETE" }).catch(() => {});
   }
 
-  async function send() {
-    const body = draft.trim();
-    if ((!body && files.length === 0) || sending || uploading > 0) return;
+  // just: a voice message that has just gone up, sent the moment it is,
+  // whatever else is still on its way
+  async function send(just: Attachment[] = []) {
+    let body = draft.trim();
+    const carried = [...files, ...just];
+    if ((!body && carried.length === 0) || (sending && just.length === 0) || (uploading > 0 && just.length === 0)) return;
     const sent = draft;
+    // a slash at the start: a command, done here; one a bot of the room
+    // hears is sent as the message it is; two slashes are one, as words
+    if (just.length === 0 && body.startsWith("//")) body = body.slice(1);
+    else if (just.length === 0) {
+      const command = typed(body);
+      if (command && !commands.some((c) => c.bot && c.name === command.name)) {
+        setSending(true);
+        let said: string | undefined;
+        try {
+          const out = await runCommand({ base, thread, view, me, t, local: hydrated }, command.name, command.rest);
+          if (out.error) {
+            setError(out.error);
+            setNotice("");
+            return;
+          }
+          setError("");
+          if (out.say === undefined) {
+            setDraft((now) => (now === sent ? "" : now));
+            setNotice(out.notice ?? "");
+            return;
+          }
+          said = out.say;
+        } catch {
+          setError(t("that did not work"));
+          return;
+        } finally {
+          setSending(false);
+          area.current?.focus();
+        }
+        body = said;
+      }
+    }
     setSending(true);
+    // the draft is about to be sent: nothing of it goes up meanwhile
+    clearTimeout(saving.current);
     try {
       const res = await apiFetch(`${base}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body, attachments: files.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
+        body: JSON.stringify({
+          body,
+          attachments: carried.map((f) => f.id),
+          replyTo: replyingTo?.id ?? thread,
+          alsoInRoom: thread > 0 && alsoInRoom,
+          // the server lets go of the draft it was, on every device
+          draft: onlyHere ? undefined : thread,
+        }),
       });
       if (res.ok) {
         const message: Message = await res.json();
+        if (!onlyHere) synced.current = "";
         onSent(message);
         // it was sent, and its call rang nobody: only its author is told
         setNotice(message.callRefused ? t("Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.") : "");
@@ -254,9 +427,12 @@ export function Composer({
         setAlsoInRoom(false);
         onCancelReply();
       } else {
+        // what was just recorded waits in the composer to be sent again
+        if (just.length) setFiles((now) => [...now, ...just]);
         setError((await res.json().catch(() => null))?.error ?? t("that could not be sent"));
       }
     } catch {
+      if (just.length) setFiles((now) => [...now, ...just]);
       setError(t("that could not be sent: the connection dropped"));
     } finally {
       setSending(false);
@@ -265,6 +441,24 @@ export function Composer({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (commandPicked) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : commandMatches.length - 1;
+        setCommandPick((commandMatches.indexOf(commandPicked) + step) % commandMatches.length);
+        return;
+      }
+      // Enter on a command typed whole does it; anywhere else it is taken
+      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && commandPicked.name !== askedCommand)) {
+        e.preventDefault();
+        completeCommand(commandPicked);
+        return;
+      }
+      if (e.key === "Escape") {
+        setCommandsShut(true);
+        return;
+      }
+    }
     if (suggest && matches.length > 0) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -294,7 +488,10 @@ export function Composer({
   }
 
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    typedAt.current = Date.now();
     setDraft(e.target.value);
+    setCommandsShut(false);
+    setCommandPick(0);
     track(e.target.value, e.target.selectionStart);
     const now = Date.now();
     // who is writing is said to the room: an answer in a thread is not the room's
@@ -302,6 +499,17 @@ export function Composer({
       lastTyping.current = now;
       apiFetch(`${base}/typing`, { method: "POST" }).catch(() => {});
     }
+  }
+
+  // a recording done: it goes up as any file does, with its length and shape
+  function recorded({ file, ms, wave }: Recorded, sendNow: boolean) {
+    setRecording(false);
+    if (file.size > maxUploadMb * 1024 * 1024) {
+      setError(t("over the {mb} MB a file may weigh", { mb: maxUploadMb }));
+      return;
+    }
+    if (!sendNow) setNotice(t("The recording reached its {n} and stopped: it waits here to be sent.", { n: clock(view.voiceMessageSeconds * 1000) }));
+    upload([file], { ms, wave, sendNow });
   }
 
   return (
@@ -338,6 +546,7 @@ export function Composer({
           }}
         />
       )}
+      {commandPicked && !recording && <CommandMenu entries={commandMatches} pick={commandMatches.indexOf(commandPicked)} t={t} onPick={completeCommand} />}
       {suggest && matches.length > 0 && (
         <ul className="popover suggest" role="listbox" aria-label={t("People to mention")}>
           {matches.map((p, i) => (
@@ -365,10 +574,16 @@ export function Composer({
       {(files.length > 0 || going.length > 0 || fetching > 0) && (
         <ul className="pending">
           {files.map((f) => (
-            <li key={f.id}>
-              {f.mime.startsWith("image/") && !f.huge ? <img src={local[f.id] ?? (f.tiny || f.url)} alt="" /> : <Icon name="file" />}
-              <span className="file-name">{f.filename}</span>
-              <span className="quiet">{fileSize(f.bytes)}</span>
+            <li key={f.id} className={f.voiceMs > 0 ? "pending-voice" : undefined}>
+              {f.voiceMs > 0 ? (
+                <VoicePlayer file={f} compact />
+              ) : (
+                <>
+                  {f.mime.startsWith("image/") && !f.huge ? <img src={local[f.id] ?? (f.tiny || f.url)} alt="" /> : <Icon name="file" />}
+                  <span className="file-name">{f.filename}</span>
+                  <span className="quiet">{fileSize(f.bytes)}</span>
+                </>
+              )}
               <button type="button" className="ghost" onClick={() => discard(f)} aria-label={t("Remove {file}", { file: f.filename })}>
                 <Icon name="close" size={14} />
               </button>
@@ -376,10 +591,10 @@ export function Composer({
           ))}
           {going.map((g) => {
             const share = g.total > 0 ? Math.min(100, Math.round((g.sent / g.total) * 100)) : 0;
-            const name = g.file.name || t("a file");
+            const name = g.voice ? t("voice message") : g.file.name || t("a file");
             return (
               <li key={`going-${g.key}`} className={g.error ? "going failed" : "going"}>
-                {g.preview ? <img src={g.preview} alt="" /> : <Icon name="file" />}
+                {g.preview ? <img src={g.preview} alt="" /> : <Icon name={g.voice ? "mic" : "file"} />}
                 <span className="going-body">
                   <span className="file-name">{name}</span>
                   {g.error ? (
@@ -421,7 +636,19 @@ export function Composer({
           {fetching > 0 && <li className="quiet">{t("uploading…")}</li>}
         </ul>
       )}
+      {recording && (
+        <Recorder
+          maxSeconds={view.voiceMessageSeconds}
+          onDone={recorded}
+          onCancel={() => setRecording(false)}
+          onError={(words) => {
+            setRecording(false);
+            setError(words);
+          }}
+        />
+      )}
       <textarea
+        hidden={recording}
         ref={area}
         rows={1}
         value={draft}
@@ -439,7 +666,7 @@ export function Composer({
           }
         }}
       />
-      <div className="composer-bar">
+      <div className="composer-bar" hidden={recording}>
         <input
           ref={picker}
           type="file"
@@ -495,9 +722,27 @@ export function Composer({
             })}
           </p>
         )}
-        <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label={t("Send")}>
-          <Icon name="send" />
-        </button>
+        {mayRecord && !draft.trim() && files.length === 0 && going.length === 0 && fetching === 0 ? (
+          // nothing written yet: the button that sends is the one that records
+          <button
+            type="button"
+            className="button send record"
+            onClick={() => {
+              setError("");
+              setNotice("");
+              setPanel("");
+              setRecording(true);
+            }}
+            aria-label={t("Record a voice message")}
+            title={t("Record a voice message, up to {n}", { n: clock(view.voiceMessageSeconds * 1000) })}
+          >
+            <Icon name="mic" />
+          </button>
+        ) : (
+          <button type="submit" className="button send" disabled={sending || uploading > 0 || (!draft.trim() && files.length === 0)} aria-label={t("Send")}>
+            <Icon name="send" />
+          </button>
+        )}
       </div>
     </form>
   );

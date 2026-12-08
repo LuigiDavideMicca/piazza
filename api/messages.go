@@ -96,6 +96,9 @@ type NewMessage struct {
 	ReplyTo int64 `json:"replyTo"`
 	// with replyTo: the answer is said in the room as well
 	AlsoInRoom bool `json:"alsoInRoom"`
+	// the draft it was written in, now sent: 0 the room's own, or the
+	// message its thread hangs under. Gone from the writer's other devices
+	Draft *int64 `json:"draft"`
 }
 
 type PinToggle struct {
@@ -213,7 +216,8 @@ func decorate(ctx context.Context, messages []Message) error {
 		ids = append(ids, messages[i].ID)
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select message_id, id, channel_id, filename, mime, bytes, coalesce(width, 0), coalesce(height, 0), thumb from attachments
+		`select message_id, id, channel_id, filename, mime, bytes, coalesce(width, 0), coalesce(height, 0), thumb,
+		        coalesce(voice_ms, 0), coalesce(wave, '') from attachments
 		  where message_id = any($1) order by created_at, id`, ids)
 	if err != nil {
 		return err
@@ -223,7 +227,7 @@ func decorate(ctx context.Context, messages []Message) error {
 		var mid int64
 		var a Attachment
 		var thumb string
-		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes, &a.Width, &a.Height, &thumb); err != nil {
+		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes, &a.Width, &a.Height, &thumb, &a.VoiceMs, &a.Wave); err != nil {
 			return err
 		}
 		a.finish(thumb)
@@ -641,6 +645,9 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 	if no != nil {
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
+	}
+	if in.Draft != nil && *in.Draft >= 0 {
+		clearDraft(r.Context(), me.UserID, c.ID, *in.Draft, r.PathValue("workspace"))
 	}
 	borgo.JSON(w, http.StatusCreated, msg)
 }
