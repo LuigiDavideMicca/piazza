@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,7 +99,7 @@ func sectionsFor(ctx context.Context, m Membership, shown []Channel) ([]SidebarS
 }
 
 func sectionName(raw string) (string, string) {
-	name := strings.Join(strings.Fields(raw), " ")
+	name := strings.Join(strings.Fields(strings.ReplaceAll(raw, string(rune(0)), "")), " ")
 	if name == "" || utf8.RuneCountInString(name) > maxSectionNameLen {
 		return "", "a section's name is 1 to 40 characters"
 	}
@@ -264,6 +265,15 @@ func orderSections(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
+	// an id named twice keeps its first place
+	seen := make(map[int64]bool, len(in.Order))
+	in.Order = slices.DeleteFunc(in.Order, func(id int64) bool {
+		if seen[id] {
+			return true
+		}
+		seen[id] = true
+		return false
+	})
 	if len(in.Order) > maxSections {
 		failField(w, http.StatusBadRequest, "order", "up to 50 sections in a workspace")
 		return

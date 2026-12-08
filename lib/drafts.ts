@@ -14,6 +14,21 @@ export const SAVE_AFTER_MS = 700;
 
 export type Local = { text: string; at: number };
 
+// Where this browser keeps a field's words: under the person's own number,
+// so that two people who share a browser never open each other's - nor
+// send them up to their own account as theirs
+export const draftKey = (userId: number, where: string) => `piazza-draft-${userId}-${where}`;
+
+// Signed out: nothing half written stays behind for whoever signs in next.
+// Drafts kept before 0.7, under no person's number, go with them
+export function forgetLocalDrafts() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("piazza-draft-")) localStorage.removeItem(key);
+    }
+  } catch {}
+}
+
 // What the frame's socket hears about drafts, handed to the composers on the
 // page: one socket for the person, not one more for each field
 type Heard = (event: "draft" | "drafts", data: any) => void;

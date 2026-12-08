@@ -36,6 +36,9 @@ create table workspace_stats (
     primary key (workspace_id, period, starts, room)
 );
 
+-- the cells of every workspace on some days, read for the whole instance
+create index workspace_stats_days on workspace_stats (period, starts) where room <> 0;
+
 -- the same for the whole instance: different people who wrote anywhere on
 -- it, and its accounts
 create table instance_stats (

@@ -10,7 +10,7 @@ import type { Channel, Presence, SidebarSection, WorkspaceView } from "@/.borgo/
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
-import { heardDraft } from "@/lib/drafts";
+import { forgetLocalDrafts, heardDraft } from "@/lib/drafts";
 import { Sky, Skyline } from "@/components/Skyline";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
@@ -104,6 +104,7 @@ const BEAT = 20_000;
 
 export async function logout() {
   await apiFetch("/api/logout", { method: "POST" }).catch(() => null);
+  forgetLocalDrafts();
   location.assign("/");
 }
 

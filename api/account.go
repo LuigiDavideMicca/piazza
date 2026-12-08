@@ -639,8 +639,13 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 // the person's sections and drafts: theirs, and so in their export and in
-// nobody else's. A room is named as their messages name it
+// nobody else's. A room is named as their messages name it; a room they
+// can no longer read is not named at all
 func exportOwnSidebar(ctx context.Context, userID int64, out *accountExport) error {
+	// what they kept of a room they lost a moment ago, and of a workspace
+	// they left, is let go of first: that is done beside the request that took
+	// it, and may not have finished
+	forgetLost(ctx, userID)
 	rows, err := db.DB.QueryContext(ctx,
 		`select w.name, s.name, s.collapsed,
 		        coalesce((select string_agg(case when c.kind = 'dm' then '-' else c.name end, chr(10) order by r.position, r.channel_id)

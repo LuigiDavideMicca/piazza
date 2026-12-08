@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "Pessoas que escreveram",
   "each person once, in however many workspaces": "cada pessoa uma só vez, em quantos espaços de trabalho for",
   "Files sent": "Arquivos enviados",
-  "Space taken by files": "Espaço ocupado por arquivos",
+  "Size of all files sent": "Tamanho de todos os arquivos enviados",
   "Voice messages": "Mensagens de voz",
   Calls: "Chamadas",
   By: "Por",
   day: "dia",
   week: "semana",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "Só contagens: nenhuma mensagem de ninguém, nenhuma lista de quem escreve mais, nada do que foi dito. Onde menos de {n} pessoas escreveram em um dia, uma semana ou uma sala, o que escreveram fica oculto. Os dias são em UTC e contados a cada hora.",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "Só contagens: nenhuma mensagem de ninguém, nenhuma lista de quem escreve mais, nada do que foi dito. Onde menos de {n} pessoas escreveram em uma sala em um dia, nada do que aconteceu ali é mostrado, e fica fora de todos os totais. Os dias são em UTC e contados a cada hora.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "Ainda nada contado neste intervalo. A primeira contagem é feita até uma hora depois da inicialização.",
   "The same numbers as a table": "Os mesmos números em uma tabela",
   "By {period}": "Por {period}",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "Como você organizou sua barra lateral",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: as seções que você criou nela e as salas de cada uma. Só você as vê, e elas estão na sua cópia dos seus dados.",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "Uma cópia de cada rascunho também fica neste servidor, para seus outros dispositivos, a menos que você escolha outra coisa nas configurações.",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "Os proprietários e administradores de um espaço de trabalho veem as estatísticas dele, que são contagens: mensagens, arquivos, chamadas e membros por dia ou por semana, e por sala pública. Elas nunca dizem quem escreveu o quê nem quanto uma pessoa escreveu, e uma contagem entre menos de {n} pessoas fica oculta.",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "Uma cópia de cada rascunho também fica neste servidor, para seus outros dispositivos, a menos que você escolha outra coisa nas configurações; ao sair, este navegador esquece os rascunhos que guardava.",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "Os proprietários e administradores de um espaço de trabalho veem as estatísticas dele, que são contagens: mensagens, arquivos, chamadas e membros por dia ou por semana, e por sala pública. Elas nunca dizem quem escreveu o quê nem quanto uma pessoa escreveu, e uma contagem entre menos de {n} pessoas fica oculta e fora de todos os totais.",
+
+  // the security log
+  "downloaded the statistics": "baixou as estatísticas",
 };

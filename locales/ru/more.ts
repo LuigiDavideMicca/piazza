@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "Писавшие люди",
   "each person once, in however many workspaces": "каждый человек один раз, в скольких бы пространствах он ни был",
   "Files sent": "Отправленные файлы",
-  "Space taken by files": "Место, занятое файлами",
+  "Size of all files sent": "Размер всех отправленных файлов",
   "Voice messages": "Голосовые сообщения",
   Calls: "Звонки",
   By: "По",
   day: "дням",
   week: "неделям",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "Только подсчёты: ничьих сообщений, никакого списка тех, кто пишет больше всех, ничего из сказанного. Если за день, неделю или в комнате писали меньше {n} человек, написанное ими скрыто. Дни считаются по UTC, подсчёт — каждый час.",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "Только подсчёты: ничьих сообщений, никакого списка тех, кто пишет больше всех, ничего из сказанного. Если в комнате за день писали меньше {n} человек, ничего из того, что там происходило, не показывается и не входит ни в один итог. Дни считаются по UTC, подсчёт — каждый час.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "В этом промежутке пока ничего не подсчитано. Первый подсчёт делается в течение часа после запуска.",
   "The same numbers as a table": "Те же цифры таблицей",
   "By {period}": "По {period}",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "Как вы устроили боковую панель",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: созданные вами разделы и комнаты в каждом. Их видите только вы, и они есть в копии ваших данных.",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "Копия черновика хранится и на этом сервере, для других ваших устройств, если в настройках вы не выбрали иначе.",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "Владельцы и администраторы пространства видят его статистику — это подсчёты: сообщения, файлы, звонки и участники по дням или неделям и по открытым комнатам. Она никогда не говорит, кто что написал или сколько написал один человек, а подсчёт среди меньше чем {n} человек скрыт.",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "Копия черновика хранится и на этом сервере, для других ваших устройств, если в настройках вы не выбрали иначе; при выходе из аккаунта этот браузер забывает сохранённые в нём черновики.",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "Владельцы и администраторы пространства видят его статистику — это подсчёты: сообщения, файлы, звонки и участники по дням или неделям и по открытым комнатам. Она никогда не говорит, кто что написал или сколько написал один человек, а подсчёт среди меньше чем {n} человек скрыт и не входит ни в один итог.",
+
+  // the security log
+  "downloaded the statistics": "скачивает статистику",
 };

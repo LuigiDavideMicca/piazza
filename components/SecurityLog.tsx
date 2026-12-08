@@ -26,6 +26,7 @@ const DID: Record<string, string> = {
   "export.workspace": "asked for the export of the workspace",
   "import.workspace": "brought the workspace in from an archive",
   "export.log": "downloaded the security log",
+  "export.statistics": "downloaded the statistics",
   "token.created": "made a token for the bot",
   "token.rotated": "gave a new token to the bot",
   "token.revoked": "took the token away from the bot",

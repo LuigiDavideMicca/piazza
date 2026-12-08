@@ -22,11 +22,12 @@ import (
 // list says who wrote most, and no word of a message is read: what is
 // counted is rows, by day and by week (db/migrations/0048_statistics.sql).
 //
-// Small numbers are held back. A day, a week or a room where fewer than
-// STATS_MIN_COUNT people wrote shows nothing of what they wrote - not the
-// messages, not the files - because a count of two people's messages is
-// nearly a count of one's. Calls and voice messages are held back the same
-// way below the threshold of their own count.
+// Small numbers are held back. A room on a day where fewer than
+// STATS_MIN_COUNT people wrote shows nothing of what happened in it - not
+// the messages, not the files, not the voice messages, not the calls -
+// because a count of two people's messages is nearly a count of one's; and
+// what it held back is in no total, no week and no sum of rooms either, so
+// that no subtraction finds it again (statistics, below).
 
 const (
 	// how far back the first count reaches, and the longest range read at once
@@ -284,39 +285,61 @@ func held(n, people, least int) *int {
 	return &n
 }
 
-func heldBytes(n int64, count, people, least int) *int64 {
-	if held(count, people, least) == nil {
+// What is shown is built from one kind of number only: a day's count in one
+// room (a public room by itself, the private rooms together, the
+// conversations together), shown when at least the threshold of people
+// wrote in it that day, and held back whole otherwise - its messages, its
+// files, their bytes, its voice messages and its calls. Every other number
+// on the page - a day of the workspace, a week, a room over the range, the
+// totals, the space the files take - is a sum of those shown, and of
+// nothing held back. So no difference of two of them - a range and the same
+// range a day shorter, a week and its days, the workspace and its rooms -
+// is ever more than a sum of what was shown already.
+type statsCounts struct {
+	messages, files, voice, calls int
+	bytes                         int64
+}
+
+func (c *statsCounts) add(o statsCounts) {
+	c.messages += o.messages
+	c.files += o.files
+	c.voice += o.voice
+	c.calls += o.calls
+	c.bytes += o.bytes
+}
+
+// shownCount is a sum of the counts shown: held back as a whole when nothing
+// of it could be shown and something was held
+func shownCount(shown, held int) *int {
+	if shown == 0 && held > 0 {
 		return nil
 	}
-	return &n
+	return &shown
 }
 
-type statsRow struct {
-	starts                                     time.Time
-	room                                       int64
-	messages, active, files, voice, calls, mem int
-	joined                                     int
-	fileBytes, storage                         int64
-}
-
-func readStatsRows(ctx context.Context, q string, args ...any) ([]statsRow, error) {
-	rows, err := db.DB.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
+func shownTotals(shown, held statsCounts) StatsTotals {
+	t := StatsTotals{
+		Messages:      shownCount(shown.messages, held.messages),
+		Files:         shownCount(shown.files, held.files),
+		VoiceMessages: shownCount(shown.voice, held.voice),
+		Calls:         shownCount(shown.calls, held.calls),
 	}
-	defer rows.Close()
-	var out []statsRow
-	for rows.Next() {
-		var s statsRow
-		if err := rows.Scan(&s.starts, &s.room, &s.messages, &s.active, &s.files, &s.fileBytes, &s.voice, &s.calls, &s.mem, &s.joined, &s.storage); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
+	if shownCount(shown.files+shown.voice, held.files+held.voice) != nil {
+		t.FileBytes = &shown.bytes
 	}
-	return out, rows.Err()
+	return t
 }
 
-const statsColumns = `starts::timestamp, room, messages, active, files, file_bytes, voice_messages, calls, members, joined, storage_bytes`
+// the cells of the range, summed by bucket into the shown and the held
+// back; scope says whose rows
+func statsCells(scope string) string {
+	return `cells as (
+	select date_trunc($2, starts::timestamp)::date b, active >= $5 shown,
+	       sum(messages)::int m, sum(files)::int f, sum(voice_messages)::int v, sum(calls)::int c, sum(file_bytes)::bigint fb
+	  from workspace_stats
+	 where ` + scope + ` and period = 'day' and room <> 0 and starts >= $3::date and starts < $4::date
+	 group by 1, 2)`
+}
 
 // statistics reads a workspace's counts, or with workspaceID 0 the whole
 // instance's
@@ -324,121 +347,108 @@ func statistics(ctx context.Context, workspaceID int64, from, to time.Time, by s
 	least := instance.statsMinCount
 	out := Statistics{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), By: by, MinCount: least, Points: []StatsPoint{}, Rooms: []StatsRoom{}}
 	end := to.AddDate(0, 0, 1)
-	var points []statsRow
-	var err error
-	if workspaceID != 0 {
-		points, err = readStatsRows(ctx,
-			`select `+statsColumns+` from workspace_stats
-			  where workspace_id = $1 and period = $2 and room = 0 and starts >= $3::date and starts < $4::date order by starts`,
-			workspaceID, by, out.From, end.Format(time.DateOnly))
-	} else {
-		// every workspace's rows summed; who wrote and the accounts are the
-		// instance's own, since one person writes in many workspaces
-		points, err = readStatsRows(ctx,
-			`select i.starts::timestamp, 0::bigint, coalesce(sum(s.messages), 0)::int, i.active, coalesce(sum(s.files), 0)::int,
-			        coalesce(sum(s.file_bytes), 0)::bigint, coalesce(sum(s.voice_messages), 0)::int, coalesce(sum(s.calls), 0)::int,
-			        i.accounts, i.signups, coalesce(sum(s.storage_bytes), 0)::bigint
-			   from instance_stats i
-			   left join workspace_stats s on s.period = i.period and s.starts = i.starts and s.room = 0
-			  where i.period = $1 and i.starts >= $2::date and i.starts < $3::date
-			  group by i.starts, i.active, i.accounts, i.signups order by i.starts`,
-			by, out.From, end.Format(time.DateOnly))
+	args := []any{workspaceID, by, out.From, end.Format(time.DateOnly), least}
+
+	// the buckets themselves: who wrote and how many people there are, from
+	// the workspace's own rows, or the instance's - since one person writes
+	// in many workspaces
+	grid := `grid as (select starts, active, members, joined from workspace_stats
+	                   where workspace_id = $1 and period = $2 and room = 0 and starts >= $3::date and starts < $4::date)`
+	// the rows of the workspace, or of every one
+	scope := `workspace_id = $1`
+	if workspaceID == 0 {
+		grid = `grid as (select starts, active, accounts members, signups joined from instance_stats
+		                  where $1::bigint = 0 and period = $2 and starts >= $3::date and starts < $4::date)`
+		scope = `$1::bigint = 0`
 	}
+	rows, err := db.DB.QueryContext(ctx, `with `+grid+`, `+statsCells(scope)+`
+		select g.starts::timestamp, g.active, g.members, g.joined,
+		       coalesce(s.m, 0), coalesce(s.f, 0), coalesce(s.v, 0), coalesce(s.c, 0), coalesce(s.fb, 0),
+		       coalesce(h.m, 0), coalesce(h.f, 0), coalesce(h.v, 0), coalesce(h.c, 0)
+		  from grid g
+		  left join cells s on s.b = g.starts and s.shown
+		  left join cells h on h.b = g.starts and not h.shown
+		 order by g.starts`, args...)
 	if err != nil {
 		return out, err
 	}
-	var totals statsRow
-	peak := 0
-	for _, p := range points {
+	defer rows.Close()
+
+	// the space the files take: what was shown of them before the range, and
+	// what is shown of them in it, bucket by bucket
+	var storage int64
+	if err := db.DB.QueryRowContext(ctx,
+		`select coalesce(sum(file_bytes), 0)::bigint from workspace_stats
+		  where `+scope+` and period = 'day' and room <> 0 and starts < $2::date and active >= $3`,
+		workspaceID, out.From, least).Scan(&storage); err != nil {
+		return out, err
+	}
+	var allShown, allHeld statsCounts
+	for rows.Next() {
+		var starts time.Time
+		var active, members, joined int
+		var shown, back statsCounts
+		if err := rows.Scan(&starts, &active, &members, &joined,
+			&shown.messages, &shown.files, &shown.voice, &shown.calls, &shown.bytes,
+			&back.messages, &back.files, &back.voice, &back.calls); err != nil {
+			return out, err
+		}
+		allShown.add(shown)
+		allHeld.add(back)
+		storage += shown.bytes
+		t := shownTotals(shown, back)
 		out.Points = append(out.Points, StatsPoint{
-			Starts:        p.starts.Format(time.DateOnly),
-			Messages:      held(p.messages, p.active, least),
-			Active:        held(p.active, p.active, least),
-			Files:         held(p.files, p.active, least),
-			FileBytes:     heldBytes(p.fileBytes, p.files+p.voice, p.active, least),
-			VoiceMessages: held(p.voice, p.active, least),
-			Calls:         held(p.calls, p.calls, least),
-			Members:       p.mem,
-			Joined:        p.joined,
-			StorageBytes:  p.storage,
+			Starts:        starts.Format(time.DateOnly),
+			Messages:      t.Messages,
+			Active:        held(active, active, least),
+			Files:         t.Files,
+			FileBytes:     t.FileBytes,
+			VoiceMessages: t.VoiceMessages,
+			Calls:         t.Calls,
+			Members:       members,
+			Joined:        joined,
+			StorageBytes:  storage,
 		})
-		totals.messages += p.messages
-		totals.files += p.files
-		totals.fileBytes += p.fileBytes
-		totals.voice += p.voice
-		totals.calls += p.calls
-		peak = max(peak, p.active)
 	}
-	// the totals of a range where never as many people wrote in one week
-	// as the threshold are held back as a whole: the weeks are what is read,
-	// since more people write in a week than on any of its days
-	if weekly, err := peakActive(ctx, workspaceID, 0, from, end); err == nil {
-		peak = max(peak, weekly)
+	if err := rows.Err(); err != nil {
+		return out, err
 	}
-	out.Totals = StatsTotals{
-		Messages:      held(totals.messages, peak, least),
-		Files:         held(totals.files, peak, least),
-		FileBytes:     heldBytes(totals.fileBytes, totals.files+totals.voice, peak, least),
-		VoiceMessages: held(totals.voice, peak, least),
-		Calls:         held(totals.calls, totals.calls, least),
-	}
+	out.Totals = shownTotals(allShown, allHeld)
 	out.Rooms, err = statsRooms(ctx, workspaceID, from, end, least)
 	return out, err
-}
-
-// the most different people who wrote in one week of the range, in the
-// workspace (room 0) or in one room; on the instance, in any workspace
-func peakActive(ctx context.Context, workspaceID, room int64, from, end time.Time) (int, error) {
-	var n int
-	var err error
-	if workspaceID == 0 {
-		err = db.DB.QueryRowContext(ctx,
-			`select coalesce(max(active), 0) from instance_stats where period = 'week' and starts >= $1::date - 6 and starts < $2::date`,
-			from.Format(time.DateOnly), end.Format(time.DateOnly)).Scan(&n)
-	} else {
-		err = db.DB.QueryRowContext(ctx,
-			`select coalesce(max(active), 0) from workspace_stats
-			  where workspace_id = $1 and period = 'week' and room = $2 and starts >= $3::date - 6 and starts < $4::date`,
-			workspaceID, room, from.Format(time.DateOnly), end.Format(time.DateOnly)).Scan(&n)
-	}
-	return n, err
 }
 
 // The rooms of a workspace over the range, the busiest first: each public
 // room by its name, the private rooms together, the conversations
 // together. A room public once and private now is counted with the private
 // ones: its name is no longer everybody's. On the instance, the workspaces.
-// A room where never as many people wrote in a week as the threshold says
-// nothing of what was written in it.
+// Each is the sum of its days shown; one with nothing shown says nothing.
 func statsRooms(ctx context.Context, workspaceID int64, from, end time.Time, least int) ([]StatsRoom, error) {
 	var q string
-	args := []any{from.Format(time.DateOnly), end.Format(time.DateOnly)}
+	args := []any{from.Format(time.DateOnly), end.Format(time.DateOnly), least}
 	if workspaceID != 0 {
-		q = `with days as (
+		q = `with r as (
 		       select case when s.room > 0 and c.kind = 'public' then s.room when s.room = -2 or c.kind = 'dm' then -2 else -1 end room,
-		              sum(s.messages)::int messages, sum(s.files + s.voice_messages)::int files
+		              coalesce(sum(s.messages) filter (where s.active >= $3), 0)::int sm,
+		              coalesce(sum(s.files + s.voice_messages) filter (where s.active >= $3), 0)::int sf,
+		              coalesce(sum(s.messages) filter (where s.active < $3), 0)::int hm,
+		              coalesce(sum(s.files + s.voice_messages) filter (where s.active < $3), 0)::int hf
 		         from workspace_stats s left join channels c on c.id = s.room
-		        where s.workspace_id = $3 and s.period = 'day' and s.room <> 0 and s.starts >= $1::date and s.starts < $2::date
-		        group by 1),
-		     weeks as (
-		       select case when s.room > 0 and c.kind = 'public' then s.room when s.room = -2 or c.kind = 'dm' then -2 else -1 end room,
-		              max(s.active) peak
-		         from workspace_stats s left join channels c on c.id = s.room
-		        where s.workspace_id = $3 and s.period = 'week' and s.room <> 0 and s.starts >= $1::date - 6 and s.starts < $2::date
+		        where s.workspace_id = $4 and s.period = 'day' and s.room <> 0 and s.starts >= $1::date and s.starts < $2::date
 		        group by 1)
-		     select d.room, coalesce(c.name, ''), case when d.room = -1 then 'private' when d.room = -2 then 'dm' else 'public' end,
-		            d.messages, d.files, coalesce(w.peak, 0)
-		       from days d left join weeks w on w.room = d.room left join channels c on c.id = d.room and d.room > 0`
+		     select r.room, coalesce(c.name, ''), case when r.room = -1 then 'private' when r.room = -2 then 'dm' else 'public' end,
+		            r.sm, r.sf, r.hm, r.hf
+		       from r left join channels c on c.id = r.room and r.room > 0`
 		args = append(args, workspaceID)
 	} else {
-		q = `with days as (
-		       select workspace_id room, sum(messages)::int messages, sum(files + voice_messages)::int files
-		         from workspace_stats where period = 'day' and room = 0 and starts >= $1::date and starts < $2::date group by 1),
-		     weeks as (
-		       select workspace_id room, max(active) peak
-		         from workspace_stats where period = 'week' and room = 0 and starts >= $1::date - 6 and starts < $2::date group by 1)
-		     select d.room, w2.name, 'workspace', d.messages, d.files, coalesce(w.peak, 0)
-		       from days d join workspaces w2 on w2.id = d.room left join weeks w on w.room = d.room`
+		q = `with r as (
+		       select workspace_id room,
+		              coalesce(sum(messages) filter (where active >= $3), 0)::int sm,
+		              coalesce(sum(files + voice_messages) filter (where active >= $3), 0)::int sf,
+		              coalesce(sum(messages) filter (where active < $3), 0)::int hm,
+		              coalesce(sum(files + voice_messages) filter (where active < $3), 0)::int hf
+		         from workspace_stats where period = 'day' and room <> 0 and starts >= $1::date and starts < $2::date group by 1)
+		     select r.room, w.name, 'workspace', r.sm, r.sf, r.hm, r.hf from r join workspaces w on w.id = r.room`
 	}
 	rows, err := db.DB.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -452,18 +462,16 @@ func statsRooms(ctx context.Context, workspaceID int64, from, end time.Time, lea
 	var found []counted
 	for rows.Next() {
 		var c counted
-		var messages, files, peak int
-		if err := rows.Scan(&c.ID, &c.Name, &c.Kind, &messages, &files, &peak); err != nil {
+		var sm, sf, hm, hf int
+		if err := rows.Scan(&c.ID, &c.Name, &c.Kind, &sm, &sf, &hm, &hf); err != nil {
 			return nil, err
 		}
-		if messages == 0 && files == 0 {
+		if sm+sf+hm+hf == 0 {
 			continue
 		}
-		c.Messages, c.Files = held(messages, peak, least), held(files, peak, least)
+		c.Messages, c.Files = shownCount(sm, hm), shownCount(sf, hf)
 		// held back rooms are listed after the others, and not by their size
-		if c.Messages != nil {
-			c.messages = messages
-		}
+		c.messages = sm
 		found = append(found, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -566,6 +574,10 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 	if !throttleUser(w, me.UserID, "stats-export", 60, time.Hour, "that is a lot of exports") {
 		return
 	}
+	if table == "" {
+		table = "periods"
+	}
+	audit(r, Event{Kind: "export.statistics", Workspace: workspaceID, Target: table})
 	s, err := statistics(r.Context(), workspaceID, from, to, by)
 	if err != nil {
 		log.Printf("statistics export: %v", err)
@@ -583,7 +595,13 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 	if table == "rooms" {
 		out.Row("id", "name", "kind", "messages", "files")
 		for _, room := range s.Rooms {
-			out.Row(strconv.FormatInt(room.ID, 10), room.Name, room.Kind, cell(room.Messages), cell(room.Files))
+			// the private rooms and the conversations, together, have no id of
+			// their own: their kind says which (and a sheet takes no -1 for a formula)
+			id := strconv.FormatInt(room.ID, 10)
+			if room.ID < 0 {
+				id = ""
+			}
+			out.Row(id, room.Name, room.Kind, cell(room.Messages), cell(room.Files))
 		}
 	} else {
 		people, joined := "members", "joined"

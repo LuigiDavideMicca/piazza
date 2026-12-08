@@ -127,7 +127,7 @@ export function StatisticsView({ stats, scope, page, exportUrl, keep = {} }: { s
     },
     { title: people, series: { label: people, values: points.map((p) => p.members), format: number, kind: "line" } },
     { title: t("Files sent"), series: { label: t("Files sent"), values: points.map((p) => p.files ?? null), format: number, kind: "bars" } },
-    { title: t("Space taken by files"), series: { label: t("Space taken by files"), values: points.map((p) => p.storageBytes), format: bytes, kind: "line" } },
+    { title: t("Size of all files sent"), series: { label: t("Size of all files sent"), values: points.map((p) => p.storageBytes), format: bytes, kind: "line" } },
     { title: t("Voice messages"), series: { label: t("Voice messages"), values: points.map((p) => p.voiceMessages ?? null), format: number, kind: "bars" } },
     { title: t("Calls"), series: { label: t("Calls"), values: points.map((p) => p.calls ?? null), format: number, kind: "bars" } },
   ];
@@ -137,7 +137,7 @@ export function StatisticsView({ stats, scope, page, exportUrl, keep = {} }: { s
     [t("Voice messages"), shown(stats.totals.voiceMessages)],
     [t("Calls"), shown(stats.totals.calls)],
     [people, last ? number(last.members) : "0"],
-    [t("Space taken by files"), last ? bytes(last.storageBytes) : "0 B"],
+    [t("Size of all files sent"), last ? bytes(last.storageBytes) : "0 B"],
   ];
   return (
     <div className="statistics">
@@ -174,7 +174,7 @@ export function StatisticsView({ stats, scope, page, exportUrl, keep = {} }: { s
       </form>
 
       <p className="quiet">
-        {t("Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.", { n: least })}
+        {t("Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.", { n: least })}
       </p>
 
       <dl className="stats-tiles">
@@ -212,7 +212,7 @@ export function StatisticsView({ stats, scope, page, exportUrl, keep = {} }: { s
                   <th scope="col">{t("Calls")}</th>
                   <th scope="col">{people}</th>
                   <th scope="col">{scope === "instance" ? t("New accounts") : t("Joined")}</th>
-                  <th scope="col">{t("Space taken by files")}</th>
+                  <th scope="col">{t("Size of all files sent")}</th>
                 </tr>
               </thead>
               <tbody>

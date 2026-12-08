@@ -151,7 +151,7 @@ export default function Privacy({ instance }: { instance: Instance }) {
           {t(
             "Two cookies at most, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects forms against forgery. Neither is set while you read the public pages without being signed in: the sign-in cookie comes when you sign in, the other with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the square to, the emoji you used lately and whether you want notifications.",
           )}{" "}
-          {t("A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.")}
+          {t("A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.")}
         </p>
 
         <h2>{t("Who can read it")}</h2>
@@ -161,7 +161,7 @@ export default function Privacy({ instance }: { instance: Instance }) {
           <li>{t("Your name, username, picture, status and role are seen by the people you share a workspace with. Your email address is not shown to them.")}</li>
           <li>
             {t(
-              "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.",
+              "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.",
               { n: instance.statsMinCount },
             )}
           </li>

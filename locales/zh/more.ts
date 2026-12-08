@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "发言人数",
   "each person once, in however many workspaces": "每人只计一次，不论在多少个工作区",
   "Files sent": "发送的文件",
-  "Space taken by files": "文件占用的空间",
+  "Size of all files sent": "已发送文件的总大小",
   "Voice messages": "语音消息",
   Calls: "通话",
   By: "按",
   day: "天",
   week: "周",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "只有计数：没有任何人的消息，没有谁发言最多的排行，也没有说过的内容。某一天、某一周或某个频道里发言少于 {n} 人时，他们所写的内容数量会被隐藏。日期按 UTC 计算，每小时统计一次。",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "只有计数：没有任何人的消息，没有谁发言最多的排行，也没有说过的内容。某一天某个频道里发言少于 {n} 人时，那里发生的一切都不会显示，也不计入任何总数。日期按 UTC 计算，每小时统计一次。",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "这个范围内还没有统计数据。首次统计会在启动后一小时内完成。",
   "The same numbers as a table": "以表格查看同样的数字",
   "By {period}": "按{period}",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "你如何整理侧边栏",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}：你创建的分组以及每个分组里的频道。只有你能看到，它们也包含在你的数据副本中。",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "草稿的一份副本也会保存在此服务器上，供你的其他设备使用，除非你在设置中另有选择。",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "工作区的所有者和管理员可以看到它的统计数据，这些只是计数：按天或按周、按公开频道统计的消息、文件、通话和成员。统计从不显示谁写了什么，也不显示某一个人写了多少；涉及少于 {n} 人的计数会被隐藏。",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "草稿的一份副本也会保存在此服务器上，供你的其他设备使用，除非你在设置中另有选择；退出登录时，此浏览器会忘记它保存的草稿。",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "工作区的所有者和管理员可以看到它的统计数据，这些只是计数：按天或按周、按公开频道统计的消息、文件、通话和成员。统计从不显示谁写了什么，也不显示某一个人写了多少；涉及少于 {n} 人的计数会被隐藏，也不计入任何总数。",
+
+  // the security log
+  "downloaded the statistics": "下载了统计数据",
 };

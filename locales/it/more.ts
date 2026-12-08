@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "Persone che hanno scritto",
   "each person once, in however many workspaces": "ogni persona una volta sola, in quante che siano le aree di lavoro",
   "Files sent": "File inviati",
-  "Space taken by files": "Spazio occupato dai file",
+  "Size of all files sent": "Dimensione di tutti i file inviati",
   "Voice messages": "Messaggi vocali",
   Calls: "Chiamate",
   By: "Per",
   day: "giorno",
   week: "settimana",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "Solo conteggi: nessun messaggio di una persona, nessuna classifica di chi scrive di più, niente di ciò che è stato detto. Dove meno di {n} persone hanno scritto in un giorno, una settimana o una stanza, ciò che hanno scritto resta nascosto. I giorni sono in UTC, e contati ogni ora.",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "Solo conteggi: nessun messaggio di una persona, nessuna classifica di chi scrive di più, niente di ciò che è stato detto. Dove meno di {n} persone hanno scritto in una stanza in un giorno, non si vede niente di ciò che vi è successo, ed è escluso da ogni totale. I giorni sono in UTC, e contati ogni ora.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "Ancora nulla di contato in questo intervallo. Il primo conteggio arriva entro un'ora dall'avvio.",
   "The same numbers as a table": "Gli stessi numeri in una tabella",
   "By {period}": "Per {period}",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "Come hai ordinato la tua barra laterale",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: le sezioni che ci hai creato e le stanze in ognuna. Le vedi solo tu, e sono nella copia dei tuoi dati.",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "Una copia di una bozza è conservata anche su questo server, per gli altri tuoi dispositivi, a meno che tu non scelga diversamente nelle impostazioni.",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "I proprietari e gli amministratori di un'area di lavoro ne vedono le statistiche, che sono conteggi: messaggi, file, chiamate e membri per giorno o per settimana, e per stanza pubblica. Non dicono mai chi ha scritto cosa né quanto ha scritto una singola persona, e un conteggio fra meno di {n} persone resta nascosto.",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "Una copia di una bozza è conservata anche su questo server, per gli altri tuoi dispositivi, a meno che tu non scelga diversamente nelle impostazioni; quando esci, questo browser dimentica le bozze che conservava.",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "I proprietari e gli amministratori di un'area di lavoro ne vedono le statistiche, che sono conteggi: messaggi, file, chiamate e membri per giorno o per settimana, e per stanza pubblica. Non dicono mai chi ha scritto cosa né quanto ha scritto una singola persona, e un conteggio fra meno di {n} persone resta nascosto ed escluso da ogni totale.",
+
+  // the security log
+  "downloaded the statistics": "ha scaricato le statistiche",
 };

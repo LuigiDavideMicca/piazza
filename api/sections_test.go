@@ -202,8 +202,33 @@ func TestDraftsAreSweptAndStayOutOfTheWorkspaceExport(t *testing.T) {
 		}
 	}
 
+	// past the most a person keeps, the drafts untouched the longest go
+	w.exec(`insert into drafts (user_id, channel_id, thread_root, body, updated_at)
+	        select $1, $2, 1000000 + g, 'old', now() - make_interval(mins => g) from generate_series(1, $3) g`, member, general, maxDrafts)
+	newest := Draft{ChannelID: general, Thread: root, Body: "the newest words"}
+	if local, err := writeDraft(ctx, member, &newest); local || err != nil {
+		t.Fatalf("a draft past the most kept: %v %v", local, err)
+	}
+	var kept int
+	var oldestGone, newestKept bool
+	db.DB.QueryRowContext(ctx, `select count(*), not bool_or(thread_root = 1000000 + $2), bool_or(body = 'the newest words')
+	                              from drafts where user_id = $1`, member, maxDrafts).Scan(&kept, &oldestGone, &newestKept)
+	if kept != maxDrafts || !oldestGone || !newestKept {
+		t.Errorf("past the most kept: %d drafts, oldest gone %v, newest kept %v", kept, oldestGone, newestKept)
+	}
+	w.exec(`delete from drafts where user_id = $1 and thread_root > 1000000`, member)
+
 	// to the device only: every draft on the server goes at once
 	w.exec(`update users set drafts_local = true where id = $1`, member)
+	// and one saved after that, or on its way as it was turned on, is refused
+	late := Draft{ChannelID: general, Body: "on its way"}
+	if local, err := writeDraft(ctx, member, &late); !local || err != nil {
+		t.Errorf("a draft saved after keeping them on the device: %v %v", local, err)
+	}
+	db.DB.QueryRowContext(ctx, `select count(*) from drafts where user_id = $1 and body = 'on its way'`, member).Scan(&left)
+	if left != 0 {
+		t.Error("a draft was kept on the server after keeping them on the device")
+	}
 	if local, err := draftsLocal(ctx, member); err != nil || !local {
 		t.Errorf("drafts kept on the device: %v %v", local, err)
 	}
@@ -261,6 +286,14 @@ func TestStatisticsCountWithoutNamingAnybody(t *testing.T) {
 	w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, created_at)
 	        select 'stat-' || m.id, m.id, m.channel_id, m.user_id, 'a.txt', 'text/plain', 1000, m.created_at
 	          from messages m where m.channel_id = $1 limit 3`, busy)
+	// the one person in quiet sent a file of a size anybody would know, and
+	// started a call: both are theirs alone, and are held back with the room
+	w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, created_at)
+	        select 'stat-' || m.id, m.id, m.channel_id, m.user_id, 'known.pdf', 'application/pdf', 777777, m.created_at
+	          from messages m where m.channel_id = $1 limit 1`, quiet)
+	w.exec(`insert into voice_sessions (channel_id, message_id, started_by, started_at, ended_at)
+	        select m.channel_id, m.id, m.user_id, m.created_at, m.created_at + interval '5 minutes'
+	          from messages m where m.channel_id = $1 limit 1`, quiet)
 
 	// counted from scratch, as a first start would: only this workspace's rows
 	// are read below, whatever else the database holds
@@ -286,8 +319,15 @@ func TestStatisticsCountWithoutNamingAnybody(t *testing.T) {
 		byDay[p.Starts] = p
 	}
 	five := byDay[day(5).Format(time.DateOnly)]
-	if five.Messages == nil || *five.Messages != 19 || five.Active == nil || *five.Active != 4 {
-		t.Errorf("five days ago: %v messages by %v people, want 19 by 4", deref2(five.Messages), deref2(five.Active))
+	// busy's twelve: quiet's seven were one person's, and are in no sum
+	if five.Messages == nil || *five.Messages != 12 || five.Active == nil || *five.Active != 4 {
+		t.Errorf("five days ago: %v messages by %v people, want 12 by 4", deref2(five.Messages), deref2(five.Active))
+	}
+	if five.Calls != nil {
+		t.Errorf("one person's call was counted: %v", deref2(five.Calls))
+	}
+	if five.FileBytes == nil || *five.FileBytes != 3000 {
+		t.Errorf("the bytes of five days ago: %v, want busy's 3000 and nothing of quiet's", five.FileBytes)
 	}
 	if five.Files == nil || *five.Files != 3 {
 		t.Errorf("three files sent among four people: %v", deref2(five.Files))
@@ -315,8 +355,61 @@ func TestStatisticsCountWithoutNamingAnybody(t *testing.T) {
 	if r, ok := rooms["private/"]; !ok || r.Messages != nil {
 		t.Errorf("the private rooms, together: %+v", r)
 	}
-	if s.Totals.Messages == nil || *s.Totals.Messages != 21 {
+	if s.Totals.Messages == nil || *s.Totals.Messages != 12 {
 		t.Errorf("total: %v", deref2(s.Totals.Messages))
+	}
+
+	// No subtraction finds what was held back. Every total is the sum of the
+	// points shown, by day and by week; the space the files take never grows
+	// by what a held back room sent; a range of one quiet day says nothing;
+	// and the rooms add up to no more than the days
+	sum := func(s Statistics) (messages, files int) {
+		for _, p := range s.Points {
+			if p.Messages != nil {
+				messages += *p.Messages
+			}
+			if p.Files != nil {
+				files += *p.Files
+			}
+		}
+		return
+	}
+	for _, by := range []string{"day", "week"} {
+		got, err := statistics(ctx, ws, bucketOf(by, from), to, by)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, f := sum(got)
+		if got.Totals.Messages == nil || *got.Totals.Messages != m || got.Totals.Files == nil || *got.Totals.Files != f {
+			t.Errorf("by %s: totals %v messages %v files, the points %d and %d", by, deref2(got.Totals.Messages), deref2(got.Totals.Files), m, f)
+		}
+		rooms := 0
+		for _, r := range got.Rooms {
+			if r.Messages != nil {
+				rooms += *r.Messages
+			}
+		}
+		if rooms != m {
+			t.Errorf("by %s: the rooms say %d messages, the points %d", by, rooms, m)
+		}
+		for _, p := range got.Points {
+			if p.StorageBytes != 0 && p.StorageBytes != 3000 {
+				t.Errorf("by %s: the space on %s is %d: a held back file is in it", by, p.Starts, p.StorageBytes)
+			}
+		}
+	}
+	for _, back := range []int{5, 3} {
+		one, err := statistics(ctx, ws, bucketOf("day", day(back)), bucketOf("day", day(back)), "day")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, _ := sum(one)
+		if one.Totals.Messages != nil && *one.Totals.Messages != m {
+			t.Errorf("%d days ago alone: a total of %d beside points of %d", back, *one.Totals.Messages, m)
+		}
+		if back == 3 && one.Totals.Messages != nil {
+			t.Errorf("a day only one person wrote: its total is shown: %v", deref2(one.Totals.Messages))
+		}
 	}
 
 	// and the instance sees the same workspace among the others

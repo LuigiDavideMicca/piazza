@@ -24,6 +24,9 @@ import (
 // with the account. Whoever asked to keep drafts on the device keeps none
 // here.
 
+// the most drafts one person keeps here, in every room and thread together
+const maxDrafts = 200
+
 type Draft struct {
 	ChannelID int64 `json:"channelId"`
 	// 0 for the room's own field, or the message a thread hangs under
@@ -127,21 +130,13 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 	if len(in.Tab) > 64 {
 		in.Tab = in.Tab[:64]
 	}
-	body := in.Body
+	// a NUL is no letter, and the database takes no text with one in it
+	body := strings.ReplaceAll(in.Body, string(rune(0)), "")
 	if strings.TrimSpace(body) == "" {
 		body = ""
 	}
 	if utf8.RuneCountInString(body) > maxBody {
 		failField(w, http.StatusBadRequest, "body", "a message is 1 to 8000 characters, or at least a file")
-		return
-	}
-	local, err := draftsLocal(r.Context(), me.UserID)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not save the draft")
-		return
-	}
-	if local {
-		fail(w, http.StatusConflict, "you keep your drafts on this device only: Settings says so")
 		return
 	}
 	thread, err := draftThread(r.Context(), c.ID, in.Thread)
@@ -150,16 +145,10 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := Draft{ChannelID: c.ID, Thread: thread, Body: body}
-	if body == "" {
-		_, err = db.DB.ExecContext(r.Context(),
-			`delete from drafts where user_id = $1 and channel_id = $2 and thread_root = $3`, me.UserID, c.ID, thread)
-	} else {
-		var at time.Time
-		err = db.DB.QueryRowContext(r.Context(),
-			`insert into drafts (user_id, channel_id, thread_root, body) values ($1, $2, $3, $4)
-			 on conflict (user_id, channel_id, thread_root) do update set body = excluded.body, updated_at = now()
-			 returning updated_at`, me.UserID, c.ID, thread, body).Scan(&at)
-		d.UpdatedAt = &at
+	local, err := writeDraft(r.Context(), me.UserID, &d)
+	if local {
+		fail(w, http.StatusConflict, "you keep your drafts on this device only: Settings says so")
+		return
 	}
 	if err != nil {
 		log.Printf("save draft: %v", err)
@@ -168,6 +157,42 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	draftTold(me.UserID, r.PathValue("workspace"), d, in.Tab)
 	borgo.JSON(w, http.StatusOK, d)
+}
+
+// writeDraft keeps d, or with no words lets go of it. Whether the person
+// keeps their drafts on their device is read under a lock on their row, the
+// one setDraftsLocal takes to turn it on: a save on its way as they turn it
+// on is either refused or let go of with the rest, never kept after. Past
+// maxDrafts, the drafts untouched the longest go.
+func writeDraft(ctx context.Context, userID int64, d *Draft) (local bool, err error) {
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if err := tx.QueryRowContext(ctx, `select drafts_local from users where id = $1 for share`, userID).Scan(&local); err != nil || local {
+		return local, err
+	}
+	if d.Body == "" {
+		_, err = tx.ExecContext(ctx,
+			`delete from drafts where user_id = $1 and channel_id = $2 and thread_root = $3`, userID, d.ChannelID, d.Thread)
+	} else {
+		var at time.Time
+		err = tx.QueryRowContext(ctx,
+			`insert into drafts (user_id, channel_id, thread_root, body) values ($1, $2, $3, $4)
+			 on conflict (user_id, channel_id, thread_root) do update set body = excluded.body, updated_at = now()
+			 returning updated_at`, userID, d.ChannelID, d.Thread, d.Body).Scan(&at)
+		d.UpdatedAt = &at
+		if err == nil {
+			_, err = tx.ExecContext(ctx,
+				`delete from drafts where user_id = $1 and (channel_id, thread_root) not in (
+				   select channel_id, thread_root from drafts where user_id = $1 order by updated_at desc limit $2)`, userID, maxDrafts)
+		}
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, tx.Commit()
 }
 
 // clearDraft is a draft sent: it is gone from every device of its writer

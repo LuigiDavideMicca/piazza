@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "Mense wat geskryf het",
   "each person once, in however many workspaces": "elke persoon een keer, in hoeveel werkruimtes ook al",
   "Files sent": "Lêers gestuur",
-  "Space taken by files": "Spasie wat lêers opneem",
+  "Size of all files sent": "Grootte van alle lêers gestuur",
   "Voice messages": "Stemboodskappe",
   Calls: "Oproepe",
   By: "Per",
   day: "dag",
   week: "week",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "Net tellings: niemand se boodskappe nie, geen lys van wie die meeste skryf nie, niks van wat gesê is nie. Waar minder as {n} mense op 'n dag, in 'n week of in 'n kamer geskryf het, word wat hulle geskryf het teruggehou. Dae is in UTC en word elke uur getel.",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "Net tellings: niemand se boodskappe nie, geen lys van wie die meeste skryf nie, niks van wat gesê is nie. Waar minder as {n} mense op 'n dag in 'n kamer geskryf het, word niks van wat daar gebeur het gewys nie, en dit word by geen totaal getel nie. Dae is in UTC en word elke uur getel.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "Nog niks in hierdie tydperk getel nie. Die eerste telling word binne 'n uur ná die begin gemaak.",
   "The same numbers as a table": "Dieselfde getalle as 'n tabel",
   "By {period}": "Per {period}",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "Hoe jy jou kantbalk ingerig het",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: die afdelings wat jy daarin gemaak het en die kamers in elkeen. Net jy sien hulle, en hulle is in jou kopie van jou data.",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "'n Kopie van 'n konsep word ook op hierdie bediener gehou, vir jou ander toestelle, tensy jy in jou instellings anders kies.",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "'n Werkruimte se eienaars en admins sien sy statistiek, wat tellings is: boodskappe, lêers, oproepe en lede per dag of per week, en per openbare kamer. Dit sê nooit wie wat geskryf het of hoeveel enige een persoon geskryf het nie, en 'n telling onder minder as {n} mense word teruggehou.",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "'n Kopie van 'n konsep word ook op hierdie bediener gehou, vir jou ander toestelle, tensy jy in jou instellings anders kies; wanneer jy afmeld, vergeet hierdie blaaier die konsepte wat hy gehou het.",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "'n Werkruimte se eienaars en admins sien sy statistiek, wat tellings is: boodskappe, lêers, oproepe en lede per dag of per week, en per openbare kamer. Dit sê nooit wie wat geskryf het of hoeveel enige een persoon geskryf het nie, en 'n telling onder minder as {n} mense word teruggehou en by geen totaal getel nie.",
+
+  // the security log
+  "downloaded the statistics": "laai die statistiek af",
 };

@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "글을 쓴 사람 수",
   "each person once, in however many workspaces": "몇 개의 워크스페이스에 있든 한 사람은 한 번만",
   "Files sent": "보낸 파일",
-  "Space taken by files": "파일이 차지하는 공간",
+  "Size of all files sent": "보낸 모든 파일의 크기",
   "Voice messages": "음성 메시지",
   Calls: "통화",
   By: "단위",
   day: "일",
   week: "주",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "숫자만 있습니다: 누구의 메시지도, 누가 가장 많이 썼는지의 목록도, 오간 내용도 없습니다. 하루, 한 주 또는 한 채널에서 글을 쓴 사람이 {n}명 미만이면 그들이 쓴 양은 숨겨집니다. 날짜는 UTC 기준이며 매시간 집계됩니다.",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "숫자만 있습니다: 누구의 메시지도, 누가 가장 많이 썼는지의 목록도, 오간 내용도 없습니다. 어느 날 한 채널에서 글을 쓴 사람이 {n}명 미만이면 그곳에서 있었던 일은 아무것도 표시되지 않으며 어떤 합계에도 포함되지 않습니다. 날짜는 UTC 기준이며 매시간 집계됩니다.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "이 기간에는 아직 집계된 것이 없습니다. 첫 집계는 시작 후 1시간 안에 이루어집니다.",
   "The same numbers as a table": "같은 숫자를 표로 보기",
   "By {period}": "{period} 단위",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "사이드바를 정리한 방식",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: 내가 만든 섹션과 각 섹션의 채널. 나만 볼 수 있으며, 내 데이터 사본에 포함됩니다.",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "설정에서 다르게 고르지 않는 한, 다른 기기를 위해 임시 저장 글의 사본이 이 서버에도 보관됩니다.",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "워크스페이스의 소유자와 관리자는 그 통계를 볼 수 있는데, 이는 숫자일 뿐입니다: 일별 또는 주별, 공개 채널별 메시지, 파일, 통화, 멤버 수. 누가 무엇을 썼는지나 한 사람이 얼마나 썼는지는 절대 보여 주지 않으며, {n}명 미만 사이의 숫자는 숨겨집니다.",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "설정에서 다르게 고르지 않는 한, 다른 기기를 위해 임시 저장 글의 사본이 이 서버에도 보관됩니다. 로그아웃하면 이 브라우저에 보관된 임시 저장 글은 지워집니다.",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "워크스페이스의 소유자와 관리자는 그 통계를 볼 수 있는데, 이는 숫자일 뿐입니다: 일별 또는 주별, 공개 채널별 메시지, 파일, 통화, 멤버 수. 누가 무엇을 썼는지나 한 사람이 얼마나 썼는지는 절대 보여 주지 않으며, {n}명 미만 사이의 숫자는 숨겨지고 어떤 합계에도 포함되지 않습니다.",
+
+  // the security log
+  "downloaded the statistics": "통계 다운로드",
 };

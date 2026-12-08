@@ -57,14 +57,14 @@ export const more: Record<string, string> = {
   "People who wrote": "書き込んだ人数",
   "each person once, in however many workspaces": "いくつのワークスペースにいても1人は1回だけ数えます",
   "Files sent": "送信されたファイル",
-  "Space taken by files": "ファイルの使用容量",
+  "Size of all files sent": "送信したファイルの合計サイズ",
   "Voice messages": "ボイスメッセージ",
   Calls: "通話",
   By: "単位",
   day: "日",
   week: "週",
-  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a day, a week or a room, what they wrote is held back. Days are in UTC, and counted every hour.":
-    "数だけです：誰かのメッセージも、誰がいちばん書いたかの一覧も、話された内容もありません。ある日・週・ルームで書き込んだ人が{n}人未満の場合、その書き込みの数は非表示になります。日付はUTCで、1時間ごとに集計されます。",
+  "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
+    "数だけです：誰かのメッセージも、誰がいちばん書いたかの一覧も、話された内容もありません。ある日にあるルームで書き込んだ人が{n}人未満の場合、そこで起きたことは何も表示されず、どの合計にも含まれません。日付はUTCで、1時間ごとに集計されます。",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "この期間にはまだ集計がありません。最初の集計は起動から1時間以内に行われます。",
   "The same numbers as a table": "同じ数字を表で見る",
   "By {period}": "{period}ごと",
@@ -92,8 +92,11 @@ export const more: Record<string, string> = {
   "How you arranged your sidebar": "サイドバーの並べ方",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}：作成したセクションと、それぞれに入れたルーム。見えるのはあなただけで、あなたのデータのコピーにも含まれます。",
-  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings.":
-    "設定で別の選択をしない限り、下書きのコピーはほかの端末のためにこのサーバーにも保存されます。",
-  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back.":
-    "ワークスペースのオーナーと管理者はその統計を見られますが、それは数だけです：日ごと・週ごと・公開ルームごとのメッセージ、ファイル、通話、メンバーの数。誰が何を書いたかや、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は非表示になります。",
+  "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
+    "設定で別の選択をしない限り、下書きのコピーはほかの端末のためにこのサーバーにも保存されます。サインアウトすると、このブラウザに保存されていた下書きは消去されます。",
+  "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
+    "ワークスペースのオーナーと管理者はその統計を見られますが、それは数だけです：日ごと・週ごと・公開ルームごとのメッセージ、ファイル、通話、メンバーの数。誰が何を書いたかや、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は非表示になり、どの合計にも含まれません。",
+
+  // the security log
+  "downloaded the statistics": "が統計をダウンロード",
 };

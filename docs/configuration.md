@@ -192,7 +192,7 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `DRAFT_DAYS` | `30` | Days a draft kept on the server for its writer - what they started writing in a room or a thread, so that it follows them to their other devices - lasts untouched before it is deleted, at start and every hour. A draft also goes when it is sent, when its writer can no longer read the room, and with the account; whoever chose *Keep drafts on this device only* has none on the server. Anything but a whole number from `1` to `365` stops the server at start. |
-| `STATS_MIN_COUNT` | `3` | The smallest count a workspace's statistics show. Where fewer people than this wrote in a day, a week or a room, what they wrote is shown as *fewer than*; so are calls and voice messages below it. It can be raised, never lowered below `3`: anything but a whole number from `3` to `100` stops the server at start. |
+| `STATS_MIN_COUNT` | `3` | The fewest people a workspace's statistics count together. Where fewer people than this wrote in a room on a day, nothing of what happened there - messages, files, voice messages, calls - is shown: it reads *fewer than*, and is left out of every total, week and room, so that no subtraction finds it. It can be raised, never lowered below `3`: anything but a whole number from `3` to `100` stops the server at start. |
 
 ### Attempt limits
 
