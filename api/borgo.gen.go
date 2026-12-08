@@ -58,6 +58,7 @@ func init() {
 	borgo.Handle("GET /api/w/{workspace}/actions", listActions)
 	borgo.Handle("GET /api/w/{workspace}/channels", listChannels)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}", viewChannel)
+	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/commands", roomCommands)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages", listMessages)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/edits", listEdits)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread", viewThread)

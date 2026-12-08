@@ -126,6 +126,7 @@ export default function Search({
           {t("Among the words:")} <code>{t('"words in a row"')}</code> <code>from:ada</code> <code>in:general</code> <code>has:file</code> <code>has:link</code>{" "}
           <code>after:2026-01-31</code> <code>before:2026-03-01</code> <code>sort:new</code>
         </p>
+        {view.fileSearch && <p className="quiet search-hint">{t("Files are found by their names, and by the words inside a pdf, a Word document or a text file.")}</p>}
         {people.length > 0 && (
           <section className="found-people">
             <h2>{t("People")}</h2>
@@ -141,7 +142,7 @@ export default function Search({
         {files.length > 0 && (
           <section className="found-files">
             <h2>{t("Files")}</h2>
-            <FileRows files={files} slug={slug} local={local} />
+            <FileRows files={files} slug={slug} local={local} snippet={(text) => <Marked text={text} terms={terms} />} />
           </section>
         )}
         {(people.length > 0 || files.length > 0) && hits.length > 0 && <h2>{t("Messages")}</h2>}

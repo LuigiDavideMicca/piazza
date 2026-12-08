@@ -4,6 +4,7 @@ import { MessageMore } from "@/components/MessageMore";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, ThreadUnread } from "@/.borgo/api-types";
+import { VoicePlayer } from "@/components/VoiceMessage";
 import { Icon, Tile } from "@/components/bits";
 import { Composer } from "@/components/Composer";
 import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker";
@@ -348,7 +349,11 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
         {(message.attachments ?? []).length > 0 && (
           <ul className="files">
             {(message.attachments ?? []).map((a) =>
-              INLINE.has(a.mime) && !a.huge ? (
+              a.voiceMs > 0 ? (
+                <li key={a.id} className="voice">
+                  <VoicePlayer file={a} />
+                </li>
+              ) : INLINE.has(a.mime) && !a.huge ? (
                 <li key={a.id} className="picture">
                   <a
                     href={a.url}

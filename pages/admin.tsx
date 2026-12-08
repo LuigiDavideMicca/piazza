@@ -451,6 +451,7 @@ const kindNames: Record<string, string> = {
   push: "Pushes to closed browsers",
   webhook: "Outgoing webhooks",
   preview: "Link cards",
+  words: "Words read from files",
 };
 
 // What this server does after a request has answered, and what it gave up

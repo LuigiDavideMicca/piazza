@@ -49,6 +49,9 @@ const PATHS: Record<string, string> = {
   video: "M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5",
   videooff: "M9 7h6v6M15 15.5V17H3V7h3.5M15 10.5l6-3.5v10l-3-1.8M3 3l18 18",
   screen: "M3 5h18v11H3zM8 20h8M12 16v4",
+  play: "M8 5v14l11-7z",
+  pause: "M8 5v14M16 5v14",
+  stop: "M7 7h10v10H7z",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

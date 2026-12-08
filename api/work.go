@@ -38,6 +38,9 @@ var workKinds = []jobs.Kind{
 	// one picture at a time: decoding a large one takes a few hundred
 	// megabytes for a moment, and a small server has no more to give
 	{Name: "thumb", Workers: 1, Attempts: 4, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 2 * time.Minute, Run: runThumb},
+	// one file at a time too: a pdf is read whole into memory, 32 MB at
+	// most, and its reading stops itself after thirty seconds
+	{Name: "words", Workers: 1, Attempts: 3, Backoff: time.Minute, MaxBackoff: 30 * time.Minute, Timeout: time.Minute, Run: runWords},
 }
 
 var work *jobs.Queue
@@ -52,6 +55,8 @@ func StartWork() {
 	work.Start()
 	// the pictures that came before their copies did
 	go backfillThumbs()
+	// the files whose words were not read yet, or forgotten with FILE_SEARCH off
+	go startWords()
 }
 
 // StopWork is called once the server has stopped taking requests: what is

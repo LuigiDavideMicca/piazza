@@ -213,7 +213,8 @@ func decorate(ctx context.Context, messages []Message) error {
 		ids = append(ids, messages[i].ID)
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select message_id, id, channel_id, filename, mime, bytes, coalesce(width, 0), coalesce(height, 0), thumb from attachments
+		`select message_id, id, channel_id, filename, mime, bytes, coalesce(width, 0), coalesce(height, 0), thumb,
+		        coalesce(voice_ms, 0), coalesce(wave, '') from attachments
 		  where message_id = any($1) order by created_at, id`, ids)
 	if err != nil {
 		return err
@@ -223,7 +224,7 @@ func decorate(ctx context.Context, messages []Message) error {
 		var mid int64
 		var a Attachment
 		var thumb string
-		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes, &a.Width, &a.Height, &thumb); err != nil {
+		if err := rows.Scan(&mid, &a.ID, &a.ChannelID, &a.Filename, &a.Mime, &a.Bytes, &a.Width, &a.Height, &thumb, &a.VoiceMs, &a.Wave); err != nil {
 			return err
 		}
 		a.finish(thumb)

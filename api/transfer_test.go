@@ -146,6 +146,14 @@ func TestTransferRoundTrip(t *testing.T) {
 	}
 	w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes) values ($1, $2, $3, $4, $5, $6, $7)`,
 		stored.Key, file, general, guest, stored.Name, stored.Type, stored.Size)
+	// a voice message: a webm recording, its length and its shape
+	said := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, '') returning id`, general, member)
+	voice, err := uploads.SaveReader(ctx, "voice.webm", strings.NewReader("\x1a\x45\xdf\xa3 not much of a recording"), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, voice_ms, wave) values ($1, $2, $3, $4, $5, 'audio/webm', $6, 4200, 'AZaz09-_')`,
+		voice.Key, said, general, member, voice.Name, voice.Size)
 	w.exec(`insert into messages (channel_id, user_id, body) values ($1, $2, 'xylophone in the vault')`, vault, member)
 	w.exec(`insert into messages (channel_id, user_id, body) values ($1, $2, 'only between the two of us')`, dm, owner)
 
@@ -179,11 +187,11 @@ func TestTransferRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Rooms != 2 || report.Messages != 5 || report.Files != 1 || report.Matched != 3 || report.Placeholders != 0 {
+	if report.Rooms != 2 || report.Messages != 6 || report.Files != 2 || report.Matched != 3 || report.Placeholders != 0 {
 		t.Errorf("the report: %+v", report)
 	}
 	before, after := holdings(t, ws), holdings(t, copy)
-	if strings.Join(before[:0], "") != "" || len(before) != 6 || len(after) != 5 {
+	if strings.Join(before[:0], "") != "" || len(before) != 7 || len(after) != 6 {
 		t.Fatalf("before %d, after %d:\n%s\n---\n%s", len(before), len(after), strings.Join(before, "\n"), strings.Join(after, "\n"))
 	}
 	var withoutDM []string
@@ -194,6 +202,14 @@ func TestTransferRoundTrip(t *testing.T) {
 	}
 	if strings.Join(withoutDM, "\n") != strings.Join(after, "\n") {
 		t.Errorf("what came back differs:\n%s\n---\n%s", strings.Join(withoutDM, "\n"), strings.Join(after, "\n"))
+	}
+	// the voice message is still one, played as the sound it is
+	var voiceMime, wave string
+	var voiceMs int
+	db.DB.QueryRow(`select a.mime, a.voice_ms, a.wave from attachments a join channels c on c.id = a.channel_id
+	                 where c.workspace_id = $1 and a.voice_ms is not null`, copy).Scan(&voiceMime, &voiceMs, &wave)
+	if voiceMime != "audio/webm" || voiceMs != 4200 || wave != "AZaz09-_" {
+		t.Errorf("the voice message came back as %q, %d ms, %q", voiceMime, voiceMs, wave)
 	}
 	var awayWhy string
 	db.DB.QueryRow(`select why from memberships_away where workspace_id = $1 and user_id = $2`, copy, guest).Scan(&awayWhy)

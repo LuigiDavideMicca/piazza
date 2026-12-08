@@ -57,6 +57,12 @@ type instanceConfig struct {
 	// "creators", and the bytes the archive may weigh
 	workspaceImport string
 	importMaxBytes  int64
+	// a message said into the microphone: whether one may be sent, and
+	// the longest one may be, in seconds
+	voiceMessages       bool
+	voiceMessageSeconds int
+	// the words inside files are read, for search to find them by
+	fileSearch bool
 }
 
 var instance = readInstance(env.Must())
@@ -145,6 +151,24 @@ func readInstance(e env.Server) instanceConfig {
 	if float64(c.passwordMin) != e.PASSWORD_MIN_LENGTH || c.passwordMin < policy.MinPasswordFloor || c.passwordMin > policy.MaxPasswordFloor {
 		log.Fatalf("piazza: PASSWORD_MIN_LENGTH: a whole number from 8 to 128, got %v", e.PASSWORD_MIN_LENGTH)
 	}
+	switch strings.ToLower(strings.TrimSpace(e.VOICE_MESSAGES)) {
+	case "on":
+		c.voiceMessages = true
+	case "off":
+	default:
+		log.Fatalf(`piazza: VOICE_MESSAGES: expected "on" or "off", got %q`, e.VOICE_MESSAGES)
+	}
+	switch strings.ToLower(strings.TrimSpace(e.FILE_SEARCH)) {
+	case "on":
+		c.fileSearch = true
+	case "off":
+	default:
+		log.Fatalf(`piazza: FILE_SEARCH: expected "on" or "off", got %q`, e.FILE_SEARCH)
+	}
+	c.voiceMessageSeconds = int(e.VOICE_MESSAGE_SECONDS)
+	if float64(c.voiceMessageSeconds) != e.VOICE_MESSAGE_SECONDS || c.voiceMessageSeconds < 10 || c.voiceMessageSeconds > 1800 {
+		log.Fatalf("piazza: VOICE_MESSAGE_SECONDS: a whole number of seconds from 10 to 1800, got %v", e.VOICE_MESSAGE_SECONDS)
+	}
 	if c.maxUploadBytes == 0 {
 		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
 	}
@@ -198,6 +222,10 @@ type Instance struct {
 	VoiceMax   int  `json:"voiceMax"`
 	VoiceRelay bool `json:"voiceRelay"`
 	VoiceStun  bool `json:"voiceStun"`
+	// a message said into the microphone may be sent, and how many seconds
+	// it may last
+	VoiceMessages       bool `json:"voiceMessages"`
+	VoiceMessageSeconds int  `json:"voiceMessageSeconds"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -236,6 +264,9 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		VoiceMax:          voiceConfig.Max,
 		VoiceRelay:        voiceConfig.Relay(),
 		VoiceStun:         len(voiceConfig.Stun) > 0,
+
+		VoiceMessages:       instance.voiceMessages,
+		VoiceMessageSeconds: instance.voiceMessageSeconds,
 	})
 }
 

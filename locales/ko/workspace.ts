@@ -497,4 +497,8 @@ export const workspace: Record<string, string> = {
   "that archive is bigger than this server takes (IMPORT_MAX_MB)": "이 서버가 받을 수 있는 것보다 큰 압축 파일이에요 (IMPORT_MAX_MB)",
   "could not begin the import": "가져오기를 시작하지 못했어요",
   "could not start the import": "가져오기를 시작할 수 없었어요",
+
+  // search inside files
+  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "파일은 이름으로 찾을 수 있고, pdf, Word 문서, 텍스트 파일 안의 단어로도 찾을 수 있어요.",
+  "Words read from files": "파일에서 읽은 단어",
 };

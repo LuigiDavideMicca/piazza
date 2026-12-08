@@ -259,6 +259,8 @@ export interface Instance {
   voiceMax: number;
   voiceRelay: boolean;
   voiceStun: boolean;
+  voiceMessages: boolean;
+  voiceMessageSeconds: number;
 }
 
 export interface InviteInfo {
@@ -597,6 +599,9 @@ export interface WorkspaceView {
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
+  voiceMessages: boolean;
+  voiceMessageSeconds: number;
+  fileSearch: boolean;
   threads: ThreadCounts;
   deactivated: Array<number> | null;
 }
@@ -680,6 +685,8 @@ export interface ChannelPatch$Request {
 // is optional and admits null whatever its Go type is.
 export interface AttachmentForm$Request {
   file?: globalThis.Blob | null;
+  voiceMs?: number | null;
+  wave?: string | null;
 }
 
 export interface Attachment {
@@ -694,6 +701,17 @@ export interface Attachment {
   thumb: string;
   tiny: string;
   huge: boolean;
+  voiceMs: number;
+  wave: string;
+}
+
+export interface RoomCommand {
+  command: string;
+  bot: string;
+}
+
+export interface RoomCommands {
+  commands: Array<RoomCommand> | null;
 }
 
 // ChannelInvite as encoding/json reads it, which is not
@@ -1075,6 +1093,7 @@ export interface FileEntry {
   at: string;
   channelName: string;
   channelKind: string;
+  snippet: string;
 }
 
 export interface FileList {
@@ -1590,6 +1609,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/channels/{channel}": { response: ChannelDetail };
     "PATCH /api/w/{workspace}/channels/{channel}": { response: __app_Channel; request: ChannelPatch$Request };
     "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment; request: AttachmentForm$Request; multipart: true };
+    "GET /api/w/{workspace}/channels/{channel}/commands": { response: RoomCommands };
     "POST /api/w/{workspace}/channels/{channel}/join": { response: __app_Channel };
     "POST /api/w/{workspace}/channels/{channel}/members": { response: Person; request: ChannelInvite$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/members/{user}": { response: Done };

@@ -369,4 +369,13 @@ export const refusals: Record<string, string> = {
   "the import could not be finished: nothing of it was kept": "导入未能完成：没有保留任何内容",
   "the export could not be written: try again, and tell whoever runs this server if it fails again": "无法写入导出文件：请重试，如果再次失败，请告诉本服务器的运营者",
   "on this server workspaces are brought in by its admins: ask one of them": "在本服务器上，工作区由管理员导入：请联系其中一位",
+
+  // voice messages
+  "this server takes no voice messages: its operator turned them off": "本服务器不接收语音消息：运营者已将其关闭",
+  "a voice message says how long it lasts": "语音消息需要说明时长",
+  "a voice message lasts {n} seconds at most": "语音消息最长 {n} 秒",
+  "a voice message is a recording: webm, ogg or mp4 audio": "语音消息必须是录音：webm、ogg 或 mp4 音频",
+
+  // slash commands
+  "could not read the room's commands": "无法读取房间的命令",
 };

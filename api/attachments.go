@@ -33,10 +33,19 @@ type Attachment struct {
 	Tiny  string `json:"tiny"`
 	// a picture too large for a browser to draw safely: shown as a file
 	Huge bool `json:"huge"`
+	// a voice message: how long it lasts, in milliseconds, and its shape,
+	// a letter of base64url for each bar (api/voicemessages.go). 0 and ""
+	// for any other file
+	VoiceMs int    `json:"voiceMs"`
+	Wave    string `json:"wave"`
 }
 
 type AttachmentForm struct {
 	File borgo.File `json:"file"`
+	// a voice message says how long it lasts and its shape; any other
+	// file sends neither
+	VoiceMs int    `json:"voiceMs"`
+	Wave    string `json:"wave"`
 }
 
 func attachmentURL(id string) string { return "/api/attachments/" + id }
@@ -80,6 +89,16 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
+	// a recording is asked what it is before it is kept
+	var voiceKind string
+	var voiceMs, wave any
+	if form.VoiceMs != 0 || form.Wave != "" {
+		kind, shape, ok := checkVoice(w, form.File, form.VoiceMs, form.Wave)
+		if !ok {
+			return
+		}
+		voiceKind, voiceMs, wave = kind, form.VoiceMs, shape
+	}
 	stored, err := uploads.Save(r.Context(), form.File)
 	if errors.Is(err, borgo.ErrNoUpload) {
 		failField(w, http.StatusBadRequest, "file", "no file in the request")
@@ -96,10 +115,15 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if width > 0 {
 		wv, hv = width, height
 	}
+	// a recording is served as the sound it is, whatever its container
+	// could also hold
+	if voiceKind != "" {
+		stored.Type = voiceKind
+	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb,
+		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb, voice_ms, wave, words)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb, voiceMs, wave, wordsState(stored.Name, stored.Type),
 	); err != nil {
 		removeAttachments([]string{stored.Key})
 		fail(w, http.StatusInternalServerError, "could not record the upload")
@@ -108,7 +132,15 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if thumb == "" {
 		thumbsLater(r.Context(), stored.Key)
 	}
+	// and its words, for search, when it is a kind whose words are read
+	if wordsState(stored.Name, stored.Type) == "" {
+		wordsLater(r.Context(), stored.Key)
+	}
 	a := Attachment{ID: stored.Key, ChannelID: c.ID, Filename: stored.Name, Mime: stored.Type, Bytes: stored.Size, Width: width, Height: height}
+	if voiceKind != "" {
+		a.VoiceMs = form.VoiceMs
+		a.Wave, _ = wave.(string)
+	}
 	a.finish(thumb)
 	borgo.JSON(w, http.StatusCreated, a)
 }

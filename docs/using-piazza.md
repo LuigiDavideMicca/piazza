@@ -41,6 +41,36 @@ Whether you may still write in that room is asked when the time comes. If you ha
 
 The button beside the clock is *Ask the room*: a question and two to ten choices, with a tick for *more than one choice may be made*. The question is a message like any other, with its choices under it. Each choice is a button that shows how many chose it; pressing it again takes your choice back. Votes are open, as a show of hands is: resting on a choice shows who chose it. Whoever asked can *close it*, and so can an admin; a closed question keeps its count and takes no more.
 
+### Commands
+
+A slash at the start of the composer opens the list of commands, each with what follows it and what it does; typing narrows the list, the arrows move in it, `Tab` (or `Enter`) takes one, and `Esc` puts the list away. `Enter` on a command typed whole does it.
+
+| You type | It does |
+| --- | --- |
+| `/status 🌴 on holiday for 3d` | sets your status: an emoji if the first word is one, the words, and how long (`for 30m`, `for 2h`, `for 1d`, `for 1w`); `/status` alone clears it |
+| `/away`, `/away for 2h` | goes quiet - nothing rings, as with *quiet from now* in Settings - and sets your status to 💤 away; without a time, until `/back` |
+| `/back` | rings again, and takes the away status off |
+| `/mute`, `/unmute` | this room rings only when you are named, or for everything: the bell in the room's header |
+| `/topic the new topic` | changes the room's topic (an admin's, as from the gear); `/topic` alone clears it |
+| `/invite @name` | lets somebody into this room, as *Let somebody in* does |
+| `/leave` | leaves this room |
+| `/poll "Lunch?" "Pizza" "Sushi"` | asks the room a question with those choices; `Lunch? \| Pizza \| Sushi` works too |
+| `/remind 30m call Ada`, `/remind tomorrow the invoices` | a reminder of your own, as from [Later](#later): `in` before the time is allowed, and *tomorrow* is nine in the morning |
+| `/shrug no idea` | sends *no idea ¯\\\_(ツ)\_/¯* |
+| `/me waves` | sends *waves*, in italics |
+
+Each command does what the same button does, and is asked what the button is asked: a member's `/topic` is refused as the gear would refuse it, and says why. The words *for*, *in* and *tomorrow* are written in English whatever the language of the page. A thread's composer has the commands that are not about the room. A room whose admins made an [outgoing webhook](integrations.md) with a word that begins with a slash, like `/deploy`, lists that word too, with the bot that hears it: it is sent as the message it always was, for the bot to answer.
+
+A slash that names no command is not sent: the composer says so. To send words that begin with a slash, begin with two - `//shrug` is sent as `/shrug`. A path, like `/etc/hosts`, is words already.
+
+### Saying it aloud
+
+With nothing written, the button that sends is a microphone: *Record a voice message*. The browser asks for the microphone the first time, and only then; the composer becomes a row with a red dot, the time said out of the time allowed (five minutes unless whoever runs the server says otherwise), and how loud you are now. The arrow stops and sends it at once, with anything that waits in the composer; the bin throws it away and nothing leaves your browser. At the limit the recording stops by itself and waits in the composer, to be listened to, sent or removed like any file. The microphone is let go the moment the recording stops.
+
+In the room a voice message is a button, the shape of what was said, and how long it lasts. Press the button to hear it, and the shape to jump to that point (the arrow keys move five seconds). One voice plays at a time. A browser that cannot play the kind of file another made - an old one, mostly - offers it to download instead. It is a file like any other: it counts towards what the workspace may keep, it is found among the files as a *voice message*, it goes with its message, and whoever cannot read the room cannot hear it. Nothing is written down of what it says.
+
+If you refused the microphone, the composer says so and how to allow it: in the browser's settings for this site. A page reached over plain `http://` (other than `localhost`) is never given a microphone by a browser.
+
 ## Mentioning people
 
 - `@name` mentions one person. Start typing after the `@` and pick from the list with the arrows and `Enter` or `Tab`.
@@ -147,6 +177,8 @@ A filter alone is a search, newest first: `from:ada has:file` lists every file A
 
 A search by words alone also shows, above the first page of messages, the people and the files those words name. A hit that carries files says which.
 
+**Inside files.** A file is found by the words inside it too, when it is a pdf, a Word document (`.docx`) or a file of text - notes, markdown, csv, json, source code. Every word must be in the file, as for a message; the file is shown with the piece of its words around the first one, marked. The words are read by the server a few seconds after the file is sent, so a file sent this instant is found a moment later. Only the first 100,000 characters of a file and its first 300 pages are read. Not read: a pdf with a password, a scan (its words are a picture), a picture, a sound, a spreadsheet or a presentation. As with everything else, a file is found only by somebody who can read the room it was sent in, and no longer once its message is deleted. Whoever runs the server can turn this off.
+
 *Pinned* keeps the messages a room wants at hand.
 
 ## Keys
@@ -160,6 +192,7 @@ A search by words alone also shows, above the first page of messages, the people
 | `Enter` / `Shift` + `Enter` | send / new line |
 | `↑` in an empty composer | edit the last thing you said |
 | `@` | name somebody, a group, or the room |
+| `/` at the start of a message | a command: your status, the room, a question, a reminder |
 | `:name:` | an emoji by its name |
 | `Tab` | take the suggestion |
 | `Esc` | cancel an answer, or close what is open |
