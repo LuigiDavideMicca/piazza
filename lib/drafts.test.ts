@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TYPING_MS, adopt, restore } from "./drafts";
+import { TYPING_MS, adopt, draftKey, forgetLocalDrafts, restore } from "./drafts";
 
 describe("which draft a field opens with", () => {
   const at = Date.parse("2026-12-08T10:00:00Z");
@@ -36,4 +36,24 @@ describe("words from another device", () => {
   test("nor of words this field has not sent up yet", () => {
     expect(adopt({ draft: "ab", synced: "a", typedAt: now - TYPING_MS * 3, focused: false, now })).toBe(false);
   });
+});
+
+test("a browser keeps each person's drafts apart, and forgets them all at signing out", () => {
+  expect(draftKey(7, "12")).not.toBe(draftKey(8, "12"));
+  // a storage as a browser's: its items are its own keys
+  const store: Record<string, string> = {
+    [draftKey(7, "12")]: "mine",
+    [`${draftKey(7, "12")}:at`]: "1",
+    "piazza-draft-12": "from before 0.7",
+    "piazza-phase": "dusk",
+  };
+  Object.defineProperty(store, "removeItem", { enumerable: false, value: (key: string) => delete store[key] });
+  const was = (globalThis as any).localStorage;
+  (globalThis as any).localStorage = store;
+  try {
+    forgetLocalDrafts();
+  } finally {
+    (globalThis as any).localStorage = was;
+  }
+  expect(Object.keys(store)).toEqual(["piazza-phase"]);
 });
