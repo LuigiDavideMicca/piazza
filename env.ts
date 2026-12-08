@@ -196,6 +196,16 @@ export const env = defineEnv({
     // days a line of the security log is kept: sign-ins, failed ones, keys
     // made and used, what admins did. 0 keeps every line; 1 to 3650 otherwise
     SECURITY_LOG_DAYS: { type: "number", default: 365 },
+
+    // -- what a person writes, and what admins read of it ----------------------
+    // days a draft kept on the server for its writer - the words half
+    // written in a room, so they follow them to another device - lasts
+    // untouched before it is let go of: 1 to 365
+    DRAFT_DAYS: { type: "number", default: 30 },
+    // the smallest count the statistics of a workspace show: anything below
+    // it, in a room or on a day, is shown as "fewer than", so that nobody
+    // can be picked out of a number. 3 to 100
+    STATS_MIN_COUNT: { type: "number", default: 3 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

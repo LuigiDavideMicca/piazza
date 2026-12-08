@@ -53,6 +53,9 @@ type Profile struct {
 	Digest bool `json:"digest"`
 	// "en", "it", or "" to follow the browser
 	Language string `json:"language"`
+	// drafts are kept on the device they are written on, and not on the
+	// server for the person's other devices
+	DraftsLocal bool `json:"draftsLocal"`
 }
 
 type ProfilePatch struct {
@@ -80,11 +83,11 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal)
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
 	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {

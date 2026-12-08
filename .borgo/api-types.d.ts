@@ -83,6 +83,45 @@ export interface SecurityEvents {
   hasMore: boolean;
 }
 
+export interface StatsPoint {
+  starts: string;
+  messages: number | null;
+  active: number | null;
+  files: number | null;
+  fileBytes: number | null;
+  voiceMessages: number | null;
+  calls: number | null;
+  members: number;
+  joined: number;
+  storageBytes: number;
+}
+
+export interface StatsRoom {
+  id: number;
+  name: string;
+  kind: string;
+  messages: number | null;
+  files: number | null;
+}
+
+export interface StatsTotals {
+  messages: number | null;
+  files: number | null;
+  fileBytes: number | null;
+  voiceMessages: number | null;
+  calls: number | null;
+}
+
+export interface Statistics {
+  from: string;
+  to: string;
+  by: string;
+  minCount: number;
+  points: Array<StatsPoint> | null;
+  rooms: Array<StatsRoom> | null;
+  totals: StatsTotals;
+}
+
 export interface AdminUser {
   id: number;
   username: string;
@@ -261,6 +300,8 @@ export interface Instance {
   voiceStun: boolean;
   voiceMessages: boolean;
   voiceMessageSeconds: number;
+  draftDays: number;
+  statsMinCount: number;
 }
 
 export interface InviteInfo {
@@ -334,6 +375,7 @@ export interface Profile {
   mustTwoStep: boolean;
   digest: boolean;
   language: string;
+  draftsLocal: boolean;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -374,6 +416,18 @@ export interface DigestChoice$Request {
 
 export interface DigestChoice {
   on: boolean;
+}
+
+// DraftsSetting as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DraftsSetting$Request {
+  local?: boolean | null;
+}
+
+export interface DraftsSetting {
+  local: boolean;
 }
 
 // EmailChange as encoding/json reads it, which is not
@@ -586,6 +640,13 @@ export interface ThreadCounts {
   mentions: number;
 }
 
+export interface SidebarSection {
+  id: number;
+  name: string;
+  collapsed: boolean;
+  rooms: Array<number> | null;
+}
+
 export interface WorkspaceView {
   workspace: Workspace;
   channels: Array<Channel> | null;
@@ -604,6 +665,8 @@ export interface WorkspaceView {
   fileSearch: boolean;
   threads: ThreadCounts;
   deactivated: Array<number> | null;
+  sections: Array<SidebarSection> | null;
+  draftsLocal: boolean;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -714,6 +777,23 @@ export interface RoomCommands {
   commands: Array<RoomCommand> | null;
 }
 
+export interface Draft {
+  channelId: number;
+  thread: number;
+  body: string;
+  updatedAt: string | null;
+}
+
+// DraftSave as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DraftSave$Request {
+  thread?: number | null;
+  body?: string | null;
+  tab?: string | null;
+}
+
 // ChannelInvite as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -821,6 +901,7 @@ export interface NewMessage$Request {
   attachments?: Array<string> | null;
   replyTo?: number | null;
   alsoInRoom?: boolean | null;
+  draft?: number | null;
 }
 
 // MessageEdit as encoding/json reads it, which is not
@@ -961,6 +1042,20 @@ export interface Scheduled {
   body: string;
   sendAt: string;
   failed: string;
+}
+
+// RoomPlacement as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomPlacement$Request {
+  section?: number | null;
+  before?: number | null;
+}
+
+export interface RoomPlacement {
+  section: number;
+  before: number;
 }
 
 // StarToggle as encoding/json reads it, which is not
@@ -1366,6 +1461,35 @@ export interface SearchResults {
   files: Array<FileEntry> | null;
 }
 
+export interface SectionList {
+  sections: Array<SidebarSection> | null;
+}
+
+// NewSection as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewSection$Request {
+  name?: string | null;
+}
+
+// SectionOrder as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SectionOrder$Request {
+  order?: Array<number> | null;
+}
+
+// SectionPatch as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SectionPatch$Request {
+  name?: string | null;
+  collapsed?: boolean | null;
+}
+
 export interface SessionPolicyView {
   lifetimeMinutes: number;
   idleMinutes: number;
@@ -1435,6 +1559,15 @@ export interface NewWorkspace$Request {
 
 export interface Changed {
   workspace: string;
+}
+
+export interface DraftChanged {
+  workspace: string;
+  channelId: number;
+  thread: number;
+  body: string;
+  updatedAt: string | null;
+  tab: string;
 }
 
 export interface Rang {
@@ -1535,6 +1668,8 @@ declare module "borgo-framework" {
     "GET /api/admin/overview": { response: AdminOverview };
     "GET /api/admin/security": { response: SecurityEvents };
     "GET /api/admin/security/export": { response: unknown };
+    "GET /api/admin/statistics": { response: Statistics };
+    "GET /api/admin/statistics/export": { response: unknown };
     "GET /api/admin/users": { response: AdminUsers };
     "DELETE /api/admin/users/{user}": { response: Done };
     "POST /api/admin/users/{user}/admin": { response: Done; request: AdminGrant$Request };
@@ -1572,6 +1707,7 @@ declare module "borgo-framework" {
     "POST /api/profile/avatar": { response: Profile; request: AvatarForm$Request; multipart: true };
     "POST /api/profile/delete": { response: Done; request: AccountDeletion$Request };
     "PUT /api/profile/digest": { response: DigestChoice; request: DigestChoice$Request };
+    "PUT /api/profile/drafts": { response: DraftsSetting; request: DraftsSetting$Request };
     "POST /api/profile/email": { response: Profile; request: EmailChange$Request };
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
@@ -1610,6 +1746,8 @@ declare module "borgo-framework" {
     "PATCH /api/w/{workspace}/channels/{channel}": { response: __app_Channel; request: ChannelPatch$Request };
     "POST /api/w/{workspace}/channels/{channel}/attachments": { response: Attachment; request: AttachmentForm$Request; multipart: true };
     "GET /api/w/{workspace}/channels/{channel}/commands": { response: RoomCommands };
+    "GET /api/w/{workspace}/channels/{channel}/draft": { response: Draft };
+    "PUT /api/w/{workspace}/channels/{channel}/draft": { response: Draft; request: DraftSave$Request };
     "POST /api/w/{workspace}/channels/{channel}/join": { response: __app_Channel };
     "POST /api/w/{workspace}/channels/{channel}/members": { response: Person; request: ChannelInvite$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/members/{user}": { response: Done };
@@ -1634,6 +1772,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/polls": { response: Message; request: NewPoll$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
+    "PUT /api/w/{workspace}/channels/{channel}/section": { response: RoomPlacement; request: RoomPlacement$Request };
     "POST /api/w/{workspace}/channels/{channel}/star": { response: StarToggle; request: StarToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/typing": { response: Done };
     "GET /api/w/{workspace}/channels/{channel}/voice": { response: VoiceState };
@@ -1685,10 +1824,17 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
     "DELETE /api/w/{workspace}/scheduled/{id}": { response: Done };
     "GET /api/w/{workspace}/search": { response: SearchResults };
+    "GET /api/w/{workspace}/sections": { response: SectionList };
+    "POST /api/w/{workspace}/sections": { response: SidebarSection; request: NewSection$Request };
+    "PUT /api/w/{workspace}/sections": { response: Done; request: SectionOrder$Request };
+    "DELETE /api/w/{workspace}/sections/{id}": { response: Done };
+    "PATCH /api/w/{workspace}/sections/{id}": { response: Done; request: SectionPatch$Request };
     "GET /api/w/{workspace}/security": { response: SecurityEvents };
     "GET /api/w/{workspace}/security/export": { response: unknown };
     "GET /api/w/{workspace}/sessions": { response: SessionPolicyView };
     "PUT /api/w/{workspace}/sessions": { response: SessionPolicy; request: SessionPolicy$Request };
+    "GET /api/w/{workspace}/statistics": { response: Statistics };
+    "GET /api/w/{workspace}/statistics/export": { response: unknown };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };
@@ -1711,6 +1857,8 @@ declare module "borgo-framework" {
     [k: `thread:${string}/message-reactions`]: ReactionUpdate;
     [k: `user:${string}/activity`]: Activity;
     [k: `user:${string}/changed`]: Changed;
+    [k: `user:${string}/draft`]: DraftChanged;
+    [k: `user:${string}/drafts`]: DraftsSetting;
     [k: `user:${string}/read`]: ReadMark;
     [k: `user:${string}/reminder`]: Rang;
     [k: `user:${string}/thread-activity`]: ThreadActivity;

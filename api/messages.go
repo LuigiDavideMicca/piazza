@@ -96,6 +96,9 @@ type NewMessage struct {
 	ReplyTo int64 `json:"replyTo"`
 	// with replyTo: the answer is said in the room as well
 	AlsoInRoom bool `json:"alsoInRoom"`
+	// the draft it was written in, now sent: 0 the room's own, or the
+	// message its thread hangs under. Gone from the writer's other devices
+	Draft *int64 `json:"draft"`
 }
 
 type PinToggle struct {
@@ -642,6 +645,9 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 	if no != nil {
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
+	}
+	if in.Draft != nil && *in.Draft >= 0 {
+		clearDraft(r.Context(), me.UserID, c.ID, *in.Draft, r.PathValue("workspace"))
 	}
 	borgo.JSON(w, http.StatusCreated, msg)
 }

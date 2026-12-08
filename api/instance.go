@@ -63,6 +63,10 @@ type instanceConfig struct {
 	voiceMessageSeconds int
 	// the words inside files are read, for search to find them by
 	fileSearch bool
+	// days a draft kept on the server lasts untouched
+	draftDays int
+	// the smallest count the statistics show as it is
+	statsMinCount int
 }
 
 var instance = readInstance(env.Must())
@@ -99,6 +103,15 @@ func readInstance(e env.Server) instanceConfig {
 		securityLogDays:   int(e.SECURITY_LOG_DAYS),
 		workspaceImport:   strings.ToLower(strings.TrimSpace(e.WORKSPACE_IMPORT)),
 		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
+		draftDays:         int(e.DRAFT_DAYS),
+		statsMinCount:     int(e.STATS_MIN_COUNT),
+	}
+	if e.DRAFT_DAYS != float64(c.draftDays) || c.draftDays < 1 || c.draftDays > 365 {
+		log.Fatalf("piazza: DRAFT_DAYS: expected a whole number of days from 1 to 365, got %v", e.DRAFT_DAYS)
+	}
+	// below three, a count on a day can be one person's
+	if e.STATS_MIN_COUNT != float64(c.statsMinCount) || c.statsMinCount < 3 || c.statsMinCount > 100 {
+		log.Fatalf("piazza: STATS_MIN_COUNT: expected a whole number from 3 to 100, got %v", e.STATS_MIN_COUNT)
 	}
 	// a value nobody recognises is refused by name at boot, like every other
 	// malformed variable: a typo in SIGNUPS must not read as "open"
@@ -226,6 +239,11 @@ type Instance struct {
 	// it may last
 	VoiceMessages       bool `json:"voiceMessages"`
 	VoiceMessageSeconds int  `json:"voiceMessageSeconds"`
+	// days a draft kept on the server lasts untouched: the privacy page
+	// and the settings say so
+	DraftDays int `json:"draftDays"`
+	// the smallest count the statistics show
+	StatsMinCount int `json:"statsMinCount"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -267,6 +285,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 
 		VoiceMessages:       instance.voiceMessages,
 		VoiceMessageSeconds: instance.voiceMessageSeconds,
+		DraftDays:           instance.draftDays,
+		StatsMinCount:       instance.statsMinCount,
 	})
 }
 

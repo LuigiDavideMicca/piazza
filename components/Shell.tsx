@@ -9,6 +9,7 @@ import { apiFetch, navigate, subscribe, type Session } from "borgo-framework";
 import type { Channel, Presence, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
+import { RoomLists } from "@/components/Sections";
 import { Sky, Skyline } from "@/components/Skyline";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
@@ -128,7 +129,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "threads" | "saved" | "later" | "files";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "threads" | "saved" | "later" | "files" | "statistics";
   children: ReactNode;
 }) {
   const t = useT();
@@ -137,6 +138,8 @@ export function Shell({
   // named in a public room this person left: on no row of the list below
   const [elsewhere, setElsewhere] = useState(view.namedElsewhere ?? 0);
   const [members, setMembers] = useState(view.members ?? []);
+  // the sections this person made of the sidebar: theirs, in their order
+  const [sections, setSections] = useState(view.sections ?? []);
   const [online, setOnline] = useState<number[]>(view.online ?? []);
   // what waits in the threads this person follows: beside the rooms, not in them
   const [threads, setThreads] = useState(view.threads ?? { unread: 0, mentions: 0 });
@@ -153,6 +156,7 @@ export function Shell({
   useEffect(() => {
     setChannels(view.channels ?? []);
     setMembers(view.members ?? []);
+    setSections(view.sections ?? []);
     setElsewhere(view.namedElsewhere ?? 0);
     setThreads(view.threads ?? { unread: 0, mentions: 0 });
     setOnline((now) => (now.length ? now : (view.online ?? [])));
@@ -217,6 +221,7 @@ export function Shell({
       const fresh: WorkspaceView = await res.json();
       setChannels(fresh.channels ?? []);
       setMembers(fresh.members ?? []);
+      setSections(fresh.sections ?? []);
       setElsewhere(fresh.namedElsewhere ?? 0);
       setThreads(fresh.threads ?? { unread: 0, mentions: 0 });
     };
@@ -345,14 +350,6 @@ export function Shell({
     [members, here],
   );
   const live = channels.filter((c) => !c.archived);
-  // what this person keeps at the top comes first, whatever kind it is
-  const rest = live.filter((c) => !c.starred);
-  const groups: [string, Channel[]][] = [
-    ["Kept at the top", live.filter((c) => c.starred)],
-    ["Rooms", rest.filter((c) => c.kind === "public")],
-    ["Behind closed doors", rest.filter((c) => c.kind === "private")],
-    ["Face to face", rest.filter((c) => c.kind === "dm")],
-  ];
   const canTalk = view.workspace.role !== "guest";
   const self = members.find((m) => m.id === me.userId);
   const shown = card ? members.find((m) => m.id === card) : undefined;
@@ -420,6 +417,11 @@ export function Shell({
           <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> {t("People")}
           </a>
+          {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
+            <a href={`/w/${slug}/statistics`} className={active === "statistics" ? "row current" : "row"}>
+              <Icon name="poll" size={16} /> {t("Statistics")}
+            </a>
+          )}
           {view.workspace.role === "owner" || view.workspace.role === "admin" ? (
             <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
               <Icon name="gear" size={16} /> {t("Workspace settings")}
@@ -434,35 +436,7 @@ export function Shell({
           )}
         </div>
 
-        {groups.map(([label, list]) =>
-          list.length === 0 ? null : (
-            <section key={label}>
-              <h2>{t(label)}</h2>
-              <ul>
-                {list.map((c) => (
-                  <li key={c.id}>
-                    <a
-                      href={`/w/${slug}/c/${c.id}`}
-                      className={`row${active === c.id ? " current" : ""}${c.muted ? (c.mentions > 0 ? " unread muted" : " muted") : c.unread > 0 ? " unread" : ""}`}
-                    >
-                      {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={here.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
-                      <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
-                      {c.mentions > 0 ? (
-                        <span className="badge mention">@{c.mentions}</span>
-                      ) : c.muted ? (
-                        <span className="row-mark" title={c.notify === "nothing" ? t("Never rings") : t("Rings only when you are named")}>
-                          <Icon name="mute" size={14} />
-                        </span>
-                      ) : c.unread > 0 ? (
-                        <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>
-                      ) : null}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ),
-        )}
+        <RoomLists slug={slug} live={live} sections={sections} setSections={setSections} active={active} online={here} />
         {live.length === 0 && <p className="quiet pad">{t("No room is open to you yet. An admin can add you to one.")}</p>}
 
         <section>

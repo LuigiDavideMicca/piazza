@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent, Statistics } from "@/.borgo/api-types";
+import { StatisticsView } from "@/components/Statistics";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { GROUPS, SecurityLog, filtersOf, type LogFilters } from "@/components/SecurityLog";
 import { logout } from "@/components/Shell";
@@ -18,19 +19,32 @@ export const head = titled(({ t }) => t("Admin"));
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("tab");
-  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" ? asked : "people";
+  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" || asked === "statistics" ? asked : "people";
+  // the range of the statistics, as the form below them asked it
+  const range: Record<string, string> = {};
+  for (const name of ["from", "to", "by"]) {
+    const value = url.searchParams.get(name);
+    if (value) range[name] = value;
+  }
   const q = (url.searchParams.get("q") ?? "").trim();
   const before = Number(url.searchParams.get("before")) || 0;
   const page: Record<string, string | number> = before ? { q, before } : { q };
   const filters = filtersOf(url);
   try {
-    const [overview, people, places, log, work, security] = await Promise.all([
+    const [overview, people, places, log, work, security, stats] = await Promise.all([
       api("GET /api/admin/overview"),
       tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
       tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
       tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
       tab === "work" ? api("GET /api/admin/jobs") : null,
       tab === "security" ? api("GET /api/admin/security", { query: before ? { ...filters, before } : filters }) : null,
+      tab === "statistics"
+        ? api("GET /api/admin/statistics", { query: range }).catch((error) => {
+            // a range it refused: the last thirty days instead
+            if (error instanceof ApiError && error.status === 400) return api("GET /api/admin/statistics");
+            throw error;
+          })
+        : null,
     ]);
     return {
       overview,
@@ -44,6 +58,7 @@ export async function loader({ api, request, session }: LoaderContext) {
       filters,
       hasMore: log?.hasMore ?? security?.hasMore ?? false,
       work: work ?? { counts: [], dead: [] },
+      stats,
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
       meId: session?.userId ?? 0,
@@ -94,7 +109,7 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
-type Tab = "people" | "workspaces" | "log" | "work" | "security";
+type Tab = "people" | "workspaces" | "log" | "work" | "security" | "statistics";
 
 type Props = {
   overview: AdminOverview;
@@ -108,6 +123,7 @@ type Props = {
   filters: LogFilters;
   hasMore: boolean;
   work: AdminWork;
+  stats: Statistics | null;
   total: number;
   origin: string;
   meId: number;
@@ -127,7 +143,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, stats, total, origin, meId, actionData }: Props) {
   const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
@@ -284,8 +300,12 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
         <a href="/admin?tab=security" className={tab === "security" ? "on" : undefined} aria-current={tab === "security" ? "page" : undefined}>
           {t("Security log")}
         </a>
+        <a href="/admin?tab=statistics" className={tab === "statistics" ? "on" : undefined} aria-current={tab === "statistics" ? "page" : undefined}>
+          {t("Statistics")}
+        </a>
       </nav>
       {tab === "work" && <Work work={work} />}
+      {tab === "statistics" && stats && <StatisticsView stats={stats} scope="instance" page="/admin" keep={{ tab: "statistics" }} exportUrl="/api/admin/statistics/export" />}
       {tab === "security" && (
         <>
           <p className="quiet">

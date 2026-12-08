@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -97,6 +99,11 @@ func recheckSockets(users ...int64) {
 	// goes out on a socket that is still there
 	recheckVoiceUsers(touched)
 	borgo.Disconnect(func(me Me, _ []string) bool { return touched[me.UserID] })
+	// and what they kept of a room they lost - its place in their sidebar,
+	// what they had half written there - is let go of with it
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	forgetLost(ctx, users...)
 }
 
 // the same for everybody holding one topic: a workspace that closed

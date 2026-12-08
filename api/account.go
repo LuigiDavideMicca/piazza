@@ -526,12 +526,30 @@ type exportedMembership struct {
 	Since     time.Time `json:"since"`
 }
 
+// a section of the sidebar, with the rooms in it by name, in order
+type exportedSection struct {
+	Workspace string   `json:"workspace"`
+	Name      string   `json:"name"`
+	Collapsed bool     `json:"collapsed"`
+	Rooms     []string `json:"rooms"`
+}
+
+type exportedDraft struct {
+	Workspace string    `json:"workspace"`
+	Room      string    `json:"room"`
+	InThread  bool      `json:"inThread"`
+	Body      string    `json:"body"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 type accountExport struct {
 	ExportedAt  time.Time            `json:"exportedAt"`
 	Profile     Profile              `json:"profile"`
 	CreatedAt   time.Time            `json:"createdAt"`
 	Memberships []exportedMembership `json:"memberships"`
 	Messages    []exportedMessage    `json:"messages"`
+	Sections    []exportedSection    `json:"sections"`
+	Drafts      []exportedDraft      `json:"drafts"`
 }
 
 func download(w http.ResponseWriter, filename string, v any) {
@@ -558,7 +576,8 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const broke = "could not gather your data"
-	out := accountExport{ExportedAt: time.Now().UTC(), Memberships: []exportedMembership{}, Messages: []exportedMessage{}}
+	out := accountExport{ExportedAt: time.Now().UTC(), Memberships: []exportedMembership{}, Messages: []exportedMessage{},
+		Sections: []exportedSection{}, Drafts: []exportedDraft{}}
 	var err error
 	if out.Profile, _, err = loadProfile(r, me.UserID); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -610,6 +629,67 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Messages = append(out.Messages, m)
 	}
+	if err := exportOwnSidebar(r.Context(), me.UserID, &out); err != nil {
+		log.Printf("export account: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
 	audit(r, Event{Kind: "export.account"})
 	download(w, "piazza-"+me.Username+".json", out)
+}
+
+// the person's sections and drafts: theirs, and so in their export and in
+// nobody else's. A room is named as their messages name it
+func exportOwnSidebar(ctx context.Context, userID int64, out *accountExport) error {
+	rows, err := db.DB.QueryContext(ctx,
+		`select w.name, s.name, s.collapsed,
+		        coalesce((select string_agg(case when c.kind = 'dm' then '-' else c.name end, chr(10) order by r.position, r.channel_id)
+		                    from sidebar_rooms r join channels c on c.id = r.channel_id
+		                   where r.section_id = s.id and r.user_id = s.user_id), '')
+		   from sidebar_sections s join workspaces w on w.id = s.workspace_id
+		  where s.user_id = $1 order by w.name, s.position, s.id`, userID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		s := exportedSection{Rooms: []string{}}
+		var rooms string
+		if err := rows.Scan(&s.Workspace, &s.Name, &s.Collapsed, &rooms); err != nil {
+			return err
+		}
+		for _, room := range strings.Split(rooms, "\n") {
+			switch room {
+			case "":
+			case "-":
+				s.Rooms = append(s.Rooms, "a conversation face to face")
+			default:
+				s.Rooms = append(s.Rooms, room)
+			}
+		}
+		out.Sections = append(out.Sections, s)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	drafts, err := db.DB.QueryContext(ctx,
+		`select w.name, c.name, c.kind, d.thread_root <> 0, d.body, d.updated_at
+		   from drafts d join channels c on c.id = d.channel_id join workspaces w on w.id = c.workspace_id
+		  where d.user_id = $1 order by d.updated_at`, userID)
+	if err != nil {
+		return err
+	}
+	defer drafts.Close()
+	for drafts.Next() {
+		var d exportedDraft
+		var kind string
+		if err := drafts.Scan(&d.Workspace, &d.Room, &kind, &d.InThread, &d.Body, &d.UpdatedAt); err != nil {
+			return err
+		}
+		if kind == "dm" {
+			d.Room = "a conversation face to face"
+		}
+		out.Drafts = append(out.Drafts, d)
+	}
+	return drafts.Err()
 }

@@ -1156,6 +1156,156 @@ select {
   gap: 2px;
 }
 
+// the sections a person made of their sidebar: a heading that folds them,
+// a menu of their own, and the places a dragged room may land
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .side-more {
+    flex: none;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0.3rem;
+    color: var(--ink-soft);
+    opacity: 0.7;
+
+    &:hover,
+    &:focus-visible,
+    &[aria-expanded="true"] {
+      opacity: 1;
+    }
+  }
+}
+
+.side-fold {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.2rem 0.75rem 0.2rem 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  span:not(.badge) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .icon {
+    flex: none;
+    transition: rotate 0.15s ease;
+  }
+
+  &[aria-expanded="true"] .icon {
+    rotate: 90deg;
+  }
+
+  .badge {
+    margin-left: auto;
+    letter-spacing: 0;
+  }
+
+  &:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+
+.side-menu {
+  display: grid;
+  gap: 2px;
+  margin: 0.2rem 0 0.5rem 0.5rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+  box-shadow: var(--shadow);
+
+  > button,
+  form > button,
+  .confirm button {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+.side-section ul,
+.side-drop ul {
+  min-height: 4px;
+}
+
+.side-section.over,
+.side-drop.over {
+  border-radius: 12px;
+  background: var(--hover);
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+li.drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.row.dragged {
+  opacity: 0.45;
+}
+
+.side-empty {
+  font-size: 0.85rem;
+}
+
+.side-error {
+  margin: 0.8rem 0.75rem 0;
+  font-size: 0.85rem;
+}
+
+.side-add {
+  margin-top: 1rem;
+
+  > button {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 40px;
+    color: var(--ink-soft);
+  }
+}
+
+.side-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 0.25rem;
+
+  input {
+    flex: 1 1 100%;
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-fold .icon {
+    transition: none;
+  }
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -6729,4 +6879,162 @@ html {
     opacity: 1;
     transform: none;
   }
+}
+
+// statistics: a range to read, the totals, a chart for each count with its
+// table, and the rooms. Drawn in the page's own colours, whatever the hour
+.statistics {
+  display: grid;
+  gap: 1.4rem;
+  max-width: 72rem;
+}
+
+.stats-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem;
+
+  .field {
+    margin: 0;
+  }
+
+  input,
+  select {
+    font-size: 16px;
+  }
+}
+
+.stats-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+
+  a {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.7rem;
+  margin: 0;
+
+  > div {
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper-2);
+  }
+
+  dt {
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+
+  dd {
+    margin: 0.2rem 0 0;
+    font-family: var(--serif);
+    font-size: 1.45rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+}
+
+.chart {
+  margin: 0;
+  padding: 0.9rem 1rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-2);
+
+  figcaption {
+    margin-bottom: 0.4rem;
+    font-size: 0.92rem;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  text {
+    fill: var(--ink-soft);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.chart-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-bar {
+  fill: var(--accent);
+}
+
+.chart-line {
+  stroke: var(--sage);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-held {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.chart-held-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+}
+
+.stats-table,
+.stats-rooms {
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics .table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th[scope="row"],
+  thead th:first-child {
+    text-align: left;
+  }
+}
+
+.stats-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
