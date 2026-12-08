@@ -366,7 +366,9 @@ export default function Landing({ instance }: { instance: Instance }) {
                 <span>{t("your server")}</span>
                 <button type="button" className="copy" data-copy={INSTALL} data-copied-label={t("Copied")}>
                   <Icon name="copy" size={15} />
-                  <span data-copy-label>{t("Copy")}</span>
+                  <span data-copy-label aria-live="polite">
+                    {t("Copy")}
+                  </span>
                 </button>
               </div>
               <pre>

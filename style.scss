@@ -5588,6 +5588,11 @@ html {
     }
   }
 
+  // the accent alone is too light on the sky of the day for words this small
+  .hero-words .eyebrow {
+    color: color-mix(in srgb, var(--accent) 62%, var(--ink));
+  }
+
   .hero-note {
     margin: 1.1rem auto 0;
     font-size: 0.95rem;
