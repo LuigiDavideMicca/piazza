@@ -2446,6 +2446,28 @@ span.row {
   }
 }
 
+// the commands a slash opens: each with what follows it and what it does
+.suggest.commands {
+  width: min(30rem, calc(100vw - 2.4rem));
+  max-height: min(24rem, 50vh);
+  overflow-y: auto;
+
+  button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+  }
+
+  .command-line {
+    overflow-wrap: anywhere;
+  }
+
+  .command-does {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+}
+
 .pins {
   top: calc(100% + 0.5rem);
   right: 0;

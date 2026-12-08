@@ -5,13 +5,15 @@ import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
 import { GifPicker } from "@/components/GifPicker";
-import { fileSize, plain } from "@/lib/format";
+import { fileSize, plain, useHydrated } from "@/lib/format";
 import { parts, refused, useT } from "@/lib/i18n";
 import { useFrame } from "@/components/Shell";
 import { byTouch } from "@/lib/viewport";
 import { sendFile } from "@/lib/upload";
 import { clock } from "@/lib/recording";
 import { Recorder, VoicePlayer, type Recorded } from "@/components/VoiceMessage";
+import { CommandMenu, run as runCommand, useCommands, type Entry } from "@/components/Commands";
+import { asking, matching, typed } from "@/lib/commands";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -76,8 +78,14 @@ export function Composer({
   // said quietly, where the hint is: nothing went wrong, something is to be known
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
-  const { view } = useFrame();
+  const { view, me } = useFrame();
+  const hydrated = useHydrated();
   const [suggest, setSuggest] = useState<Suggest | null>(null);
+  // the commands a slash at the start of the field opens: the one picked,
+  // and whether Escape put the menu away for what is typed now
+  const commands = useCommands(base, thread);
+  const [commandPick, setCommandPick] = useState(0);
+  const [commandsShut, setCommandsShut] = useState(false);
   const [panel, setPanel] = useState<"" | "emoji" | "gif" | "ask" | "later">("");
   // a voice message being said: the field gives its place to the recorder
   const [recording, setRecording] = useState(false);
@@ -134,6 +142,20 @@ export function Composer({
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(start + text.length, start + text.length);
+    });
+  }
+
+  const askedCommand = asking(draft);
+  const commandMatches = askedCommand !== null && !commandsShut ? matching(commands, askedCommand).slice(0, 8) : [];
+  const commandPicked = commandMatches[Math.min(commandPick, commandMatches.length - 1)];
+
+  function completeCommand(entry: Entry) {
+    const text = `/${entry.name} `;
+    setDraft(text);
+    setCommandPick(0);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(text.length, text.length);
     });
   }
 
@@ -251,10 +273,42 @@ export function Composer({
   // just: a voice message that has just gone up, sent the moment it is,
   // whatever else is still on its way
   async function send(just: Attachment[] = []) {
-    const body = draft.trim();
+    let body = draft.trim();
     const carried = [...files, ...just];
     if ((!body && carried.length === 0) || (sending && just.length === 0) || (uploading > 0 && just.length === 0)) return;
     const sent = draft;
+    // a slash at the start: a command, done here; one a bot of the room
+    // hears is sent as the message it is; two slashes are one, as words
+    if (just.length === 0 && body.startsWith("//")) body = body.slice(1);
+    else if (just.length === 0) {
+      const command = typed(body);
+      if (command && !commands.some((c) => c.bot && c.name === command.name)) {
+        setSending(true);
+        let said: string | undefined;
+        try {
+          const out = await runCommand({ base, thread, view, me, t, local: hydrated }, command.name, command.rest);
+          if (out.error) {
+            setError(out.error);
+            setNotice("");
+            return;
+          }
+          setError("");
+          if (out.say === undefined) {
+            setDraft((now) => (now === sent ? "" : now));
+            setNotice(out.notice ?? "");
+            return;
+          }
+          said = out.say;
+        } catch {
+          setError(t("that did not work"));
+          return;
+        } finally {
+          setSending(false);
+          area.current?.focus();
+        }
+        body = said;
+      }
+    }
     setSending(true);
     try {
       const res = await apiFetch(`${base}/messages`, {
@@ -291,6 +345,24 @@ export function Composer({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (commandPicked) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : commandMatches.length - 1;
+        setCommandPick((commandMatches.indexOf(commandPicked) + step) % commandMatches.length);
+        return;
+      }
+      // Enter on a command typed whole does it; anywhere else it is taken
+      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && commandPicked.name !== askedCommand)) {
+        e.preventDefault();
+        completeCommand(commandPicked);
+        return;
+      }
+      if (e.key === "Escape") {
+        setCommandsShut(true);
+        return;
+      }
+    }
     if (suggest && matches.length > 0) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -321,6 +393,8 @@ export function Composer({
 
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setDraft(e.target.value);
+    setCommandsShut(false);
+    setCommandPick(0);
     track(e.target.value, e.target.selectionStart);
     const now = Date.now();
     // who is writing is said to the room: an answer in a thread is not the room's
@@ -375,6 +449,7 @@ export function Composer({
           }}
         />
       )}
+      {commandPicked && !recording && <CommandMenu entries={commandMatches} pick={commandMatches.indexOf(commandPicked)} t={t} onPick={completeCommand} />}
       {suggest && matches.length > 0 && (
         <ul className="popover suggest" role="listbox" aria-label={t("People to mention")}>
           {matches.map((p, i) => (

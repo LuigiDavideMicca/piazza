@@ -375,4 +375,7 @@ export const refusals: Record<string, string> = {
   "a voice message says how long it lasts": "语音消息需要说明时长",
   "a voice message lasts {n} seconds at most": "语音消息最长 {n} 秒",
   "a voice message is a recording: webm, ogg or mp4 audio": "语音消息必须是录音：webm、ogg 或 mp4 音频",
+
+  // slash commands
+  "could not read the room's commands": "无法读取房间的命令",
 };

@@ -152,7 +152,7 @@ Keep the address as a secret of the repository, here `PIAZZA_WEBHOOK`, with `/sl
 
 ## An address piazza posts to
 
-An outgoing webhook is tied to a room and hears either everything said there by people, or only what begins with a word, like `/deploy`. Each time, piazza posts this to the address:
+An outgoing webhook is tied to a room and hears either everything said there by people, or only what begins with a word, like `/deploy`. A word that begins with a slash is listed in that room's command menu, under the bot's name, for whoever reads the room. Each time, piazza posts this to the address:
 
 ```json
 {

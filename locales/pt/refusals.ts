@@ -375,4 +375,7 @@ export const refusals: Record<string, string> = {
   "a voice message says how long it lasts": "uma mensagem de voz precisa dizer quanto dura",
   "a voice message lasts {n} seconds at most": "uma mensagem de voz dura no máximo {n} segundos",
   "a voice message is a recording: webm, ogg or mp4 audio": "uma mensagem de voz é uma gravação: áudio webm, ogg ou mp4",
+
+  // slash commands
+  "could not read the room's commands": "não foi possível ler os comandos da sala",
 };

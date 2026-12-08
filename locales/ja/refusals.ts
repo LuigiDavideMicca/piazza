@@ -375,4 +375,7 @@ export const refusals: Record<string, string> = {
   "a voice message says how long it lasts": "ボイスメッセージには長さが必要です",
   "a voice message lasts {n} seconds at most": "ボイスメッセージの長さは最長 {n} 秒です",
   "a voice message is a recording: webm, ogg or mp4 audio": "ボイスメッセージは webm、ogg、mp4 の音声で録音されたものに限ります",
+
+  // slash commands
+  "could not read the room's commands": "ルームのコマンドを読み込めませんでした",
 };

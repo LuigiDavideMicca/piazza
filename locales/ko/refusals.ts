@@ -375,4 +375,7 @@ export const refusals: Record<string, string> = {
   "a voice message says how long it lasts": "음성 메시지에는 길이가 있어야 해요",
   "a voice message lasts {n} seconds at most": "음성 메시지는 최대 {n}초까지예요",
   "a voice message is a recording: webm, ogg or mp4 audio": "음성 메시지는 webm, ogg, mp4 오디오 녹음이어야 해요",
+
+  // slash commands
+  "could not read the room's commands": "방의 명령어를 읽지 못했어요",
 };
