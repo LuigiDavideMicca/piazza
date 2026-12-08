@@ -135,6 +135,10 @@ type WorkspaceView struct {
 	// who of the workspace is away from it for now: what they wrote stays,
 	// under their name, with a mark that says so
 	Deactivated []int64 `json:"deactivated"`
+	// this person's own sections of the sidebar, in their order
+	Sections []SidebarSection `json:"sections"`
+	// this person keeps what they half write on the device only
+	DraftsLocal bool `json:"draftsLocal"`
 }
 
 type ChannelDetail struct {
@@ -460,6 +464,12 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		view.Deactivated, err = awayFrom(r.Context(), m.WorkspaceID)
+	}
+	if err == nil {
+		view.Sections, err = sectionsFor(r.Context(), m, view.Channels)
+	}
+	if err == nil {
+		view.DraftsLocal, err = draftsLocal(r.Context(), m.UserID)
 	}
 	if err != nil {
 		log.Printf("workspace view: %v", err)

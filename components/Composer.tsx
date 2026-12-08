@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "borgo-framework";
-import type { Attachment, Gif, Message, Person } from "@/.borgo/api-types";
+import type { Attachment, Draft, Gif, Message, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { AskPanel, LaterPanel } from "@/components/ComposerPanels";
@@ -14,6 +14,7 @@ import { clock } from "@/lib/recording";
 import { Recorder, VoicePlayer, type Recorded } from "@/components/VoiceMessage";
 import { CommandMenu, run as runCommand, useCommands, type Entry } from "@/components/Commands";
 import { asking, matching, typed } from "@/lib/commands";
+import { SAVE_AFTER_MS, TAB, adopt, onDraft, readLocal, restore, writeLocal } from "@/lib/drafts";
 
 const TYPING_EVERY = 3000;
 const MAX_FILES = 10;
@@ -98,22 +99,107 @@ export function Composer({
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
 
-  // what was half written in this room is still there on the way back
+  // What was half written here is still there on the way back: from this
+  // browser at once, then from the server, which has what was written on
+  // the person's other devices (lib/drafts.ts). Unless they keep their
+  // drafts on this device only, in their settings
+  const [onlyHere, setOnlyHere] = useState(view.draftsLocal);
+  useEffect(() => setOnlyHere(view.draftsLocal), [view.draftsLocal]);
+  const onlyHereRef = useRef(onlyHere);
+  onlyHereRef.current = onlyHere;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  // what the server holds, as far as this tab knows; whether it has been
+  // asked yet; when a key was last pressed here
+  const synced = useRef("");
+  const ready = useRef(false);
+  const typedAt = useRef(0);
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const roomId = Number(/\/channels\/(\d+)/.exec(base)?.[1] ?? 0);
+
+  async function save(text: string, keepalive = false) {
+    clearTimeout(saving.current);
+    if (onlyHereRef.current || !ready.current || text === synced.current) return;
+    const res = await apiFetch(`${base}/draft`, {
+      method: "PUT",
+      keepalive,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ thread, body: text, tab: TAB }),
+    }).catch(() => null);
+    // not kept: tried again at the next change
+    if (!res?.ok) return;
+    synced.current = text;
+    // typed on, or sent, while it was on its way: the field as it is now goes too
+    if (draftRef.current !== text) saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+  }
+
   useEffect(() => {
-    try {
-      setDraft(localStorage.getItem(draftKey) ?? "");
-    } catch {}
+    let gone = false;
+    const local = readLocal(draftKey);
+    setDraft(local.text);
+    synced.current = "";
+    ready.current = false;
+    if (view.draftsLocal) return;
+    const opened = Date.now();
+    apiFetch(`${base}/draft${thread ? `?thread=${thread}` : ""}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Draft>) : null))
+      .then((remote) => {
+        if (gone) return;
+        ready.current = true;
+        if (!remote) return;
+        synced.current = remote.body;
+        // typing started before the answer came: what is typed stands
+        if (typedAt.current > opened) return void save(draftRef.current);
+        const { text, push } = restore(local, remote);
+        setDraft(text);
+        if (push) save(text);
+      })
+      .catch(() => {
+        ready.current = true;
+      });
+    // what waits to go, goes as the field does
+    const leave = () => {
+      if (draftRef.current !== synced.current) save(draftRef.current, true);
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      gone = true;
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
   }, [draftKey]);
+
+  // the same draft, changed on another device or in another tab
   useEffect(() => {
-    try {
-      if (draft) localStorage.setItem(draftKey, draft);
-      else localStorage.removeItem(draftKey);
-    } catch {}
+    return onDraft((event, data) => {
+      if (event === "drafts") {
+        setOnlyHere(Boolean(data.local));
+        onlyHereRef.current = Boolean(data.local);
+        synced.current = "";
+        if (!data.local) save(draftRef.current);
+        return;
+      }
+      if (event !== "draft" || data.workspace !== view.workspace.slug || data.channelId !== roomId || data.thread !== thread || data.tab === TAB) return;
+      const body: string = data.body ?? "";
+      const take = adopt({ draft: draftRef.current, synced: synced.current, typedAt: typedAt.current, focused: document.activeElement === area.current });
+      synced.current = body;
+      if (take) setDraft(body);
+      // what is being written here stands, and goes up at the next pause
+      else if (draftRef.current !== body) saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+    });
+  }, [roomId, thread, view.workspace.slug]);
+
+  useEffect(() => {
+    writeLocal(draftKey, draft);
+    if (!onlyHere && ready.current && draft !== synced.current) {
+      clearTimeout(saving.current);
+      saving.current = setTimeout(() => save(draftRef.current), SAVE_AFTER_MS);
+    }
     const el = area.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [draft, draftKey]);
+  }, [draft, draftKey, onlyHere]);
 
   useEffect(() => {
     if (replyingTo) area.current?.focus();
@@ -310,14 +396,24 @@ export function Composer({
       }
     }
     setSending(true);
+    // the draft is about to be sent: nothing of it goes up meanwhile
+    clearTimeout(saving.current);
     try {
       const res = await apiFetch(`${base}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body, attachments: carried.map((f) => f.id), replyTo: replyingTo?.id ?? thread, alsoInRoom: thread > 0 && alsoInRoom }),
+        body: JSON.stringify({
+          body,
+          attachments: carried.map((f) => f.id),
+          replyTo: replyingTo?.id ?? thread,
+          alsoInRoom: thread > 0 && alsoInRoom,
+          // the server lets go of the draft it was, on every device
+          draft: onlyHere ? undefined : thread,
+        }),
       });
       if (res.ok) {
         const message: Message = await res.json();
+        if (!onlyHere) synced.current = "";
         onSent(message);
         // it was sent, and its call rang nobody: only its author is told
         setNotice(message.callRefused ? t("Sent. @channel and @here are for the admins here: in your message they are plain words, and rang nobody.") : "");
@@ -392,6 +488,7 @@ export function Composer({
   }
 
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    typedAt.current = Date.now();
     setDraft(e.target.value);
     setCommandsShut(false);
     setCommandPick(0);

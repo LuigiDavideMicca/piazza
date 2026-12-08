@@ -11,6 +11,7 @@ import { EmojiPicker, useHeldFocus, usePopover } from "@/components/EmojiPicker"
 import { useFrame, useProfile } from "@/components/Shell";
 import { VoiceLine } from "@/components/Voice";
 import { noteRoom, readRoom } from "@/lib/voice";
+import { draftKey } from "@/lib/drafts";
 import { ThreadPlace } from "@/components/Thread";
 import { QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
@@ -1137,7 +1138,7 @@ export function Room({
       ) : (
         <Composer
           base={base}
-          draftKey={`piazza-draft-${channel.id}`}
+          draftKey={draftKey(me.userId, String(channel.id))}
           placeholder={channel.kind === "dm" ? t("Write to {name}", { name: title }) : t("Say something in #{room}", { room: title })}
           people={[
             ...readers.filter((p) => p.id !== me.userId),

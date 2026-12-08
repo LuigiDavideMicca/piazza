@@ -269,7 +269,7 @@ test("the pages around the room, and the door, fit a phone", async () => {
   const slug = `tasca-${run}`;
   await api(eva, "POST", "/api/workspaces", { slug, name: "Una bottega dal nome lungo quanto una via" });
   const page = eva.page;
-  for (const path of [`/w/${slug}/rooms`, `/w/${slug}/people`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/saved`, `/w/${slug}/files`, `/w/${slug}/search?q=notes`, `/w/${slug}/settings`, "/settings", "/app"]) {
+  for (const path of [`/w/${slug}/rooms`, `/w/${slug}/people`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/saved`, `/w/${slug}/files`, `/w/${slug}/search?q=notes`, `/w/${slug}/settings`, `/w/${slug}/statistics`, "/settings", "/app"]) {
     await page.goto(path);
     await page.waitForLoadState("load");
     await page.waitForTimeout(250);
@@ -295,6 +295,41 @@ test("the pages around the room, and the door, fit a phone", async () => {
   }
   await outside.close();
   await eva.context.close();
+});
+
+test("sections of the sidebar are made, filled and ordered by a finger", async () => {
+  test.setTimeout(120_000);
+  const ugo = await someone("Ugo");
+  const slug = `sezioni-${run}`;
+  await api(ugo, "POST", "/api/workspaces", { slug, name: "Sezioni" });
+  const room = await api(ugo, "POST", `/api/w/${slug}/channels`, { slug: "clienti", name: "clienti", kind: "public", topic: "" });
+  const page = ugo.page;
+  await page.goto(`/w/${slug}/c/${room.id}`);
+  const drawer = page.locator("nav.portico");
+  await page.getByRole("button", { name: "Rooms and people" }).tap();
+  await drawer.getByRole("button", { name: "New section" }).tap();
+  const name = drawer.getByLabel("Name of the new section");
+  await onScreen(name, "the name of a new section");
+  expect(parseFloat(await name.evaluate((el) => getComputedStyle(el).fontSize)), "a field ios would not zoom into").toBeGreaterThanOrEqual(16);
+  await name.fill("Clienti di Ugo con un nome lungo");
+  await drawer.getByRole("button", { name: "Save" }).tap();
+  const section = drawer.locator("section.side-section");
+  await expect(section).toBeVisible();
+  // its menu opens where a finger reaches it, with buttons a finger can press
+  await section.getByRole("button", { name: /Options of the section/ }).tap();
+  for (const label of ["Rename", "Move up", "Move down", "Delete the section"]) {
+    const b = await onScreen(section.getByRole("button", { name: label }), label);
+    expect(b.height, `${label} is tall enough for a finger`).toBeGreaterThanOrEqual(36);
+  }
+  expect(await sideways(page), "the drawer does not scroll sideways").toBeLessThanOrEqual(0);
+  await drawer.getByRole("button", { name: "Close" }).first().tap();
+  // the room goes in from its header, where a finger finds it
+  const pick = page.getByLabel("The section of your sidebar clienti is in");
+  await onScreen(pick, "the section of a room, in its header");
+  await pick.selectOption({ label: "Clienti di Ugo con un nome lungo" });
+  await page.getByRole("button", { name: "Rooms and people" }).tap();
+  await expect(section.locator("a.row")).toContainText("clienti");
+  await ugo.context.close();
 });
 
 test("a room read from outside, the way back in, and who may do what fit a phone", async () => {

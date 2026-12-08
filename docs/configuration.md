@@ -187,6 +187,13 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | --- | --- | --- |
 | `SECURITY_LOG_DAYS` | `365` | Days a line of the [security log](security-log.md) is kept: sign-ins and failed ones, browsers signed out, passwords, addresses and second steps changed, bot tokens made and used, webhooks, exports, and what owners and instance admins did. Older lines are deleted at start and every hour, five thousand at a time. `0` keeps every line; anything but a whole number from `0` to `3650` stops the server at start. |
 
+### Drafts and statistics
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DRAFT_DAYS` | `30` | Days a draft kept on the server for its writer - what they started writing in a room or a thread, so that it follows them to their other devices - lasts untouched before it is deleted, at start and every hour. A draft also goes when it is sent, when its writer can no longer read the room, and with the account; whoever chose *Keep drafts on this device only* has none on the server. Anything but a whole number from `1` to `365` stops the server at start. |
+| `STATS_MIN_COUNT` | `3` | The fewest people a workspace's statistics count together. Where fewer people than this wrote in a room on a day, nothing of what happened there - messages, files, voice messages, calls - is shown: it reads *fewer than*, and is left out of every total, week and room, so that no subtraction finds it. It can be raised, never lowered below `3`: anything but a whole number from `3` to `100` stops the server at start. |
+
 ### Attempt limits
 
 Counted in the app's memory, per address for whoever is not signed in and per account for whoever is. A restart forgives everybody.

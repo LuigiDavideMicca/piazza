@@ -7,6 +7,7 @@ import { MessageItem, merge, type Shared } from "@/components/Room";
 import { CALLS } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { reading } from "@/lib/threads";
+import { draftKey } from "@/lib/drafts";
 
 const GROUP_WITHIN = 5 * 60_000;
 
@@ -317,7 +318,7 @@ export function ThreadPlace({
           {canWrite && (
             <Composer
               base={base}
-              draftKey={`piazza-draft-thread-${rootId}`}
+              draftKey={draftKey(room.meId, `thread-${rootId}`)}
               placeholder={t("Answer in this thread")}
               people={people}
               maxUploadMb={maxUploadMb}
