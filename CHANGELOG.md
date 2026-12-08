@@ -2,6 +2,19 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## 0.7.0 (not released yet)
+
+Built on borgo 1.3. No migration, nothing has to be set.
+
+- **A new landing page.** What an anonymous visitor sees at `/` says what piazza does and shows it: the app standing in the sky of the visitor's hour behind the borgo, by day or after dark, then threads, search, calls, files, bots and Slack's export, what piazza keeps safe and how, the four hours, a phone and the nine languages, and the one command with a button that copies it. Every sentence of it is in the nine languages. It still sends none of the app's JavaScript: one small file of its own copies the command and lets the sections rise into view, and with less motion asked for they are simply there.
+- **Its own letters.** The headings are set in Fraunces (OFL-1.1), served by piazza itself, so they look the same on every system; the Latin alphabets only, so Russian, Chinese, Japanese and Korean keep the system's book faces. About 36 kB is preloaded, and a fallback fitted to its measures keeps the page from moving while it loads. No request leaves for another host.
+- **A card drawn by the instance.** A link to the landing page pasted somewhere shows a picture drawn by the server at `/og.png`: the square at noon and the instance's own address. Only where `PUBLIC_URL` is a scheme and a host, never from what a request says; without it there is none, as before.
+- **The screenshots are made at build time** in AVIF and WebP at the widths a screen needs, their metadata stripped, with their box kept while they load.
+- **`BORGO_NOINDEX=1`** asks search engines to list nothing of an instance (every answer carries `X-Robots-Tag: noindex`, and `/robots.txt` disallows all): for a family's or a company's server. The compose file passes it on.
+- On a phone, the header of the public pages no longer shows the About and Self-host links it has no room for.
+
+**For whoever builds piazza:** Bun 1.4.5, Go 1.27.4 and React 19.3 are the floors now (the released image already meets them). The image no longer carries the build's cache of picture sizes. borgo's access log, when `BORGO_ACCESS_LOG` is on, now writes each address as its route - `/invite/[token]`, not the token - and a `kind` for each request; piazza's own Caddy log is unchanged.
+
 ## 0.6.0
 
 What whoever runs piazza for a company asks before handing it over: who may sign in and how, who is in and until when, a log of who did what to the doors, and work that is not lost when the server restarts. Migrations `0031` to `0042` run by themselves (not every number in between is used); nothing has to be set, and with nothing set every door works as in 0.5.
