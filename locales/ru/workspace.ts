@@ -502,6 +502,6 @@ export const workspace: Record<string, string> = {
   "could not start the import": "не удалось запустить импорт",
 
   // search inside files
-  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "Файлы находятся по названию, а также по словам внутри pdf, документа Word или текстового файла.",
-  "Words read from files": "Слова, прочитанные из файлов",
+  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "Файлы можно найти по названию, а также по словам внутри pdf, документа Word или текстового файла.",
+  "Words read from files": "Текст из файлов",
 };

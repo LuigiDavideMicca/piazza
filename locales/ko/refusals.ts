@@ -377,5 +377,5 @@ export const refusals: Record<string, string> = {
   "a voice message is a recording: webm, ogg or mp4 audio": "음성 메시지는 webm, ogg, mp4 오디오 녹음이어야 해요",
 
   // slash commands
-  "could not read the room's commands": "방의 명령어를 읽지 못했어요",
+  "could not read the room's commands": "채널의 명령어를 불러오지 못했어요",
 };

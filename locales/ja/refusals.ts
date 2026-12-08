@@ -371,10 +371,10 @@ export const refusals: Record<string, string> = {
   "on this server workspaces are brought in by its admins: ask one of them": "このサーバーでは、ワークスペースの取り込みは管理者が行います。管理者に依頼してください",
 
   // voice messages
-  "this server takes no voice messages: its operator turned them off": "このサーバーはボイスメッセージを受け付けていません。運営者がオフにしています",
-  "a voice message says how long it lasts": "ボイスメッセージには長さが必要です",
-  "a voice message lasts {n} seconds at most": "ボイスメッセージの長さは最長 {n} 秒です",
-  "a voice message is a recording: webm, ogg or mp4 audio": "ボイスメッセージは webm、ogg、mp4 の音声で録音されたものに限ります",
+  "this server takes no voice messages: its operator turned them off": "このサーバーではボイスメッセージを使えません。運営者が無効にしています",
+  "a voice message says how long it lasts": "ボイスメッセージの長さを指定してください",
+  "a voice message lasts {n} seconds at most": "ボイスメッセージは{n}秒までです",
+  "a voice message is a recording: webm, ogg or mp4 audio": "ボイスメッセージは webm、ogg、mp4 のいずれかの音声です",
 
   // slash commands
   "could not read the room's commands": "ルームのコマンドを読み込めませんでした",

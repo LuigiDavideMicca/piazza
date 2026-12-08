@@ -2,13 +2,13 @@
 export const more: Record<string, string> = {
   // refusals
   "a section's name is 1 to 40 characters": "o nome de uma seção tem de 1 a 40 caracteres",
-  "up to 50 sections in a workspace": "até 50 seções em um espaço de trabalho",
+  "up to 50 sections in a workspace": "no máximo 50 seções por espaço de trabalho",
   "you have a section by that name already": "você já tem uma seção com esse nome",
   "could not read your sections": "não foi possível ler suas seções",
   "no such section": "essa seção não existe",
   "could not read the draft": "não foi possível ler o rascunho",
   "could not save the draft": "não foi possível salvar o rascunho",
-  "you keep your drafts on this device only: Settings says so": "você guarda seus rascunhos só neste dispositivo: é o que dizem as Configurações",
+  "you keep your drafts on this device only: Settings says so": "seus rascunhos ficam só neste dispositivo: foi o que você escolheu nas Configurações",
   "thread must be a number": "o tópico deve ser um número",
   "the message answered is not in this room": "a mensagem respondida não está nesta sala",
   "could not read the statistics": "não foi possível ler as estatísticas",
@@ -36,9 +36,9 @@ export const more: Record<string, string> = {
   // drafts
   "Keep drafts on this device only": "Guardar rascunhos só neste dispositivo",
   "What you start writing stays in the browser you write it in, and nowhere else. Another device does not see it.":
-    "O que você começa a escrever fica no navegador em que você escreve, e em nenhum outro lugar. Outro dispositivo não vê.",
+    "O que você começa a escrever fica no navegador em que você escreve, e em nenhum outro lugar. Outros dispositivos não veem.",
   "What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.":
-    "O que você começa a escrever fica guardado para você neste servidor, para que possa terminar em outro dispositivo. Só você pode ler; some quando você envia, e depois de {n} dias sem mexer.",
+    "O que você começa a escrever fica guardado para você neste servidor, para que possa terminar em outro dispositivo. Só você pode ler; é apagado quando você envia, ou depois de {n} dias sem alterações.",
   "Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.":
     "Seu perfil, os espaços de trabalho em que você está, cada mensagem que escreveu, as seções da sua barra lateral e seus rascunhos, em um único arquivo JSON.",
 
@@ -55,7 +55,7 @@ export const more: Record<string, string> = {
   "A year": "Um ano",
   Accounts: "Contas",
   "People who wrote": "Pessoas que escreveram",
-  "each person once, in however many workspaces": "cada pessoa uma só vez, em quantos espaços de trabalho for",
+  "each person once, in however many workspaces": "cada pessoa contada uma só vez, em quantos espaços de trabalho estiver",
   "Files sent": "Arquivos enviados",
   "Size of all files sent": "Tamanho de todos os arquivos enviados",
   "Voice messages": "Mensagens de voz",
@@ -64,7 +64,7 @@ export const more: Record<string, string> = {
   day: "dia",
   week: "semana",
   "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
-    "Só contagens: nenhuma mensagem de ninguém, nenhuma lista de quem escreve mais, nada do que foi dito. Onde menos de {n} pessoas escreveram em uma sala em um dia, nada do que aconteceu ali é mostrado, e fica fora de todos os totais. Os dias são em UTC e contados a cada hora.",
+    "Só contagens: nenhuma mensagem de ninguém, nenhuma lista de quem escreve mais, nada do que foi dito. Onde menos de {n} pessoas escreveram em uma sala em um dia, nada do que aconteceu ali é mostrado, e fica fora de todos os totais. Os dias seguem o UTC, e a contagem é atualizada a cada hora.",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "Ainda nada contado neste intervalo. A primeira contagem é feita até uma hora depois da inicialização.",
   "The same numbers as a table": "Os mesmos números em uma tabela",
   "By {period}": "Por {period}",
@@ -88,12 +88,12 @@ export const more: Record<string, string> = {
   // the privacy page
   "Your drafts": "Seus rascunhos",
   "{label}: what you have started writing in a room or a thread and not sent yet, so that you can finish it on another device: words only, never a file. Only you can read it. It goes when you send it, when you can no longer read the room, and after {n} days untouched. If you choose in your settings to keep drafts on your device only, it never reaches this server.":
-    "{label}: o que você começou a escrever em uma sala ou em um tópico e ainda não enviou, para que possa terminar em outro dispositivo: só palavras, nunca um arquivo. Só você pode ler. Some quando você envia, quando você não pode mais ler a sala, e depois de {n} dias sem mexer. Se nas configurações você escolher guardar os rascunhos só no seu dispositivo, ele nunca chega a este servidor.",
+    "{label}: o que você começou a escrever em uma sala ou em um tópico e ainda não enviou, para que possa terminar em outro dispositivo: só texto, nunca um arquivo. Só você pode ler. É apagado quando você envia, quando você deixa de ter acesso à sala ou depois de {n} dias sem alterações. Se nas configurações você escolher guardar os rascunhos só no seu dispositivo, ele nunca chega a este servidor.",
   "How you arranged your sidebar": "Como você organizou sua barra lateral",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}: as seções que você criou nela e as salas de cada uma. Só você as vê, e elas estão na sua cópia dos seus dados.",
   "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
-    "Uma cópia de cada rascunho também fica neste servidor, para seus outros dispositivos, a menos que você escolha outra coisa nas configurações; ao sair, este navegador esquece os rascunhos que guardava.",
+    "Uma cópia de cada rascunho também fica neste servidor, para seus outros dispositivos, a menos que você escolha outra coisa nas configurações; ao sair da conta, este navegador esquece os rascunhos que tinha guardado.",
   "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
     "Os proprietários e administradores de um espaço de trabalho veem as estatísticas dele, que são contagens: mensagens, arquivos, chamadas e membros por dia ou por semana, e por sala pública. Elas nunca dizem quem escreveu o quê nem quanto uma pessoa escreveu, e uma contagem entre menos de {n} pessoas fica oculta e fora de todos os totais.",
 

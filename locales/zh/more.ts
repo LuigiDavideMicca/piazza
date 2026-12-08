@@ -8,24 +8,24 @@ export const more: Record<string, string> = {
   "no such section": "没有这个分组",
   "could not read the draft": "无法读取草稿",
   "could not save the draft": "无法保存草稿",
-  "you keep your drafts on this device only: Settings says so": "你选择了只在此设备上保存草稿：见设置",
+  "you keep your drafts on this device only: Settings says so": "你已在设置中选择只在此设备上保存草稿",
   "thread must be a number": "话题必须是数字",
   "the message answered is not in this room": "你回复的消息不在这个频道中",
   "could not read the statistics": "无法读取统计数据",
   '"day" or "week"': '"day" 或 "week"',
   '"periods" or "rooms"': '"periods" 或 "rooms"',
-  "a day written as 2026-12-31": "日期格式为 2026-12-31",
-  "a range of up to two years, its first day before its last": "范围最长两年，且开始日期早于结束日期",
+  "a day written as 2026-12-31": "日期格式须为 2026-12-31",
+  "a range of up to two years, its first day before its last": "范围最长两年，且开始日期须早于结束日期",
 
   // the sections of the sidebar
   "Name of the section": "分组名称",
   "Options of the section {section}": "分组 {section} 的选项",
   "Move up": "上移",
   "Move down": "下移",
-  "yes, delete it: its rooms go back where they were": "是的，删除：其中的频道回到原来的位置",
+  "yes, delete it: its rooms go back where they were": "是，删除：其中的频道会回到原来的位置",
   "Delete the section": "删除分组",
-  "Drag a room here, or move it from its header.": "把频道拖到这里，或在频道顶部移动它。",
-  "Move a room here from its header.": "在频道顶部把它移到这里。",
+  "Drag a room here, or move it from its header.": "把频道拖到这里，或通过频道顶部栏移到这里。",
+  "Move a room here from its header.": "通过频道顶部栏把频道移到这里。",
   "Name of the new section": "新分组的名称",
   "New section": "新建分组",
   "Clients, Team…": "客户、团队…",
@@ -36,7 +36,7 @@ export const more: Record<string, string> = {
   // drafts
   "Keep drafts on this device only": "只在此设备上保存草稿",
   "What you start writing stays in the browser you write it in, and nowhere else. Another device does not see it.":
-    "你开始写的内容只留在你书写的浏览器里，不会去别处。其他设备看不到。",
+    "你开始写的内容只保留在当前浏览器中，不会存到别处。其他设备看不到。",
   "What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.":
     "你开始写的内容会为你保存在此服务器上，方便你在另一台设备上写完。只有你能读到；发送后或 {n} 天未改动后即删除。",
   "Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.":
@@ -49,7 +49,7 @@ export const more: Record<string, string> = {
   "{title}: {last} at the end of the range, at most {most}.": "{title}：范围结束时为 {last}，最多 {most}。",
   "{title}: {sum} over {n} periods, at most {most} in one.": "{title}：{n} 个时段共 {sum}，单个时段最多 {most}。",
   "fewer than {n}": "少于 {n}",
-  "Dashed: fewer than {n}, held back so that nobody can be picked out.": "虚线：少于 {n}，为避免认出任何人而隐藏。",
+  "Dashed: fewer than {n}, held back so that nobody can be picked out.": "虚线：少于 {n}，为避免识别出具体的人而隐藏。",
   "30 days": "30 天",
   "90 days": "90 天",
   "A year": "一年",
@@ -76,11 +76,11 @@ export const more: Record<string, string> = {
   "By room": "按频道",
   "The workspaces where something was written in the range, the busiest first.": "这个范围内有人发言的工作区，最活跃的在前。",
   "Public rooms by name. Private rooms are counted together, and so are conversations: none of them is named here.":
-    "公开频道按名称列出。私密频道合并计算，私聊也一样：这里不会列出它们的名字。",
+    "公开频道按名称列出。私密频道合并计算，私信也一样：这里不会列出它们的名字。",
   "Nothing was written in the range.": "这个范围内没有人发言。",
   "a room since deleted": "已删除的频道",
   "Private rooms, together": "私密频道（合计）",
-  "Conversations, together": "私聊（合计）",
+  "Conversations, together": "私信（合计）",
   "Download as CSV": "下载 CSV",
   "The workspaces as CSV": "工作区 CSV",
   "The rooms as CSV": "频道 CSV",
@@ -88,8 +88,8 @@ export const more: Record<string, string> = {
   // the privacy page
   "Your drafts": "你的草稿",
   "{label}: what you have started writing in a room or a thread and not sent yet, so that you can finish it on another device: words only, never a file. Only you can read it. It goes when you send it, when you can no longer read the room, and after {n} days untouched. If you choose in your settings to keep drafts on your device only, it never reaches this server.":
-    "{label}：你在频道或话题中开始写但还没发送的内容，方便你在另一台设备上写完：只有文字，从不包括文件。只有你能读到。发送后、你无法再读取该频道时、或 {n} 天未改动后即删除。如果你在设置中选择只在自己的设备上保存草稿，它就不会到达此服务器。",
-  "How you arranged your sidebar": "你如何整理侧边栏",
+    "{label}：你在频道或话题中开始写但还没发送的内容，方便你在另一台设备上写完：只有文字，从不包括文件。只有你能读到。发送后、你不再能访问该频道时、或 {n} 天未改动后即删除。如果你在设置中选择只在自己的设备上保存草稿，草稿就不会上传到此服务器。",
+  "How you arranged your sidebar": "你的侧边栏布局",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}：你创建的分组以及每个分组里的频道。只有你能看到，它们也包含在你的数据副本中。",
   "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":

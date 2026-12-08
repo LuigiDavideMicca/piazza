@@ -371,9 +371,9 @@ export const refusals: Record<string, string> = {
   "on this server workspaces are brought in by its admins: ask one of them": "на этом сервере пространства переносят администраторы: попросите кого-нибудь из них",
 
   // voice messages
-  "this server takes no voice messages: its operator turned them off": "этот сервер не принимает голосовые сообщения: тот, кто им управляет, их отключил",
+  "this server takes no voice messages: its operator turned them off": "этот сервер не принимает голосовые сообщения: оператор сервера их отключил",
   "a voice message says how long it lasts": "у голосового сообщения должна быть указана длительность",
-  "a voice message lasts {n} seconds at most": "голосовое сообщение длится не больше {n} секунд",
+  "a voice message lasts {n} seconds at most": "длительность голосового сообщения — не больше {n} с",
   "a voice message is a recording: webm, ogg or mp4 audio": "голосовое сообщение — это запись: аудио webm, ogg или mp4",
 
   // slash commands

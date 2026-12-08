@@ -8,21 +8,21 @@ export const more: Record<string, string> = {
   "no such section": "そのセクションはありません",
   "could not read the draft": "下書きを読み込めませんでした",
   "could not save the draft": "下書きを保存できませんでした",
-  "you keep your drafts on this device only: Settings says so": "下書きはこの端末だけに保存する設定になっています（設定を参照）",
-  "thread must be a number": "スレッドは数字で指定してください",
+  "you keep your drafts on this device only: Settings says so": "設定で、下書きをこのデバイスだけに保存するようにしています",
+  "thread must be a number": "thread は数値で指定してください",
   "the message answered is not in this room": "返信先のメッセージはこのルームにありません",
   "could not read the statistics": "統計を読み込めませんでした",
   '"day" or "week"': '"day" または "week"',
   '"periods" or "rooms"': '"periods" または "rooms"',
-  "a day written as 2026-12-31": "日付は 2026-12-31 の形式で",
-  "a range of up to two years, its first day before its last": "期間は最長2年で、開始日は終了日より前にしてください",
+  "a day written as 2026-12-31": "2026-12-31 の形式で日付を指定してください",
+  "a range of up to two years, its first day before its last": "期間は2年以内にし、開始日を終了日より前にしてください",
 
   // the sections of the sidebar
   "Name of the section": "セクション名",
   "Options of the section {section}": "セクション「{section}」のオプション",
   "Move up": "上へ移動",
   "Move down": "下へ移動",
-  "yes, delete it: its rooms go back where they were": "はい、削除します：中のルームは元の場所に戻ります",
+  "yes, delete it: its rooms go back where they were": "はい、削除する（中のルームは元の場所に戻ります）",
   "Delete the section": "セクションを削除",
   "Drag a room here, or move it from its header.": "ここにルームをドラッグするか、ルームのヘッダーから移動してください。",
   "Move a room here from its header.": "ルームのヘッダーからここへ移動してください。",
@@ -30,26 +30,26 @@ export const more: Record<string, string> = {
   "New section": "新しいセクション",
   "Clients, Team…": "顧客、チーム…",
   Cancel: "キャンセル",
-  "The section of your sidebar {room} is in": "サイドバーで {room} が入っているセクション",
+  "The section of your sidebar {room} is in": "{room} が入っているサイドバーのセクション",
   "in no section": "セクションなし",
 
   // drafts
-  "Keep drafts on this device only": "下書きをこの端末だけに保存",
+  "Keep drafts on this device only": "下書きをこのデバイスだけに保存",
   "What you start writing stays in the browser you write it in, and nowhere else. Another device does not see it.":
-    "書きかけの内容は、書いているブラウザにだけ残り、ほかには保存されません。別の端末からは見えません。",
+    "書きかけのメッセージは、書いているブラウザーにだけ残り、ほかには保存されません。別のデバイスからは見えません。",
   "What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.":
-    "書きかけの内容はこのサーバーに保存され、別の端末で続きを書けます。読めるのはあなただけです。送信したとき、または{n}日間変更がないと削除されます。",
+    "書きかけのメッセージはこのサーバーに保存されるので、別のデバイスで続きを書けます。読めるのはあなただけです。送信したとき、または{n}日間変更がないと削除されます。",
   "Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.":
     "プロフィール、参加しているワークスペース、書いたすべてのメッセージ、サイドバーのセクション、下書きを1つのJSONファイルにまとめます。",
 
   // statistics
   Statistics: "統計",
   "How {workspace} is used, in counts: what was written and sent, by how many people, and how it grows.":
-    "{workspace} の使われ方を数字で：書かれたもの・送られたもの、何人が参加したか、どう成長しているか。",
+    "{workspace} の利用状況を数で示します。書かれたもの・送られたもの、関わった人数、そしてその推移。",
   "{title}: {last} at the end of the range, at most {most}.": "{title}：期間の終わりに {last}、最大 {most}。",
   "{title}: {sum} over {n} periods, at most {most} in one.": "{title}：{n} 期間で合計 {sum}、1期間の最大 {most}。",
   "fewer than {n}": "{n}未満",
-  "Dashed: fewer than {n}, held back so that nobody can be picked out.": "破線：{n}未満のため、誰かが特定されないよう非表示にしています。",
+  "Dashed: fewer than {n}, held back so that nobody can be picked out.": "破線：{n}未満のため、個人が特定されないよう非表示にしています。",
   "30 days": "30日",
   "90 days": "90日",
   "A year": "1年",
@@ -57,18 +57,18 @@ export const more: Record<string, string> = {
   "People who wrote": "書き込んだ人数",
   "each person once, in however many workspaces": "いくつのワークスペースにいても1人は1回だけ数えます",
   "Files sent": "送信されたファイル",
-  "Size of all files sent": "送信したファイルの合計サイズ",
+  "Size of all files sent": "送信されたファイルの合計サイズ",
   "Voice messages": "ボイスメッセージ",
   Calls: "通話",
-  By: "単位",
+  By: "集計単位",
   day: "日",
   week: "週",
   "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
-    "数だけです：誰かのメッセージも、誰がいちばん書いたかの一覧も、話された内容もありません。ある日にあるルームで書き込んだ人が{n}人未満の場合、そこで起きたことは何も表示されず、どの合計にも含まれません。日付はUTCで、1時間ごとに集計されます。",
+    "示すのは数だけです。個々のメッセージも、誰が最も多く書いたかの一覧も、話された内容もありません。ある日にあるルームで書き込んだ人が{n}人未満の場合、そこで起きたことは何も表示されず、どの合計にも含まれません。日付はUTC基準で、1時間ごとに集計されます。",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "この期間にはまだ集計がありません。最初の集計は起動から1時間以内に行われます。",
   "The same numbers as a table": "同じ数字を表で見る",
   "By {period}": "{period}ごと",
-  "Week of": "週の初日",
+  "Week of": "週（開始日）",
   Day: "日付",
   "New accounts": "新規アカウント",
   Joined: "参加",
@@ -88,14 +88,14 @@ export const more: Record<string, string> = {
   // the privacy page
   "Your drafts": "下書き",
   "{label}: what you have started writing in a room or a thread and not sent yet, so that you can finish it on another device: words only, never a file. Only you can read it. It goes when you send it, when you can no longer read the room, and after {n} days untouched. If you choose in your settings to keep drafts on your device only, it never reaches this server.":
-    "{label}：ルームやスレッドで書き始めてまだ送っていない内容で、別の端末で続きを書けるようにするためのものです。文字だけで、ファイルは含みません。読めるのはあなただけです。送信したとき、そのルームを読めなくなったとき、または{n}日間変更がないと削除されます。設定で下書きを端末だけに保存すると選んだ場合、このサーバーには届きません。",
+    "{label}：ルームやスレッドで書き始めてまだ送信していない内容で、別のデバイスで続きを書けるようにするためのものです。テキストだけで、ファイルは含みません。読めるのはあなただけです。送信したとき、そのルームを読めなくなったとき、または{n}日間変更がないと削除されます。設定で下書きをデバイスだけに保存すると選んだ場合、このサーバーには届きません。",
   "How you arranged your sidebar": "サイドバーの並べ方",
   "{label}: the sections you made of it and the rooms in each. Only you see them, and they are in your copy of your data.":
     "{label}：作成したセクションと、それぞれに入れたルーム。見えるのはあなただけで、あなたのデータのコピーにも含まれます。",
   "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
-    "設定で別の選択をしない限り、下書きのコピーはほかの端末のためにこのサーバーにも保存されます。サインアウトすると、このブラウザに保存されていた下書きは消去されます。",
+    "設定で変更しない限り、下書きのコピーはほかのデバイスで使えるよう、このサーバーにも保存されます。ログアウトすると、このブラウザーに保存されていた下書きは消去されます。",
   "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
-    "ワークスペースのオーナーと管理者はその統計を見られますが、それは数だけです：日ごと・週ごと・公開ルームごとのメッセージ、ファイル、通話、メンバーの数。誰が何を書いたかや、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は非表示になり、どの合計にも含まれません。",
+    "ワークスペースのオーナーと管理者はその統計を見られますが、示されるのは数だけです：日ごと・週ごと・公開ルームごとのメッセージ、ファイル、通話、メンバーの数。誰が何を書いたかや、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は非表示になり、どの合計にも含まれません。",
 
   // the security log
   "downloaded the statistics": "が統計をダウンロード",

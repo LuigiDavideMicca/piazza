@@ -502,6 +502,6 @@ export const workspace: Record<string, string> = {
   "could not start the import": "kon nie die invoer aan die gang kry nie",
 
   // search inside files
-  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "Lêers word gevind op hul name, en op die woorde binne 'n pdf, 'n Word-dokument of 'n tekslêer.",
-  "Words read from files": "Woorde uit lêers gelees",
+  "Files are found by their names, and by the words inside a pdf, a Word document or a text file.": "Lêers word gevind volgens hul name, en volgens die woorde in 'n pdf, 'n Word-dokument of 'n tekslêer.",
+  "Words read from files": "Woorde wat uit lêers gelees is",
 };

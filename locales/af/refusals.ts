@@ -371,7 +371,7 @@ export const refusals: Record<string, string> = {
   "on this server workspaces are brought in by its admins: ask one of them": "op hierdie bediener bring die administrateurs werkruimtes in: vra een van hulle",
 
   // voice messages
-  "this server takes no voice messages: its operator turned them off": "hierdie bediener neem geen stemboodskappe nie: die bestuurder het dit afgeskakel",
+  "this server takes no voice messages: its operator turned them off": "hierdie bediener aanvaar geen stemboodskappe nie: die persoon wat dit bestuur, het dit afgeskakel",
   "a voice message says how long it lasts": "'n stemboodskap moet sê hoe lank dit duur",
   "a voice message lasts {n} seconds at most": "'n stemboodskap duur hoogstens {n} sekondes",
   "a voice message is a recording: webm, ogg or mp4 audio": "'n stemboodskap is 'n opname: webm-, ogg- of mp4-klank",

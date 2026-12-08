@@ -372,7 +372,7 @@ export const refusals: Record<string, string> = {
 
   // voice messages
   "this server takes no voice messages: its operator turned them off": "este servidor não aceita mensagens de voz: quem cuida dele as desativou",
-  "a voice message says how long it lasts": "uma mensagem de voz precisa dizer quanto dura",
+  "a voice message says how long it lasts": "uma mensagem de voz precisa informar a sua duração",
   "a voice message lasts {n} seconds at most": "uma mensagem de voz dura no máximo {n} segundos",
   "a voice message is a recording: webm, ogg or mp4 audio": "uma mensagem de voz é uma gravação: áudio webm, ogg ou mp4",
 
