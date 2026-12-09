@@ -212,7 +212,7 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 		err = scan(db.DB.QueryRowContext(ctx,
 			`select id, username, display_name, suspended_at is not null, language from users where email = $1`, claims.Email))
 		if errors.Is(err, sql.ErrNoRows) {
-			if instance.signups != "open" && !instanceEmpty(ctx) {
+			if live().signups != "open" && !instanceEmpty(ctx) {
 				return Me{}, "sso-no-account"
 			}
 			me, err = ssoCreate(ctx, claims, browser)

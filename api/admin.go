@@ -102,9 +102,9 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o := AdminOverview{
-		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
+		Version: Version, Signups: live().signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
-		SecurityLogDays: instance.securityLogDays,
+		SecurityLogDays: live().securityLogDays,
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
 		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),

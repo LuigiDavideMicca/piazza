@@ -193,6 +193,24 @@ type Server struct {
 
 	// a number, default 3
 	STATS_MIN_COUNT float64
+
+	// a string, default "on"
+	PERSONAL_TOKENS string
+
+	// a string, default "on"
+	MESSAGE_REPORTS string
+
+	// a number, default 0
+	RETENTION_DEFAULT_DAYS float64
+
+	// a string, optional: nil when unset
+	REPORT_CONTACT *string
+
+	// a string, default "unassessed"
+	ACCESSIBILITY_STATUS string
+
+	// a string, optional: nil when unset
+	ACCESSIBILITY_NOTES *string
 }
 
 var vars = []borgo.EnvVar{
@@ -256,6 +274,12 @@ var vars = []borgo.EnvVar{
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 	{Name: "DRAFT_DAYS", Type: "number", Default: float64(30)},
 	{Name: "STATS_MIN_COUNT", Type: "number", Default: float64(3)},
+	{Name: "PERSONAL_TOKENS", Type: "string", Default: "on"},
+	{Name: "MESSAGE_REPORTS", Type: "string", Default: "on"},
+	{Name: "RETENTION_DEFAULT_DAYS", Type: "number", Default: float64(0)},
+	{Name: "REPORT_CONTACT", Type: "string", Optional: true},
+	{Name: "ACCESSIBILITY_STATUS", Type: "string", Default: "unassessed"},
+	{Name: "ACCESSIBILITY_NOTES", Type: "string", Optional: true},
 }
 
 // Load reads the variables, every refusal named.
@@ -375,6 +399,16 @@ func Load() (Server, error) {
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	s.DRAFT_DAYS = v["DRAFT_DAYS"].(float64)
 	s.STATS_MIN_COUNT = v["STATS_MIN_COUNT"].(float64)
+	s.PERSONAL_TOKENS = v["PERSONAL_TOKENS"].(string)
+	s.MESSAGE_REPORTS = v["MESSAGE_REPORTS"].(string)
+	s.RETENTION_DEFAULT_DAYS = v["RETENTION_DEFAULT_DAYS"].(float64)
+	if x, ok := v["REPORT_CONTACT"].(string); ok {
+		s.REPORT_CONTACT = &x
+	}
+	s.ACCESSIBILITY_STATUS = v["ACCESSIBILITY_STATUS"].(string)
+	if x, ok := v["ACCESSIBILITY_NOTES"].(string); ok {
+		s.ACCESSIBILITY_NOTES = &x
+	}
 	return s, nil
 }
 

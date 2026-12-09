@@ -51,7 +51,7 @@ type wordsJob struct {
 
 // wordsLater asks for a file's words to be read
 func wordsLater(ctx context.Context, id string) {
-	if !instance.fileSearch {
+	if !live().fileSearch {
 		return
 	}
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "words", id, wordsJob{Attachment: id}); err != nil {
@@ -63,7 +63,7 @@ func wordsLater(ctx context.Context, id string) {
 // still waiting are handed to the queue a batch at a time; with it off,
 // what had been read is forgotten
 func startWords() {
-	if !instance.fileSearch {
+	if !live().fileSearch {
 		forgetWords()
 		return
 	}
@@ -106,7 +106,7 @@ func runWords(ctx context.Context, j jobs.Job) error {
 	if err := payloadOf(j, &p); err != nil {
 		return err
 	}
-	if !instance.fileSearch {
+	if !live().fileSearch {
 		// turned off since it was asked for: the file waits, unread
 		return nil
 	}
@@ -239,7 +239,7 @@ const wordsPage = 8
 // the files the searcher may have: the newest first, with the piece of
 // their words around the first term found
 func filesByWords(ctx context.Context, ask *searchAsk) ([]FileEntry, error) {
-	if !instance.fileSearch || len(ask.Folded) == 0 || ask.Grams == "{}" {
+	if !live().fileSearch || len(ask.Folded) == 0 || ask.Grams == "{}" {
 		return nil, nil
 	}
 	args := []any{ask.Workspace, ask.User, ask.Grams}

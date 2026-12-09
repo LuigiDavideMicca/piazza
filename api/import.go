@@ -46,8 +46,8 @@ import (
 func archiveLimits() archive.Limits {
 	return archive.Limits{
 		Entries: 500_000,
-		Total:   10 * instance.importMaxBytes,
-		Entry:   max(instance.maxUploadBytes, 256<<20),
+		Total:   10 * live().importMaxBytes,
+		Entry:   max(live().maxUploadBytes, 256<<20),
 	}
 }
 
@@ -422,7 +422,7 @@ func (in *importer) seat(userID int64, role Role, until *time.Time, away string)
 			// they had left: what they wrote is theirs, the workspace is not
 			return nil
 		}
-		if instance.maxMembers > 0 && in.inside >= instance.maxMembers {
+		if live().maxMembers > 0 && in.inside >= live().maxMembers {
 			in.skip("members-full", 1)
 			return in.awayAs(userID, role, until, "deactivated")
 		}
@@ -914,11 +914,11 @@ func (in *importer) poll(messageID int64, p *archive.Poll) error {
 // file stores one file a message carries, within what this server lets
 // a file weigh and a workspace keep
 func (in *importer) file(messageID, channelID int64, author *int64, f *archive.File) error {
-	if f.Bytes > instance.maxUploadBytes {
+	if f.Bytes > live().maxUploadBytes {
 		in.skip("files-too-big", 1)
 		return nil
 	}
-	if instance.maxStorageBytes > 0 && in.stored+max(f.Bytes, 0) > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && in.stored+max(f.Bytes, 0) > live().maxStorageBytes {
 		in.skip("storage-full", 1)
 		return nil
 	}
@@ -934,7 +934,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(in.ctx, name, rc, instance.maxUploadBytes)
+	stored, err := uploads.SaveReader(in.ctx, name, rc, live().maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)
@@ -947,7 +947,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if strings.HasPrefix(stored.Type, "image/") {
 		in.pictures = append(in.pictures, stored.Key)
 	}
-	if instance.maxStorageBytes > 0 && in.stored+stored.Size > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && in.stored+stored.Size > live().maxStorageBytes {
 		uploads.Remove(stored.Key)
 		in.saved = in.saved[:len(in.saved)-1]
 		in.skip("storage-full", 1)

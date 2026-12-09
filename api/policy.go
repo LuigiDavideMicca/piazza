@@ -33,7 +33,7 @@ func init() {
 		}
 		// an invite makes an account with a password, which this refuses: the
 		// two together would let nobody new in, and say nothing about it
-		if instance.signups == "invite" {
+		if live().signups == "invite" {
 			log.Fatalf(`piazza: SIGNUPS is "invite" and SIGNIN is "provider": an invite makes an account with a password, which SIGNIN refuses. Use SIGNUPS=open with SIGNUP_DOMAINS, or closed`)
 		}
 		if len(instance.admins) == 0 {

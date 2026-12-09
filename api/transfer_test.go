@@ -220,9 +220,9 @@ func TestTransferRoundTrip(t *testing.T) {
 	}
 
 	// somebody who is not an instance admin: everybody else is a placeholder
-	was := instance.workspaceImport
-	instance.workspaceImport = "creators"
-	defer func() { instance.workspaceImport = was }()
+	was := live().workspaceImport
+	live().workspaceImport = "creators"
+	defer func() { live().workspaceImport = was }()
 	report, other, err := importInto(t, w, "import", path, member)
 	if err != nil {
 		t.Fatal(err)

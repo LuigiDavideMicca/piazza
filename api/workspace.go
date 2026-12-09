@@ -31,7 +31,7 @@ func workspaceUsage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	u := Usage{StorageMax: instance.maxStorageBytes, MaxMembers: instance.maxMembers}
+	u := Usage{StorageMax: live().maxStorageBytes, MaxMembers: live().maxMembers}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from memberships where workspace_id = $1),
 		        (select count(*) from channels where workspace_id = $1 and kind <> 'dm'),

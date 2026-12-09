@@ -20,9 +20,9 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	useStore(t)
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
-	was := instance.fileSearch
-	instance.fileSearch = true
-	defer func() { instance.fileSearch = was }()
+	was := live().fileSearch
+	live().fileSearch = true
+	defer func() { live().fileSearch = was }()
 
 	owner, member, guest := w.user("Olga", false), w.user("Marco", false), w.user("Gina", false)
 	ws := w.id(`insert into workspaces (slug, name) values ($1, 'Words') returning id`, "words-"+randomHex(4))
@@ -108,7 +108,7 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	}
 
 	// turned off: nothing is found, and the words are forgotten and wait
-	instance.fileSearch = false
+	live().fileSearch = false
 	if got := find(member, "member", "quarterly"); len(got) != 0 {
 		t.Errorf("FILE_SEARCH=off still finds files")
 	}

@@ -83,6 +83,33 @@ export interface SecurityEvents {
   hasMore: boolean;
 }
 
+export interface Setting {
+  key: string;
+  group: string;
+  kind: string;
+  choices: Array<string> | null;
+  min: number;
+  max: number;
+  unit: string;
+  value: string;
+  env: string;
+  decided: boolean;
+  by: string;
+  at: string | null;
+}
+
+export interface SettingList {
+  settings: Array<Setting> | null;
+}
+
+// SettingChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SettingChange$Request {
+  value?: string | null;
+}
+
 export interface StatsPoint {
   starts: string;
   messages: number | null;
@@ -326,6 +353,7 @@ export interface Me {
   sid?: string;
   lang?: string;
   script?: boolean;
+  personal?: boolean;
   sso?: boolean;
 }
 
@@ -1523,6 +1551,39 @@ export interface ThreadList {
   threads: Array<ThreadEntry> | null;
 }
 
+export interface PersonalToken {
+  id: number;
+  name: string;
+  scopes: Array<string> | null;
+  userId: number;
+  username: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsed: string | null;
+  expired: boolean;
+}
+
+export interface PersonalTokens {
+  tokens: Array<PersonalToken> | null;
+  on: boolean;
+  maxDays: number;
+}
+
+// NewPersonalToken as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewPersonalToken$Request {
+  name?: string | null;
+  scopes?: Array<string> | null;
+  days?: number | null;
+}
+
+export interface PersonalTokenMade {
+  token: PersonalToken;
+  secret: string;
+}
+
 export interface Usage {
   storageBytes: number;
   storageMax: number;
@@ -1668,6 +1729,9 @@ declare module "borgo-framework" {
     "GET /api/admin/overview": { response: AdminOverview };
     "GET /api/admin/security": { response: SecurityEvents };
     "GET /api/admin/security/export": { response: unknown };
+    "GET /api/admin/settings": { response: SettingList };
+    "DELETE /api/admin/settings/{key}": { response: Setting };
+    "PUT /api/admin/settings/{key}": { response: Setting; request: SettingChange$Request };
     "GET /api/admin/statistics": { response: Statistics };
     "GET /api/admin/statistics/export": { response: unknown };
     "GET /api/admin/users": { response: AdminUsers };
@@ -1837,6 +1901,9 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/statistics/export": { response: unknown };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
+    "GET /api/w/{workspace}/tokens": { response: PersonalTokens };
+    "POST /api/w/{workspace}/tokens": { response: PersonalTokenMade; request: NewPersonalToken$Request };
+    "DELETE /api/w/{workspace}/tokens/{id}": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };
     "POST /api/w/{workspace}/webhooks": { response: Secret; request: NewWebhook$Request };
     "DELETE /api/w/{workspace}/webhooks/{id}": { response: Done };

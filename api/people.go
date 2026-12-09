@@ -122,6 +122,7 @@ func deactivateMember(w http.ResponseWriter, r *http.Request) {
 	wentAway(m.WorkspaceID, id, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "deactivated", nameOf(r.Context(), id))
 	audit(r, Event{Kind: "member.deactivated", Workspace: m.WorkspaceID, Subject: id})
+	dropPersonalTokens(r, m.WorkspaceID, id)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -185,9 +186,9 @@ func reactivateMember(w http.ResponseWriter, r *http.Request) {
 	case until != nil && !until.After(time.Now()):
 		until = nil
 	}
-	if instance.maxMembers > 0 {
+	if live().maxMembers > 0 {
 		var n int
-		if err := tx.QueryRowContext(r.Context(), `select count(*) from memberships where workspace_id = $1`, m.WorkspaceID).Scan(&n); err != nil || n >= instance.maxMembers {
+		if err := tx.QueryRowContext(r.Context(), `select count(*) from memberships where workspace_id = $1`, m.WorkspaceID).Scan(&n); err != nil || n >= live().maxMembers {
 			fail(w, http.StatusConflict, fullWords())
 			return
 		}

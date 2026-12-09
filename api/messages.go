@@ -961,7 +961,9 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// its author, or an admin keeping the room in order - never in a dm,
 	// where there is no room to keep
-	if msg.UserID != me.UserID && !canManage(m, c) {
+	// and never by a token: a key cut for a script takes away what its own
+	// account said, not what an admin may
+	if msg.UserID != me.UserID && (me.Script || !canManage(m, c)) {
 		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
 		return
 	}
@@ -1003,6 +1005,12 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	removeAttachments(gone)
 	revalidateStats()
 	toldDeleted(r.Context(), c, msg)
+	// somebody else's words taken away is written down: who, whose, in which
+	// room and when - never what they were
+	if msg.UserID != me.UserID {
+		noted(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c))
+		audit(r, Event{Kind: "message.deleted", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
+	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
