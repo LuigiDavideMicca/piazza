@@ -203,7 +203,15 @@ func reportMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// the log says that somebody reported and where, never whom or what:
 	// the list of reports is where that is read
-	audit(r, Event{Kind: "report.made", Workspace: m.WorkspaceID, Target: roomLabel(c) + " (" + in.Category + ")"})
+	// - and a private room is not named: an owner who is not in it reads this log
+	where := "a private room"
+	switch c.Kind {
+	case "public":
+		where = "#" + c.Name
+	case "dm":
+		where = "a conversation"
+	}
+	audit(r, Event{Kind: "report.made", Workspace: m.WorkspaceID, Target: where + " (" + in.Category + ")"})
 	tellAdmins(r.Context(), m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Done{OK: true})
 }

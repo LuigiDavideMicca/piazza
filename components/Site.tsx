@@ -45,7 +45,7 @@ export function SiteFooter() {
   return (
     <footer className="site-foot" lang={locale}>
       <p>
-        <a href="/about">{t("About")}</a> · <a href="/privacy">{t("Privacy")}</a> · <a href="/terms">{t("Terms")}</a> · <a href={REPO}>{t("Source")}</a> · <a href={SPONSOR_URL}>{t("Support it")}</a>
+        <a href="/about">{t("About")}</a> · <a href="/privacy">{t("Privacy")}</a> · <a href="/terms">{t("Terms")}</a> · <a href="/accessibility">{t("Accessibility")}</a> · <a href={REPO}>{t("Source")}</a> · <a href={SPONSOR_URL}>{t("Support it")}</a>
       </p>
       <p>
         {parts(t("piazza is free software, built on {borgo} by {author}."), { borgo: <a href={BORGO}>borgo</a>, author: <a href={AUTHOR_URL}>{AUTHOR}</a> })}

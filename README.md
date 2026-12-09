@@ -128,6 +128,7 @@ bun probes/push.ts        http://localhost:3000   # the subscriptions of closed 
 bun probes/calls.ts       http://localhost:3000   # words that call somebody, the letter a day
 bun probes/sso.ts         http://localhost:3000   # signing in through an identity provider, and whose the second step is after it
 bun probes/owed.ts        http://localhost:3000   # a server that asks for a second step: who is held, and what stays open to them
+bun probes/governance.ts  http://localhost:3000   # an admin's deletion in the log, what a token may call, retention and holds, reports, the server's settings
 bun probes/bots.ts        http://localhost:3000   # bots, tokens and webhooks
 ```
 

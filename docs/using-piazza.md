@@ -121,6 +121,7 @@ The three dots among a message's tools open what is done with it besides answeri
 - **Copy its address** copies a link that opens the room at that message, for whoever can read the room.
 - **Carry to another room** posts the message in another room you can write in, with who said it and where, and *A word with it* of your own if you like. It is a copy: an edit or a deletion at the source does not reach it. A long message is carried up to its first 2000 characters, and a message that was only a file is carried as the file's name.
 - **Remind me of it** rings at a time you choose and waits on the [Later](#later) page.
+- **Report to the admins**, on a message that is not yours: say what kind of thing is wrong with it and, if you like, why. The admins and owners of the workspace see the message as it was, your name and your words; whoever wrote it is not told who reported it. You are told what was decided, and *Reports* in the address `/w/…/reports` lists what you reported. [reports.md](reports.md)
 - **What it said before** is there on an edited message: each text an edit replaced, with the time it was replaced, for whoever can read the room. An edit changes a message, not the record of it.
 
 ## Waiting for you, Threads, Kept for later, Later, Files
@@ -291,6 +292,8 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 *Workspace settings* is open to its owner and admins.
 
 **Who may do what.** The owner decides, for six things, whether every member does them or only the admins: opening a public room, opening a private room, inviting people, calling a whole room with `@channel` and `@here`, pinning messages, adding emoji. Each starts where it always was - members open public rooms, call a room and pin; admins open private rooms, invite and add emoji - so nothing changes until the owner changes it. A guest does none of them at either setting, and an owner all of them. A member who may invite writes invites for members and guests, reads and takes back their own, and an invite of theirs stops opening the door the moment the setting is taken back. A member who may add emoji takes back their own, and reaches the shelf from *Workspace emoji*. The pages hide what you may not do; the server is what refuses. Admins read the settings and do not change them.
+
+**How long things are kept, legal holds, reports, tokens.** From 0.8 the owner sets how long messages are kept by room and by kind, after seeing what a rule would delete, and can place a legal hold on a room or on what a person wrote: [retention-and-holds.md](retention-and-holds.md). Admins and owners decide the messages people report, under *Reports*: [reports.md](reports.md). Members cut tokens of their own under *Your tokens*, and an owner sees and withdraws them: [integrations.md](integrations.md#a-token-of-your-own).
 
 **The people.** The People page lists everybody, the members, the guests and - for the admins - whoever is deactivated, each with a count.
 

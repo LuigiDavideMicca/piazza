@@ -1,4 +1,5 @@
 // Afrikaans, by area of the interface. A sentence missing here is shown in English.
+import { governance } from "./governance";
 import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
@@ -9,4 +10,4 @@ import { site } from "./site";
 import { pages } from "./pages";
 import { voice } from "./voice";
 
-export const af: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };
+export const af: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };

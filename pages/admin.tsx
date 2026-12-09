@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent, Statistics } from "@/.borgo/api-types";
+import type { AdminAction, AdminOverview, AdminUser, AdminWork, AdminWorkspace, SecurityEvent, Setting, Statistics } from "@/.borgo/api-types";
+import { InstanceSettings } from "@/components/InstanceSettings";
 import { StatisticsView } from "@/components/Statistics";
 import { ConfirmButton, CopyField, Icon } from "@/components/bits";
 import { GROUPS, SecurityLog, filtersOf, type LogFilters } from "@/components/SecurityLog";
@@ -19,7 +20,7 @@ export const head = titled(({ t }) => t("Admin"));
 export async function loader({ api, request, session }: LoaderContext) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("tab");
-  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" || asked === "statistics" ? asked : "people";
+  const tab: Tab = asked === "workspaces" || asked === "log" || asked === "work" || asked === "security" || asked === "statistics" || asked === "settings" ? asked : "people";
   // the range of the statistics, as the form below them asked it
   const range: Record<string, string> = {};
   for (const name of ["from", "to", "by"]) {
@@ -31,13 +32,14 @@ export async function loader({ api, request, session }: LoaderContext) {
   const page: Record<string, string | number> = before ? { q, before } : { q };
   const filters = filtersOf(url);
   try {
-    const [overview, people, places, log, work, security, stats] = await Promise.all([
+    const [overview, people, places, log, work, security, settings, stats] = await Promise.all([
       api("GET /api/admin/overview"),
       tab === "people" ? api("GET /api/admin/users", { query: page }) : null,
       tab === "workspaces" ? api("GET /api/admin/workspaces", { query: page }) : null,
       tab === "log" ? api("GET /api/admin/actions", before ? { query: { before } } : undefined) : null,
       tab === "work" ? api("GET /api/admin/jobs") : null,
       tab === "security" ? api("GET /api/admin/security", { query: before ? { ...filters, before } : filters }) : null,
+      tab === "settings" ? api("GET /api/admin/settings") : null,
       tab === "statistics"
         ? api("GET /api/admin/statistics", { query: range }).catch((error) => {
             // a range it refused: the last thirty days instead
@@ -59,6 +61,7 @@ export async function loader({ api, request, session }: LoaderContext) {
       hasMore: log?.hasMore ?? security?.hasMore ?? false,
       work: work ?? { counts: [], dead: [] },
       stats,
+      settings: settings?.settings ?? [],
       total: people?.total ?? places?.total ?? 0,
       origin: url.origin,
       meId: session?.userId ?? 0,
@@ -109,7 +112,7 @@ export async function action(context: ActionContext) {
 
 type Data = { error?: string; done?: string; link?: string; linkFor?: string };
 
-type Tab = "people" | "workspaces" | "log" | "work" | "security" | "statistics";
+type Tab = "people" | "workspaces" | "log" | "work" | "security" | "statistics" | "settings";
 
 type Props = {
   overview: AdminOverview;
@@ -124,6 +127,7 @@ type Props = {
   hasMore: boolean;
   work: AdminWork;
   stats: Statistics | null;
+  settings: Setting[];
   total: number;
   origin: string;
   meId: number;
@@ -143,7 +147,7 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
   );
 }
 
-export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, stats, total, origin, meId, actionData }: Props) {
+export default function Admin({ overview, tab, q, before, users, workspaces, actions, events, filters, hasMore, work, stats, settings, total, origin, meId, actionData }: Props) {
   const t = useT();
   const local = useHydrated();
   const ledger: [string, string | number][] = [
@@ -303,8 +307,12 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
         <a href="/admin?tab=statistics" className={tab === "statistics" ? "on" : undefined} aria-current={tab === "statistics" ? "page" : undefined}>
           {t("Statistics")}
         </a>
+        <a href="/admin?tab=settings" className={tab === "settings" ? "on" : undefined} aria-current={tab === "settings" ? "page" : undefined}>
+          {t("Settings")}
+        </a>
       </nav>
       {tab === "work" && <Work work={work} />}
+      {tab === "settings" && <InstanceSettings settings={settings} />}
       {tab === "statistics" && stats && <StatisticsView stats={stats} scope="instance" page="/admin" keep={{ tab: "statistics" }} exportUrl="/api/admin/statistics/export" />}
       {tab === "security" && (
         <>

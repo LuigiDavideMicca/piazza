@@ -205,7 +205,7 @@ func createPersonalToken(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not make the token")
 		return
 	}
-	audit(r, Event{Kind: "token.created", Workspace: m.WorkspaceID, Subject: me.UserID,
+	audit(r, Event{Kind: "token.personal-created", Workspace: m.WorkspaceID, Subject: me.UserID,
 		Target: personalTokenLabel(name) + " (" + strings.Join(scopes, ", ") + ") until " + out.Token.ExpiresAt.UTC().Format(time.DateOnly)})
 	borgo.JSON(w, http.StatusCreated, out)
 }
@@ -229,7 +229,7 @@ func revokePersonalToken(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such token")
 		return
 	}
-	audit(r, Event{Kind: "token.revoked", Workspace: m.WorkspaceID, Subject: whose, Target: personalTokenLabel(name)})
+	audit(r, Event{Kind: "token.personal-revoked", Workspace: m.WorkspaceID, Subject: whose, Target: personalTokenLabel(name)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -254,6 +254,6 @@ func dropPersonalTokens(r *http.Request, workspaceID, userID int64) {
 		return
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		audit(r, Event{Kind: "token.revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
+		audit(r, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
 }

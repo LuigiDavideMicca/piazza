@@ -1,4 +1,5 @@
 // Portuguese, by area of the interface. A sentence missing here is shown in English.
+import { governance } from "./governance";
 import { chat } from "./chat";
 import { workspace } from "./workspace";
 import { account } from "./account";
@@ -9,4 +10,4 @@ import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
 
-export const pt: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };
+export const pt: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };

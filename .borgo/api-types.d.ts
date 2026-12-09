@@ -329,6 +329,12 @@ export interface Instance {
   voiceMessageSeconds: number;
   draftDays: number;
   statsMinCount: number;
+  reports: boolean;
+  reportContact: string;
+  personalTokens: boolean;
+  retentionDefaultDays: number;
+  accessibilityStatus: string;
+  accessibilityNotes: string;
 }
 
 export interface InviteInfo {
@@ -695,6 +701,10 @@ export interface WorkspaceView {
   deactivated: Array<number> | null;
   sections: Array<SidebarSection> | null;
   draftsLocal: boolean;
+  reports: boolean;
+  reportsOpen: number;
+  reportContact: string;
+  personalTokens: boolean;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -991,6 +1001,15 @@ export interface ReactionUpdate {
   reactions: Array<Reaction> | null;
 }
 
+// NewReport as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewReport$Request {
+  category?: string | null;
+  reason?: string | null;
+}
+
 // SaveToggle as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1051,6 +1070,18 @@ export interface NewPoll$Request {
   question?: string | null;
   options?: Array<string> | null;
   multiple?: boolean | null;
+}
+
+// RoomRetentionChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomRetentionChange$Request {
+  days?: number | null;
+}
+
+export interface RoomRetentionChange {
+  days: number | null;
 }
 
 // NewScheduled as encoding/json reads it, which is not
@@ -1232,6 +1263,35 @@ export interface GroupForm$Request {
   handle?: string | null;
   name?: string | null;
   userIds?: Array<number> | null;
+}
+
+export interface LegalHold {
+  id: number;
+  kind: string;
+  channelId: number;
+  userId: number;
+  name: string;
+  reason: string;
+  setBy: string;
+  setAt: string;
+  releasedAt: string | null;
+  releasedBy: string;
+  kept: number;
+}
+
+export interface LegalHolds {
+  holds: Array<LegalHold> | null;
+}
+
+// NewLegalHold as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewLegalHold$Request {
+  kind?: string | null;
+  channelId?: number | null;
+  userId?: number | null;
+  reason?: string | null;
 }
 
 export interface Found {
@@ -1457,8 +1517,91 @@ export interface NewReminder$Request {
   channelId?: number | null;
 }
 
+export interface ReportLine {
+  id: number;
+  author: string;
+  body: string;
+  at: string;
+  reported: boolean;
+}
+
+export interface Report {
+  id: number;
+  at: string;
+  reporter: string;
+  category: string;
+  reason: string;
+  author: string;
+  body: string;
+  files: string;
+  saidAt: string;
+  room: string;
+  roomKind: string;
+  channelId: number;
+  messageId: number;
+  readable: boolean;
+  context: Array<ReportLine> | null;
+  gone: boolean;
+  status: string;
+  removed: boolean;
+  handledBy: string;
+  handledAt: string | null;
+  note: string;
+}
+
+export interface ReportList {
+  reports: Array<Report> | null;
+  hasMore: boolean;
+  open: number;
+}
+
+export interface OwnReport {
+  id: number;
+  at: string;
+  category: string;
+  reason: string;
+  status: string;
+  removed: boolean;
+  handledAt: string | null;
+  note: string;
+}
+
+export interface OwnReports {
+  reports: Array<OwnReport> | null;
+}
+
+// ReportDecision as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ReportDecision$Request {
+  status?: string | null;
+  remove?: boolean | null;
+  note?: string | null;
+}
+
+export interface RoomRetention {
+  channelId: number;
+  name: string;
+  days: number;
+}
+
 export interface Retention {
   days: number;
+  dmDays: number | null;
+  fileDays: number | null;
+  voiceDays: number | null;
+  rooms: Array<RoomRetention> | null;
+}
+
+// RoomRetention as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomRetention$Request {
+  channelId?: number | null;
+  name?: string | null;
+  days?: number | null;
 }
 
 // Retention as encoding/json reads it, which is not
@@ -1467,6 +1610,34 @@ export interface Retention {
 // is optional and admits null whatever its Go type is.
 export interface Retention$Request {
   days?: number | null;
+  dmDays?: number | null;
+  fileDays?: number | null;
+  voiceDays?: number | null;
+  rooms?: Array<RoomRetention$Request> | null;
+}
+
+// RetentionTrial as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RetentionTrial$Request {
+  days?: number | null;
+  dmDays?: number | null;
+  fileDays?: number | null;
+  voiceDays?: number | null;
+  rooms?: Array<RoomRetention$Request> | null;
+  channelId?: number | null;
+  roomDays?: number | null;
+}
+
+export interface RetentionPreview {
+  roomMessages: number;
+  dmMessages: number;
+  files: number;
+  voiceMessages: number;
+  pinned: number;
+  held: number;
+  oldest: string | null;
 }
 
 export interface ScheduledList {
@@ -1825,6 +1996,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/forward": { response: Message; request: ForwardTo$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin": { response: Message; request: PinToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/report": { response: Done; request: NewReport$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/save": { response: SaveToggle; request: SaveToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/thread/read": { response: Done };
@@ -1835,6 +2007,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/polls": { response: Message; request: NewPoll$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
+    "PUT /api/w/{workspace}/channels/{channel}/retention": { response: RoomRetentionChange; request: RoomRetentionChange$Request };
     "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
     "PUT /api/w/{workspace}/channels/{channel}/section": { response: RoomPlacement; request: RoomPlacement$Request };
     "POST /api/w/{workspace}/channels/{channel}/star": { response: StarToggle; request: StarToggle$Request };
@@ -1857,6 +2030,9 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
     "PUT /api/w/{workspace}/groups/{id}": { response: UserGroup; request: GroupForm$Request };
+    "GET /api/w/{workspace}/holds": { response: LegalHolds };
+    "POST /api/w/{workspace}/holds": { response: LegalHold; request: NewLegalHold$Request };
+    "DELETE /api/w/{workspace}/holds/{id}": { response: Done };
     "GET /api/w/{workspace}/inbox": { response: FoundList };
     "GET /api/w/{workspace}/integrations": { response: Integrations };
     "GET /api/w/{workspace}/invites": { response: InviteList };
@@ -1881,8 +2057,12 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
     "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
+    "GET /api/w/{workspace}/reports": { response: ReportList };
+    "GET /api/w/{workspace}/reports/mine": { response: OwnReports };
+    "POST /api/w/{workspace}/reports/{id}": { response: Done; request: ReportDecision$Request };
     "GET /api/w/{workspace}/retention": { response: Retention };
     "PUT /api/w/{workspace}/retention": { response: Retention; request: Retention$Request };
+    "POST /api/w/{workspace}/retention/preview": { response: RetentionPreview; request: RetentionTrial$Request };
     "GET /api/w/{workspace}/rooms/left": { response: ChannelList };
     "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };

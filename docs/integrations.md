@@ -16,6 +16,7 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 ```
 
 - **It is a member, and no more.** It reads and writes in the public rooms, and in the private rooms it has been added to, like anybody else. It has no profile to change, opens no workspace, writes no invites and reads no settings: those answer `403` to a token.
+- **It calls what is on a list.** From 0.8 the routes a token may call are written down one by one, each with what it asks - to read or to write ([`api/tokenroutes.go`](../api/tokenroutes.go)); every other route answers `403`, and so does a route added later until somebody decides (a test fails until they do). [What a token may call](#what-a-token-may-call) is the list in words.
 - **It belongs to one workspace.** Another workspace on the same server does not exist for it.
 - **No cookie, no CSRF token.** A request with a token carries neither.
 - **120 requests a minute** for each token; past that, `429` with `Retry-After`.
@@ -37,6 +38,36 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 - The people who follow the thread hear of it; `@channel` and `@here` call nobody from inside a thread.
 - `GET /api/w/{workspace}/channels/{channel}/messages` is the room's flow: it does not hold the answers that stayed in their threads. `GET …/messages/{id}/thread` is the thread of a message - `root`, a page of `answers`, and `hasMore`/`hasNewer`; `?before=<id>`, `?after=<id>` and `?around=<id>` page through a long one.
 - Before threads were places, `replyTo` alone put the answer in the room. A bot that relied on that now sends `alsoInRoom`.
+
+## A token of your own
+
+From 0.8 a member can also cut a token for themselves, under *Your tokens* in the sidebar: a key to their own account, in one workspace, for a script they run as themselves. Guests have none, and `PERSONAL_TOKENS=off` switches them off for the server.
+
+- **It is named, scoped and ends.** A name (what it is for), what it may do - `read`, `write`, or both - and a life of 1 to 365 days, chosen when it is made. Past its day it answers `401`. Ten at most for one person in one workspace.
+- **It is shown once.** piazza keeps its SHA-256 fingerprint and nothing that opens anything; a token begins `pz_p`, a bot's `pz_`.
+- **It is its person, in one workspace.** It reads the rooms they read and writes as them, with their name. Another workspace they are in answers `404`, a file kept in another too.
+- **It is less than its person.** An admin's or an owner's token keeps nothing of the workspace: no people, invites, roles, settings, retention, holds, reports, record, security log or export, and it deletes nobody else's message. Those are done in a browser, by a person.
+- **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed or deactivated withdraws them all: brought back, a member cuts new ones.
+- **It is in the security log**: made, withdrawn, and the first time each day it opens something (`token.personal-created`, `token.personal-revoked`, `token.personal-used`).
+- 120 requests a minute, no cookie and no CSRF token, as a bot's.
+
+```sh
+curl https://chat.example.com/api/w/acme/channels/12/messages -H "Authorization: Bearer pz_p…"
+```
+
+## What a token may call
+
+| | Reads (`read`) | Writes (`write`) |
+| --- | --- | --- |
+| Itself | `GET /api/me` | |
+| The workspace | its frame (`GET /api/w/{workspace}`), the rooms, the files, search, the inbox, the threads followed | open a room where a member may, open a conversation, say it is here |
+| A room | its messages, a thread, what a message said before, the pins, its commands | a message, an edit or a deletion of its own, a reaction, a pin, a vote, a question, a file, a message for later, read and unread marks, join, mute, star |
+| Its person's own | kept messages, reminders, scheduled messages, words that call, sidebar sections, a draft | the same, changed |
+| A file | `GET /api/attachments/{id}` and its small copies | discard one not sent yet |
+
+Nothing else: not `/api/profile`, `/api/admin`, `/api/workspaces`, calls, nor anything of a workspace that is an admin's or an owner's. A bot's token has both scopes.
+
+> The stream of events for a bot and an OpenAPI reference are planned for the same release and are not in this list yet: when their routes exist, each needs its line in `api/tokenroutes.go`.
 
 ## An address that writes in a room
 

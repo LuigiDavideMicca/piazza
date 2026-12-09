@@ -17,7 +17,8 @@ From 0.4 the privacy page says what 0.4 started to keep or to do: the browsers e
 
 - (the page does say what a call makes the server know, and names the STUN server and the relay when you configured them; if the STUN server or the relay is somebody else's, say whose)
 - a workspace keeps a record of what its admins and members did to it - who joined, who was removed, which rooms changed - with their names;
-- a workspace's owner can set how long messages are kept, and past that they are deleted with their files.
+- a workspace's owner can set how long messages are kept - by room, for conversations, and for files and voice messages - and past that they are deleted with their files; and can place a legal hold, which suspends that and keeps aside what is deleted by hand ([retention-and-holds.md](retention-and-holds.md)).
+- from 0.8: a member's own tokens (name, scope, last day, last use, a fingerprint), and the reports of messages (who reported, why, and a copy of the message, for 180 days after it is decided).
 
 From 0.6 the privacy page also says that a [security log](security-log.md) is kept: sign-ins and failed ones, what changed on accounts, keys and workspaces, with the network each came from (cut to /24 or /48) and the browser's family, for `SECURITY_LOG_DAYS` (a year as shipped). If you change that, change the page's "a year" with it.
 
@@ -40,6 +41,10 @@ HOSTED=1
 **Decide who may have an account.** `SIGNUP_DOMAINS=example.com` keeps new accounts to addresses at the domains you name, whichever way they are made. An identity provider (`OIDC_ISSUER` and its two companions) lets an organisation sign in the way it already does; [self-hosting](self-hosting.md#signing-in-through-an-identity-provider) has the steps. One provider serves the whole instance, so this suits an instance run for one organisation more than one open to anybody.
 
 **Decide who owes a second step.** `REQUIRE_TWO_STEP=admins` asks it of the instance's admins - you, first of all: the admin page suspends accounts, closes workspaces and writes reset links, and a password alone should not open it. `everyone` asks it of every account, which suits an instance run for one organisation; on one open to strangers it is a wall in front of every newcomer. An account that is asked and has none signs in and is taken to set it up, with nothing else open until it has. Where people come through an identity provider, the default takes the provider's word for the second step and this rule does not hold them: `SSO_SECOND_STEP=piazza` makes piazza ask its own. Both are in [configuration](configuration.md#who-may-come-in).
+
+**Say where a notice goes.** `REPORT_CONTACT=abuse@example.com` (or an `https://` page) is where anybody - with an account or without - writes about something on your server that is against the law. It is shown on the terms page and wherever a message is reported; unset, `OPERATOR_EMAIL` stands in. If you host for the public in the EU you are a hosting service under the Digital Services Act: you owe a point of contact (articles 11 and 12) and a way to notify you of illegal content that you then act on and answer (article 16), with a statement of reasons to whoever's content you remove (article 17). piazza gives you the address on the page, the reports inside each workspace ([reports.md](reports.md)) and the admin page to suspend an account or close a workspace; reading the notices, deciding and answering is yours. Small providers are exempt from some of the Act's duties and not from these. This is not legal advice.
+
+**Have the papers ready.** [legal/](legal/) holds templates - a data processing agreement, a list of sub-processors, a record of processing, an accessibility statement - to complete with your own counsel. `/accessibility` on your server says what you set in `ACCESSIBILITY_STATUS`: until you have checked, it says nobody has.
 
 **Turn mail on.** Without it nobody can reset a password without writing to you, and an address is never proven. With it, an account confirms its address before it may open a workspace, which is most of what keeps throwaway signups out.
 

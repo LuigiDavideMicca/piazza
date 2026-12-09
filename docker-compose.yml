@@ -98,6 +98,17 @@ services:
       # hold back what fewer than 3 people wrote, as shipped
       DRAFT_DAYS:
       STATS_MIN_COUNT:
+      # 0.8: tokens of a member's own and reports of a message are on, a new
+      # workspace keeps everything, and the accessibility page says nobody has
+      # checked this server yet, as shipped. Each of these, like the limits
+      # above, may also be decided at /admin -> Settings, which stands before
+      # what is passed here
+      PERSONAL_TOKENS:
+      MESSAGE_REPORTS:
+      RETENTION_DEFAULT_DAYS:
+      REPORT_CONTACT:
+      ACCESSIBILITY_STATUS:
+      ACCESSIBILITY_NOTES:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"

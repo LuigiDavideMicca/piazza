@@ -126,10 +126,11 @@ func withToken(next http.Handler) http.Handler {
 				`update api_tokens set used_on = current_date where id = $1 and used_on is distinct from current_date`, id); err == nil {
 				if n, _ := res.RowsAffected(); n == 1 {
 					target := me.DisplayName
+					kind := "token.used"
 					if personal {
-						target = personalTokenLabel(name)
+						kind, target = "token.personal-used", personalTokenLabel(name)
 					}
-					audit(r, Event{Kind: "token.used", Actor: me.UserID, ActorName: "@" + me.Username, Workspace: workspaceID, Target: target})
+					audit(r, Event{Kind: kind, Actor: me.UserID, ActorName: "@" + me.Username, Workspace: workspaceID, Target: target})
 				}
 			}
 		}

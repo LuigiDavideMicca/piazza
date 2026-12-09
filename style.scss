@@ -7038,3 +7038,240 @@ html {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+// --- 0.8: how long things are kept, holds, reports, tokens, the server's settings ---------
+
+// the four rules, each a label and its choice; one column on a phone
+.keeping-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.7rem 1rem;
+  align-items: end;
+  margin-bottom: 0.8rem;
+
+  select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .keeping-go {
+    grid-column: 1 / -1;
+  }
+}
+
+.keeping-count,
+.keeping-said {
+  margin: 0.3rem 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.keeping-said {
+  padding-left: 0;
+  list-style: none;
+}
+
+.keeping,
+.holds,
+.tokens {
+  .later-list li {
+    flex-wrap: wrap;
+  }
+
+  .later-list li > div {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  .stack.inline select,
+  .stack.inline input {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+// what a token may do: two boxes side by side, under one legend
+.field.checks {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  align-items: center;
+
+  legend {
+    padding: 0;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.2rem;
+  }
+}
+
+// a report: what kind, by whom, why, and the message as it was
+.report-list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0.8rem 0;
+}
+
+.report {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    align-items: baseline;
+  }
+
+  p,
+  blockquote {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .report-reason {
+    white-space: pre-line;
+  }
+}
+
+.report-said {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--hover);
+  border-radius: 0 8px 8px 0;
+
+  small {
+    color: var(--ink-soft);
+  }
+
+  p {
+    white-space: pre-wrap;
+  }
+}
+
+.report-around {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--line);
+  }
+
+  li.it {
+    border-left-color: var(--accent);
+  }
+
+  small {
+    color: var(--ink-soft);
+  }
+}
+
+.report-decide {
+  display: grid;
+  gap: 0.6rem;
+
+  input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// the report a message's three dots open
+.more .report-form {
+  textarea {
+    width: 100%;
+    min-width: 0;
+    resize: vertical;
+  }
+}
+
+// one setting of the server: what it decides, its value, and where the value comes from
+.instance-settings {
+  .setting {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .setting:last-child {
+    border-bottom: 0;
+  }
+
+  .setting .field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    align-items: baseline;
+  }
+
+  .setting code {
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .setting-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+
+    select,
+    input,
+    textarea {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    textarea,
+    input:not([type="number"]) {
+      flex: 1 1 16rem;
+    }
+
+    input[type="number"] {
+      width: 8.5rem;
+    }
+  }
+
+  .with-unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .setting-from {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// what an operator wrote, kept in the lines they wrote it in
+.pre-line {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

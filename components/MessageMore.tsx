@@ -2,6 +2,7 @@ import { apiFetch } from "borgo-framework";
 import { useEffect, useState } from "react";
 import type { EditHistory, Message } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
+import { IllegalNote, REPORT_KINDS } from "@/components/Reports";
 import { WhenField } from "@/components/ComposerPanels";
 import { usePopover } from "@/components/EmojiPicker";
 import { useFrame } from "@/components/Shell";
@@ -29,8 +30,10 @@ export function MessageMore({
 }) {
   const t = useT();
   const ref = usePopover(onClose);
-  const { view } = useFrame();
-  const [panel, setPanel] = useState<"" | "carry" | "past" | "remind">("");
+  const { view, me } = useFrame();
+  const [panel, setPanel] = useState<"" | "carry" | "past" | "remind" | "report" | "reported">("");
+  const [kind, setKind] = useState("");
+  const [why, setWhy] = useState("");
   const [when, setWhen] = useState("");
   const [said, setSaid] = useState("");
   const [note, setNote] = useState("");
@@ -88,6 +91,13 @@ export function MessageMore({
       setPanel("");
     }
   };
+  const report = async () => {
+    if (!kind) return setSaid(t("choose what is wrong with it"));
+    if (await post(`${at}/report`, { category: kind, reason: why })) {
+      setSaid("");
+      setPanel("reported");
+    }
+  };
   const carry = async () => {
     if (!to) return setSaid(t("choose a room"));
     if (await post(`${at}/forward`, { channelId: to, body: note })) {
@@ -133,7 +143,58 @@ export function MessageMore({
               </button>
             </li>
           )}
+          {view.reports && message.userId !== me.userId && !message.deleted && (
+            <li role="none">
+              <button type="button" role="menuitem" onClick={() => setPanel("report")}>
+                <Icon name="warn" size={16} /> {t("Report to the admins")}
+              </button>
+            </li>
+          )}
         </ul>
+      )}
+      {panel === "report" && (
+        <form
+          className="report-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            report();
+          }}
+        >
+          <label>
+            {t("What is wrong with it")}
+            <select value={kind} onChange={(e) => setKind(e.target.value)} autoFocus required>
+              <option value="">{t("choose…")}</option>
+              {Object.keys(REPORT_KINDS).map((k) => (
+                <option key={k} value={k}>
+                  {t(REPORT_KINDS[k])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {parts(t("In your words {aside}"), { aside: <span className="quiet">{kind === "other" ? t("(a few will do)") : t("(or none)")}</span> })}
+            <textarea value={why} maxLength={1000} rows={3} onChange={(e) => setWhy(e.target.value)} required={kind === "other"} />
+          </label>
+          <p className="quiet">{t("The admins of this workspace see the message, your name and what you write here. Whoever wrote the message is not told who reported it.")}</p>
+          <IllegalNote contact={view.reportContact} />
+          <button type="submit" className="button small">
+            {t("Send the report")}
+          </button>
+          <button type="button" className="ghost" onClick={() => setPanel("")}>
+            {t("back")}
+          </button>
+        </form>
+      )}
+      {panel === "reported" && (
+        <div className="past" role="status">
+          <p>{t("Reported. An admin will look at it, and you will be told what was decided.")}</p>
+          <p>
+            <a href={`/w/${view.workspace.slug}/reports`}>{t("What you reported")}</a>
+          </p>
+          <button type="button" className="ghost" onClick={onClose}>
+            {t("close")}
+          </button>
+        </div>
       )}
       {panel === "carry" && (
         <form

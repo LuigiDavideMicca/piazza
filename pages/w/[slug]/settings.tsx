@@ -1,6 +1,7 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, PermissionSetting, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
-import { ConfirmButton, Icon, Meter } from "@/components/bits";
+import type { Action, Integrations as IntegrationList, LegalHold, PermissionSetting, Retention, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
+import { HoldsPanel, KeepingPanel } from "@/components/Keeping";
+import { Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
 import { ExportPanel } from "@/components/Transfers";
@@ -24,7 +25,7 @@ export async function loader(context: LoaderContext) {
   }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations, allowed, sessions, exports] = await Promise.all([
+  const [usage, retention, record, integrations, allowed, sessions, exports, holds] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
@@ -32,10 +33,13 @@ export async function loader(context: LoaderContext) {
     context.api("GET /api/w/{workspace}/permissions", where),
     context.api("GET /api/w/{workspace}/sessions", where),
     role === "owner" ? context.api("GET /api/w/{workspace}/exports", where) : Promise.resolve({ exports: [] }),
+    // the holds are the owners' alone to know of
+    role === "owner" ? context.api("GET /api/w/{workspace}/holds", where) : Promise.resolve({ holds: [] }),
   ]);
   return {
     usage,
-    retention: retention.days,
+    retention: { ...retention, rooms: retention.rooms ?? [] },
+    holds: holds.holds ?? [],
     actions: record.actions ?? [],
     moreActions: record.hasMore,
     integrations,
@@ -61,9 +65,6 @@ export async function action(context: ActionContext) {
           body: { lifetimeMinutes: Number(field("lifetime")) || 0, idleMinutes: Number(field("idle")) || 0 },
         });
         return { done: "sessions" };
-      case "retention":
-        await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
-        return { done: "retention" };
       case "permission":
         // one form holds them all: each is sent, and the api writes and
         // records only the ones that moved
@@ -109,6 +110,7 @@ const DID: Record<string, string> = {
   "group-changed": "changed the group",
   "group-removed": "removed a group:",
   retention: "decided that",
+  "message-deleted": "deleted a message",
   sessions: "decided that",
   permission: "decided that",
 };
@@ -128,7 +130,8 @@ const WHO: Record<string, string> = { members: "every member", admins: "admins o
 type Full = {
   integrations: IntegrationList;
   usage: Usage;
-  retention: number;
+  retention: Retention;
+  holds: LegalHold[];
   actions: Action[];
   moreActions: boolean;
   permissions: PermissionSetting[];
@@ -150,7 +153,7 @@ export default function Settings(props: Full | { limited: true }) {
   return <WorkspaceSettings {...props} />;
 }
 
-function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
+function WorkspaceSettings({ usage, retention, holds, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
@@ -248,39 +251,9 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
 
         <SessionsPanel sessions={sessions} owner={owner} actionData={actionData} />
 
-        <section className="panel">
-          <h2>{t("How long things are kept")}</h2>
-          {owner ? (
-            <form method="post" className="stack inline">
-              <CsrfField />
-              <input type="hidden" name="intent" value="retention" />
-              <label className="field">
-                <span>{t("Messages are kept")}</span>
-                <select name="days" defaultValue={retention} key={retention}>
-                  <option value={0}>{t("for good")}</option>
-                  {[7, 30, 90, 180, 365, 730].map((d) => (
-                    <option key={d} value={d}>
-                      {d < 365 ? t("{n} days", { n: d }) : d === 365 ? t("a year") : t("two years")}
-                    </option>
-                  ))}
-                  {retention > 0 && ![7, 30, 90, 180, 365, 730].includes(retention) && <option value={retention}>{t("{n} days", { n: retention })}</option>}
-                </select>
-              </label>
-              <ConfirmButton sure={t("yes: what is older goes now, with its files, and does not come back")}>{t("Save")}</ConfirmButton>
-            </form>
-          ) : (
-            <p>{retention > 0 ? t("Messages are kept {n} days.", { n: retention }) : t("Everything is kept.")} {t("Its owner decides.")}</p>
-          )}
-          <p className="quiet">
-            {t("Past that time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to matter past its day.")}
-          </p>
-          {actionData?.done === "retention" && <p role="status">{t("Saved.")}</p>}
-          {wrong("retention") && (
-            <p className="error" role="alert">
-              {refused(t, actionData?.error ?? "")}
-            </p>
-          )}
-        </section>
+        <KeepingPanel rules={retention} />
+
+        {owner && <HoldsPanel holds={holds} />}
 
         <section className="panel" id="record">
           <h2>{t("What was done here")}</h2>

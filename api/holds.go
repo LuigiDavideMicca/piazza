@@ -168,7 +168,7 @@ func setHold(w http.ResponseWriter, r *http.Request) {
 	}
 	// the reason is the owner's own words, and the log holds none of those:
 	// it says that there is one, the list says what it is
-	audit(r, Event{Kind: "hold.set", Workspace: m.WorkspaceID, Subject: h.UserID, Target: h.Name})
+	audit(r, Event{Kind: "hold.set", Workspace: m.WorkspaceID, Target: h.Name})
 	borgo.JSON(w, http.StatusCreated, h)
 }
 
@@ -183,16 +183,15 @@ func releaseHold(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var name string
-	var user sql.NullInt64
 	err := db.DB.QueryRowContext(r.Context(),
 		`update legal_holds set released_at = now(), released_by_name = $3
-		  where id = $1 and workspace_id = $2 and released_at is null returning name, user_id`,
-		id, m.WorkspaceID, "@"+me.Username).Scan(&name, &user)
+		  where id = $1 and workspace_id = $2 and released_at is null returning name`,
+		id, m.WorkspaceID, "@"+me.Username).Scan(&name)
 	if err != nil {
 		fail(w, http.StatusNotFound, "no such hold, or it was released already")
 		return
 	}
-	audit(r, Event{Kind: "hold.released", Workspace: m.WorkspaceID, Subject: user.Int64, Target: name})
+	audit(r, Event{Kind: "hold.released", Workspace: m.WorkspaceID, Target: name})
 	go func() {
 		ctx := context.Background()
 		purgeUnheld(ctx, m.WorkspaceID)
