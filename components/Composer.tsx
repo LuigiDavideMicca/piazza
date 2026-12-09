@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "borgo-framework";
+import { discard as dropWaiting, flush, newKey, onOutbox, queue, sendNow, waitingIn, type Waiting } from "@/lib/outbox";
 import type { Attachment, Draft, Gif, Message, Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
@@ -95,6 +96,11 @@ export function Composer({
   useEffect(() => setCanRecord(typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia), []);
   const mayRecord = view.voiceMessages && canRecord;
   const [alsoInRoom, setAlsoInRoom] = useState(false);
+  // what was written here without a connection and waits to be sent
+  // (lib/outbox.ts); and the key of the message being sent, kept while the
+  // same words are tried again, so that the server says them once
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const trying = useRef<{ what: string; key: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
@@ -356,6 +362,18 @@ export function Composer({
     await apiFetch(file.url, { method: "DELETE" }).catch(() => {});
   }
 
+  // what waits for this field, as it is now and whenever the queue changes
+  useEffect(() => {
+    let gone = false;
+    const read = () => void waitingIn(me.userId, view.workspace.slug, roomId, thread).then((list) => !gone && setWaiting(list));
+    read();
+    const stop = onOutbox(read);
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [me.userId, view.workspace.slug, roomId, thread]);
+
   // just: a voice message that has just gone up, sent the moment it is,
   // whatever else is still on its way
   async function send(just: Attachment[] = []) {
@@ -398,12 +416,34 @@ export function Composer({
     setSending(true);
     // the draft is about to be sent: nothing of it goes up meanwhile
     clearTimeout(saving.current);
+    // the same words tried again after the connection dropped are the same
+    // message: the server answers the second try with what the first became
+    const what = JSON.stringify([body, carried.map((f) => f.id), replyingTo?.id ?? thread, thread > 0 && alsoInRoom]);
+    if (trying.current?.what !== what) trying.current = { what, key: newKey() };
+    const key = trying.current.key;
+    // words alone can wait in this browser for the connection: a file is
+    // on the server already or not at all, and an answer to one message of
+    // the room is said while that message is in sight
+    const canWait = carried.length === 0 && !replyingTo && body.length > 0;
+    const wait = async () => {
+      await queue({ key, userId: me.userId, slug: view.workspace.slug, channelId: roomId, thread, alsoInRoom: thread > 0 && alsoInRoom, body });
+      trying.current = null;
+      setDraft((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
+      setError("");
+      setNotice(t("No connection: it waits on this device, and is sent when the connection is back."));
+      setAlsoInRoom(false);
+    };
     try {
+      if (canWait && navigator.onLine === false) {
+        await wait();
+        return;
+      }
       const res = await apiFetch(`${base}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           body,
+          key,
           attachments: carried.map((f) => f.id),
           replyTo: replyingTo?.id ?? thread,
           alsoInRoom: thread > 0 && alsoInRoom,
@@ -413,6 +453,7 @@ export function Composer({
       });
       if (res.ok) {
         const message: Message = await res.json();
+        trying.current = null;
         if (!onlyHere) synced.current = "";
         onSent(message);
         // it was sent, and its call rang nobody: only its author is told
@@ -433,7 +474,10 @@ export function Composer({
       }
     } catch {
       if (just.length) setFiles((now) => [...now, ...just]);
-      setError(t("that could not be sent: the connection dropped"));
+      // the connection dropped: words wait and are sent by themselves; the
+      // rest stays in the field, to be sent again under the same key
+      const kept = canWait ? await wait().then(() => true, () => false) : false;
+      if (!kept) setError(t("that could not be sent: the connection dropped"));
     } finally {
       setSending(false);
       area.current?.focus();
@@ -532,6 +576,29 @@ export function Composer({
         upload([...e.dataTransfer.files]);
       }}
     >
+      {waiting.length > 0 && (
+        <ul className="outbox" aria-label={t("Waiting to be sent")}>
+          {waiting.map((w) => (
+            <li key={w.key} className={w.refused ? "refused" : undefined}>
+              <p className="outbox-body">{w.body}</p>
+              <p className="outbox-state" role="status">
+                {w.refused ? refused(t, w.refused) : t("Waiting for the connection")}
+              </p>
+              <div className="outbox-actions">
+                <button type="button" className="ghost" onClick={() => void (w.refused ? sendNow(me.userId, w.key) : flush(me.userId))}>
+                  {t("Send now")}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => void dropWaiting(w.key)}>
+                  {t("Discard")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {panel === "emoji" && <EmojiPicker onPick={(glyph) => insert(glyph)} onClose={() => setPanel("")} ours={view.emoji ?? []} />}
       {panel === "gif" && <GifPicker onPick={attachGif} onClose={() => setPanel("")} />}
       {panel === "ask" && <AskPanel base={base} onAsked={() => setPanel("")} onClose={() => setPanel("")} />}

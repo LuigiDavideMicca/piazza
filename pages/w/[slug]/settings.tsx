@@ -1,5 +1,5 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, PermissionSetting, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, Integrations as IntegrationList, NotifyDetail, PermissionSetting, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { ConfirmButton, Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
@@ -24,7 +24,7 @@ export async function loader(context: LoaderContext) {
   }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations, allowed, sessions, exports] = await Promise.all([
+  const [usage, retention, record, integrations, allowed, sessions, exports, notifyDetail] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
@@ -32,8 +32,10 @@ export async function loader(context: LoaderContext) {
     context.api("GET /api/w/{workspace}/permissions", where),
     context.api("GET /api/w/{workspace}/sessions", where),
     role === "owner" ? context.api("GET /api/w/{workspace}/exports", where) : Promise.resolve({ exports: [] }),
+    context.api("GET /api/w/{workspace}/notify-detail", where),
   ]);
   return {
+    notifyDetail,
     usage,
     retention: retention.days,
     actions: record.actions ?? [],
@@ -61,6 +63,9 @@ export async function action(context: ActionContext) {
           body: { lifetimeMinutes: Number(field("lifetime")) || 0, idleMinutes: Number(field("idle")) || 0 },
         });
         return { done: "sessions" };
+      case "notify-detail":
+        await api("PUT /api/w/{workspace}/notify-detail", { params: { workspace }, body: { detail: field("detail"), most: "" } });
+        return { done: "notify-detail" };
       case "retention":
         await api("PUT /api/w/{workspace}/retention", { params: { workspace }, body: { days: Number(field("days")) || 0 } });
         return { done: "retention" };
@@ -109,6 +114,7 @@ const DID: Record<string, string> = {
   "group-changed": "changed the group",
   "group-removed": "removed a group:",
   retention: "decided that",
+  notifications: "decided that",
   sessions: "decided that",
   permission: "decided that",
 };
@@ -129,6 +135,7 @@ type Full = {
   integrations: IntegrationList;
   usage: Usage;
   retention: number;
+  notifyDetail: NotifyDetail;
   actions: Action[];
   moreActions: boolean;
   permissions: PermissionSetting[];
@@ -150,7 +157,7 @@ export default function Settings(props: Full | { limited: true }) {
   return <WorkspaceSettings {...props} />;
 }
 
-function WorkspaceSettings({ usage, retention, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
+function WorkspaceSettings({ usage, retention, notifyDetail, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
@@ -247,6 +254,39 @@ function WorkspaceSettings({ usage, retention, actions, moreActions, integration
         <Integrations list={integrations} />
 
         <SessionsPanel sessions={sessions} owner={owner} actionData={actionData} />
+
+        <section className="panel" id="notifications">
+          <h2>{t("What a notification says")}</h2>
+          <form method="post" className="stack inline">
+            <CsrfField />
+            <input type="hidden" name="intent" value="notify-detail" />
+            <label className="field">
+              <span>{t("About this workspace, a notification or a letter may say")}</span>
+              <select name="detail" defaultValue={notifyDetail.detail} key={notifyDetail.detail}>
+                <option value="full">{t("Who wrote, where, and the first words")}</option>
+                <option value="sender">{t("Who wrote and where, not what")}</option>
+                <option value="hidden">{t("Only that something waits")}</option>
+              </select>
+            </label>
+            <button type="submit" className="button">
+              {t("Save")}
+            </button>
+          </form>
+          <p className="quiet">
+            {t("This is the most any notification about this workspace says: to a closed browser, on a lock screen, and in the letters that cross the mail. Each person may choose less for themselves, never more.")}
+          </p>
+          {notifyDetail.most !== "full" && (
+            <p className="quiet">
+              {notifyDetail.most === "sender" ? t("Whoever runs this server allows no more than who wrote and where.") : t("Whoever runs this server allows no more than that something waits.")}
+            </p>
+          )}
+          {actionData?.done === "notify-detail" && <p role="status">{t("Saved.")}</p>}
+          {wrong("notify-detail") && (
+            <p className="error" role="alert">
+              {refused(t, actionData?.error ?? "")}
+            </p>
+          )}
+        </section>
 
         <section className="panel">
           <h2>{t("How long things are kept")}</h2>

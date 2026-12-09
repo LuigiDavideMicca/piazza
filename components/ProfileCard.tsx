@@ -9,6 +9,7 @@ export function ProfileCard({
   person,
   slug,
   online,
+  away,
   self,
   canTalk,
   dmHref,
@@ -17,6 +18,7 @@ export function ProfileCard({
   person: Person;
   slug: string;
   online: boolean;
+  away?: boolean;
   self: boolean;
   canTalk: boolean;
   dmHref?: string;
@@ -36,7 +38,7 @@ export function ProfileCard({
           @{person.username} <span className={`role role-${person.role}`}>{t(person.role)}</span>
         </p>
         <p className="presence">
-          <span className={online ? "lamp lit" : "lamp"} /> {online ? t("in the square now") : t("away")}
+          <span className={online ? (away ? "lamp lit low" : "lamp lit") : "lamp"} /> {online ? (away ? t("in the square, away from the screen for a while") : t("in the square now")) : t("away")}
         </p>
         {(person.statusEmoji || person.statusText) && (
           <p className="status">

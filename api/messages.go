@@ -658,7 +658,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		case keySaid:
 			msg, err := loadMessage(r.Context(), c.ID, said)
 			if err != nil {
-				fail(w, http.StatusInternalServerError, "posted, but could not be read back")
+				fail(w, http.StatusInternalServerError, "could not send that")
 				return
 			}
 			borgo.JSON(w, http.StatusOK, msg)
@@ -667,7 +667,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusConflict, "that message is already on its way")
 			return
 		case keyElsewhere:
-			failField(w, http.StatusConflict, "key", "that key was used for another message")
+			failField(w, http.StatusUnprocessableEntity, "key", "that key was used for another message")
 			return
 		}
 	}

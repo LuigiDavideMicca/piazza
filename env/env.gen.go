@@ -193,6 +193,8 @@ type Server struct {
 
 	// a number, default 3
 	STATS_MIN_COUNT float64
+
+	// a string, default "full"
 	NOTIFY_DETAIL_MAX string
 }
 

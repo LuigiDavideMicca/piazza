@@ -10,6 +10,9 @@ import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { LOCALES, pickLocale, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
+import { InstallSteps } from "@/components/Install";
+import { iosBrowser, notifyWay, type IosBrowser } from "@/lib/device";
+import { chime, setSound, wantsSound } from "@/lib/sound";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("You"));
@@ -80,6 +83,9 @@ export async function action(context: ActionContext) {
       case "revoke":
         await api("POST /api/profile/sessions/revoke");
         return { done: "revoke" };
+      case "notify-detail":
+        await api("PUT /api/profile/notify-detail", { body: { detail: field("detail"), most: "" } });
+        return { done: "notify-detail" };
       case "letters":
         await api("PUT /api/profile/notifications", { body: { email: field("email") === "on" } });
         return { done: "letters" };
@@ -150,6 +156,12 @@ export default function Settings({
   const [notifyNote, setNotifyNote] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => setNotify(wantsNotifications()), []);
+  // an iPhone or iPad in a tab: notifications come with the Home Screen,
+  // and the page says how to get there instead of saying there are none
+  const [install, setInstall] = useState<IosBrowser | null>(null);
+  useEffect(() => setInstall(notifyWay() === "install" ? (iosBrowser() ?? "other") : null), []);
+  const [sound, setSoundOn] = useState(false);
+  useEffect(() => setSoundOn(wantsSound()), []);
   const wrong = (intent: string, name?: string) => actionData?.intent === intent && actionData.error && (!name || actionData.field === name);
 
   async function photo(file: File | undefined) {
@@ -179,6 +191,7 @@ export default function Settings({
       unsubscribePush();
       return setNotify(false);
     }
+    if (notifyWay() === "install") return setInstall(iosBrowser() ?? "other");
     if (typeof Notification === "undefined") return setNotifyNote(t("this browser has no notifications"));
     const answer = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
     if (answer !== "granted") return setNotifyNote(t("the browser said no: allow notifications for this site to switch them on"));
@@ -386,8 +399,61 @@ export default function Settings({
               )}
             </p>
             {notifyNote && <p className="error">{notifyNote}</p>}
+            {install && (
+              <div className="install-here" id="install">
+                <p>
+                  <strong>{t("Add piazza to the Home Screen")}</strong>
+                </p>
+                <p className="quiet">{t("On an iPhone or an iPad, piazza can notify you and show how much waits on its icon only once it is on the Home Screen. It takes a moment:")}</p>
+                <InstallSteps browser={install} />
+              </div>
+            )}
           </div>
-          <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label={t("Notifications")} />
+          {!install && <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label={t("Notifications")} />}
+        </div>
+        <form method="post" className="switch-row">
+          <CsrfField />
+          <input type="hidden" name="intent" value="notify-detail" />
+          <div>
+            <strong>{t("What a notification says")}</strong>
+            <p className="quiet">
+              {t("A notification ends on a lock screen, and a letter crosses the mail on its way to you. Choose how much either may say: on every device of yours, and in the letters.")}
+            </p>
+            {profile.notifyDetailMax !== "full" && (
+              <p className="quiet">
+                {profile.notifyDetailMax === "sender"
+                  ? t("Whoever runs this server allows no more than who wrote and where.")
+                  : t("Whoever runs this server allows no more than that something waits.")}
+              </p>
+            )}
+            <p className="quiet">{t("A workspace may allow less than you chose: the most private of the two is what is written.")}</p>
+            <Saved when={actionData?.done === "notify-detail"}>{t("Saved.")}</Saved>
+            {wrong("notify-detail") && <p className="error">{refused(t, actionData!.error!)}</p>}
+          </div>
+          <select name="detail" defaultValue={profile.notifyDetail} aria-label={t("What a notification says")} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+            <option value="full">{t("Who wrote, where, and the first words")}</option>
+            <option value="sender">{t("Who wrote and where, not what")}</option>
+            <option value="hidden">{t("Only that something waits")}</option>
+          </select>
+        </form>
+        <div className="switch-row">
+          <div>
+            <strong>{t("A sound for a message")}</strong>
+            <p className="quiet">{t("Two soft notes when something rings for you while piazza is open. On this device only; off until you turn it on.")}</p>
+          </div>
+          <button
+            type="button"
+            className={sound ? "switch on" : "switch"}
+            role="switch"
+            aria-checked={sound}
+            aria-label={t("A sound for a message")}
+            onClick={() => {
+              setSound(!sound);
+              setSoundOn(!sound);
+              // heard once as it is turned on: what it will sound like
+              if (!sound) chime(true);
+            }}
+          />
         </div>
         {instance.mail && (
           <div className="switch-row">
