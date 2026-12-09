@@ -6,7 +6,7 @@
 // has no microphone to fake, and heard in WebKit. And every page is checked
 // for sideways scrolling at each width a phone has, at every scroll position
 // of the page and of its scrolling parts.
-import { chromium, expect, test, type Browser, type BrowserContext } from "@playwright/test";
+import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ADMIN, BASE, api, run, type Person } from "./kit";
 import { FINGER, IPHONE, PASSWORD, WIDTHS, fingerSized, launchPhone, sidewaysEverywhere, signIn } from "./iphone";
 
@@ -203,15 +203,26 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
   }
 });
 
-for (const width of WIDTHS) {
-  test(`nothing scrolls sideways at ${width} wide, on any page, at any scroll position`, async () => {
-    test.setTimeout(600_000);
+// Every page is loaded once and looked at at each width a phone has: the
+// narrowest Android, the release check's iPhone, the 16 Pro by Apple's
+// figure, and the widest iPhone.
+{
+  test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide, on any page, at any scroll position`, async () => {
+    test.setTimeout(900_000);
+    const width = WIDTHS[0];
+    const everyWidth = async (page: Page, what: string) => {
+      for (const wide of WIDTHS) {
+        await page.setViewportSize({ width: wide, height: IPHONE.viewport.height });
+        await sidewaysEverywhere(page, `${what} at ${wide}`);
+      }
+      await page.setViewportSize({ width, height: IPHONE.viewport.height });
+    };
     const owner = await account("Wanda", browser, width);
     const other = await account("Walt", browser, width);
     const third = await account("Wes", browser, width);
     const page = owner.page;
     await signIn(page, owner);
-    const slug = `wide${width}-${run}`;
+    const slug = `wide-${run}`;
     const W = `/api/w/${slug}`;
     await api(owner, "POST", "/api/workspaces", { slug, name: "A workspace with a name as long as a whole street, to fill a line" });
     for (const p of [other, third]) {
@@ -252,16 +263,16 @@ for (const width of WIDTHS) {
       await page.goto(path);
       await page.waitForLoadState("load");
       await page.waitForTimeout(300);
-      await sidewaysEverywhere(page, `${path} at ${width}`);
+      await everyWidth(page, path);
     }
     // the drawer, open
     await page.goto(`/w/${slug}/c/${general.id}`);
     await page.getByRole("button", { name: "Rooms and people" }).tap();
-    await sidewaysEverywhere(page, `the drawer at ${width}`);
+    await everyWidth(page, "the drawer");
     if (thread?.id) {
       await page.goto(`/w/${slug}/c/${general.id}?thread=${thread.id}`);
       await page.waitForTimeout(300);
-      await sidewaysEverywhere(page, `a room with a thread asked for at ${width}`);
+      await everyWidth(page, "a room with a thread asked for");
     }
     // the instance's admin pages
     const admin = await browser.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
@@ -272,7 +283,7 @@ for (const width of WIDTHS) {
       await ap.goto(`/admin${tab}`);
       await ap.waitForLoadState("load");
       await ap.waitForTimeout(300);
-      await sidewaysEverywhere(ap, `/admin${tab} at ${width}`);
+      await everyWidth(ap, `/admin${tab}`);
     }
     await admin.close();
     // and the pages anybody reads
@@ -284,7 +295,7 @@ for (const width of WIDTHS) {
         await door.goto(path);
         await door.waitForLoadState("load");
         await door.waitForTimeout(200);
-        await sidewaysEverywhere(door, `${path} (${lang}) at ${width}`);
+        await everyWidth(door, `${path} (${lang})`);
       }
     }
     await outside.close();
