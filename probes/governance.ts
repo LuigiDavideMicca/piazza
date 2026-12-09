@@ -346,7 +346,7 @@ expect(r.body.reports.length === 2 && r.body.reports.every((p: any) => p.handled
 lines = [...(await log("report")), ...(await log("message.deleted"))];
 const words = JSON.stringify(lines);
 expect(
-  lines.some((e) => e.kind === "report.resolved" && e.target === "a message in a private room") && lines.some((e) => e.kind === "message.deleted" && e.target.includes("reported")) && !words.includes("vault") && !words.includes(nina.username + " ") && !words.includes(run),
+  lines.some((e) => e.kind === "report.resolved" && e.target === "a message in a private room") && lines.some((e) => e.kind === "message.deleted" && e.target.includes("reported")) && !words.includes("vault") && !words.includes("it names me") && !words.includes("reported in") && !words.includes("thank you"),
   "the log says a report was made and decided, names no room its admin could not read, and holds none of the words",
 );
 

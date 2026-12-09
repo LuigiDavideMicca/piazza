@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -143,12 +144,14 @@ func withToken(next http.Handler) http.Handler {
 // tokenInside says whether what a request names is in the token's own
 // workspace: the workspace in the path, or the room a file hangs in
 func tokenInside(r *http.Request, workspaceID int64, slug string) bool {
-	rest, ok := strings.CutPrefix(r.URL.Path, "/api/w/")
+	// read as the mux reads it: /api/w/mine/../theirs names theirs
+	asked := path.Clean(r.URL.Path)
+	rest, ok := strings.CutPrefix(asked, "/api/w/")
 	if ok {
 		named, _, _ := strings.Cut(rest, "/")
 		return named == slug
 	}
-	rest, ok = strings.CutPrefix(r.URL.Path, "/api/attachments/")
+	rest, ok = strings.CutPrefix(asked, "/api/attachments/")
 	if !ok {
 		return true
 	}
