@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -29,45 +30,25 @@ var Version = func() string {
 // What whoever runs this instance decided, read once. The same image serves
 // a closed family server and a public one: the difference is all here
 type instanceConfig struct {
-	publicURL         string
-	signups           string
-	workspaceCreation string
-	admins            map[string]bool
-	operatorName      string
-	operatorEmail     string
-	operatorCountry   string
-	hosted            bool
-	maxUploadBytes    int64
-	maxStorageBytes   int64
-	maxWorkspaces     int
-	maxMembers        int
-	rateLimits        bool
+	publicURL       string
+	admins          map[string]bool
+	operatorName    string
+	operatorEmail   string
+	operatorCountry string
+	hosted          bool
+	rateLimits      bool
 	// who must have a second step at sign-in, and whose it is for somebody
 	// the identity provider signed in
 	requireTwoStep secondstep.Require
 	ssoSecondStep  secondstep.AfterProvider
-	// days a line of the security log is kept, 0 for good
-	securityLogDays int
 	// what opens the door, how long a browser stays signed in, and the
 	// fewest characters of a new password: api/policy.go
 	signin      policy.Signin
 	sessions    policy.Sessions
 	passwordMin int
-	// who may bring a workspace in from an archive, "admins" or
-	// "creators", and the bytes the archive may weigh
-	workspaceImport string
-	importMaxBytes  int64
-	// a message said into the microphone: whether one may be sent, and
-	// the longest one may be, in seconds
-	voiceMessages       bool
-	voiceMessageSeconds int
-	// the words inside files are read, for search to find them by
-	fileSearch bool
-	// days a draft kept on the server lasts untouched
-	draftDays int
-	// the smallest count the statistics show as it is
-	statsMinCount int
-	// the most a notification may say, on this instance: api/telling.go
+	// the most a notification may say, on this instance: api/telling.go.
+	// Decided in .env alone, not from the admin page: it is the least
+	// privacy the operator promises, and a page must not be able to lower it
 	notifyDetail string
 }
 
@@ -89,68 +70,52 @@ func megabytes(n float64) int64 {
 
 func readInstance(e env.Server) instanceConfig {
 	c := instanceConfig{
-		publicURL:         strings.TrimRight(deref(e.PUBLIC_URL), "/"),
-		signups:           strings.ToLower(strings.TrimSpace(e.SIGNUPS)),
-		workspaceCreation: strings.ToLower(strings.TrimSpace(e.WORKSPACE_CREATION)),
-		admins:            map[string]bool{},
-		operatorName:      deref(e.OPERATOR_NAME),
-		operatorEmail:     deref(e.OPERATOR_EMAIL),
-		operatorCountry:   deref(e.OPERATOR_COUNTRY),
-		hosted:            e.HOSTED,
-		maxUploadBytes:    megabytes(e.MAX_UPLOAD_MB),
-		maxStorageBytes:   megabytes(e.MAX_STORAGE_MB),
-		maxWorkspaces:     max(0, int(e.MAX_WORKSPACES_PER_USER)),
-		maxMembers:        max(0, int(e.MAX_MEMBERS)),
-		rateLimits:        e.RATE_LIMITS,
-		securityLogDays:   int(e.SECURITY_LOG_DAYS),
-		workspaceImport:   strings.ToLower(strings.TrimSpace(e.WORKSPACE_IMPORT)),
-		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
-		draftDays:         int(e.DRAFT_DAYS),
-		statsMinCount:     int(e.STATS_MIN_COUNT),
-		notifyDetail:      strings.ToLower(strings.TrimSpace(e.NOTIFY_DETAIL_MAX)),
+		publicURL:       strings.TrimRight(deref(e.PUBLIC_URL), "/"),
+		admins:          map[string]bool{},
+		operatorName:    deref(e.OPERATOR_NAME),
+		operatorEmail:   deref(e.OPERATOR_EMAIL),
+		operatorCountry: deref(e.OPERATOR_COUNTRY),
+		hosted:          e.HOSTED,
+		rateLimits:      e.RATE_LIMITS,
+		notifyDetail:    strings.ToLower(strings.TrimSpace(e.NOTIFY_DETAIL_MAX)),
 	}
 	if !isDetail(c.notifyDetail) {
 		log.Fatalf("piazza: NOTIFY_DETAIL_MAX: expected full, sender or hidden, got %q", e.NOTIFY_DETAIL_MAX)
 	}
-	if e.DRAFT_DAYS != float64(c.draftDays) || c.draftDays < 1 || c.draftDays > 365 {
-		log.Fatalf("piazza: DRAFT_DAYS: expected a whole number of days from 1 to 365, got %v", e.DRAFT_DAYS)
-	}
-	// below three, a count on a day can be one person's
-	if e.STATS_MIN_COUNT != float64(c.statsMinCount) || c.statsMinCount < 3 || c.statsMinCount > 100 {
-		log.Fatalf("piazza: STATS_MIN_COUNT: expected a whole number from 3 to 100, got %v", e.STATS_MIN_COUNT)
-	}
-	// a value nobody recognises is refused by name at boot, like every other
-	// malformed variable: a typo in SIGNUPS must not read as "open"
-	switch c.signups {
-	case "open", "invite", "closed":
-	default:
-		log.Fatalf(`piazza: SIGNUPS: expected "open", "invite" or "closed", got %q`, e.SIGNUPS)
-	}
-	switch c.workspaceCreation {
-	case "anyone", "admins":
-	default:
-		log.Fatalf(`piazza: WORKSPACE_CREATION: expected "anyone" or "admins", got %q`, e.WORKSPACE_CREATION)
-	}
-	switch c.workspaceImport {
-	case "admins", "creators":
-	default:
-		log.Fatalf(`piazza: WORKSPACE_IMPORT: expected "admins" or "creators", got %q`, e.WORKSPACE_IMPORT)
-	}
-	if c.importMaxBytes == 0 {
-		log.Fatalf("piazza: IMPORT_MAX_MB: an archive needs a size limit, got %v", e.IMPORT_MAX_MB)
-	}
+	// what may also be decided from the admin page: api/settings.go has the
+	// rule for each, and refuses a malformed one by name, here as there - a
+	// typo in SIGNUPS must not read as "open"
+	number := func(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
+	liveNow.Store(settingsFromEnv(map[string]string{
+		"SIGNUPS":                 e.SIGNUPS,
+		"WORKSPACE_CREATION":      e.WORKSPACE_CREATION,
+		"WORKSPACE_IMPORT":        e.WORKSPACE_IMPORT,
+		"MAX_UPLOAD_MB":           number(e.MAX_UPLOAD_MB),
+		"MAX_STORAGE_MB":          number(e.MAX_STORAGE_MB),
+		"MAX_WORKSPACES_PER_USER": number(e.MAX_WORKSPACES_PER_USER),
+		"MAX_MEMBERS":             number(e.MAX_MEMBERS),
+		"IMPORT_MAX_MB":           number(e.IMPORT_MAX_MB),
+		"VOICE_MESSAGES":          e.VOICE_MESSAGES,
+		"VOICE_MESSAGE_SECONDS":   number(e.VOICE_MESSAGE_SECONDS),
+		"FILE_SEARCH":             e.FILE_SEARCH,
+		"PERSONAL_TOKENS":         e.PERSONAL_TOKENS,
+		"MESSAGE_REPORTS":         e.MESSAGE_REPORTS,
+		"SECURITY_LOG_DAYS":       number(e.SECURITY_LOG_DAYS),
+		"DRAFT_DAYS":              number(e.DRAFT_DAYS),
+		"STATS_MIN_COUNT":         number(e.STATS_MIN_COUNT),
+		"RETENTION_DEFAULT_DAYS":  number(e.RETENTION_DEFAULT_DAYS),
+		"REPORT_CONTACT":          deref(e.REPORT_CONTACT),
+		"ACCESSIBILITY_STATUS":    e.ACCESSIBILITY_STATUS,
+		"ACCESSIBILITY_NOTES":     deref(e.ACCESSIBILITY_NOTES),
+	}))
+	var err error
 	// "everyone" misread as "off" would leave the doors as they were, with
 	// nobody the wiser: these two are refused the same way
-	var err error
 	if c.requireTwoStep, err = secondstep.ParseRequire(e.REQUIRE_TWO_STEP); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
 	if c.ssoSecondStep, err = secondstep.ParseAfterProvider(e.SSO_SECOND_STEP); err != nil {
 		log.Fatalf("piazza: %v", err)
-	}
-	// a fraction or a negative is a typo, and a typo must not empty the log
-	if e.SECURITY_LOG_DAYS != float64(c.securityLogDays) || c.securityLogDays < 0 || c.securityLogDays > 3650 {
-		log.Fatalf("piazza: SECURITY_LOG_DAYS: expected a whole number of days from 1 to 3650, or 0 to keep every line, got %v", e.SECURITY_LOG_DAYS)
 	}
 	// and so are these: a lifetime misread as the default would keep people
 	// signed in for longer than whoever runs the server said
@@ -169,27 +134,6 @@ func readInstance(e env.Server) instanceConfig {
 	c.passwordMin = int(e.PASSWORD_MIN_LENGTH)
 	if float64(c.passwordMin) != e.PASSWORD_MIN_LENGTH || c.passwordMin < policy.MinPasswordFloor || c.passwordMin > policy.MaxPasswordFloor {
 		log.Fatalf("piazza: PASSWORD_MIN_LENGTH: a whole number from 8 to 128, got %v", e.PASSWORD_MIN_LENGTH)
-	}
-	switch strings.ToLower(strings.TrimSpace(e.VOICE_MESSAGES)) {
-	case "on":
-		c.voiceMessages = true
-	case "off":
-	default:
-		log.Fatalf(`piazza: VOICE_MESSAGES: expected "on" or "off", got %q`, e.VOICE_MESSAGES)
-	}
-	switch strings.ToLower(strings.TrimSpace(e.FILE_SEARCH)) {
-	case "on":
-		c.fileSearch = true
-	case "off":
-	default:
-		log.Fatalf(`piazza: FILE_SEARCH: expected "on" or "off", got %q`, e.FILE_SEARCH)
-	}
-	c.voiceMessageSeconds = int(e.VOICE_MESSAGE_SECONDS)
-	if float64(c.voiceMessageSeconds) != e.VOICE_MESSAGE_SECONDS || c.voiceMessageSeconds < 10 || c.voiceMessageSeconds > 1800 {
-		log.Fatalf("piazza: VOICE_MESSAGE_SECONDS: a whole number of seconds from 10 to 1800, got %v", e.VOICE_MESSAGE_SECONDS)
-	}
-	if c.maxUploadBytes == 0 {
-		log.Fatalf("piazza: MAX_UPLOAD_MB: a file needs a size limit, got %v", e.MAX_UPLOAD_MB)
 	}
 	for _, name := range strings.Split(deref(e.INSTANCE_ADMINS), ",") {
 		if name = strings.ToLower(strings.TrimSpace(name)); name != "" {
@@ -250,6 +194,19 @@ type Instance struct {
 	DraftDays int `json:"draftDays"`
 	// the smallest count the statistics show
 	StatsMinCount int `json:"statsMinCount"`
+	// a message may be reported to its workspace's admins, and where anybody
+	// writes about something here that is against the law: an address or a
+	// page, "" when the operator named neither
+	Reports       bool   `json:"reports"`
+	ReportContact string `json:"reportContact"`
+	// a member may cut a token of their own
+	PersonalTokens bool `json:"personalTokens"`
+	// days a new workspace keeps what is said until its owner decides, 0 for good
+	RetentionDefaultDays int `json:"retentionDefaultDays"`
+	// what the operator says of this server's accessibility: "unassessed",
+	// "partial" or "full", and what is known not to work yet
+	AccessibilityStatus string `json:"accessibilityStatus"`
+	AccessibilityNotes  string `json:"accessibilityNotes"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -265,18 +222,18 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, Instance{
 		Version:           Version,
 		PublicURL:         instance.publicURL,
-		Signups:           instance.signups,
-		WorkspaceCreation: instance.workspaceCreation,
+		Signups:           live().signups,
+		WorkspaceCreation: live().workspaceCreation,
 		Empty:             instanceEmpty(r.Context()),
 		Mail:              mailEnabled(),
 		Hosted:            instance.hosted,
 		OperatorName:      instance.operatorName,
 		OperatorEmail:     instance.operatorEmail,
 		OperatorCountry:   instance.operatorCountry,
-		MaxUploadMB:       int(instance.maxUploadBytes >> 20),
-		MaxStorageMB:      int(instance.maxStorageBytes >> 20),
-		MaxWorkspaces:     instance.maxWorkspaces,
-		MaxMembers:        instance.maxMembers,
+		MaxUploadMB:       int(live().maxUploadBytes >> 20),
+		MaxStorageMB:      int(live().maxStorageBytes >> 20),
+		MaxWorkspaces:     live().maxWorkspaces,
+		MaxMembers:        live().maxMembers,
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
 		SignupDomains:     domainList(),
@@ -289,10 +246,17 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		VoiceRelay:        voiceConfig.Relay(),
 		VoiceStun:         len(voiceConfig.Stun) > 0,
 
-		VoiceMessages:       instance.voiceMessages,
-		VoiceMessageSeconds: instance.voiceMessageSeconds,
-		DraftDays:           instance.draftDays,
-		StatsMinCount:       instance.statsMinCount,
+		VoiceMessages:       live().voiceMessages,
+		VoiceMessageSeconds: live().voiceMessageSeconds,
+		DraftDays:           live().draftDays,
+		StatsMinCount:       live().statsMinCount,
+
+		Reports:              live().reports,
+		ReportContact:        reportContact(),
+		PersonalTokens:       live().personalTokens,
+		RetentionDefaultDays: live().retentionDefaultDays,
+		AccessibilityStatus:  live().accessibilityStatus,
+		AccessibilityNotes:   live().accessibilityNotes,
 	})
 }
 

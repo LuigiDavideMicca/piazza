@@ -14,6 +14,7 @@ export const revalidate = 3600;
 // the footer, the document's language and the text of the page itself are
 // the reader's. A sentence a language has not translated yet is in English
 export const languages = SPOKEN;
+export const tags = ["instance"];
 export const head = titled(({ t }) => t("Terms"));
 
 export async function loader(context: LoaderContext) {
@@ -78,6 +79,23 @@ export default function Terms({ instance }: { instance: Instance }) {
               )
             : t("An account or a workspace that does any of this can be suspended or removed, with notice where that is possible and without it where it is not.")}
         </p>
+
+        <h2>{t("Reporting something")}</h2>
+        <p>
+          {instance.reports
+            ? t("A message that breaks these rules can be reported to the admins of its workspace from the three dots beside it: they look at it, decide, and you are told what they decided.")
+            : t("A message that breaks these rules is reported to the admins of its workspace, by writing to them.")}
+        </p>
+        {instance.reportContact && (
+          <p>
+            {parts(
+              t(
+                "For something on this server that is against the law, anybody - with an account here or without - can write to {contact}. Say where it is (the workspace and the room, or an address), why you believe it is illegal, and how to reach you. A notice is read by a person, answered, and acted on without undue delay; whoever posted what is removed is told why, where that is possible.",
+              ),
+              { contact: <a href={instance.reportContact.startsWith("https://") ? instance.reportContact : `mailto:${instance.reportContact}`}>{instance.reportContact}</a> },
+            )}
+          </p>
+        )}
 
         <h2>{t("What you get")}</h2>
         <p>{t("This server currently allows: {limits}. These can change; you will not lose what you already keep because a limit moved.", { limits: limits.join(t(", ")) })}</p>

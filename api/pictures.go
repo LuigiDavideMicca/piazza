@@ -208,7 +208,7 @@ func makeThumbs(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	limit := min(int64(maxPictureBytes), max(instance.maxUploadBytes, 1<<20))
+	limit := min(int64(maxPictureBytes), max(live().maxUploadBytes, 1<<20))
 	if o.Size() > limit {
 		o.Close()
 		settleThumb(ctx, id, "none", 0, 0)

@@ -163,7 +163,7 @@ export function Shell({
 }: {
   view: WorkspaceView;
   me: Session;
-  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "threads" | "saved" | "later" | "files" | "statistics";
+  active?: number | "rooms" | "people" | "search" | "settings" | "inbox" | "threads" | "saved" | "later" | "files" | "statistics" | "reports" | "tokens";
   children: ReactNode;
 }) {
   const t = useT();
@@ -498,6 +498,17 @@ export function Shell({
           {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
             <a href={`/w/${slug}/statistics`} className={active === "statistics" ? "row current" : "row"}>
               <Icon name="poll" size={16} /> {t("Statistics")}
+            </a>
+          )}
+          {(view.workspace.role === "owner" || view.workspace.role === "admin") && view.reports && (
+            <a href={`/w/${slug}/reports`} className={active === "reports" ? "row current" : "row"}>
+              <Icon name="warn" size={16} /> {t("Reports")}
+              {view.reportsOpen > 0 && <span className="badge mention">{view.reportsOpen}</span>}
+            </a>
+          )}
+          {view.personalTokens && view.workspace.role !== "guest" && (
+            <a href={`/w/${slug}/tokens`} className={active === "tokens" ? "row current" : "row"}>
+              <Icon name="lock" size={16} /> {t("Your tokens")}
             </a>
           )}
           {view.workspace.role === "owner" || view.workspace.role === "admin" ? (

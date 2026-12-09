@@ -67,16 +67,16 @@ func TestAnImportedVoiceMessageIsOneOnlyWhenItsBytesAgree(t *testing.T) {
 }
 
 func TestAServerWithVoiceMessagesOffTakesNone(t *testing.T) {
-	was := instance.voiceMessages
-	instance.voiceMessages = false
-	defer func() { instance.voiceMessages = was }()
+	was := live().voiceMessages
+	live().voiceMessages = false
+	defer func() { live().voiceMessages = was }()
 	w := httptest.NewRecorder()
 	if _, _, ok := checkVoice(w, borgo.File{}, 1000, ""); ok || w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "turned them off") {
 		t.Errorf("with VOICE_MESSAGES=off a recording was taken: %v %d %s", ok, w.Code, w.Body.String())
 	}
-	instance.voiceMessages = true
+	live().voiceMessages = true
 	w = httptest.NewRecorder()
-	if _, _, ok := checkVoice(w, borgo.File{}, instance.voiceMessageSeconds*1000+voiceSlackMs+1, ""); ok || w.Code != http.StatusBadRequest {
+	if _, _, ok := checkVoice(w, borgo.File{}, live().voiceMessageSeconds*1000+voiceSlackMs+1, ""); ok || w.Code != http.StatusBadRequest {
 		t.Errorf("a recording longer than the limit was taken: %d", w.Code)
 	}
 }

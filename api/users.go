@@ -39,6 +39,8 @@ type Me struct {
 	// a script speaking with a token, not a person in a browser. Set by the
 	// token middleware alone: nothing that signs a cookie sets it
 	Script bool `json:"script,omitempty"`
+	// the token is a person's own, not a bot's: set as Script is
+	Personal bool `json:"personal,omitempty"`
 	// this browser was signed in by the identity provider, not by a password:
 	// where SSO_SECOND_STEP is "provider", the second step was the provider's
 	// to ask and REQUIRE_TWO_STEP is not asked of it again here
@@ -175,10 +177,10 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 // for the caller to claim in the same transaction: one link, one account. A
 // second signup racing the first waits on the row and finds it claimed.
 func maySignUp(ctx context.Context, tx *sql.Tx, invite string) (string, error) {
-	if instance.signups == "open" || instanceEmpty(ctx) {
+	if live().signups == "open" || instanceEmpty(ctx) {
 		return "", nil
 	}
-	if instance.signups == "invite" {
+	if live().signups == "invite" {
 		// a link for many starts no more accounts than it lets people in,
 		// and belongs to none of them
 		var token string

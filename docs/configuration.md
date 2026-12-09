@@ -194,6 +194,38 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | `DRAFT_DAYS` | `30` | Days a draft kept on the server for its writer - what they started writing in a room or a thread, so that it follows them to their other devices - lasts untouched before it is deleted, at start and every hour. A draft also goes when it is sent, when its writer can no longer read the room, and with the account; whoever chose *Keep drafts on this device only* has none on the server. Anything but a whole number from `1` to `365` stops the server at start. |
 | `STATS_MIN_COUNT` | `3` | The fewest people a workspace's statistics count together. Where fewer people than this wrote in a room on a day, nothing of what happened there - messages, files, voice messages, calls - is shown: it reads *fewer than*, and is left out of every total, week and room, so that no subtraction finds it. It can be raised, never lowered below `3`: anything but a whole number from `3` to `100` stops the server at start. |
 
+### Tokens, reports, retention and notices
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PERSONAL_TOKENS` | `on` | A member (not a guest) may cut a token of their own in a workspace, to run a script as themselves: named, reading or writing or both, ending on a day at most a year away, kept as a SHA-256 fingerprint. `off` makes no new ones, and the ones already made open nothing while it is off. [integrations.md](integrations.md#a-token-of-your-own) |
+| `MESSAGE_REPORTS` | `on` | A member may report a message to the admins and owners of its workspace, who resolve or dismiss it. `off` takes no new reports; the ones already made stay to be decided. [reports.md](reports.md) |
+| `RETENTION_DEFAULT_DAYS` | `0` | Days a workspace opened from now on keeps what is said in it, until its owner decides otherwise. `0` keeps everything, as before 0.8. It changes no workspace that exists. A whole number from `0` to `3650`. [retention-and-holds.md](retention-and-holds.md) |
+| `REPORT_CONTACT` | unset | Where anybody, with an account or without, writes about something on this server that is against the law: an email address or an `https://` page. It is shown on the terms page, where a message is reported, and on the list of one's reports. Unset, `OPERATOR_EMAIL` is shown; with neither, nothing is. On a server open to the public this is the point of contact a hosting service owes under the Digital Services Act (articles 11, 12 and 16): [hosting-for-others.md](hosting-for-others.md). |
+| `ACCESSIBILITY_STATUS` | `unassessed` | What `/accessibility` says of this server: `unassessed` (nobody has checked it yet: the page claims nothing), `partial` or `full` conformance to WCAG 2.1 AA. It is your statement about your server, not piazza's about itself. [legal/accessibility-statement-template.md](legal/accessibility-statement-template.md) |
+| `ACCESSIBILITY_NOTES` | unset | In a few sentences, what is known not to be accessible yet. Shown on `/accessibility` as written, up to 2000 characters. |
+
+### From the admin page
+
+An instance admin may decide some of these without touching `.env` or restarting, at `/admin` → *Settings*. The rule of precedence is one line: **what the page decided stands before the variable of the same name; with nothing decided, or once it is taken back (*back to .env*), the variable - or its default - holds.** The page shows both for each setting, and who decided and when.
+
+What the page may set, and nothing else:
+
+| | |
+| --- | --- |
+| Who comes in | `SIGNUPS`, `WORKSPACE_CREATION`, `WORKSPACE_IMPORT` |
+| Limits | `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, `MAX_WORKSPACES_PER_USER`, `MAX_MEMBERS`, `IMPORT_MAX_MB` |
+| What is switched on | `VOICE_MESSAGES`, `VOICE_MESSAGE_SECONDS`, `FILE_SEARCH`, `PERSONAL_TOKENS`, `MESSAGE_REPORTS` |
+| How long things are kept | `SECURITY_LOG_DAYS`, `DRAFT_DAYS`, `STATS_MIN_COUNT`, `RETENTION_DEFAULT_DAYS` |
+| What the public pages say | `REPORT_CONTACT`, `ACCESSIBILITY_STATUS`, `ACCESSIBILITY_NOTES` |
+
+- A value is checked by the same rule in both places: what `.env` would refuse at start, the page refuses when it is saved.
+- A change holds from the answer on, in this process; another piazza on the same database reads it within a minute. The public pages (`/privacy`, `/terms`, `/accessibility`) are written again at once.
+- Every change is a line of the security log (`instance.setting`) and of the admin page's record. A notice's text is named there, not quoted.
+- The values are kept in the table `instance_settings`. A row the rule refuses - written by hand, or by a newer piazza - is passed over with a line in the server's log, and the variable holds.
+- **What stays in `.env` alone, on purpose:** every secret (`SESSION_SECRET`, `DATA_KEY`, the keys of the bucket, the mail relay, the identity provider, the TURN relay), where the other services are (`DATABASE_URL`, `PUBLIC_URL`, `S3_*`, `SMTP_*`, `OIDC_*`), who the operator is, and what guards the door: `SIGNIN`, `REQUIRE_TWO_STEP`, `SSO_SECOND_STEP`, `SESSION_LIFETIME`, `SESSION_IDLE`, `PASSWORD_MIN_LENGTH`, `INSTANCE_ADMINS`, `RATE_LIMITS`, `SIGNUP_DOMAINS`. Whoever takes over an admin's browser must not be able to take the guard off from a page.
+- From 0.8 `MAX_WORKSPACES_PER_USER` and `MAX_MEMBERS` are refused at start when they are negative or a fraction; before, such a value was read as `0`.
+
 ### Attempt limits
 
 Counted in the app's memory, per address for whoever is not signed in and per account for whoever is. A restart forgives everybody.

@@ -45,6 +45,8 @@ func main() {
 	// what an earlier piazza stored plain is sealed, and what a previous key
 	// sealed is sealed again with this one
 	api.SealStored()
+	// what an instance admin decided from the admin page stands before .env
+	api.StartSettings()
 	// the letters' languages are built into the binary by bun run build; a
 	// binary built by go alone writes them in English, and says so
 	if !lang.Built() {

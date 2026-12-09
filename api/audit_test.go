@@ -59,9 +59,9 @@ func TestSecurityLogKeepsNoSecret(t *testing.T) {
 func TestSecurityLogIsSweptPastItsDays(t *testing.T) {
 	openForLog(t)
 	ctx := context.Background()
-	was := instance.securityLogDays
-	instance.securityLogDays = 365
-	defer func() { instance.securityLogDays = was }()
+	was := live().securityLogDays
+	live().securityLogDays = 365
+	defer func() { live().securityLogDays = was }()
 	for _, age := range []string{"400 days", "10 days"} {
 		if _, err := db.DB.ExecContext(ctx,
 			`insert into security_events (kind, target, at) values ('test.sweep', $1::text, now() - $1::text::interval)`, age); err != nil {
@@ -80,7 +80,7 @@ func TestSecurityLogIsSweptPastItsDays(t *testing.T) {
 		t.Errorf("after the sweep: %d lines past a year, %d of ten days ago; want 0 and 1", old, recent)
 	}
 	// and 0 keeps every line
-	instance.securityLogDays = 0
+	live().securityLogDays = 0
 	db.DB.ExecContext(ctx, `insert into security_events (kind, target, at) values ('test.sweep', 'ancient', now() - interval '5000 days')`)
 	sweepSecurityLog(ctx)
 	var ancient int

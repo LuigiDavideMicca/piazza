@@ -25,6 +25,13 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `password.changed`, `password.reset`, `email.changed` | a change, and one refused for a wrong password; a new password from a reset link. The addresses are not written |
 | `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin |
 | `token.created`, `token.rotated`, `token.revoked`, `token.used` | a bot's token. *Used* is written once a day per token, the first time it opens something that day, not on every call |
+| `token.personal-created`, `token.personal-revoked`, `token.personal-used` | a member's own token (0.8): made, with its name, what it may do and its last day; withdrawn, by its person, by an owner, or because its person left; used, once a day as a bot's |
+| `message.deleted` | an admin or an owner deleted somebody else's message (0.8): who, whose, in which room, when. Never what it said. A message deleted by its own author is not written. Taken away through a report, the target says so, and names the room only if the admin could read it |
+| `poll.closed` | an admin closed somebody else's question |
+| `room.changed`, `room.deleted`, `room.member-added`, `room.member-removed` | what changes who reads a room or whether anything more is said in it (0.8): made public or private, archived or reopened, written in by everybody or by admins; deleted; somebody let into a private room, who then reads all that was said in it; somebody taken out of a room by another |
+| `hold.set`, `hold.released` | a legal hold on a room or on what a person wrote (0.8), by name. The owner's reason is in the list of holds, not here |
+| `report.made`, `report.resolved`, `report.dismissed` | a message reported and what an admin decided (0.8): the kind of thing reported and where - a public room by name, otherwise *a private room* or *a conversation* - never the reason written, nor the message |
+| `instance.setting` | an instance admin decided a setting from the admin page, or gave it back to `.env` (0.8): the variable and its new value; for a notice's text, the variable alone |
 | `webhook.created`, `webhook.removed`, `outgoing.created`, `outgoing.removed` | incoming and outgoing webhooks |
 | `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken (for a workspace: asked for, since 0.6 an export is prepared and then downloaded once) |
 | `import.workspace` | a workspace brought in from an archive, piazza's own or Slack's; the target says which |
@@ -42,7 +49,7 @@ Sign-in attempts refused by the attempt limits before the password is checked ar
 - **A workspace's owners**, from *Workspace settings* → *The security log*: what touched its keys, its people and its settings. Never another workspace's lines, and never a sign-in: those are each person's and the instance's. Admins of the workspace who are not owners keep reading its record of what was done; this log is not theirs.
 - **The instance's admins**, on the admin page, under *Security log*: everything.
 
-A bot's token reads none of it.
+No token reads any of it, a bot's or a person's.
 
 ## Export
 

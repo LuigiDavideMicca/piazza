@@ -372,7 +372,7 @@ func ownActivity(w http.ResponseWriter, r *http.Request) {
 // thousand at a time: a log a year deep that was just set to a month empties
 // over a few passes, without holding the table while it does
 func sweepSecurityLog(ctx context.Context) {
-	days := instance.securityLogDays
+	days := live().securityLogDays
 	if days <= 0 {
 		return
 	}

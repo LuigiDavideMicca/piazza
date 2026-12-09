@@ -46,8 +46,8 @@ import (
 func archiveLimits() archive.Limits {
 	return archive.Limits{
 		Entries: 500_000,
-		Total:   10 * instance.importMaxBytes,
-		Entry:   max(instance.maxUploadBytes, 256<<20),
+		Total:   10 * live().importMaxBytes,
+		Entry:   max(live().maxUploadBytes, 256<<20),
 	}
 }
 
@@ -313,6 +313,20 @@ func (in *importer) fill() error {
 			return err
 		}
 	}
+	// the rules beside it, each taken only if it is one piazza would set
+	if !validDays(in.m.RetentionDMDays, 0) {
+		in.m.RetentionDMDays = nil
+	}
+	if !validDays(in.m.RetentionFileDays, 1) {
+		in.m.RetentionFileDays = nil
+	}
+	if !validDays(in.m.RetentionVoiceDays, 1) {
+		in.m.RetentionVoiceDays = nil
+	}
+	if err := in.exec(`update workspaces set retention_dm_days = $2, retention_file_days = $3, retention_voice_days = $4 where id = $1`,
+		in.ws, in.m.RetentionDMDays, in.m.RetentionFileDays, in.m.RetentionVoiceDays); err != nil {
+		return err
+	}
 	for perm, level := range in.m.Permissions {
 		known := false
 		for _, p := range access.All {
@@ -422,7 +436,7 @@ func (in *importer) seat(userID int64, role Role, until *time.Time, away string)
 			// they had left: what they wrote is theirs, the workspace is not
 			return nil
 		}
-		if instance.maxMembers > 0 && in.inside >= instance.maxMembers {
+		if live().maxMembers > 0 && in.inside >= live().maxMembers {
 			in.skip("members-full", 1)
 			return in.awayAs(userID, role, until, "deactivated")
 		}
@@ -687,11 +701,15 @@ func (in *importer) bringRooms() error {
 		if id, ok := in.people[r.CreatedBy]; ok {
 			by = &id
 		}
+		keep := r.RetentionDays
+		if !validDays(keep, 0) || kind == "dm" {
+			keep = nil
+		}
 		var id int64
 		if err := in.tx.QueryRowContext(in.ctx,
-			`insert into channels (workspace_id, slug, name, kind, topic, created_by, archived_at, created_at, posting, calling, is_default)
-			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
-			in.ws, slug, name, kind, topic, by, archived, created, posting, calling, r.Default && kind == "public").Scan(&id); err != nil {
+			`insert into channels (workspace_id, slug, name, kind, topic, created_by, archived_at, created_at, posting, calling, is_default, retention_days)
+			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+			in.ws, slug, name, kind, topic, by, archived, created, posting, calling, r.Default && kind == "public", keep).Scan(&id); err != nil {
 			return err
 		}
 		in.rooms[r.Ref], in.slugs[r.Ref] = id, slug
@@ -914,11 +932,11 @@ func (in *importer) poll(messageID int64, p *archive.Poll) error {
 // file stores one file a message carries, within what this server lets
 // a file weigh and a workspace keep
 func (in *importer) file(messageID, channelID int64, author *int64, f *archive.File) error {
-	if f.Bytes > instance.maxUploadBytes {
+	if f.Bytes > live().maxUploadBytes {
 		in.skip("files-too-big", 1)
 		return nil
 	}
-	if instance.maxStorageBytes > 0 && in.stored+max(f.Bytes, 0) > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && in.stored+max(f.Bytes, 0) > live().maxStorageBytes {
 		in.skip("storage-full", 1)
 		return nil
 	}
@@ -934,7 +952,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(in.ctx, name, rc, instance.maxUploadBytes)
+	stored, err := uploads.SaveReader(in.ctx, name, rc, live().maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)
@@ -947,7 +965,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if strings.HasPrefix(stored.Type, "image/") {
 		in.pictures = append(in.pictures, stored.Key)
 	}
-	if instance.maxStorageBytes > 0 && in.stored+stored.Size > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && in.stored+stored.Size > live().maxStorageBytes {
 		uploads.Remove(stored.Key)
 		in.saved = in.saved[:len(in.saved)-1]
 		in.skip("storage-full", 1)

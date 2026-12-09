@@ -1,4 +1,5 @@
 // Japanese, by area of the interface. A sentence missing here is shown in English.
+import { governance } from "./governance";
 import { chat } from "./chat";
 import { workspace } from "./workspace";
 import { account } from "./account";
@@ -10,4 +11,4 @@ import { letters } from "./letters";
 import { more } from "./more";
 import { phone } from "./phone";
 
-export const ja: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+export const ja: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };

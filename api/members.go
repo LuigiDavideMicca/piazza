@@ -234,6 +234,7 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	userChanged(id, r.PathValue("workspace"))
 	recheckSockets(id)
+	dropPersonalTokens(r, m.WorkspaceID, id)
 	if id == me.UserID {
 		noted(r, m.WorkspaceID, "left", "")
 	} else {
@@ -484,16 +485,16 @@ func workspaceFull(ctx context.Context, workspaceID int64) (bool, error) {
 // how many more people the workspace holds on this server; -1 for no limit.
 // Whoever is away holds no place: bringing them back asks for one
 func roomFor(ctx context.Context, workspaceID int64) (int, error) {
-	if instance.maxMembers == 0 {
+	if live().maxMembers == 0 {
 		return -1, nil
 	}
 	var n int
 	err := db.DB.QueryRowContext(ctx, `select count(*) from memberships where workspace_id = $1`, workspaceID).Scan(&n)
-	return max(instance.maxMembers-n, 0), err
+	return max(live().maxMembers-n, 0), err
 }
 
 func fullWords() string {
-	return lang.Say("this workspace has {n} people, which is as many as one holds on this server", "n", instance.maxMembers)
+	return lang.Say("this workspace has {n} people, which is as many as one holds on this server", "n", live().maxMembers)
 }
 
 // Who writes invites is the workspace's to say: its admins, as it ships,

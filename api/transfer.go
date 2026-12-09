@@ -447,7 +447,7 @@ func cannotImport(ctx context.Context, userID int64) (string, error) {
 	if isInstanceAdmin(ctx, userID) {
 		return "", nil
 	}
-	if instance.workspaceImport != "creators" {
+	if live().workspaceImport != "creators" {
 		return "on this server workspaces are brought in by its admins: ask one of them", nil
 	}
 	return cannotCreate(ctx, userID)
@@ -475,7 +475,7 @@ func listImports(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the imports")
 		return
 	}
-	out := ImportList{May: why == "", Why: why, MaxBytes: instance.importMaxBytes, Chunk: importChunk, Imports: []Transfer{}}
+	out := ImportList{May: why == "", Why: why, MaxBytes: live().importMaxBytes, Chunk: importChunk, Imports: []Transfer{}}
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+transferColumns+` from transfers t
 		  where t.kind in ('import', 'slack') and t.user_id = $1 and t.expires_at > now()
@@ -540,7 +540,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "name", "a name is required, up to 80 characters")
 		return
 	}
-	if in.Size <= 0 || in.Size > instance.importMaxBytes {
+	if in.Size <= 0 || in.Size > live().importMaxBytes {
 		failField(w, http.StatusRequestEntityTooLarge, "size", "that archive is bigger than this server takes (IMPORT_MAX_MB)")
 		return
 	}

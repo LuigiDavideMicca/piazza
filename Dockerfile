@@ -33,7 +33,10 @@ ENV NODE_ENV=production
 # service holds one for the life of every api call a loader makes.
 # it must be set in the environment: bun reads it when the process starts
 ENV BUN_CONFIG_MAX_HTTP_REQUESTS=16384
-RUN mkdir -p /data/uploads && chown -R bun:bun /data
+# the base image is rebuilt when its maker rebuilds it, and the system packages
+# in it are as old as that day: what Debian has fixed since is taken here, so
+# that the scan of the image (ci.yml) fails on what this file could have fixed
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*  && mkdir -p /data/uploads && chown -R bun:bun /data
 USER bun
 COPY --from=build --chown=bun:bun /out /app
 EXPOSE 3000

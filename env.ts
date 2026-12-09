@@ -213,6 +213,25 @@ export const env = defineEnv({
     // words), sender (who and where, nothing of what was said) or hidden
     // (that something waits). A workspace and a person may choose less, never more
     NOTIFY_DETAIL_MAX: { default: "full" },
+
+    // -- 0.8: tokens of one's own, reports, retention, notices ---------------------
+    // a member may cut a token of their own, to run a script as themselves
+    // in one workspace: "on" or "off". Off, the ones already made open nothing
+    PERSONAL_TOKENS: { default: "on" },
+    // a member may report a message to the admins of its workspace: "on" or "off"
+    MESSAGE_REPORTS: { default: "on" },
+    // days a new workspace keeps what is said in it, until its owner decides
+    // otherwise: 0 keeps everything, as before 0.8
+    RETENTION_DEFAULT_DAYS: { type: "number", default: 0 },
+    // where anybody writes about something on this server that is against
+    // the law: an email address or an https:// page. Shown on the terms
+    // page and wherever a message is reported. Unset, it is OPERATOR_EMAIL
+    REPORT_CONTACT: { optional: true },
+    // what the accessibility page says of this server: "unassessed" (nobody
+    // has checked it yet), "partial" or "full" conformance to WCAG 2.1 AA,
+    // and, in a few sentences, what is known not to work yet
+    ACCESSIBILITY_STATUS: { default: "unassessed" },
+    ACCESSIBILITY_NOTES: { optional: true },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

@@ -12,7 +12,7 @@
 // page comes from the server, as it does without it.
 
 // rewritten by every `borgo build`, so that a new build is a new worker
-const BUILD = "unbuilt";
+const BUILD = "1586249112148734703";
 const SHELL = "piazza-shell-" + BUILD;
 // what the offline page is made of: files anybody may read
 const OFFLINE = ["/offline.html", "/offline.css", "/offline.js", "/logo.svg", "/icon-192.png"];

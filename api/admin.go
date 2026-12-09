@@ -102,9 +102,9 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o := AdminOverview{
-		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
+		Version: Version, Signups: live().signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
-		SecurityLogDays: instance.securityLogDays,
+		SecurityLogDays: live().securityLogDays,
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
 		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
@@ -478,6 +478,10 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	var slug string
 	if err := db.DB.QueryRowContext(r.Context(), `select slug from workspaces where id = $1`, id).Scan(&slug); err != nil {
 		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	if n, err := holdsStanding(r.Context(), id, 0); err != nil || n > 0 {
+		fail(w, http.StatusConflict, "this workspace has a legal hold standing: its owners release it before it is closed")
 		return
 	}
 	if err := deleteWorkspace(r.Context(), id); err != nil {

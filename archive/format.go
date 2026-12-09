@@ -39,6 +39,12 @@ type Manifest struct {
 	Address    string    `json:"address"`
 	// days a message is kept; 0 keeps it
 	RetentionDays int `json:"retentionDays,omitempty"`
+	// from 0.8, the rules beside it: conversations between people (absent
+	// follows the rooms, 0 keeps), and files and voice messages, which may
+	// leave their message sooner. An older piazza reads none of these
+	RetentionDMDays    *int `json:"retentionDmDays,omitempty"`
+	RetentionFileDays  *int `json:"retentionFileDays,omitempty"`
+	RetentionVoiceDays *int `json:"retentionVoiceDays,omitempty"`
 	// what the owner moved from where it ships: permission -> "members" or "admins"
 	Permissions map[string]string `json:"permissions,omitempty"`
 	People      []Person          `json:"people"`
@@ -93,6 +99,9 @@ type Room struct {
 	Posting string `json:"posting,omitempty"`
 	Calling string `json:"calling,omitempty"`
 	Default bool   `json:"default,omitempty"`
+	// the room's own rule for how long a message is kept: absent follows
+	// the workspace, 0 keeps everything
+	RetentionDays *int `json:"retentionDays,omitempty"`
 	// who is in a private room or a conversation; nobody needs a key to a public one
 	Members   []string  `json:"members,omitempty"`
 	CreatedBy string    `json:"createdBy,omitempty"`
@@ -167,6 +176,46 @@ type Option struct {
 	Label string   `json:"label"`
 	Votes []string `json:"votes,omitempty"`
 }
+
+// HoldsName is the entry that says which legal holds a workspace has and
+// had, and carries what was deleted by hand while one stood: an archive is
+// how an owner hands over what a hold kept. An archive of a workspace that
+// never had a hold has no such entry, and an import reads none of it: a
+// hold is a duty of the place it was set in, not of a copy.
+const HoldsName = "holds.json"
+
+type Holds struct {
+	Holds []Hold        `json:"holds"`
+	Kept  []HeldMessage `json:"kept"`
+}
+
+type Hold struct {
+	// "room" or "person", and which: a ref of the manifest, "" for somebody
+	// or something no longer there
+	Kind       string     `json:"kind"`
+	Ref        string     `json:"ref,omitempty"`
+	Name       string     `json:"name"`
+	Reason     string     `json:"reason,omitempty"`
+	SetBy      string     `json:"setBy"`
+	SetAt      time.Time  `json:"setAt"`
+	ReleasedAt *time.Time `json:"releasedAt,omitempty"`
+	ReleasedBy string     `json:"releasedBy,omitempty"`
+}
+
+// HeldMessage is a message somebody deleted while a hold covered it
+type HeldMessage struct {
+	Ref       int64     `json:"ref"`
+	Room      string    `json:"room"`
+	Author    string    `json:"author,omitempty"`
+	Body      string    `json:"body"`
+	At        time.Time `json:"at"`
+	DeletedAt time.Time `json:"deletedAt"`
+	DeletedBy string    `json:"deletedBy,omitempty"`
+	Files     []File    `json:"files,omitempty"`
+}
+
+// HeldEntry is where a held message's file is in the archive
+func HeldEntry(ref string) string { return "held/" + ref }
 
 // FileEntry is where a file is in the archive.
 func FileEntry(ref string) string { return "files/" + ref }

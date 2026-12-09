@@ -70,7 +70,7 @@ var voiceTypes = map[string][]string{
 // one, and what it is: its type and its shape. A shape that is not one is
 // dropped: it is drawn, never heard. False having answered
 func checkVoice(w http.ResponseWriter, f borgo.File, ms int, wave string) (kind string, shape any, ok bool) {
-	if !instance.voiceMessages {
+	if !live().voiceMessages {
 		failField(w, http.StatusForbidden, "voiceMs", "this server takes no voice messages: its operator turned them off")
 		return "", nil, false
 	}
@@ -78,7 +78,7 @@ func checkVoice(w http.ResponseWriter, f borgo.File, ms int, wave string) (kind 
 		failField(w, http.StatusBadRequest, "voiceMs", "a voice message says how long it lasts")
 		return "", nil, false
 	}
-	if ms > instance.voiceMessageSeconds*1000+voiceSlackMs {
+	if ms > live().voiceMessageSeconds*1000+voiceSlackMs {
 		failField(w, http.StatusBadRequest, "voiceMs", voiceTooLongWords())
 		return "", nil, false
 	}
@@ -94,7 +94,7 @@ func checkVoice(w http.ResponseWriter, f borgo.File, ms int, wave string) (kind 
 }
 
 func voiceTooLongWords() string {
-	return lang.Say("a voice message lasts {n} seconds at most", "n", instance.voiceMessageSeconds)
+	return lang.Say("a voice message lasts {n} seconds at most", "n", live().voiceMessageSeconds)
 }
 
 // importedVoice is what a file of an archive keeps of being a voice

@@ -16,6 +16,7 @@ export const revalidate = 3600;
 // the footer, the document's language and the text of the page itself are
 // the reader's. A sentence a language has not translated yet is in English
 export const languages = SPOKEN;
+export const tags = ["instance"];
 export const head = titled(({ t }) => t("Privacy"));
 
 export async function loader(context: LoaderContext) {
@@ -106,6 +107,24 @@ export default function Privacy({ instance }: { instance: Instance }) {
             })}
           </li>
           <li>
+            {parts(
+              t(
+                "{label}, if you make one to run a script as yourself: its name, what it may do, the day it runs out and when it was last used. The token itself is not kept, only a fingerprint of it (SHA-256). An owner of the workspace sees that you have one and can withdraw it.",
+              ),
+              { label: label(t("Tokens of your own")) },
+            )}
+          </li>
+          {instance.reports && (
+            <li>
+              {parts(
+                t(
+                  "{label}: that you reported it, what kind of thing you said is wrong and what you wrote about it, and a copy of the message as it was then. The admins and owners of the workspace read these; whoever wrote the message is not told who reported it. A report is deleted, with that copy, 180 days after an admin decided it.",
+                ),
+                { label: label(t("A message you report")) },
+              )}
+            </li>
+          )}
+          <li>
             {parts(t("{label}, if you turned notifications on: the address your browser's maker gave it, and the keys to seal what is sent there. It is forgotten when you turn them off."), {
               label: label(t("A way to reach your browser when it is closed")),
             })}
@@ -166,7 +185,18 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <h2>{t("Who can read it")}</h2>
         <ul>
           <li>{t("A message is read by the people who may read its room: every member for a public room, the people added for a private one, the two of you face to face.")}</li>
-          <li>{t("An owner of a workspace can export its public rooms and the private rooms they are in. Nobody can export a conversation face to face but the two people in it.")}</li>
+          <li>
+            {t(
+              "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.",
+            )}
+          </li>
+          {instance.reports && (
+            <li>
+              {t(
+                "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.",
+              )}
+            </li>
+          )}
           <li>{t("Your name, username, picture, status and role are seen by the people you share a workspace with. Your email address is not shown to them.")}</li>
           <li>
             {t(
@@ -214,6 +244,17 @@ export default function Privacy({ instance }: { instance: Instance }) {
         </ul>
 
         <h2>{t("How long")}</h2>
+        <p>
+          {t(
+            "A workspace's owner may set how long things are kept: one time for the rooms, another for a single room, another for conversations face to face, and shorter ones for files and for voice messages. Past its time a message is deleted for everybody, with its files; a pinned message stays. Ask the owners of your workspace what they set.",
+          )}{" "}
+          {instance.retentionDefaultDays > 0 && t("On this server a new workspace keeps messages {n} days until its owner decides otherwise.", { n: instance.retentionDefaultDays })}
+        </p>
+        <p>
+          {t(
+            "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.",
+          )}
+        </p>
         <p>
           {t(
             'Until you delete it. Deleting a message removes it and its files. A file uploaded and never sent is removed after a day. Deleting your account removes the account, your profile, your reactions and your place in every workspace, and the workspaces only you were in; what you said in rooms other people still read stays there, signed "deleted user". Backups, where the operator keeps them, age out on the operator\'s schedule.',

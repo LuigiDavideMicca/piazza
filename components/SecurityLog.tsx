@@ -27,6 +27,21 @@ const DID: Record<string, string> = {
   "import.workspace": "brought the workspace in from an archive",
   "export.log": "downloaded the security log",
   "export.statistics": "downloaded the statistics",
+  "message.deleted": "deleted a message of",
+  "poll.closed": "closed a question of",
+  "room.changed": "changed the room",
+  "room.deleted": "deleted the room",
+  "room.member-added": "let into a private room",
+  "room.member-removed": "took out of a room",
+  "hold.set": "set a legal hold on",
+  "hold.released": "released the legal hold on",
+  "report.made": "reported",
+  "report.resolved": "resolved a report about",
+  "report.dismissed": "dismissed a report about",
+  "instance.setting": "changed a setting of the server:",
+  "token.personal-created": "made a token of their own:",
+  "token.personal-revoked": "withdrew a token of",
+  "token.personal-used": "used a token of their own for the first time today:",
   "token.created": "made a token for the bot",
   "token.rotated": "gave a new token to the bot",
   "token.revoked": "took the token away from the bot",
@@ -92,7 +107,12 @@ export const GROUPS: Record<string, string> = {
   email: "Email addresses",
   twostep: "Second step",
   recovery: "Recovery codes",
-  token: "Bot tokens",
+  token: "Tokens",
+  message: "Messages deleted by an admin",
+  room: "Rooms",
+  hold: "Legal holds",
+  report: "Reports",
+  instance: "Server settings",
   webhook: "Incoming webhooks",
   outgoing: "Outgoing webhooks",
   export: "Exports",
@@ -106,7 +126,10 @@ export const GROUPS: Record<string, string> = {
 };
 
 // the groups a workspace's own lines fall in
-export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace"];
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report"];
+
+// where the thing happened is said after whose it was, set apart from it
+const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
 
 function targetOf(e: SecurityEvent, t: Translate) {
   if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
@@ -114,6 +137,7 @@ function targetOf(e: SecurityEvent, t: Translate) {
     const [from, to] = e.target.split(" to ");
     return to ? `${t(from)} → ${t(to)}` : e.target;
   }
+  if (PLACED.has(e.kind) && e.target) return `· ${e.target}`;
   return e.target;
 }
 

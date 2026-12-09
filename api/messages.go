@@ -996,7 +996,9 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// its author, or an admin keeping the room in order - never in a dm,
 	// where there is no room to keep
-	if msg.UserID != me.UserID && !canManage(m, c) {
+	// and never by a token: a key cut for a script takes away what its own
+	// account said, not what an admin may
+	if msg.UserID != me.UserID && (me.Script || !canManage(m, c)) {
 		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
 		return
 	}
@@ -1018,27 +1020,52 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
-	// a call's line takes with it what was kept of the call
-	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
-		if err == nil {
-			_, err = tx.ExecContext(r.Context(), `delete from `+table+` where message_id = $1`, msg.ID)
-		}
-	}
-	if err != nil || tx.Commit() != nil {
+	if unsay(r.Context(), tx, c, msg, "@"+me.Username) != nil {
 		fail(w, http.StatusInternalServerError, "could not delete the message")
 		return
 	}
+	// somebody else's words taken away is written down: who, whose, in which
+	// room and when - never what they were
+	if msg.UserID != me.UserID {
+		noted(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c))
+		audit(r, Event{Kind: "message.deleted", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// unsay takes a message out of its room, in tx and committing it: its words
+// and what hung from it go, its place stays for the answers under it. Under
+// a legal hold the words and the files are kept aside first (api/holds.go),
+// and the bytes stay where they are until the hold is released.
+func unsay(ctx context.Context, tx *sql.Tx, c Channel, msg Message, by string) error {
+	kept, err := keepAside(ctx, tx, c, msg, by)
+	if err == nil {
+		_, err = tx.ExecContext(ctx, `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
+	}
+	// a call's line takes with it what was kept of the call
+	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `delete from `+table+` where message_id = $1`, msg.ID)
+		}
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		return err
+	}
 	// the bytes go after the rows: a file with no row is litter, a row with
 	// no file is a broken message
-	gone := make([]string, len(msg.Attachments))
-	for i, a := range msg.Attachments {
-		gone[i] = a.ID
+	if !kept {
+		gone := make([]string, len(msg.Attachments))
+		for i, a := range msg.Attachments {
+			gone[i] = a.ID
+		}
+		removeAttachments(gone)
 	}
-	removeAttachments(gone)
 	revalidateStats()
-	toldDeleted(r.Context(), c, msg)
-	borgo.JSON(w, http.StatusOK, Done{OK: true})
+	toldDeleted(ctx, c, msg)
+	return nil
 }
 
 // one click puts a reaction on, the same click takes it off

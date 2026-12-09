@@ -76,16 +76,16 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not store the upload")
 		return
 	}
-	if instance.maxStorageBytes > 0 && used >= instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && used >= live().maxStorageBytes {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
-	form, err := borgo.BindMultipartMax[AttachmentForm](r, instance.maxUploadBytes)
+	form, err := borgo.BindMultipartMax[AttachmentForm](r, live().maxUploadBytes)
 	if err != nil {
 		borgo.BindError(w, err)
 		return
 	}
-	if instance.maxStorageBytes > 0 && used+form.File.Size > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && used+form.File.Size > live().maxStorageBytes {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
@@ -146,7 +146,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 }
 
 func storageFullWords() string {
-	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", instance.maxStorageBytes>>20)
+	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", live().maxStorageBytes>>20)
 }
 
 // Served by go, not by public/: an attachment in a private channel is as
@@ -253,6 +253,8 @@ func StartSweeper() {
 			sweepSecurityLog(context.Background())
 			sweepTransfers(context.Background())
 			sweepDrafts(context.Background())
+			sweepTokens(context.Background())
+			sweepReports(context.Background())
 			// SEAM borgo 1.4: this loop becomes the framework's cron; the
 			// sweeps stay what they are
 			sweepMessageKeys(context.Background())

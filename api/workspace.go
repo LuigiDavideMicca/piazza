@@ -31,7 +31,7 @@ func workspaceUsage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	u := Usage{StorageMax: instance.maxStorageBytes, MaxMembers: instance.maxMembers}
+	u := Usage{StorageMax: live().maxStorageBytes, MaxMembers: live().maxMembers}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from memberships where workspace_id = $1),
 		        (select count(*) from channels where workspace_id = $1 and kind <> 'dm'),
@@ -71,7 +71,9 @@ type querier interface {
 func dropWorkspace(ctx context.Context, q querier, workspaceID int64) (func(), error) {
 	var files []string
 	rows, err := q.QueryContext(ctx,
-		`select a.id from attachments a join channels c on c.id = a.channel_id where c.workspace_id = $1`, workspaceID)
+		`select a.id from attachments a join channels c on c.id = a.channel_id where c.workspace_id = $1
+		 union all
+		 select f.id from held_files f join held_messages k on k.message_id = f.message_id where k.workspace_id = $1`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +161,11 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if role, err := roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil || !role.atLeast(RoleOwner) {
 		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
+		return
+	}
+	// what a hold keeps is not lost by closing the place it is kept in
+	if n, err := holdsStanding(r.Context(), m.WorkspaceID, 0); err != nil || n > 0 {
+		fail(w, http.StatusConflict, "this workspace has a legal hold standing: release it before closing the workspace")
 		return
 	}
 	swept, err := dropWorkspace(r.Context(), tx, m.WorkspaceID)
