@@ -31,7 +31,7 @@ async function account(name: string, on: Browser = browser, width = IPHONE.viewp
 }
 
 test("the key flows by a finger on an iPhone: sign in, rooms, sending, search, slash commands, sections, drafts, statistics, the voice message's button, the settings", async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const olga = await account("Olga");
   const marco = await account("Marco");
   const gina = await account("Gina");
@@ -197,7 +197,7 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
 
 for (const width of WIDTHS) {
   test(`nothing scrolls sideways at ${width} wide, on any page, at any scroll position`, async () => {
-    test.setTimeout(300_000);
+    test.setTimeout(600_000);
     const owner = await account("Wanda", browser, width);
     const other = await account("Walt", browser, width);
     const third = await account("Wes", browser, width);

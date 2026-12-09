@@ -78,7 +78,9 @@ async function send(message: Waiting): Promise<Outcome> {
     res = await apiFetch(`/api/w/${message.slug}/channels/${message.channelId}/messages`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body: message.body, replyTo: message.thread || undefined, alsoInRoom: message.thread > 0 && message.alsoInRoom, key: message.key }),
+      // draft: the server lets go of what it kept of these words for the
+      // writer's other devices, as it does for a message sent at once
+      body: JSON.stringify({ body: message.body, replyTo: message.thread || undefined, alsoInRoom: message.thread > 0 && message.alsoInRoom, key: message.key, draft: message.thread }),
     });
   } catch {
     return "later";

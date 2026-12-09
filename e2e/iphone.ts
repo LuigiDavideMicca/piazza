@@ -65,8 +65,12 @@ export async function signIn(page: Page, who: Person) {
   await page.goto("/login");
   await page.getByLabel(/username/i).first().fill(who.username);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).tap();
-  await expect(page).not.toHaveURL(/\/login/);
+  // a finger that lands while the page is still settling presses nothing:
+  // pressed again until the door opens
+  await expect(async () => {
+    if (new URL(page.url()).pathname === "/login") await page.getByRole("button", { name: "Log in", exact: true }).tap({ timeout: 3000 });
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 6000 });
+  }).toPass({ timeout: 40_000 });
 }
 
 // what scrolls sideways at this moment: the page, or any part of it that

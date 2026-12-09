@@ -29,6 +29,11 @@ import (
 // choosing in the settings sets the cookie, signing up carries it into the
 // new account, and signing out leaves it behind, so that the door they see
 // next is in their language.
+//
+// SEAM borgo 1.4: if the framework comes to negotiate a page's language
+// from a cookie itself (its i18n round), inChosenLanguage and the widened
+// Matcher in api/limit.go give way to it; the cookie's name, the route and
+// what they mean for an account stay.
 const languageCookie = "piazza_lang"
 
 // the language this browser was told to use, or "" when it was told nothing
