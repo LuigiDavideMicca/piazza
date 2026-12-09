@@ -72,7 +72,7 @@ test("a member reports a message; an admin who is not in the room sees the messa
   await expect(olga.page.locator("main")).not.toContainText("should not be here");
 });
 
-test("an owner sees what a rule would delete before saving it, gives a room its own rule, and holds a person; an admin reads the rules and sees no hold", async ({ browser }) => {
+test("an owner sees what a rule would delete before saving it and gives a room its own rule; an admin reads the rules and changes none", async ({ browser }) => {
   const olga = await person(browser, "olga");
   const ada = await person(browser, "ada");
   const marco = await person(browser, "marco");
@@ -102,7 +102,18 @@ test("an owner sees what a rule would delete before saving it, gives a room its 
   await expect(keeping.locator(".later-list")).toContainText("#general");
   await expect(keeping.locator(".later-list")).toContainText("Messages are kept 7 days.");
 
-  // a hold on what marco wrote
+  await ada.page.goto(`/w/${slug}/settings`);
+  await expect(ada.page.locator("#retention")).toContainText("Messages are kept 30 days.");
+  await expect(ada.page.locator("#retention").getByRole("button", { name: "See what this would delete" })).toHaveCount(0);
+});
+
+test("an owner holds what a person wrote: the workspace is not closed under it, an admin is shown no hold, and its release is in the log", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const ada = await person(browser, "ada");
+  const marco = await person(browser, "marco");
+  const { slug } = await workspace("hd", "Held", olga, [[ada, "admin"], [marco, "member"]]);
+  const page = olga.page;
+  await page.goto(`/w/${slug}/settings`);
   const holds = page.locator("#holds");
   await holds.getByLabel("Hold", { exact: true }).selectOption("person");
   await holds.getByLabel("Person").selectOption({ label: `marco @${marco.username}` });
@@ -116,10 +127,9 @@ test("an owner sees what a rule would delete before saving it, gives a room its 
   await page.getByRole("button", { name: "Delete this workspace for good" }).click();
   await expect(page.getByText("this workspace has a legal hold standing")).toBeVisible();
 
-  // an admin reads the rules, changes none, and is shown no hold
+  // an admin is shown no hold
   await ada.page.goto(`/w/${slug}/settings`);
-  await expect(ada.page.locator("#retention")).toContainText("Messages are kept 30 days.");
-  await expect(ada.page.locator("#retention").getByRole("button", { name: "See what this would delete" })).toHaveCount(0);
+  await expect(ada.page.locator("#retention")).toBeVisible();
   await expect(ada.page.locator("#holds")).toHaveCount(0);
   await expect(ada.page.locator("main")).not.toContainText("matter 12");
 
@@ -229,6 +239,35 @@ test("the accessibility page claims nothing nobody checked, in the reader's lang
   } finally {
     await api(admin, "DELETE", "/api/admin/settings/REPORT_CONTACT").catch(() => null);
   }
+});
+
+// the new pages in Italian: rendered on the server and taken over by the browser without a
+// word of difference, with no mark left unfilled (e2e/keys.e2e.ts does this for the others)
+test("in Italian the pages of 0.8 render, hydrate cleanly, and leave no {mark} unfilled", async ({ browser }) => {
+  const olga = await person(browser, "olga");
+  const marco = await person(browser, "marco");
+  const { slug, W, general } = await workspace("gi", "Governo", olga, [[marco, "member"]]);
+  const said = await api(marco, "POST", `${W}/channels/${general.id}/messages`, { body: "da segnalare" });
+  await api(olga, "POST", `${W}/channels/${general.id}/messages/${said.id}/report`, { category: "spam", reason: "" });
+  await api(olga, "POST", `${W}/tokens`, { name: "uno script", scopes: ["read"], days: 7 });
+  await api(olga, "POST", `${W}/holds`, { kind: "person", userId: marco.id, reason: "pratica 12" });
+  await api(olga, "PUT", `${W}/channels/${general.id}/retention`, { days: 90 });
+  await api(olga, "PUT", "/api/profile/language", { language: "it" });
+  const page = olga.page;
+  const wrong: string[] = [];
+  page.on("pageerror", (e) => wrong.push(String(e).slice(0, 200)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource/.test(m.text())) wrong.push(m.text().slice(0, 200));
+  });
+  for (const path of [`/w/${slug}/reports`, `/w/${slug}/reports?status=handled`, `/w/${slug}/tokens`, `/w/${slug}/settings`, `/w/${slug}/security?kind=hold`]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const text = await page.locator("body").innerText();
+    expect(text, path).not.toMatch(/\{[a-z]\w*\}/);
+    expect(await page.evaluate(() => document.documentElement.lang), path).toBe("it");
+  }
+  await expect(page.locator("main")).toContainText("ha posto un vincolo di conservazione");
+  expect(wrong).toEqual([]);
 });
 
 // --- in a hand ----------------------------------------------------------------------------------

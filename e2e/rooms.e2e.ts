@@ -88,11 +88,14 @@ test("the workspace's record is read by its owner, who also decides how long thi
   await expect(record).toContainText(`@${marco.username} joined as member`);
   await expect(record).toContainText(`@${olga.username} opened #minutes (private)`);
 
-  await page.getByLabel("Messages are kept").selectOption("90");
-  // the retention form: the page has another Save, for how long people stay signed in
-  await page.locator("section.panel").filter({ has: page.getByLabel("Messages are kept") }).getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: /yes: what is older goes now/ }).click();
-  await expect(page.getByLabel("Messages are kept")).toHaveValue("90");
+  // from 0.8 the rule is saved after what it would delete was counted and shown
+  const keeping = page.locator("#retention");
+  await keeping.getByLabel("Messages in rooms are kept").selectOption("90");
+  await keeping.getByRole("button", { name: "See what this would delete" }).click();
+  await expect(keeping.getByText("Nothing is old enough for these rules yet")).toBeVisible();
+  await keeping.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(keeping.getByText("Saved.")).toBeVisible();
+  await expect(keeping.getByLabel("Messages in rooms are kept")).toHaveValue("90");
   await expect(record).toContainText("decided that messages are kept 90 days");
 
   // a member has no such page
