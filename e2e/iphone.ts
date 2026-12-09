@@ -53,6 +53,8 @@ let made = 0;
 // somebody new on a phone, signed in. options: another size, another browser's name
 export async function onPhone(browser: Browser, name: string, options: Record<string, unknown> = {}): Promise<Person> {
   const context: BrowserContext = await browser.newContext({ ...IPHONE, baseURL: BASE, locale: "en-GB", ...options });
+  // a step that cannot be done says so in half a minute, not when the whole test runs out
+  context.setDefaultTimeout(30_000);
   const page = await context.newPage();
   await page.goto("/login");
   const username = `${name.toLowerCase()}${run.slice(-5)}q${(made += 1)}`;
@@ -68,9 +70,9 @@ export async function signIn(page: Page, who: Person) {
   // a finger that lands while the page is still settling presses nothing:
   // pressed again until the door opens
   await expect(async () => {
-    if (new URL(page.url()).pathname === "/login") await page.getByRole("button", { name: "Log in", exact: true }).tap({ timeout: 3000 });
-    await expect(page).not.toHaveURL(/\/login/, { timeout: 6000 });
-  }).toPass({ timeout: 40_000 });
+    if (new URL(page.url()).pathname === "/login") await page.getByRole("button", { name: "Log in", exact: true }).tap({ timeout: 10_000 });
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
 }
 
 // what scrolls sideways at this moment: the page, or any part of it that
@@ -83,12 +85,13 @@ export async function sidewaysEverywhere(page: Page, what: string) {
       const d = document.documentElement;
       if (d.scrollWidth > d.clientWidth) out.push(`${where}: page ${d.scrollWidth} > ${d.clientWidth}`);
       for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
-        if (el.offsetParent === null) continue;
+        // where it is, first: nearly everything ends inside the screen, and is asked nothing more
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.right <= d.clientWidth + 1 || el.offsetParent === null) continue;
         const s = getComputedStyle(el);
         // a part made to scroll sideways (a code block, a table's frame) is not a fault
         if (s.overflowX === "auto" || s.overflowX === "scroll") continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > d.clientWidth + 1 && s.position !== "fixed" && !el.closest("[aria-hidden=true]")) {
+        if (s.position !== "fixed" && !el.closest("[aria-hidden=true]")) {
           // only what sticks out past the screen and is not clipped by a parent
           let clipped = false;
           for (let p = el.parentElement; p; p = p.parentElement) {

@@ -210,11 +210,11 @@ jobs:
       # of an iPhone runs: the key flows by a finger, nothing wider than the screen at
       # 360, 393, 402 and 430, buttons a finger can press, the way to the Home Screen,
       # the offline page and the messages that wait, the language of the public pages.
-      # A failure in either half fails the run: no release without the phone
+      # A failure in either half fails the run: no release without the phone.
+      # (--project=phone runs the second alone)
       - run: bunx playwright install --with-deps chromium webkit
-      - run: bunx playwright test --project=desk
-      - name: the phone check
-        run: bunx playwright test --project=phone
+      - name: the interface, on a desk and on the phone
+        run: bunx playwright test
       # the same phone, driven the way a finger drives it: every layer opened and
       # put away by what is on the screen, with a notch and a home bar. Anything a
       # finger cannot reach or close fails the run

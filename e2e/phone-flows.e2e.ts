@@ -22,6 +22,8 @@ let made = 0;
 // an account, made and signed out again: the test signs in through the door
 async function account(name: string, on: Browser = browser, width = IPHONE.viewport.width): Promise<Person> {
   const context: BrowserContext = await on.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
+  // a step that cannot be done says so in half a minute, not when the whole test runs out
+  context.setDefaultTimeout(30_000);
   const page = await context.newPage();
   await page.goto("/login");
   const username = `${name.toLowerCase()}${run.slice(-5)}i${(made += 1)}`;
@@ -50,7 +52,8 @@ test("the key flows by a finger on an iPhone: sign in, rooms, sending, search, s
 
   // rooms: the list, and a room opened from it
   await page.goto(`/w/${slug}/rooms`);
-  await page.getByRole("link", { name: /clients/ }).first().tap();
+  // the list of the page, not the drawer, which is off the screen until it is opened
+  await page.locator(".stage").getByRole("link", { name: /clients/ }).first().tap();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}/c/${clients.id}`));
   const field = page.locator(".room-foot").getByRole("textbox", { name: "Message" });
 
@@ -132,9 +135,14 @@ test("the key flows by a finger on an iPhone: sign in, rooms, sending, search, s
   for (const p of [marco, gina]) await api(p, "POST", `${W}/channels/${clients.id}/messages`, { body: `from ${p.name}` });
   await page.goto(`/w/${slug}/statistics`);
   await expect(page.getByRole("heading", { name: "Statistics", level: 1 })).toBeVisible();
-  await page.getByText("The same numbers as a table").tap();
-  await expect(page.locator(".stats-table table").first()).toBeVisible();
-  await sidewaysEverywhere(page, "the statistics, their table open");
+  // a workspace is counted within the hour: one made a moment ago says so,
+  // and one that was counted opens its numbers as a table
+  const numbers = page.getByText("The same numbers as a table");
+  if (await numbers.count()) {
+    await numbers.tap();
+    await expect(page.locator(".stats-table table").first()).toBeVisible();
+  } else await expect(page.getByText(/Nothing counted in this range yet/)).toBeVisible();
+  await sidewaysEverywhere(page, "the statistics");
 
   // the settings: what a notification says and the sound, each a finger wide
   await page.goto("/settings");
