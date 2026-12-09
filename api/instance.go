@@ -46,6 +46,10 @@ type instanceConfig struct {
 	signin      policy.Signin
 	sessions    policy.Sessions
 	passwordMin int
+	// the most a notification may say, on this instance: api/telling.go.
+	// Decided in .env alone, not from the admin page: it is the least
+	// privacy the operator promises, and a page must not be able to lower it
+	notifyDetail string
 }
 
 var instance = readInstance(env.Must())
@@ -73,6 +77,10 @@ func readInstance(e env.Server) instanceConfig {
 		operatorCountry: deref(e.OPERATOR_COUNTRY),
 		hosted:          e.HOSTED,
 		rateLimits:      e.RATE_LIMITS,
+		notifyDetail:    strings.ToLower(strings.TrimSpace(e.NOTIFY_DETAIL_MAX)),
+	}
+	if !isDetail(c.notifyDetail) {
+		log.Fatalf("piazza: NOTIFY_DETAIL_MAX: expected full, sender or hidden, got %q", e.NOTIFY_DETAIL_MAX)
 	}
 	// what may also be decided from the admin page: api/settings.go has the
 	// rule for each, and refuses a malformed one by name, here as there - a

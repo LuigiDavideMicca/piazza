@@ -407,10 +407,7 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 		ids = append(ids, id)
 	}
 	quiet := quietAmong(ctx, ids)
-	here := map[int64]bool{}
-	for _, id := range presence.online(c.WorkspaceID) {
-		here[id] = true
-	}
+	here := presence.attentive(c.WorkspaceID)
 	var away []int64
 	for reader := range readers {
 		if reader == me.UserID {
@@ -431,8 +428,8 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 	}
 	// a call that rang a pocket an hour late is noise: the push service is
 	// told to drop it after a minute
-	pushNoteTo(ctx, db.DB, c.ID, away, "call:"+itoa(messageID), func(code string) pushNote {
-		title, body := callNote(code, me.DisplayName)
+	pushNoteTo(ctx, db.DB, c.WorkspaceID, c.ID, away, "call:"+itoa(messageID), func(code, detail string) pushNote {
+		title, body := callNote(code, detail, me.DisplayName)
 		return pushNote{Title: title, Body: body, URL: "/w/" + slug + "/c/" + itoa(c.ID), Tag: "piazza-voice-" + itoa(c.ID)}
 	}, time.Minute)
 }

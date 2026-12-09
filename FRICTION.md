@@ -936,3 +936,32 @@ at the handshake, and nothing asked again. `recheckSockets` calls
 `borgo.Disconnect` after every change that takes access away, and the client
 dials back into the same `CanSubscribe`. Six call sites, one helper, and a
 probe that fails on three counts without it.
+
+## On borgo 1.3 · piazza 0.8 on a phone
+
+### F31 — MISSING · A cached page's language can only come from `Accept-Language`
+
+A page with `languages` keeps one copy for each and hands a visitor the one
+their browser asks for. A visitor who *chooses* a language - a cookie - is
+outside that: the front negotiates from the header alone. piazza widened
+its Go middleware's `Matcher` from `/api/*` to `/*` to put the cookie's
+language into `Accept-Language` before the cache reads it (`api/tongue.go`),
+and adds `Vary: Cookie` by hand. It works, hit and miss alike, and it is a
+framework's job: "the language of this request" wants one hook, read by the
+cache, the loader and `<html lang>`.
+
+### F32 — FRICTION · Every same-origin `<a>` is a page to the client router
+
+A link to `/api/language?to=it` - a plain GET that sets a cookie and
+redirects, so that it works with no script - is intercepted by the router
+and offered to the prefetcher like a page. `target="_top"` takes it out of
+both (`linkTarget` gives up on any target but `_self`), which is a trick
+found in the source, not in the docs. An attribute that says "the browser's
+own" would be the documented way.
+
+### F33 — FRICTION · `borgo build` rewrites `public/sw.js`, which is tracked
+
+The stamp that makes a worker reinstall is written into the file in the
+repository, so every build leaves it modified and every commit has to put
+`const BUILD = "unbuilt";` back. The build output is the place for the
+stamped copy.

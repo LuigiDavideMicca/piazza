@@ -1,6 +1,9 @@
 import { Shortcuts } from "@/components/Shortcuts";
 import { parts, useT } from "@/lib/i18n";
-import { subscribePush } from "@/lib/push";
+import { setNotifications, wantsNotifications } from "@/lib/push";
+import { keep, kept, type KeptView } from "@/lib/kept";
+import { leave, saidRead } from "@/lib/launch";
+import { chime } from "@/lib/sound";
 import { reading } from "@/lib/threads";
 import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +13,7 @@ import type { Channel, Presence, SidebarSection, WorkspaceView } from "@/.borgo/
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
-import { forgetLocalDrafts, heardDraft } from "@/lib/drafts";
+import { heardDraft } from "@/lib/drafts";
 import { Sky, Skyline } from "@/components/Skyline";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
@@ -34,19 +37,8 @@ export const useSections = () => useContext(SectionsContext);
 const ProfileContext = createContext<(userId: number) => void>(() => {});
 export const useProfile = () => useContext(ProfileContext);
 
-const NOTIFY = "piazza-notify";
-export const wantsNotifications = () => {
-  try {
-    return typeof Notification !== "undefined" && Notification.permission === "granted" && localStorage.getItem(NOTIFY) === "on";
-  } catch {
-    return false;
-  }
-};
-export const setNotifications = (on: boolean) => {
-  try {
-    localStorage.setItem(NOTIFY, on ? "on" : "off");
-  } catch {}
-};
+// whether this browser notifies: lib/push.ts keeps it
+export { setNotifications, wantsNotifications };
 
 // Ctrl+K: every room and person, one keystroke away
 function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel[]; onClose: () => void }) {
@@ -101,11 +93,46 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
 }
 
 const BEAT = 20_000;
+// a page nobody has touched for this long says its person is away
+const IDLE_AFTER = 5 * 60_000;
+
+// this page's own name among the pages its person has open: presence is
+// counted by page, so that one put away does not take the others with it
+const tabName = () => {
+  try {
+    let name = sessionStorage.getItem("piazza-tab");
+    if (!name) {
+      name = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      sessionStorage.setItem("piazza-tab", name);
+    }
+    return name;
+  } catch {
+    return "tab";
+  }
+};
 
 export async function logout() {
+  // while the session still stands: the server forgets where to write to
+  // this browser, and this browser what it kept of its person
+  await leave().catch(() => {});
   await apiFetch("/api/logout", { method: "POST" }).catch(() => null);
-  forgetLocalDrafts();
   location.assign("/");
+}
+
+// the rooms as they are now, kept for the day there is no connection:
+// public/offline.js shows them. Names and counts, nothing that was said
+async function rememberView(slug: string, name: string, channels: Channel[]) {
+  const views = (await kept<Record<string, KeptView>>("views").catch(() => undefined)) ?? {};
+  views[slug] = {
+    slug,
+    name,
+    at: Date.now(),
+    rooms: channels
+      .filter((c) => !c.archived)
+      .slice(0, 300)
+      .map((c) => ({ id: c.id, name: c.kind === "dm" ? c.peerName : c.name, kind: c.kind, unread: c.unread, mentions: c.mentions })),
+  };
+  await keep("views", views).catch(() => {});
 }
 
 export function PhaseSwitch() {
@@ -148,6 +175,8 @@ export function Shell({
   // the sections this person made of the sidebar: theirs, in their order
   const [sections, setSections] = useState(view.sections ?? []);
   const [online, setOnline] = useState<number[]>(view.online ?? []);
+  // who of them has not touched piazza for a while
+  const [away, setAway] = useState<number[]>(view.away ?? []);
   // what waits in the threads this person follows: beside the rooms, not in them
   const [threads, setThreads] = useState(view.threads ?? { unread: 0, mentions: 0 });
   const [ringing, setRinging] = useState(false);
@@ -195,12 +224,17 @@ export function Shell({
   // the tab says how much is waiting; the runtime owns the title, so the
   // count is put in front of whatever it last wrote
   // a muted room waits in silence: only a mention there is worth the tab's attention
-  // a browser that asked to be reached when closed keeps being reachable: if
-  // the server's key changed, or the browser dropped the subscription, it is
-  // made again here, once a visit, without asking anything
+  // (that this browser can still be reached when closed is asked at every
+  // launch, on any page: lib/launch.ts)
+  // the rooms as they are, for the offline page: a moment after they settle
   useEffect(() => {
-    if (wantsNotifications() && typeof Notification !== "undefined" && Notification.permission === "granted") subscribePush().catch(() => {});
-  }, []);
+    const timer = setTimeout(() => void rememberView(slug, view.workspace.name, channels), 1500);
+    return () => clearTimeout(timer);
+  }, [slug, view.workspace.name, channels]);
+  // what a notification of this page says: as much as this person, the
+  // workspace and the instance allow (api/telling.go)
+  const detailRef = useRef(view.notifyDetail ?? "full");
+  detailRef.current = view.notifyDetail ?? "full";
   // reminders that rang while this frame was open
   const [rung, setRung] = useState(0);
   useEffect(() => {
@@ -240,6 +274,22 @@ export function Shell({
     const ring = () => {
       setRinging(true);
       setTimeout(() => !gone && setRinging(false), 2400);
+      // and a sound, for whoever turned it on
+      chime();
+    };
+    // a notification of this page, saying no more than it may
+    const tell = (title: string, tag: string, to: string, hard = false) => {
+      if (!wantsNotifications()) return;
+      const hidden = detailRef.current === "hidden";
+      // chrome on android has the permission and throws on the constructor
+      try {
+        const note = new Notification(hidden ? "piazza" : title, { body: hidden ? t("Something new is waiting for you") : view.workspace.name, icon: "/logo.svg", tag });
+        note.onclick = () => {
+          window.focus();
+          if (hard) location.assign(to);
+          else navigate(to);
+        };
+      } catch {}
     };
     const mine = subscribe(`user:${me.userId}`, (event, data) => {
       if (event === "changed" && data.workspace === slug) refresh();
@@ -249,38 +299,27 @@ export function Shell({
       if (event === "reminder" && data.workspace === slug) {
         ring();
         setRung((n) => n + 1);
-        if (wantsNotifications()) {
-          try {
-            const note = new Notification(data.note || t("A reminder"), { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-reminder-${data.id}` });
-            note.onclick = () => {
-              window.focus();
-              navigate(`/w/${slug}/later`);
-            };
-          } catch {}
-        }
+        tell((detailRef.current === "full" && data.note) || t("A reminder"), `piazza-reminder-${data.id}`, `/w/${slug}/later`);
       }
       // somebody is calling, face to face: lib/voice.ts shows it and rings
       if (event === "voice-ring") {
         heardRing(data);
         if (data.ringing) ring();
-        if (data.ringing && document.visibilityState !== "visible" && wantsNotifications()) {
-          try {
-            const note = new Notification(t("{name} is calling you", { name: data.fromName }), { body: view.workspace.name, icon: "/logo.svg", tag: `piazza-voice-${data.channelId}` });
-            note.onclick = () => {
-              window.focus();
-              navigate(`/w/${data.workspace}/c/${data.channelId}`);
-            };
-          } catch {}
-        }
+        if (data.ringing && document.visibilityState !== "visible") tell(t("{name} is calling you", { name: data.fromName }), `piazza-voice-${data.channelId}`, `/w/${data.workspace}/c/${data.channelId}`);
       }
       if (event === "read") {
         // a room that is not on the list was read from outside: what named
         // this person there is asked again
         if (!channelsRef.current.some((c) => c.id === data.channelId)) refresh();
         setChannels((list) => list.map((c) => (c.id === data.channelId ? { ...c, unread: 0, mentions: 0 } : c)));
+        // less waits: the number on the app's icon follows
+        saidRead();
       }
       // a thread was read, here or in another tab: what waits is asked again
-      if (event === "thread-read" && data.workspace === slug) refresh();
+      if (event === "thread-read" && data.workspace === slug) {
+        refresh();
+        saidRead();
+      }
       if (event === "thread-activity" && data.workspace === slug) {
         // the thread is open before this person's eyes: it is being read
         if (reading.root === data.rootId && document.visibilityState === "visible") return;
@@ -289,18 +328,13 @@ export function Shell({
         // counted either way; rung as the room it is in is set to ring
         const hushed = data.quiet || room?.notify === "nothing" || (Boolean(room?.muted) && !data.mention);
         if (!hushed) ring();
-        if (!hushed && document.visibilityState !== "visible" && wantsNotifications()) {
-          try {
-            const note = new Notification(data.mention ? t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }) : t("An answer in a conversation you follow"), {
-              body: view.workspace.name,
-              icon: "/logo.svg",
-              tag: `piazza-thread-${data.rootId}`,
-            });
-            note.onclick = () => {
-              window.focus();
-              location.assign(`/w/${slug}/c/${data.channelId}#t-${data.rootId}`);
-            };
-          } catch {}
+        if (!hushed && document.visibilityState !== "visible") {
+          tell(
+            data.mention ? t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }) : t("An answer in a conversation you follow"),
+            `piazza-thread-${data.rootId}`,
+            `/w/${slug}/c/${data.channelId}#t-${data.rootId}`,
+            true,
+          );
         }
         setThreads((now) => (data.mention ? { ...now, mentions: now.mentions + 1 } : { ...now, unread: now.unread + 1 }));
       }
@@ -312,20 +346,12 @@ export function Shell({
         // all while this person asked for quiet
         const hushed = data.quiet || room?.notify === "nothing" || (Boolean(room?.muted) && !data.mention);
         if (!hushed) ring();
-        if (!hushed && (data.mention || room?.kind === "dm") && document.visibilityState !== "visible" && wantsNotifications()) {
-          // chrome on android has the permission and throws on the constructor:
-          // without the catch the count below is never updated either
-          try {
-            const note = new Notification(room?.kind === "dm" ? t("{name} wrote to you", { name: room.peerName }) : t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }), {
-              body: view.workspace.name,
-              icon: "/logo.svg",
-              tag: `piazza-${data.channelId}`,
-            });
-            note.onclick = () => {
-              window.focus();
-              navigate(`/w/${slug}/c/${data.channelId}`);
-            };
-          } catch {}
+        if (!hushed && (data.mention || room?.kind === "dm") && document.visibilityState !== "visible") {
+          tell(
+            room?.kind === "dm" ? t("{name} wrote to you", { name: room.peerName }) : t("You were mentioned in #{room}", { room: room?.name ?? t("a room") }),
+            `piazza-${data.channelId}`,
+            `/w/${slug}/c/${data.channelId}`,
+          );
         }
         setChannels((list) => {
           if (!list.some((c) => c.id === data.channelId)) {
@@ -339,27 +365,63 @@ export function Shell({
       }
     });
     const everyone = subscribe(`workspace:${view.workspace.id}`, (event, data) => {
-      if (event === "presence") setOnline(data.online ?? []);
+      if (event === "presence") {
+        setOnline(data.online ?? []);
+        setAway(data.away ?? []);
+      }
       if (event === "changed") refresh();
     });
+    // Here, as this page: looked at and touched lately, or looked at and
+    // left alone for a while, or put away - said at once, so that what is
+    // for this person goes to their pocket the moment they leave
+    const tab = tabName();
+    let touched = Date.now();
+    let saidIdle = false;
+    const say = (body: { tab: string; idle?: boolean; gone?: boolean }, last = false) =>
+      apiFetch(`/api/w/${slug}/presence`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: last }).catch(() => null);
     const beat = async () => {
       if (document.visibilityState !== "visible") return;
-      const res = await apiFetch(`/api/w/${slug}/presence`, { method: "POST" }).catch(() => null);
-      if (res?.ok && !gone) setOnline(((await res.json()) as Presence).online ?? []);
+      saidIdle = Date.now() - touched > IDLE_AFTER;
+      const res = await say({ tab, idle: saidIdle });
+      if (res?.ok && !gone) {
+        const now = (await res.json()) as Presence;
+        setOnline(now.online ?? []);
+        setAway(now.away ?? []);
+      }
+    };
+    const seen = () => {
+      if (document.visibilityState === "visible") {
+        touched = Date.now();
+        beat();
+      } else void say({ tab, gone: true }, true);
+    };
+    const leaving = () => void say({ tab, gone: true }, true);
+    const touch = () => {
+      touched = Date.now();
+      // back after a while: said now, not at the next beat
+      if (saidIdle) beat();
     };
     beat();
     const timer = setInterval(beat, BEAT);
-    document.addEventListener("visibilitychange", beat);
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("pagehide", leaving);
+    const moves = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const move of moves) window.addEventListener(move, touch, { passive: true });
     return () => {
       gone = true;
       mine.close();
       everyone.close();
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", beat);
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("pagehide", leaving);
+      for (const move of moves) window.removeEventListener(move, touch);
+      // the frame is left for a page outside it: this page is no longer here
+      void say({ tab, gone: true }, true);
     };
   }, [slug, view.workspace.id, me.userId]);
 
   const here = useMemo(() => new Set(online), [online]);
+  const idle = useMemo(() => new Set(away), [away]);
   const villagers = useMemo(
     () => members.map((m) => ({ id: m.id, name: m.displayName, online: here.has(m.id) })),
     [members, here],
@@ -463,7 +525,7 @@ export function Shell({
           )}
         </div>
 
-        <RoomLists slug={slug} live={live} sections={sections} setSections={setSections} active={active} online={here} />
+        <RoomLists slug={slug} live={live} sections={sections} setSections={setSections} active={active} online={here} away={idle} />
         {live.length === 0 && <p className="quiet pad">{t("No room is open to you yet. An admin can add you to one.")}</p>}
 
         <section>
@@ -475,7 +537,7 @@ export function Shell({
               .map((m) => (
                 <li key={m.id}>
                   <button type="button" className="row person" onClick={() => setCard(m.id)}>
-                    <Tile id={m.id} name={m.displayName} src={m.avatar} size="sm" online={here.has(m.id)} />
+                    <Tile id={m.id} name={m.displayName} src={m.avatar} size="sm" online={here.has(m.id)} away={idle.has(m.id)} />
                     <span className="row-name">
                       {m.displayName}
                       {m.statusEmoji && <span className="status-glyph" title={m.statusText}> {m.statusEmoji}</span>}
@@ -527,6 +589,7 @@ export function Shell({
           person={shown}
           slug={slug}
           online={shown.id === me.userId || here.has(shown.id)}
+          away={shown.id !== me.userId && idle.has(shown.id)}
           self={shown.id === me.userId}
           canTalk={canTalk}
           dmHref={dmWith.has(shown.id) ? `/w/${slug}/c/${dmWith.get(shown.id)!.id}` : undefined}

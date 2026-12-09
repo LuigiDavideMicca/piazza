@@ -1008,7 +1008,7 @@ export function Room({
     <>
       {offline && (
         <p className="offline" role="status">
-          {t("No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.")}
+          {t("No connection. What is said here will not reach you until it is back. What you write waits on this device, and is sent then.")}
         </p>
       )}
       <div className="room-tools">

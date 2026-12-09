@@ -71,18 +71,21 @@ export function Tile({
   src,
   size = "md",
   online,
+  away,
 }: {
   id: number;
   name: string;
   src?: string;
   size?: "sm" | "md" | "lg" | "xl";
   online?: boolean;
+  // here, and not looking: the lamp is turned down
+  away?: boolean;
 }) {
   const style = { "--glaze": (id * 47) % 360 } as CSSProperties;
   return (
     <span className={`tile tile-${size} tile-p${id % 4}${src ? " tile-photo" : ""}`} style={style} aria-hidden="true">
       {src ? <img src={src} alt="" loading="lazy" /> : <span className="tile-letters">{initials(name)}</span>}
-      {online !== undefined && <span className={online ? "lamp lit" : "lamp"} />}
+      {online !== undefined && <span className={online ? (away ? "lamp lit low" : "lamp lit") : "lamp"} />}
     </span>
   );
 }

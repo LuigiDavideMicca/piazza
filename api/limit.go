@@ -132,9 +132,23 @@ func throttleUser(w http.ResponseWriter, userID int64, name string, most int, pe
 // (every other limit is), it turns a token into its bot: api/middleware.go,
 // and it holds at the door an account that owes this server a second step:
 // api/secondstep.go.
-var Matcher = []string{"/api/*"}
+//
+// Since 0.8 it also stands in front of the pages, for one thing only: a
+// page is asked for in the language its browser chose (api/tongue.go).
+var Matcher = []string{"/*"}
 
 func Middleware(next http.Handler) http.Handler {
+	guarded := guardAPI(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := path.Clean(r.URL.Path); p == "/api" || strings.HasPrefix(p, "/api/") {
+			guarded.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, inChosenLanguage(w, r))
+	})
+}
+
+func guardAPI(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !secondStepGate(w, r) {
 			return

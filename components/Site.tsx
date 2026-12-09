@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Sky, Skyline, type Villager } from "@/components/Skyline";
-import { parts, useLocale, useT } from "@/lib/i18n";
+import { LOCALES, parts, useLocale, useT, type Locale } from "@/lib/i18n";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
 
 // a village that is always a little awake, for the pages nobody is signed in on
@@ -9,6 +9,38 @@ export const TOWNSFOLK: Villager[] = Array.from({ length: 22 }, (_, i) => ({
   name: "",
   online: [0, 1, 3, 4, 7, 8, 12, 15, 18].includes(i),
 }));
+
+// The language of the pages, chosen where anybody can: nine links, each in
+// its own language, behind the name of the one in use. Links and nothing
+// else - they work with no script, by keyboard, and read aloud - to an
+// address that keeps the choice in a cookie and comes back (api/tongue.go).
+export function LanguagePicker() {
+  const t = useT();
+  const locale = useLocale();
+  return (
+    <details className="lang-pick">
+      <summary aria-label={`${t("Language")}: ${LOCALES[locale]}`}>
+        <span className="lang-code" aria-hidden="true">
+          {locale.toUpperCase()}
+        </span>
+        <span className="lang-name" aria-hidden="true">
+          {LOCALES[locale]}
+        </span>
+      </summary>
+      <ul aria-label={t("Language")}>
+        {(Object.keys(LOCALES) as Locale[]).map((code) => (
+          <li key={code}>
+            {/* a whole new page, in another language: target keeps it the browser's
+                own to follow - never fetched ahead, never taken by the router */}
+            <a href={`/api/language?to=${code}`} target="_top" lang={code} hrefLang={code} rel="nofollow" aria-current={code === locale ? "true" : undefined}>
+              {LOCALES[code]}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export function SiteHeader({ children }: { children?: ReactNode }) {
   const t = useT();
@@ -19,6 +51,7 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
         piazza
       </a>
       <nav>
+        <LanguagePicker />
         {children ?? (
           <>
             <a href="/about" className="wide-only">

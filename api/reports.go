@@ -510,12 +510,21 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 	}
 	path := "/w/" + slug + "/reports"
 	event := "report:" + itoa(reportID)
-	pushNoteTo(ctx, db.DB, 0, []int64{reporter}, event, func(code string) pushNote {
+	// what a notification may say is the workspace's and the person's to
+	// limit (api/telling.go): told to say only that something waits, the
+	// note and the letter do not say what was decided
+	pushNoteTo(ctx, db.DB, workspaceID, 0, []int64{reporter}, event, func(code, detail string) pushNote {
 		title, body := reportAnswer(code, workspace, status, removed)
+		if detail == detailHidden {
+			body = lang.T(code, "Open piazza to read it")
+		}
 		return pushNote{Title: title, Body: body, URL: path, Tag: "piazza-report-" + itoa(reportID)}
 	}, 12*time.Hour)
 	if verified {
 		l := reportLetter(code, name, workspace, status, removed, instance.publicURL+path)
+		if detailFor(ctx, workspaceID, reporter) == detailHidden {
+			l.Body = paragraphs(lang.T(code, "Ciao {name},", "name", name), lang.T(code, "Open piazza to read it"), instance.publicURL+path)
+		}
 		if err := sendMail(ctx, db.DB, event, email, l.Subject, l.Body); err != nil {
 			log.Printf("report: the letter was not written: %v", err)
 		}

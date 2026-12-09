@@ -255,6 +255,9 @@ func StartSweeper() {
 			sweepDrafts(context.Background())
 			sweepTokens(context.Background())
 			sweepReports(context.Background())
+			// SEAM borgo 1.4: this loop becomes the framework's cron; the
+			// sweeps stay what they are
+			sweepMessageKeys(context.Background())
 			forgetLost(context.Background())
 			rollUpStats(context.Background())
 			time.Sleep(time.Hour)

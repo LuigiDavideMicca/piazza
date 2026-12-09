@@ -98,6 +98,10 @@ func TestWhatATokenMayCall(t *testing.T) {
 		{"POST", "/api/workspaces"}, {"GET", "/api/workspaces"}, {"PATCH", "/api/profile"}, {"POST", "/api/profile/password"},
 		{"POST", "/api/profile/two-step/begin"}, {"GET", "/api/profile/export"}, {"POST", "/api/profile/delete"},
 		{"GET", "/api/admin/overview"}, {"GET", "/api/admin/settings"}, {"PUT", "/api/admin/settings/SIGNUPS"},
+		// what the phone stream of 0.8 added: how much a notification says is a
+		// person's and an owner's to set, and what waits is for a signed-in browser
+		{"GET", "/api/w/acme/notify-detail"}, {"PUT", "/api/w/acme/notify-detail"}, {"PUT", "/api/profile/notify-detail"},
+		{"GET", "/api/waiting"}, {"GET", "/api/language"},
 		{"POST", "/api/login"}, {"POST", "/api/signup"}, {"POST", "/api/logout"}, {"GET", "/api/something/new"},
 		// a path that is not what it looks like is found as the mux finds it
 		{"GET", "/api/w/acme/channels/7/messages/../../../security"}, {"GET", "/api/w/acme//security"},

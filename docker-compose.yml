@@ -98,6 +98,9 @@ services:
       # hold back what fewer than 3 people wrote, as shipped
       DRAFT_DAYS:
       STATS_MIN_COUNT:
+      # the most a notification or a letter may say: full as shipped; sender
+      # or hidden keeps what was written out of every push and every mail
+      NOTIFY_DETAIL_MAX:
       # 0.8: tokens of a member's own and reports of a message are on, a new
       # workspace keeps everything, and the accessibility page says nobody has
       # checked this server yet, as shipped. Each of these, like the limits

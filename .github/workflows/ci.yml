@@ -58,11 +58,13 @@ jobs:
       - run: go test ./access ./linkpreview ./oidc ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./jobs ./picture ./storage ./archive ./filetext
       # the security log's own rule and its sweep, against the database; and what is a person's
       # own - the sections of their sidebar, their drafts - and the statistics that name nobody
+      # and 0.8's phone: what a notification says and to whom, the bytes of a push, who is here
+      # and who is away, a key for a message sent twice, the number on the icon
       # and what 0.8 added for whoever answers for a workspace or a server: every route is decided for
       # tokens, the settings of the admin page are read by .env's own rule and stand before it, retention
       # by room and by kind takes what its preview counted, a legal hold suspends it and is carried by
       # the export, and a report shows an admin nothing of a room they are not in
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Settings|Token|Retention|Hold|Report'
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -82,7 +84,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit own; do
+          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit own phone; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -217,10 +219,17 @@ jobs:
           bun probes/limits.ts http://localhost:3000
           kill "$(cat app.pid)"
 
-      # the interface, in a real browser
-      # webkit too: e2e/phone.e2e.ts runs in the engine an iphone runs
+      # the interface, in a real browser, in two halves on one server (playwright.config.ts):
+      # "desk", and "phone" - piazza in a hand, on the phone a release is checked on
+      # (an iPhone 16 Pro with Chrome: e2e/iphone.ts), in WebKit, the engine every browser
+      # of an iPhone runs: the key flows by a finger, nothing wider than the screen at
+      # 360, 393, 402 and 430, buttons a finger can press, the way to the Home Screen,
+      # the offline page and the messages that wait, the language of the public pages.
+      # A failure in either half fails the run: no release without the phone.
+      # (--project=phone runs the second alone)
       - run: bunx playwright install --with-deps chromium webkit
-      - run: bunx playwright test
+      - name: the interface, on a desk and on the phone
+        run: bunx playwright test
       # the same phone, driven the way a finger drives it: every layer opened and
       # put away by what is on the screen, with a notch and a home bar. Anything a
       # finger cannot reach or close fails the run

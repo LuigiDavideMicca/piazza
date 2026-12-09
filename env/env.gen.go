@@ -194,6 +194,9 @@ type Server struct {
 	// a number, default 3
 	STATS_MIN_COUNT float64
 
+	// a string, default "full"
+	NOTIFY_DETAIL_MAX string
+
 	// a string, default "on"
 	PERSONAL_TOKENS string
 
@@ -274,6 +277,7 @@ var vars = []borgo.EnvVar{
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 	{Name: "DRAFT_DAYS", Type: "number", Default: float64(30)},
 	{Name: "STATS_MIN_COUNT", Type: "number", Default: float64(3)},
+	{Name: "NOTIFY_DETAIL_MAX", Type: "string", Default: "full"},
 	{Name: "PERSONAL_TOKENS", Type: "string", Default: "on"},
 	{Name: "MESSAGE_REPORTS", Type: "string", Default: "on"},
 	{Name: "RETENTION_DEFAULT_DAYS", Type: "number", Default: float64(0)},
@@ -399,6 +403,7 @@ func Load() (Server, error) {
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	s.DRAFT_DAYS = v["DRAFT_DAYS"].(float64)
 	s.STATS_MIN_COUNT = v["STATS_MIN_COUNT"].(float64)
+	s.NOTIFY_DETAIL_MAX = v["NOTIFY_DETAIL_MAX"].(string)
 	s.PERSONAL_TOKENS = v["PERSONAL_TOKENS"].(string)
 	s.MESSAGE_REPORTS = v["MESSAGE_REPORTS"].(string)
 	s.RETENTION_DEFAULT_DAYS = v["RETENTION_DEFAULT_DAYS"].(float64)

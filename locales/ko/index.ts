@@ -9,5 +9,6 @@ import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
 import { governance } from "./governance";
+import { phone } from "./phone";
 
-export const ko: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };
+export const ko: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };

@@ -410,6 +410,8 @@ export interface Profile {
   digest: boolean;
   language: string;
   draftsLocal: boolean;
+  notifyDetail: string;
+  notifyDetailMax: string;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -497,6 +499,20 @@ export interface NotificationChoice$Request {
 
 export interface NotificationChoice {
   email: boolean;
+}
+
+// NotifyDetail as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NotifyDetail$Request {
+  detail?: string | null;
+  most?: string | null;
+}
+
+export interface NotifyDetail {
+  detail: string;
+  most: string;
 }
 
 // PasswordChange as encoding/json reads it, which is not
@@ -589,6 +605,7 @@ export interface SignUp$Request {
   displayName?: string | null;
   invite?: string | null;
   language?: string | null;
+  chosen?: string | null;
 }
 
 export interface SSOSignedIn {
@@ -686,6 +703,8 @@ export interface WorkspaceView {
   channels: Array<Channel> | null;
   members: Array<Person> | null;
   online: Array<number> | null;
+  away: Array<number> | null;
+  notifyDetail: string;
   groups: Array<UserGroup> | null;
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
@@ -937,6 +956,7 @@ export interface MessageList {
 export interface NewMessage$Request {
   body?: string | null;
   attachments?: Array<string> | null;
+  key?: string | null;
   replyTo?: number | null;
   alsoInRoom?: boolean | null;
   draft?: number | null;
@@ -1490,6 +1510,7 @@ export interface PermissionChange$Request {
 
 export interface Presence {
   online: Array<number> | null;
+  away: Array<number> | null;
 }
 
 export interface Reminder {
@@ -1774,6 +1795,17 @@ export interface NewWebhook$Request {
   channelId?: number | null;
 }
 
+export interface WaitingNote {
+  title: string;
+  url: string;
+  at: string;
+}
+
+export interface Waiting {
+  count: number;
+  latest?: WaitingNote | null;
+}
+
 export interface WorkspaceList {
   workspaces: Array<Workspace> | null;
   canCreate: boolean;
@@ -1929,6 +1961,7 @@ declare module "borgo-framework" {
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
+    "GET /api/language": { response: unknown };
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
@@ -1947,6 +1980,7 @@ declare module "borgo-framework" {
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
+    "PUT /api/profile/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };
     "GET /api/profile/sessions": { response: SessionList };
@@ -2049,6 +2083,8 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
     "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
     "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };
+    "GET /api/w/{workspace}/notify-detail": { response: NotifyDetail };
+    "PUT /api/w/{workspace}/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
     "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
     "GET /api/w/{workspace}/permissions": { response: PermissionList };
@@ -2087,6 +2123,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/usage": { response: Usage };
     "POST /api/w/{workspace}/webhooks": { response: Secret; request: NewWebhook$Request };
     "DELETE /api/w/{workspace}/webhooks/{id}": { response: Done };
+    "GET /api/waiting": { response: Waiting };
     "GET /api/workspaces": { response: WorkspaceList };
     "POST /api/workspaces": { response: Workspace; request: NewWorkspace$Request };
   }

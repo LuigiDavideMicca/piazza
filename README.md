@@ -153,7 +153,7 @@ They create many accounts from one address, so start the app with `RATE_LIMITS=0
 
 ## What it does not do
 
-Calls of more than twelve people, recording a call, and calling from outside the workspace: a call is a mesh between browsers, with no media server. Native apps, and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed: what the server encrypts and signs is checked at every build against the example in the web push standard, and the subscriptions by a probe; that a notification then arrives on a given phone, through its maker's push service, is not something a build can check, and is yours to try on your own devices once your instance is on https.
+Calls of more than twelve people, recording a call, and calling from outside the workspace: a call is a mesh between browsers, with no media server. Native apps, and more than one instance of the app behind a balancer: presence, the realtime relay, the attempt limits and the page cache live in the process, as borgo's do. Notifications with every tab closed are checked against the example in the web push standard and, since 0.8, in a browser up to the moment the push service hands the message over; the push services of real browsers, and an iPhone in a hand, are checked by a person before each release: [docs/phone.md](docs/phone.md) lists what.
 
 ## Also a stress test
 
