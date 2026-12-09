@@ -91,6 +91,9 @@ type MessageList struct {
 type NewMessage struct {
 	Body        string   `json:"body"`
 	Attachments []string `json:"attachments"`
+	// a name the browser gave this message, when it may send it twice: one
+	// that waited for the connection. The same key is said once
+	Key string `json:"key"`
 	// a message of this room: what is written is an answer in its thread,
 	// and stays there
 	ReplyTo int64 `json:"replyTo"`
@@ -639,12 +642,47 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
+	// sent with a key: the same key is the same message, said once (api/outbox.go)
+	if in.Key != "" {
+		if !messageKeyShape.MatchString(in.Key) {
+			failField(w, http.StatusBadRequest, "key", "that is not a key a browser makes")
+			return
+		}
+		state, said, err := takeMessageKey(r.Context(), me.UserID, c.ID, in.Key)
+		if err != nil {
+			log.Printf("outbox: %v", err)
+			fail(w, http.StatusInternalServerError, "could not send that")
+			return
+		}
+		switch state {
+		case keySaid:
+			msg, err := loadMessage(r.Context(), c.ID, said)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "posted, but could not be read back")
+				return
+			}
+			borgo.JSON(w, http.StatusOK, msg)
+			return
+		case keyOnItsWay:
+			fail(w, http.StatusConflict, "that message is already on its way")
+			return
+		case keyElsewhere:
+			failField(w, http.StatusConflict, "key", "that key was used for another message")
+			return
+		}
+	}
 	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo, AlsoInRoom: in.AlsoInRoom,
 		// what a script says wakes no hook, or two of them answer each other for ever
 		FromBot: me.Script})
 	if no != nil {
+		if in.Key != "" {
+			dropMessageKey(r.Context(), me.UserID, in.Key)
+		}
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
+	}
+	if in.Key != "" {
+		keepMessageKey(r.Context(), me.UserID, in.Key, msg.ID)
 	}
 	if in.Draft != nil && *in.Draft >= 0 {
 		clearDraft(r.Context(), me.UserID, c.ID, *in.Draft, r.PathValue("workspace"))
@@ -853,10 +891,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	notifyAbsent(ctx, c, c.WorkspaceID, slug, msg, me, hear, named, quiet)
 	// and the closed browsers of the same people: named, or written to, not
 	// here, and not asking for quiet
-	here := map[int64]bool{}
-	for _, id := range presence.online(c.WorkspaceID) {
-		here[id] = true
-	}
+	here := presence.attentive(c.WorkspaceID)
 	var away []int64
 	for reader := range hear {
 		if reader != me.UserID && !here[reader] && !quiet[reader] && (named[reader] || c.Kind == "dm") {

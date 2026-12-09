@@ -25,19 +25,34 @@ func everyLetter(code string) map[string]letter {
 		"verify":        verifyLetter(code, "Ada", "https://chat.example/verify/x"),
 		"invite":        inviteLetterIn(code, "Grace", "Acme", member, "https://chat.example/invite/x"),
 		"invite guest":  inviteLetterIn(code, "Grace", "Acme", invite, "https://chat.example/invite/x"),
-		"mention":       mentionLetter(code, "Grace", "general", false, "Acme", "look at this", "https://chat.example/w/acme/c/1#m-1"),
-		"mention dm":    mentionLetter(code, "Grace", "", true, "Acme", "", "https://chat.example/w/acme/c/2#m-2"),
+		"mention":       mentionLetter(code, detailFull, "Grace", "general", false, "Acme", "look at this", "https://chat.example/w/acme/c/1#m-1"),
+		"mention dm":    mentionLetter(code, detailFull, "Grace", "", true, "Acme", "", "https://chat.example/w/acme/c/2#m-2"),
 		"digest":        digestLetter(code, rooms),
 		"digest of one": digestLetter(code, rooms[1:]),
 	}
-	title, body := messageNote(code, "Grace", "general", false, "")
+	title, body := messageNote(code, detailFull, "Grace", "general", false, "")
 	out["push message"] = letter{title, body}
-	title, body = messageNote(code, "Grace", "", true, "hi")
+	title, body = messageNote(code, detailFull, "Grace", "", true, "hi")
 	out["push dm"] = letter{title, body}
-	title, body = callNote(code, "Grace")
+	title, body = callNote(code, detailFull, "Grace")
 	out["push call"] = letter{title, body}
-	title, body = reminderNote(code, "")
+	title, body = reminderNote(code, detailFull, "")
 	out["push reminder"] = letter{title, body}
+	// and each of them saying less: who and where, or only that something waits
+	hidden := []waiting{rooms[0], {Workspace: "Acme", Room: "board", URL: "https://chat.example/w/acme/c/3", Count: 2, Hidden: true}}
+	out["digest, a room unnamed"] = digestLetter(code, hidden)
+	for _, detail := range []string{detailSender, detailHidden} {
+		out[detail+" mention"] = mentionLetter(code, detail, "Grace", "general", false, "Acme", "look at this", "https://chat.example/w/acme/c/1#m-1")
+		out[detail+" mention dm"] = mentionLetter(code, detail, "Grace", "", true, "Acme", "look at this", "https://chat.example/w/acme/c/2#m-2")
+		title, body = messageNote(code, detail, "Grace", "general", false, "look at this")
+		out[detail+" push message"] = letter{title, body}
+		title, body = messageNote(code, detail, "Grace", "", true, "look at this")
+		out[detail+" push dm"] = letter{title, body}
+		title, body = callNote(code, detail, "Grace")
+		out[detail+" push call"] = letter{title, body}
+		title, body = reminderNote(code, detail, "call the notary")
+		out[detail+" push reminder"] = letter{title, body}
+	}
 	return out
 }
 

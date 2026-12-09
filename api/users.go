@@ -211,8 +211,10 @@ func init() {
 
 // borgo's own, with a line in the security log for whoever was signed in
 func logout(w http.ResponseWriter, r *http.Request) {
-	if _, ok := borgo.GetSession[Me](r); ok {
+	if me, ok := borgo.GetSession[Me](r); ok {
 		audit(r, Event{Kind: "signout"})
+		// a browser that signs out is told nothing more about anybody
+		forgetPushOf(r.Context(), me)
 	}
 	auth.LogoutHandler(w, r)
 }

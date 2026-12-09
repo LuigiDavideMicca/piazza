@@ -418,16 +418,13 @@ func ringDue(ctx context.Context) {
 			continue
 		}
 		if here[d.workspaceID] == nil {
-			here[d.workspaceID] = map[int64]bool{}
-			for _, id := range presence.online(d.workspaceID) {
-				here[d.workspaceID][id] = true
-			}
+			here[d.workspaceID] = presence.attentive(d.workspaceID)
 		}
 		if here[d.workspaceID][d.userID] {
 			continue
 		}
-		pushNoteTo(ctx, tx, 0, []int64{d.userID}, "reminder:"+itoa(d.ID), func(code string) pushNote {
-			title, body := reminderNote(code, d.Note)
+		pushNoteTo(ctx, tx, d.workspaceID, 0, []int64{d.userID}, "reminder:"+itoa(d.ID), func(code, detail string) pushNote {
+			title, body := reminderNote(code, detail, d.Note)
 			return pushNote{Title: title, Body: body, URL: "/w/" + d.Workspace + "/later", Tag: "piazza-reminder-" + itoa(d.ID)}
 		}, 12*time.Hour)
 	}
