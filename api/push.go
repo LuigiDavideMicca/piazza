@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -132,7 +133,10 @@ func subscribePush(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "sign in to continue")
 		return
 	}
-	if !throttleUser(w, me.UserID, "push", 30, time.Hour, "that is a lot of browsers") {
+	// a browser says where it can be reached when its switch is turned on,
+	// and again each time it is opened: an iPhone drops a subscription
+	// without a word to anybody, and only asking finds out
+	if !throttleUser(w, me.UserID, "push", 120, time.Hour, "that is a lot of browsers") {
 		return
 	}
 	in, err := borgo.Bind[PushSubscription](r)
@@ -166,8 +170,9 @@ func subscribePush(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	_, err = tx.ExecContext(r.Context(),
-		`insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ($1, $2, $3, $4)
-		 on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4`, sub.Endpoint, me.UserID, key, secret)
+		`insert into push_subscriptions (endpoint, user_id, p256dh, auth, origin, session_id) values ($1, $2, $3, $4, $5, $6)
+		 on conflict (endpoint) do update set user_id = $2, p256dh = $3, auth = $4, origin = $5, session_id = $6`,
+		sub.Endpoint, me.UserID, key, secret, originOf(r), me.SID)
 	if err == nil {
 		_, err = tx.ExecContext(r.Context(),
 			`delete from push_subscriptions where user_id = $1 and endpoint not in (
@@ -199,20 +204,97 @@ func unsubscribePush(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
+// where the browser that is asking reached this server: what it sent as
+// its origin, when that is an address a notification can open
+func originOf(r *http.Request) string {
+	origin := strings.TrimRight(r.Header.Get("Origin"), "/")
+	if len(origin) > 300 || !(strings.HasPrefix(origin, "https://") || strings.HasPrefix(origin, "http://")) || strings.ContainsAny(origin[8:], "/?#@ ") {
+		return ""
+	}
+	return origin
+}
+
+// forgetPushOf takes back what a browser that is signing out agreed to: it
+// is nobody's from now, and nothing about anybody is sent to it
+func forgetPushOf(ctx context.Context, me Me) {
+	if me.SID == "" {
+		return
+	}
+	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx), `delete from push_subscriptions where user_id = $1 and session_id = $2`, me.UserID, me.SID); err != nil {
+		log.Printf("push: the subscription of a browser signing out was not forgotten: %v", err)
+	}
+}
+
 // what a closed browser is told
 type pushNote struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	URL   string `json:"url"`
 	Tag   string `json:"tag"`
+	// the language it is written in
+	Lang string `json:"lang,omitempty"`
+}
+
+// What goes to the push service, sealed: a declarative web push message
+// (https://www.w3.org/TR/push-api/#declarative-push-message, and
+// https://webkit.org/blog/16535/meet-declarative-web-push/). A browser
+// that knows the form - Safari and every browser on an iPhone since iOS
+// 18.4 - shows the notification itself and opens `navigate` when it is
+// tapped, without waking the service worker: nothing of ours can then fail
+// to show it, which on an iPhone costs the subscription the third time
+// (docs/phone.md). Every other browser hands the same bytes to
+// public/sw.js, which reads them and shows the same thing.
+//
+// app_badge stands beside notification and not inside it: that is where
+// WebKit reads it (NotificationJSONParser.cpp), whatever its own example shows.
+type wirePush struct {
+	WebPush      int      `json:"web_push"`
+	Notification wireNote `json:"notification"`
+	AppBadge     *int     `json:"app_badge,omitempty"`
+}
+
+type wireNote struct {
+	Title    string `json:"title"`
+	Body     string `json:"body"`
+	Navigate string `json:"navigate"`
+	Tag      string `json:"tag,omitempty"`
+	Lang     string `json:"lang,omitempty"`
+	Silent   bool   `json:"silent"`
+}
+
+// a push message is 4 KB at most at every push service, sealed; what is
+// said is cut well inside it
+const pushBodyMost = 1200
+
+// wireOf is the message for one browser: the note, the whole address it
+// opens, and the number for the icon. base is where this server is
+// reached; without one the address stays a path, which a service worker
+// can open and a declarative reader refuses - it then falls to the worker
+func wireOf(n pushNote, base string, badge int) []byte {
+	if n.Title == "" {
+		n.Title = "piazza"
+	}
+	if !strings.HasPrefix(n.URL, "/") || strings.HasPrefix(n.URL, "//") {
+		n.URL = "/app"
+	}
+	for len(n.Body) > pushBodyMost {
+		cut := []rune(n.Body)
+		n.Body = string(cut[:len(cut)*3/4]) + "…"
+	}
+	out := wirePush{WebPush: 8030, Notification: wireNote{Title: n.Title, Body: n.Body, Navigate: base + n.URL, Tag: n.Tag, Lang: n.Lang}}
+	if badge > 0 {
+		out.AppBadge = &badge
+	}
+	raw, _ := json.Marshal(out)
+	return raw
 }
 
 // / pushAbsent tells the closed browsers of whoever a message was for and
 // who is not here: the same people a letter would go to, and sooner.
 func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author Me, to []int64) {
 	said := excerpt(msg.Body)
-	pushNoteTo(ctx, db.DB, c.ID, to, "message:"+itoa(msg.ID), func(code string) pushNote {
-		title, body := messageNote(code, author.DisplayName, c.Name, c.Kind == "dm", said)
+	pushNoteTo(ctx, db.DB, c.WorkspaceID, c.ID, to, "message:"+itoa(msg.ID), func(code, detail string) pushNote {
+		title, body := messageNote(code, detail, author.DisplayName, c.Name, c.Kind == "dm", said)
 		return pushNote{Title: title, Body: body, URL: "/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID), Tag: "piazza-" + itoa(c.ID)}
 	}, 12*time.Hour)
 	wakeWork()
@@ -230,28 +312,35 @@ func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author
 func pushNoteTo(ctx context.Context, ex interface {
 	jobs.Execer
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, channelID int64, to []int64, event string, words func(code string) pushNote, life time.Duration) {
+}, workspaceID, channelID int64, to []int64, event string, words func(code, detail string) pushNote, life time.Duration) {
 	if len(to) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
 	// a room told never to ring does not ring a pocket either
+	// nor does a browser that was signed out since it agreed; and what the
+	// note says is the least of what its reader, the workspace and the
+	// instance let a notification say
 	rows, err := ex.QueryContext(ctx,
-		`select s.endpoint, `+tongueOf("u")+`
+		`select s.endpoint, `+tongueOf("u")+`, u.notify_detail,
+		        coalesce((select w.notify_detail from workspaces w where w.id = $3), 'full')
 		   from push_subscriptions s
 		   join users u on u.id = s.user_id and u.suspended_at is null
 		   left join channel_members cm on cm.user_id = s.user_id and cm.channel_id = $2
-		  where s.user_id = any($1) and coalesce(cm.notify, 'all') <> 'nothing'`, to, channelID)
+		  where s.user_id = any($1) and coalesce(cm.notify, 'all') <> 'nothing'
+		    and `+pushSessionOpen, to, channelID, workspaceID)
 	if err != nil {
 		log.Printf("push: %v", err)
 		return
 	}
-	type browser struct{ endpoint, code string }
+	type browser struct{ endpoint, code, detail string }
 	var browsers []browser
 	for rows.Next() {
 		var b browser
-		if rows.Scan(&b.endpoint, &b.code) == nil {
+		var own, floor string
+		if rows.Scan(&b.endpoint, &b.code, &own, &floor) == nil {
+			b.detail = strictest(own, floor, instance.notifyDetail)
 			browsers = append(browsers, b)
 		}
 	}
@@ -260,17 +349,26 @@ func pushNoteTo(ctx context.Context, ex interface {
 	notes := map[string]pushNote{}
 	for _, b := range browsers {
 		endpoint := b.endpoint
-		if _, ok := notes[b.code]; !ok {
-			notes[b.code] = words(b.code)
+		said := b.code + "|" + b.detail
+		if _, ok := notes[said]; !ok {
+			note := words(b.code, b.detail)
+			note.Lang = b.code
+			notes[said] = note
 		}
 		// the browser is named by a hash of its address, which is itself a
 		// thing to keep: the key is shown to an admin
 		sum := sha256.Sum256([]byte(endpoint))
-		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: notes[b.code], Until: until}); err != nil {
+		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: notes[said], Until: until}); err != nil {
 			log.Printf("push: a note about %s was not written: %v", event, err)
 		}
 	}
 }
+
+// a subscription whose browser is still signed in: one made before 0.8
+// names no session and is written to as it was, until its browser is next
+// opened; any other is good while its session is not ended
+const pushSessionOpen = `(s.session_id = '' or not exists (
+	select 1 from sessions ss where ss.id = s.session_id and ss.revoked_at is not null))`
 
 type pushJob struct {
 	Endpoint string    `json:"endpoint"`
@@ -289,14 +387,24 @@ func runPush(ctx context.Context, j jobs.Job) error {
 		return nil
 	}
 	s := webpush.Subscription{Endpoint: p.Endpoint}
+	var userID int64
+	var origin string
+	var open bool
 	err := db.DB.QueryRowContext(ctx,
-		`select s.p256dh, s.auth from push_subscriptions s join users u on u.id = s.user_id and u.suspended_at is null
-		  where s.endpoint = $1`, p.Endpoint).Scan(&s.P256dh, &s.Auth)
+		`select s.p256dh, s.auth, s.user_id, s.origin, `+pushSessionOpen+`
+		   from push_subscriptions s join users u on u.id = s.user_id and u.suspended_at is null
+		  where s.endpoint = $1`, p.Endpoint).Scan(&s.P256dh, &s.Auth, &userID, &origin, &open)
 	if errors.Is(err, sql.ErrNoRows) {
 		// the browser was forgotten, or its person suspended, since
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if !open {
+		// signed out since the note was written: it is told nothing, and
+		// is nobody's browser from now
+		_, err := db.DB.ExecContext(ctx, `delete from push_subscriptions where endpoint = $1`, p.Endpoint)
 		return err
 	}
 	// a subscription that does not open is written to by nobody, and kept:
@@ -312,8 +420,21 @@ func runPush(ctx context.Context, j jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	note, _ := json.Marshal(p.Note)
-	err = keys.Send(ctx, pushClient, s, note, pushSubject(), life)
+	base := instance.publicURL
+	if base == "" {
+		base = origin
+	}
+	// the number for the app's icon: what rings for this person and is not
+	// read. A count that cannot be made leaves the icon as it is
+	badge, err := waitingCount(ctx, userID, false)
+	if err != nil {
+		log.Printf("push: what waits for user %d was not counted: %v", userID, err)
+		badge = 0
+	}
+	err = keys.Send(ctx, pushClient, s, wireOf(p.Note, base, badge), pushSubject(), life)
+	if err == nil {
+		waitingKept.noted(userID, WaitingNote{Title: p.Note.Title, URL: p.Note.URL, At: time.Now()})
+	}
 	if errors.Is(err, webpush.ErrGone) {
 		// the browser unsubscribed, or was reset: it is nobody's now
 		if _, err := db.DB.ExecContext(ctx, `delete from push_subscriptions where endpoint = $1`, s.Endpoint); err != nil {

@@ -8,5 +8,6 @@ import { voice } from "./voice";
 import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
+import { phone } from "./phone";
 
-export const pt: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more };
+export const pt: Record<string, string> = { ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };

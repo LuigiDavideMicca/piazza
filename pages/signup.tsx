@@ -31,6 +31,9 @@ export async function action({ request, api }: ActionContext) {
     // the language this page was asked in: what the account's letters are
     // written in until its person chooses one
     language: pickLocale(null, request.headers.get("accept-language")),
+    // and the one they chose in the header of these pages, if they did: the
+    // account's own setting from its first day
+    chosen: /(?:^|;\s*)piazza_lang=([a-z]{2})(?:;|$)/.exec(request.headers.get("cookie") ?? "")?.[1] ?? "",
   };
   try {
     await api("POST /api/signup", { body });
@@ -39,11 +42,11 @@ export async function action({ request, api }: ActionContext) {
       // the api answers {error, field}; the field is what the form needs to
       // point at the right input
       const detail = said(error);
-      const { password: _, invite: __, language: ___, ...values } = body;
+      const { password: _, invite: __, language: ___, chosen: ____, ...values } = body;
       return { error: detail.error ?? "could not create the account", field: detail.field, values };
     }
     if (error instanceof ApiError && error.status === 503) {
-      const { password: _, invite: __, language: ___, ...values } = body;
+      const { password: _, invite: __, language: ___, chosen: ____, ...values } = body;
       return { error: "too many people are signing up at once. Try again in a moment", values };
     }
     throw error;

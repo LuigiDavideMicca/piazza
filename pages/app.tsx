@@ -1,3 +1,4 @@
+import { InstallHint } from "@/components/Install";
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
 import type { Instance, Profile, Workspace } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
@@ -112,6 +113,7 @@ export default function AppHome({
         </div>
       )}
 
+      <InstallHint />
       {workspaces.length > 0 ? (
         <ul className="squares">
           {workspaces.map((w) => (

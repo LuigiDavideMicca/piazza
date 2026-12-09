@@ -193,6 +193,9 @@ type Server struct {
 
 	// a number, default 3
 	STATS_MIN_COUNT float64
+
+	// a string, default "full"
+	NOTIFY_DETAIL_MAX string
 }
 
 var vars = []borgo.EnvVar{
@@ -256,6 +259,7 @@ var vars = []borgo.EnvVar{
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 	{Name: "DRAFT_DAYS", Type: "number", Default: float64(30)},
 	{Name: "STATS_MIN_COUNT", Type: "number", Default: float64(3)},
+	{Name: "NOTIFY_DETAIL_MAX", Type: "string", Default: "full"},
 }
 
 // Load reads the variables, every refusal named.
@@ -375,6 +379,7 @@ func Load() (Server, error) {
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	s.DRAFT_DAYS = v["DRAFT_DAYS"].(float64)
 	s.STATS_MIN_COUNT = v["STATS_MIN_COUNT"].(float64)
+	s.NOTIFY_DETAIL_MAX = v["NOTIFY_DETAIL_MAX"].(string)
 	return s, nil
 }
 

@@ -7038,3 +7038,308 @@ html {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+// ---- 0.8: a phone that rings -------------------------------------------------
+
+// in the square, and not looking: the lamp is turned down
+.lamp.lit.low {
+  background: color-mix(in srgb, var(--window-lit) 55%, var(--window-empty));
+  box-shadow: 0 0 0 2px var(--stone);
+}
+
+// what waits to be sent, above the field it was written in
+.outbox {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 30vh;
+  overflow-y: auto;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 0.6rem;
+    align-items: center;
+    padding: 0.45rem 0.7rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 4%, transparent);
+  }
+
+  li.refused {
+    border-color: var(--danger, currentColor);
+  }
+
+  .outbox-body {
+    margin: 0;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .outbox-state {
+    grid-column: 1;
+    margin: 0;
+    font-size: 0.8rem;
+    opacity: 0.75;
+  }
+
+  .outbox-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    gap: 0.25rem;
+
+    button {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0.3rem 0.6rem;
+    }
+  }
+}
+
+// how to add piazza to the Home Screen: on the list of workspaces, and in
+// the settings where the switch for notifications would be
+.install-hint,
+.install-here {
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  text-align: start;
+
+  p {
+    margin: 0.3rem 0 0.6rem;
+    max-width: none;
+  }
+}
+
+.install-here {
+  margin: 0.8rem 0 0;
+}
+
+.install-hint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+}
+
+.install-steps {
+  details + details {
+    margin-top: 0.3rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  ol {
+    margin: 0.2rem 0 0.6rem;
+    padding-inline-start: 1.4rem;
+  }
+
+  li + li {
+    margin-top: 0.35rem;
+  }
+}
+
+// an iPhone tapped on a notification and opened nothing: what it was about
+.offered {
+  position: fixed;
+  z-index: 90;
+  inset: auto 0.75rem calc(0.75rem + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) 0.75rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+
+  a {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.6rem 0.9rem;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    font-size: 0.85rem;
+    text-decoration: underline;
+  }
+
+  button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.4rem;
+  }
+}
+
+// on a phone the choices of the settings are as tall as a finger
+@media (max-width: 720px) {
+  .switch-row select,
+  #notifications select,
+  #notifications .button {
+    min-height: 44px;
+  }
+
+  .switch-row select {
+    max-width: 100%;
+  }
+}
+
+// opened from the Home Screen: no browser around it, so nothing of the page
+// is selected or bounced by a thumb that only meant to scroll
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+// a switch is 30 px tall: what a finger may land on reaches past it
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+// the settings on a phone: everything to press is as tall as a finger
+@media (max-width: 720px) {
+  .settings-block :is(button:not(.switch), .button, select) {
+    min-height: 44px;
+  }
+}
+
+// ---- the language of the pages, in their header ---------------------------------
+.lang-pick {
+  position: relative;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.5rem;
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 0.95rem;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "▾";
+      font-size: 0.8em;
+      opacity: 0.7;
+    }
+  }
+
+  .lang-code {
+    display: none;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  ul {
+    position: absolute;
+    z-index: 30;
+    inset: calc(100% + 0.2rem) 0 auto auto;
+    min-width: 11rem;
+    max-height: min(70vh, 30rem);
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.3rem;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  }
+
+  // every header styles its links; these are rows of a list
+  ul a {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border-radius: 8px;
+    color: var(--ink);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    &[aria-current="true"] {
+      font-weight: 700;
+
+      &::after {
+        content: "✓";
+        margin-inline-start: auto;
+        padding-inline-start: 0.8rem;
+      }
+    }
+  }
+}
+
+// a narrow header has room for two letters, not for a language's whole name
+@media (max-width: 720px) {
+  .lang-pick {
+    .lang-name {
+      display: none;
+    }
+
+    .lang-code {
+      display: inline;
+    }
+  }
+}
+
+// on a phone every word of the public header takes a finger: its name and
+// its button too
+@media (max-width: 720px) {
+  .site-head .brand,
+  .site-head nav .button {
+    min-height: 44px;
+  }
+
+  .site-head nav .button {
+    display: inline-flex;
+    align-items: center;
+  }
+}

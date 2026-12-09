@@ -107,6 +107,11 @@ type WorkspaceView struct {
 	Channels  []Channel `json:"channels"`
 	Members   []Person  `json:"members"`
 	Online    []int64   `json:"online"`
+	// who of those has not touched piazza for a while
+	Away []int64 `json:"away"`
+	// what a notification about this workspace says to this person: the
+	// least of their choice, the workspace's and the instance's
+	NotifyDetail string `json:"notifyDetail"`
 	// the names that call several people at once
 	Groups []UserGroup `json:"groups"`
 	// megabytes one file may weigh on this instance: the composer says so
@@ -480,12 +485,18 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	for _, p := range view.Members {
 		visible[p.ID] = true
 	}
-	view.Online = []int64{}
+	view.Online, view.Away = []int64{}, []int64{}
 	for _, id := range presence.online(m.WorkspaceID) {
 		if visible[id] {
 			view.Online = append(view.Online, id)
 		}
 	}
+	for _, id := range presence.away(m.WorkspaceID) {
+		if visible[id] {
+			view.Away = append(view.Away, id)
+		}
+	}
+	view.NotifyDetail = detailFor(r.Context(), m.WorkspaceID, m.UserID)
 	borgo.JSON(w, http.StatusOK, view)
 }
 

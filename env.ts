@@ -206,6 +206,13 @@ export const env = defineEnv({
     // it, in a room or on a day, is shown as "fewer than", so that nobody
     // can be picked out of a number. 3 to 100
     STATS_MIN_COUNT: { type: "number", default: 3 },
+
+    // -- what leaves the server about a message ---------------------------------
+    // the most a notification - a note to a closed browser, a letter about a
+    // mention - may say on this instance: full (who, where and the first
+    // words), sender (who and where, nothing of what was said) or hidden
+    // (that something waits). A workspace and a person may choose less, never more
+    NOTIFY_DETAIL_MAX: { default: "full" },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

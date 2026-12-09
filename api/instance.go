@@ -67,6 +67,8 @@ type instanceConfig struct {
 	draftDays int
 	// the smallest count the statistics show as it is
 	statsMinCount int
+	// the most a notification may say, on this instance: api/telling.go
+	notifyDetail string
 }
 
 var instance = readInstance(env.Must())
@@ -105,6 +107,10 @@ func readInstance(e env.Server) instanceConfig {
 		importMaxBytes:    megabytes(e.IMPORT_MAX_MB),
 		draftDays:         int(e.DRAFT_DAYS),
 		statsMinCount:     int(e.STATS_MIN_COUNT),
+		notifyDetail:      strings.ToLower(strings.TrimSpace(e.NOTIFY_DETAIL_MAX)),
+	}
+	if !isDetail(c.notifyDetail) {
+		log.Fatalf("piazza: NOTIFY_DETAIL_MAX: expected full, sender or hidden, got %q", e.NOTIFY_DETAIL_MAX)
 	}
 	if e.DRAFT_DAYS != float64(c.draftDays) || c.draftDays < 1 || c.draftDays > 365 {
 		log.Fatalf("piazza: DRAFT_DAYS: expected a whole number of days from 1 to 365, got %v", e.DRAFT_DAYS)

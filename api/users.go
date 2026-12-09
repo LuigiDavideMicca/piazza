@@ -84,6 +84,9 @@ type SignUp struct {
 	// speaks it: what the account's letters are written in until its
 	// person chooses one in settings
 	Language string `json:"language"`
+	// the language they chose in the header of the pages before signing up
+	// (api/tongue.go): the account starts with it as its own setting
+	Chosen string `json:"chosen"`
 }
 
 // asked by borgo.Signup before the password is hashed, so a refused form
@@ -134,11 +137,11 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	var user User
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
-		`insert into users (email, username, display_name, hash, instance_admin, browser_language)
-		 values ($1, $2, $3, $4, not exists (select 1 from users), $5)
-		 returning id, email, username, display_name`,
-		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language),
-	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
+		`insert into users (email, username, display_name, hash, instance_admin, browser_language, language)
+		 values ($1, $2, $3, $4, not exists (select 1 from users), $5, $6)
+		 returning id, email, username, display_name, language`,
+		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language), spokenOrNone(in.Chosen),
+	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName, &user.Language)
 	switch {
 	case isUnique(err, "users_email_key"):
 		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
@@ -211,8 +214,14 @@ func init() {
 
 // borgo's own, with a line in the security log for whoever was signed in
 func logout(w http.ResponseWriter, r *http.Request) {
-	if _, ok := borgo.GetSession[Me](r); ok {
+	if me, ok := borgo.GetSession[Me](r); ok {
 		audit(r, Event{Kind: "signout"})
+		// the door they see next is in the language they chose for their account
+		if me.Lang != "" {
+			rememberLanguage(w, r, me.Lang)
+		}
+		// a browser that signs out is told nothing more about anybody
+		forgetPushOf(r.Context(), me)
 	}
 	auth.LogoutHandler(w, r)
 }
