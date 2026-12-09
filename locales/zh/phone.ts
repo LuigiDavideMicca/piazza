@@ -62,4 +62,9 @@ export const phone: Record<string, string> = {
   "Two soft notes when something rings for you while piazza is open. On this device only; off until you turn it on.": "piazza 打开时，有消息提醒你就会响起两声轻柔的提示音。仅限此设备；默认关闭，需要你手动开启。",
   "About this workspace, a notification or a letter may say": "关于此工作区，通知或邮件可以显示",
   "This is the most any notification about this workspace says: to a closed browser, on a lock screen, and in the letters that cross the mail. Each person may choose less for themselves, never more.": "这是关于此工作区的通知最多能显示的内容：发给已关闭的浏览器、显示在锁定屏幕上，以及经过邮件服务器的邮件。每个人可以为自己选择更少，但不能更多。",
+  "Language": "语言",
+  "A third cookie is set only if you choose a language in the header of these pages: it holds the two letters of that language, for a year, and nothing about you.": "只有当你在这些页面的页眉中选择了语言时，才会设置第三个 Cookie：它保存该语言的两个字母，有效期一年，不包含任何关于你的信息。",
+  "For the day there is no connection, your browser also keeps, on your device only, the names of your workspaces, rooms and conversations as they last were, and what you wrote and could not send yet. Nothing anybody else wrote is kept there. Signing out empties it, and so does a sign-in that has ended.": "为了应对断网的情况，你的浏览器还会仅在你的设备上保存你的工作区、频道和对话上次的名称，以及你已写下但尚未发出的内容。其他人写的内容不会保存在那里。退出登录会清空这些内容，登录状态结束时也会清空。",
+  "How much a notification or a letter says is your choice, in your settings: everything, who wrote and where, or only that something waits. A workspace, and whoever runs this server, may allow less, never more. Signing out of a browser ends its notifications.": "通知或邮件显示多少内容由你在设置中决定：全部、发送者和位置，或仅提示有新内容。工作区以及此服务器的管理者可以允许更少，但不能更多。在某个浏览器中退出登录后，该浏览器的通知即告停止。",
+  "Who is in a workspace right now, and who has not touched it for a while, is shown to the people of that workspace and held in memory only: no record is kept of when anybody came or went.": "谁此刻在工作区里、谁有一阵子没有操作，会显示给该工作区的成员，并且只保存在内存中：不会记录任何人何时到来或离开。",
 };

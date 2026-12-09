@@ -1,10 +1,11 @@
 // piazza in a hand: what must stay true on a phone. Run in the engine an
 // iPhone runs, at an iPhone's size, with a finger for a pointer.
 // e2e/phone.shots.ts takes the pictures; this file holds the promises.
-import { devices, expect, test, webkit, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, webkit, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { BASE, api, run, type Person } from "./kit";
+// the phone the release is checked on: an iPhone 16 Pro, in a tab of Chrome
+import { IPHONE } from "./iphone";
 
-const { defaultBrowserType: _, ...IPHONE } = devices["iPhone 13"];
 const WIDTH = IPHONE.viewport.width;
 const HEIGHT = IPHONE.viewport.height;
 

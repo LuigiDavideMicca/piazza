@@ -571,6 +571,7 @@ export interface SignUp$Request {
   displayName?: string | null;
   invite?: string | null;
   language?: string | null;
+  chosen?: string | null;
 }
 
 export interface SSOSignedIn {
@@ -1725,6 +1726,7 @@ declare module "borgo-framework" {
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
+    "GET /api/language": { response: unknown };
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };

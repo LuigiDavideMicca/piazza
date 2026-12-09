@@ -137,8 +137,11 @@ async function show(event) {
     await self.registration.showNotification("piazza", { tag: "piazza", data: { url: "/app" } }).catch(() => {});
   }
   // the number on the app's icon, where there is one
+  // never waited for: a browser that does not answer about its badge must
+  // not hold the push, or the next one waits behind it
   if (note.badge !== null && "setAppBadge" in self.navigator) {
-    await (note.badge > 0 ? self.navigator.setAppBadge(note.badge) : self.navigator.clearAppBadge()).catch(() => {});
+    const set = (note.badge > 0 ? self.navigator.setAppBadge(note.badge) : self.navigator.clearAppBadge()).catch(() => {});
+    await Promise.race([set, new Promise((resolve) => setTimeout(resolve, 1000))]);
   }
 }
 

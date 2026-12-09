@@ -214,6 +214,18 @@ Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step
 
 Behind a proxy the address is the last public one in `X-Forwarded-For`, believed only when the connection comes from a private address: the proxy must write that header from the peer, as the shipped `Caddyfile` does.
 
+## What a notification says
+
+A note to a closed browser is sealed for that browser alone and still ends on a lock screen; a letter about a mention crosses your mail relay as it is written. [piazza on a phone](phone.md#what-a-notification-says) says who chooses what.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `NOTIFY_DETAIL_MAX` | `full` | The most any notification or letter on this instance may say: `full` (who wrote, where, and the first words), `sender` (who wrote and where, and nothing of what was said) or `hidden` (that something waits: no name, no room, no workspace, and a link to the list of workspaces). A workspace's owner and admins may choose less for their workspace, and each person less for themselves; nobody can choose more. With `sender` or `hidden` no word of any message leaves the server in a push or in a mail. Anything else stops the server at start. |
+
+Web push itself has no variable: the server makes its key the first time one is needed and keeps it sealed in the database. Every push is a [declarative web push](phone.md#declarative-web-push) message whose address is built from `PUBLIC_URL`, or, without it, from the address the browser subscribed from: set `PUBLIC_URL` on any server people reach under one name.
+
+The language of the public pages follows the visitor's browser, and since 0.8 a choice made in their header, kept in a cookie named `piazza_lang` (the language's two letters, a year, `HttpOnly`, `SameSite=Lax`, `Secure` over https). It has no variable. Every page's answer says `Vary: Cookie`, and stays `private`: if you put a cache in front of piazza, do not let it share pages between visitors.
+
 ## Extras
 
 | Variable | What it does |

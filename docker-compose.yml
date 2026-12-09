@@ -98,6 +98,9 @@ services:
       # hold back what fewer than 3 people wrote, as shipped
       DRAFT_DAYS:
       STATS_MIN_COUNT:
+      # the most a notification or a letter may say: full as shipped; sender
+      # or hidden keeps what was written out of every push and every mail
+      NOTIFY_DETAIL_MAX:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"

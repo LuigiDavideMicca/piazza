@@ -7,6 +7,10 @@ import { defineConfig } from "@playwright/test";
 // the suite beside this one, on a database of its own (DATABASE_URL)
 const port = Number(process.env.E2E_PORT ?? 5100);
 
+// the specs of the phone, by the name of the file alone: a checkout may
+// itself live in a folder with "phone" in its name
+const PHONE = /[\/]phone[^\/]*\.e2e\.ts$/;
+
 export default defineConfig({
   testDir: "e2e",
   // SHOTS=1 takes the README's pictures instead of running the suite
@@ -16,10 +20,22 @@ export default defineConfig({
   timeout: 45_000,
   reporter: "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
+  // Two halves of one suite, on one server: the interface on a desk, and
+  // piazza in a hand - the phone the release is checked on (e2e/iphone.ts),
+  // in the engine an iPhone runs.  bunx playwright test --project=phone
+  // runs the second alone. The pictures (SHOTS=1) are one run, as they were
+  projects: process.env.SHOTS
+    ? undefined
+    : [
+        { name: "desk", testIgnore: PHONE },
+        { name: "phone", testMatch: PHONE },
+      ],
   webServer: {
     command: "bun run build && bun run start",
     url: `http://localhost:${port}/login`,
-    reuseExistingServer: false,
+    // E2E_REUSE=1: the app was built and started by hand, with the same
+    // variables as below, and the suite runs against it
+    reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 180_000,
     env: {
       ...process.env,

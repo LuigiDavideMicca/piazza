@@ -421,6 +421,9 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not save that")
 		return
 	}
+	// and the pages nobody is signed in on follow it too, in this browser:
+	// "" goes back to what the browser asks for (api/tongue.go)
+	rememberLanguage(w, r, in.Language)
 	// the pages read it from the signed cookie: a new choice needs a new cookie
 	me.Lang = in.Language
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {

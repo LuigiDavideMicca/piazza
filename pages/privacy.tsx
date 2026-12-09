@@ -153,6 +153,15 @@ export default function Privacy({ instance }: { instance: Instance }) {
           )}{" "}
           {t("A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.")}
         </p>
+        <p>
+          {t("A third cookie is set only if you choose a language in the header of these pages: it holds the two letters of that language, for a year, and nothing about you.")}{" "}
+          {t(
+            "For the day there is no connection, your browser also keeps, on your device only, the names of your workspaces, rooms and conversations as they last were, and what you wrote and could not send yet. Nothing anybody else wrote is kept there. Signing out empties it, and so does a sign-in that has ended.",
+          )}
+        </p>
+        <p>
+          {t("Who is in a workspace right now, and who has not touched it for a while, is shown to the people of that workspace and held in memory only: no record is kept of when anybody came or went.")}
+        </p>
 
         <h2>{t("Who can read it")}</h2>
         <ul>
@@ -191,6 +200,9 @@ export default function Privacy({ instance }: { instance: Instance }) {
           <li>
             {t(
               "If you turned notifications on, your browser's maker (Google, Mozilla, Apple, Microsoft) carries them to you when no tab is open. What it carries is sealed for your browser: it sees that something was sent and when, not what.",
+            )}{" "}
+            {t(
+              "How much a notification or a letter says is your choice, in your settings: everything, who wrote and where, or only that something waits. A workspace, and whoever runs this server, may allow less, never more. Signing out of a browser ends its notifications.",
             )}
           </li>
           <li>

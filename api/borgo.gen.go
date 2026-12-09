@@ -47,6 +47,7 @@ func init() {
 	borgo.Handle("GET /api/imports", listImports)
 	borgo.Handle("GET /api/instance", readInstanceInfo)
 	borgo.Handle("GET /api/invites/{token}", readInvite)
+	borgo.Handle("GET /api/language", chooseLanguage)
 	borgo.Handle("GET /api/me", currentUser)
 	borgo.Handle("GET /api/password/reset/{token}", readReset)
 	borgo.Handle("GET /api/profile", readProfile)
