@@ -480,6 +480,10 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such workspace")
 		return
 	}
+	if n, err := holdsStanding(r.Context(), id, 0); err != nil || n > 0 {
+		fail(w, http.StatusConflict, "this workspace has a legal hold standing: its owners release it before it is closed")
+		return
+	}
 	if err := deleteWorkspace(r.Context(), id); err != nil {
 		log.Printf("admin delete workspace: %v", err)
 		fail(w, http.StatusInternalServerError, "could not delete the workspace")

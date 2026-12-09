@@ -313,6 +313,20 @@ func (in *importer) fill() error {
 			return err
 		}
 	}
+	// the rules beside it, each taken only if it is one piazza would set
+	if !validDays(in.m.RetentionDMDays, 0) {
+		in.m.RetentionDMDays = nil
+	}
+	if !validDays(in.m.RetentionFileDays, 1) {
+		in.m.RetentionFileDays = nil
+	}
+	if !validDays(in.m.RetentionVoiceDays, 1) {
+		in.m.RetentionVoiceDays = nil
+	}
+	if err := in.exec(`update workspaces set retention_dm_days = $2, retention_file_days = $3, retention_voice_days = $4 where id = $1`,
+		in.ws, in.m.RetentionDMDays, in.m.RetentionFileDays, in.m.RetentionVoiceDays); err != nil {
+		return err
+	}
 	for perm, level := range in.m.Permissions {
 		known := false
 		for _, p := range access.All {
@@ -687,11 +701,15 @@ func (in *importer) bringRooms() error {
 		if id, ok := in.people[r.CreatedBy]; ok {
 			by = &id
 		}
+		keep := r.RetentionDays
+		if !validDays(keep, 0) || kind == "dm" {
+			keep = nil
+		}
 		var id int64
 		if err := in.tx.QueryRowContext(in.ctx,
-			`insert into channels (workspace_id, slug, name, kind, topic, created_by, archived_at, created_at, posting, calling, is_default)
-			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
-			in.ws, slug, name, kind, topic, by, archived, created, posting, calling, r.Default && kind == "public").Scan(&id); err != nil {
+			`insert into channels (workspace_id, slug, name, kind, topic, created_by, archived_at, created_at, posting, calling, is_default, retention_days)
+			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+			in.ws, slug, name, kind, topic, by, archived, created, posting, calling, r.Default && kind == "public", keep).Scan(&id); err != nil {
 			return err
 		}
 		in.rooms[r.Ref], in.slugs[r.Ref] = id, slug

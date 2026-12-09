@@ -254,6 +254,7 @@ func StartSweeper() {
 			sweepTransfers(context.Background())
 			sweepDrafts(context.Background())
 			sweepTokens(context.Background())
+			sweepReports(context.Background())
 			forgetLost(context.Background())
 			rollUpStats(context.Background())
 			time.Sleep(time.Hour)

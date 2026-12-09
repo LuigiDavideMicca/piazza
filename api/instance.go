@@ -186,6 +186,19 @@ type Instance struct {
 	DraftDays int `json:"draftDays"`
 	// the smallest count the statistics show
 	StatsMinCount int `json:"statsMinCount"`
+	// a message may be reported to its workspace's admins, and where anybody
+	// writes about something here that is against the law: an address or a
+	// page, "" when the operator named neither
+	Reports       bool   `json:"reports"`
+	ReportContact string `json:"reportContact"`
+	// a member may cut a token of their own
+	PersonalTokens bool `json:"personalTokens"`
+	// days a new workspace keeps what is said until its owner decides, 0 for good
+	RetentionDefaultDays int `json:"retentionDefaultDays"`
+	// what the operator says of this server's accessibility: "unassessed",
+	// "partial" or "full", and what is known not to work yet
+	AccessibilityStatus string `json:"accessibilityStatus"`
+	AccessibilityNotes  string `json:"accessibilityNotes"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -229,6 +242,13 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		VoiceMessageSeconds: live().voiceMessageSeconds,
 		DraftDays:           live().draftDays,
 		StatsMinCount:       live().statsMinCount,
+
+		Reports:              live().reports,
+		ReportContact:        reportContact(),
+		PersonalTokens:       live().personalTokens,
+		RetentionDefaultDays: live().retentionDefaultDays,
+		AccessibilityStatus:  live().accessibilityStatus,
+		AccessibilityNotes:   live().accessibilityNotes,
 	})
 }
 

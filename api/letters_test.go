@@ -30,6 +30,12 @@ func everyLetter(code string) map[string]letter {
 		"digest":        digestLetter(code, rooms),
 		"digest of one": digestLetter(code, rooms[1:]),
 	}
+	for name, how := range map[string]struct {
+		status  string
+		removed bool
+	}{"report removed": {"resolved", true}, "report resolved": {"resolved", false}, "report dismissed": {"dismissed", false}} {
+		out[name] = reportLetter(code, "Grace", "Acme", how.status, how.removed, "https://chat.example/w/acme/reports")
+	}
 	title, body := messageNote(code, "Grace", "general", false, "")
 	out["push message"] = letter{title, body}
 	title, body = messageNote(code, "Grace", "", true, "hi")

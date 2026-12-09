@@ -139,6 +139,13 @@ type WorkspaceView struct {
 	Sections []SidebarSection `json:"sections"`
 	// this person keeps what they half write on the device only
 	DraftsLocal bool `json:"draftsLocal"`
+	// a message may be reported to the admins here; for an admin, how many
+	// reports wait; and where to write about what is against the law
+	Reports       bool   `json:"reports"`
+	ReportsOpen   int    `json:"reportsOpen"`
+	ReportContact string `json:"reportContact"`
+	// a member may cut a token of their own
+	PersonalTokens bool `json:"personalTokens"`
 }
 
 type ChannelDetail struct {
@@ -272,8 +279,10 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	var ws Workspace
 	if err := tx.QueryRowContext(r.Context(),
-		`insert into workspaces (slug, name) values ($1, $2) returning id, slug, name`,
-		in.Slug, in.Name,
+		// a new workspace keeps what is said for as long as the instance says
+		// one does until its owner decides: RETENTION_DEFAULT_DAYS, 0 for good
+		`insert into workspaces (slug, name, retention_days) values ($1, $2, nullif($3, 0)) returning id, slug, name`,
+		in.Slug, in.Name, live().retentionDefaultDays,
 	).Scan(&ws.ID, &ws.Slug, &ws.Name); err != nil {
 		if isUnique(err, "workspaces_slug_key") {
 			failField(w, http.StatusConflict, "slug", "that address is taken")
@@ -432,7 +441,8 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(live().maxUploadBytes >> 20),
 		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
-		VoiceMessages: live().voiceMessages, VoiceMessageSeconds: live().voiceMessageSeconds, FileSearch: live().fileSearch}
+		VoiceMessages: live().voiceMessages, VoiceMessageSeconds: live().voiceMessageSeconds, FileSearch: live().fileSearch,
+		Reports: live().reports, ReportsOpen: reportsWaiting(r.Context(), m), ReportContact: reportContact(), PersonalTokens: live().personalTokens}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -969,6 +979,11 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if !c.Archived {
 		fail(w, http.StatusConflict, "archive the room first: a room can be deleted only once it is archived")
+		return
+	}
+	// a room under a hold, or one somebody under a hold wrote in, stays
+	if kept, err := roomHeld(r.Context(), c); err != nil || kept {
+		fail(w, http.StatusConflict, "a legal hold covers what was said in this room: an owner releases it before the room is deleted")
 		return
 	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
