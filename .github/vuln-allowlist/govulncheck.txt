@@ -1,0 +1,15 @@
+# Known vulnerabilities in the Go code that a build is allowed to ship with.
+# Read by scripts/govulncheck.ts; docs/verifying-a-release.md says how it works.
+#
+# Empty is how this file should be. An entry is for a finding that has no fix
+# yet, or that was looked at and cannot be reached the way the report needs.
+# Each entry is one line and needs all three of:
+#
+#   the id      as the Go vulnerability database writes it: GO-YYYY-NNNN
+#   a date      YYYY-MM-DD, the day to look again. From the day after, the entry
+#               excuses nothing and the check fails again
+#   a reason    why piazza ships with it, in a sentence somebody else can check
+#
+#   GO-2099-0001 2099-03-31 only reached when parsing X, which piazza never hands it
+#
+# A line that lacks one of the three stops the check.

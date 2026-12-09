@@ -29,15 +29,23 @@ jobs:
       DATABASE_URL: postgres://piazza:piazza@localhost:5433/piazza?sslmode=disable
       SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
       - run: go vet ./...
+      # the Go vulnerability database, asked about this build: an entry in code piazza calls, in
+      # a dependency or in Go's own library, stops here unless .github/vuln-allowlist/govulncheck.txt
+      # names it with a reason and a day to look again. The version is pinned, and what go
+      # installs is checked against the checksum database. docs/verifying-a-release.md
+      - name: no known vulnerability in the Go code piazza calls
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          GOVULNCHECK="$(go env GOPATH)/bin/govulncheck" bun scripts/govulncheck.ts
       - run: test -z "$(gofmt -l api db main.go access linkpreview oidc totp secondstep sealed query slackhook voice thread webpush jobs audit policy lang storage picture archive filetext)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the two sign-in protocols, who owes a second step, what seals the database's
@@ -264,6 +272,24 @@ jobs:
           # a cached public page is kept in each language: the document says the reader's
           curl -fsS -H 'Accept-Language: it' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="it"'
           curl -fsS -H 'Accept-Language: de' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
+      # The same image, read by a scanner: the packages of its system, the Go binary and what
+      # node_modules holds, against the published vulnerabilities. First everything HIGH and
+      # CRITICAL is printed, to be read. Then the check: one that has a fix to take fails the
+      # run, unless .github/vuln-allowlist/trivy.yaml names it with a reason and a day to look
+      # again. One with no fix yet is printed and does not fail: there is nothing to build
+      # differently. Trivy is taken by digest (0.77.0), never by a tag that can move; its
+      # database is today's, so a commit that passed can fail later with no change of its own.
+      - name: the image has no known HIGH or CRITICAL vulnerability with a fix
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          scan() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+              -v "$PWD/.github/vuln-allowlist:/allowlist:ro" "$TRIVY" image --quiet --scanners vuln \
+              --severity HIGH,CRITICAL --ignorefile /allowlist/trivy.yaml "$@" piazza:ci
+          }
+          echo "::group::every HIGH and CRITICAL, with a fix or without"; scan --exit-code 0; echo "::endgroup::"
+          scan --ignore-unfixed --exit-code 1
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()

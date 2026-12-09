@@ -1,0 +1,20 @@
+# Known vulnerabilities in the image that a build is allowed to ship with.
+# Read by Trivy in .github/workflows/ci.yml (--ignorefile);
+# docs/verifying-a-release.md says how it works.
+#
+# Empty is how this file should be. An entry is for a HIGH or CRITICAL finding
+# that has no fix yet, or that was looked at and cannot be reached in piazza.
+# Each entry needs all three of:
+#
+#   id          the CVE (or GHSA, or the distribution's own id) as Trivy prints it
+#   statement   why piazza ships with it, in a sentence somebody else can check
+#   expired_at  YYYY-MM-DD, the day to look again. From that day Trivy no longer
+#               honours the entry and the check fails again
+#
+# vulnerabilities:
+#   - id: CVE-2099-0001
+#     statement: in libexample, which the image carries and piazza never loads
+#     expired_at: 2099-03-31
+#
+# Trivy itself asks only for the id: the other two are this repository's rule,
+# kept by whoever reviews a change to this file.
