@@ -3,8 +3,8 @@
 // place) and nobody to ask for permission. Everything else is as a person
 // has it: the pages, the api, the sockets, and the connections the browsers
 // make to each other on this machine.
-import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { BASE, api, run, type Person } from "./kit";
+import { chromium, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { BASE, api, run, test, type Person } from "./kit";
 
 // VOICE_E2E_RELAY=1 runs the same calls through a relay and nothing else:
 // every connection is told to use only what the relay hands out. The app

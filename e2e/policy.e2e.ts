@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { BASE, api, person, run, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { BASE, api, person, run, workspace, test } from "./kit";
 
 // What whoever runs the server, and a workspace's owner, decide about the
 // door: as shipped, the passwords a form refuses and the sessions an owner

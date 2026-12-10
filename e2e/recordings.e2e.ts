@@ -2,8 +2,8 @@
 // is not there (it plays a tone in its place) and nobody to ask for
 // permission. The recording is made, sent, shown and played as a person
 // does it; the microphone is let go as soon as it is not needed.
-import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { BASE, api, run, type Person } from "./kit";
+import { chromium, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { BASE, api, run, test, type Person } from "./kit";
 
 let browser: Browser;
 test.beforeAll(async () => {

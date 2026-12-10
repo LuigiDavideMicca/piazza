@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 test("a draft follows its writer to another device, live, without taking the place of what is being typed, and goes when sent", async ({ browser }) => {
   test.setTimeout(90_000);

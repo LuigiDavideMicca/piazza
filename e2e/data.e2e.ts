@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, instanceAdmin, person, run, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, instanceAdmin, person, run, workspace, test } from "./kit";
 
 // A workspace carried out by its owner from the settings page, and brought
 // back in by an instance admin from /import: the same rooms, the same words.
