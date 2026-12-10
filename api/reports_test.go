@@ -58,9 +58,19 @@ func TestAReportOpensNothing(t *testing.T) {
 func TestTheAnswerToAReportNamesNobody(t *testing.T) {
 	for _, removed := range []bool{true, false} {
 		for _, status := range []string{"resolved", "dismissed"} {
-			l := reportLetter("en", "Grace", "Acme", status, removed, "https://chat.example/w/acme/reports")
+			l := reportLetter("en", detailSender, "Grace", "Acme", status, removed, "https://chat.example/w/acme/reports")
 			if !strings.Contains(l.Subject, "Acme") || !strings.Contains(l.Body, "https://chat.example/w/acme/reports") || strings.Contains(l.Body, "@") {
 				t.Errorf("%s %v: %s\n%s", status, removed, l.Subject, l.Body)
+			}
+			// told to say only that something waits, the letter and the note name no
+			// workspace, and do not say that this is about a report or what was decided
+			hidden := reportLetter("en", detailHidden, "Grace", "Acme", status, removed, "https://chat.example/w/acme/reports")
+			title, body := reportAnswer("en", detailHidden, "Acme", status, removed)
+			for _, said := range []string{hidden.Subject, hidden.Body, title, body} {
+				low := strings.ToLower(said)
+				if strings.Contains(low, "acme") || strings.Contains(low, "report") || strings.Contains(low, "removed") {
+					t.Errorf("hidden, %s %v, says too much: %q", status, removed, said)
+				}
 			}
 		}
 	}

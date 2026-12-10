@@ -1,5 +1,5 @@
-import { expect, test, type Browser } from "@playwright/test";
-import { api, person, run, workspace, type Person } from "./kit";
+import { expect, type Browser } from "@playwright/test";
+import { api, person, run, workspace, test, type Person } from "./kit";
 
 // the instance admin playwright.config.ts names: made by the first run on a database, signed in by the next
 export async function instanceAdmin(browser: Browser): Promise<Person> {

@@ -63,7 +63,8 @@ expect((await call(ada, "GET", "/api/profile")).status === 200, "and the session
 got = await until429(() => call(ada, "POST", `${room}/typing`), 80);
 expect(got.passed === 40, `forty "is writing" a minute (${got.passed})`);
 got = await until429(() => call(ada, "POST", `/api/w/${slug}/presence`), 80);
-expect(got.passed === 30, `thirty heartbeats a minute (${got.passed})`);
+// forty since 0.8: a page also beats when it is looked at, put away, and come back to
+expect(got.passed === 40, `forty heartbeats a minute (${got.passed})`);
 const said = (await call(ada, "POST", `${room}/messages`, { body: "one line" })).body;
 got = await until429(() => call(ada, "PATCH", `${room}/messages/${said.id}`, { body: "one line, again" }), 60);
 expect(got.passed === 30, `thirty edits a minute (${got.passed})`);

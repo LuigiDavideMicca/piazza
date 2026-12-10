@@ -47,7 +47,7 @@ From 0.8 a member can also cut a token for themselves, under *Your tokens* in th
 - **It is shown once.** piazza keeps its SHA-256 fingerprint and nothing that opens anything; a token begins `pz_p`, a bot's `pz_`.
 - **It is its person, in one workspace.** It reads the rooms they read and writes as them, with their name. Another workspace they are in answers `404`, a file kept in another too.
 - **It is less than its person.** An admin's or an owner's token keeps nothing of the workspace: no people, invites, roles, settings, retention, holds, reports, record, security log or export, and it deletes nobody else's message. Those are done in a browser, by a person.
-- **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed or deactivated withdraws them all: brought back, a member cuts new ones.
+- **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed, deactivated or made a guest withdraws them all: brought back, a member cuts new ones. And so does what a person does when another hand may have been on their account - changing or resetting the password, *sign out everywhere else* - in every workspace: a token cut by that hand would otherwise read for up to a year.
 - **It is in the security log**: made, withdrawn, and the first time each day it opens something (`token.personal-created`, `token.personal-revoked`, `token.personal-used`).
 - 120 requests a minute, no cookie and no CSRF token, as a bot's.
 

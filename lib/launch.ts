@@ -57,6 +57,15 @@ export async function leave() {
   await forgetThisBrowser();
 }
 
+// the server says nobody is signed in on this browser: 401, and nothing
+// else - an error or no connection is not an answer
+async function signedOut(): Promise<boolean> {
+  const res = await fetch("/api/waiting", { cache: "no-store" }).catch(() => null);
+  // only the status is read: the rest is let go of, or the request stays open behind the page
+  await res?.body?.cancel().catch(() => {});
+  return res?.status === 401;
+}
+
 type BadgeNavigator = Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
 // the number on the app's icon, where the browser draws one: an installed
@@ -102,9 +111,20 @@ export function useLaunch(me: Launched, words: Record<string, string>): [Waiting
       was = localStorage.getItem(ME) ?? "";
     } catch {}
     if (!userId) {
-      // nobody is signed in: whoever was left nothing here
-      if (was) void forgetThisBrowser();
-      return;
+      // The page says nobody is signed in. A public page kept for everybody
+      // (about, privacy, terms) says so to its signed-in readers too: it was
+      // rendered once, for nobody. So the server is asked, and this browser
+      // is emptied only when it answers that the session has ended - not on
+      // the page's word, and not when the server cannot be reached: a
+      // message that waits to be sent is not lost by reading the terms
+      if (!was) return;
+      let stale = false;
+      void signedOut().then((out) => {
+        if (out && !stale) void forgetThisBrowser();
+      });
+      return () => {
+        stale = true;
+      };
     }
     let gone = false;
     (async () => {
@@ -151,7 +171,14 @@ export function useLaunch(me: Launched, words: Record<string, string>): [Waiting
     // the service worker's word: go there, or the subscription was replaced
     const heard = (event: MessageEvent) => {
       const data = event.data as { type?: string; url?: string } | null;
-      if (data?.type === "piazza-open" && typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//")) location.assign(data.url);
+      if (data?.type === "piazza-open" && typeof data.url === "string" && data.url.startsWith("/")) {
+        // on this server only, as the browser itself reads the address: //host and /\host are another site
+        let to: URL | null = null;
+        try {
+          to = new URL(data.url, location.origin);
+        } catch {}
+        if (to && to.origin === location.origin) location.assign(to.pathname + to.search + to.hash);
+      }
       if (data?.type === "piazza-push-changed") void subscribePush();
     };
     navigator.serviceWorker?.addEventListener("message", heard);

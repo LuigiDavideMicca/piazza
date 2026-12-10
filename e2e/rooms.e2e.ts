@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { BASE, api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { BASE, api, person, workspace, test } from "./kit";
 
 test("a room is starred, told how to ring, made a room of announcements, and closed", async ({ browser }) => {
   const olga = await person(browser, "olga");

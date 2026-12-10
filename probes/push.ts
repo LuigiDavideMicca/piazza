@@ -49,5 +49,8 @@ expect(last === 201, `a twelfth browser is taken, an old one giving way (${last}
 
 const sw = await fetch(`${base}/sw.js`);
 const source = await sw.text();
-expect(sw.status === 200 && /javascript/.test(sw.headers.get("content-type") ?? "") && source.includes('addEventListener("push"') && !source.includes('addEventListener("fetch"'), `the worker is served from the root, and answers no request of the page (${sw.status})`);
+expect(sw.status === 200 && /javascript/.test(sw.headers.get("content-type") ?? "") && source.includes('addEventListener("push"'), `the worker is served from the root (${sw.status})`);
+// since 0.8 it answers one request by itself, a page asked for with no connection: it leaves
+// the api alone, and puts nothing the server said into a cache after it was installed
+expect(source.includes('url.pathname.startsWith("/api/")) return;') && !/cache\.put\(|\.add\(/.test(source), "the worker answers nothing of the api, and keeps no answer of the server");
 done();

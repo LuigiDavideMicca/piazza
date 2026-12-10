@@ -189,6 +189,8 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// whoever opened the link is nobody yet: the account is the subject
 	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
+	// and the tokens cut under the old password with them
+	dropEveryPersonalToken(r, t.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -390,6 +392,14 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	var held []string
 	for _, s := range sole {
 		if s.Members > 1 {
+			held = append(held, s.Name)
+			continue
+		}
+		// a workspace they are alone in goes with them - unless a legal hold
+		// stands in it: what a hold keeps is not lost by its keeper leaving,
+		// as it is not by closing the workspace (closeWorkspace). They
+		// release the hold, or hand the workspace over, first
+		if n, err := holdsStanding(ctx, s.WorkspaceID, 0); err != nil || n > 0 {
 			held = append(held, s.Name)
 		}
 	}

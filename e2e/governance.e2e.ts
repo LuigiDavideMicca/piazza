@@ -2,8 +2,8 @@
 // browser: a message reported and decided, retention seen before it is set,
 // a legal hold, a token of one's own, the settings of the server - and all
 // of it on a phone, in the engine an iPhone runs, with nothing past the edge.
-import { devices, expect, test, webkit, type Browser, type Page } from "@playwright/test";
-import { BASE, api, instanceAdmin, person, run, workspace, type Person } from "./kit";
+import { devices, expect, webkit, type Browser, type Page } from "@playwright/test";
+import { BASE, api, instanceAdmin, person, run, workspace, test, type Person } from "./kit";
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -95,7 +95,7 @@ test("an owner sees what a rule would delete before saving it and gives a room i
   expect([rules.days, rules.dmDays, rules.fileDays, rules.voiceDays]).toEqual([30, 0, null, 7]);
 
   // a room of its own
-  await keeping.getByLabel("Room", { exact: true }).selectOption({ label: "#general" });
+  await keeping.getByRole("combobox", { name: "Room", exact: true }).selectOption({ label: "#general" });
   await keeping.getByLabel("Its messages are kept").selectOption("7");
   await keeping.getByRole("button", { name: "Set the room's rule" }).click();
   await keeping.getByRole("button", { name: /^yes: what is older in that room/ }).click();
@@ -115,8 +115,8 @@ test("an owner holds what a person wrote: the workspace is not closed under it, 
   const page = olga.page;
   await page.goto(`/w/${slug}/settings`);
   const holds = page.locator("#holds");
-  await holds.getByLabel("Hold", { exact: true }).selectOption("person");
-  await holds.getByLabel("Person").selectOption({ label: `marco @${marco.username}` });
+  await holds.getByRole("combobox", { name: "Hold", exact: true }).selectOption("person");
+  await holds.getByRole("combobox", { name: "Person", exact: true }).selectOption({ label: `marco @${marco.username}` });
   await holds.getByLabel(/^Why/).fill("matter 12");
   await holds.getByRole("button", { name: "Set the hold" }).click();
   await expect(holds.locator(".later-list")).toContainText(`everything @${marco.username} wrote`);

@@ -205,18 +205,21 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
 
 // Every page is loaded once and looked at at each width a phone has: the
 // narrowest Android, the release check's iPhone, the 16 Pro by Apple's
-// figure, and the widest iPhone.
+// figure, and the widest iPhone. In two tests, the pages of somebody signed
+// in and the pages anybody reads: one test for all of them ran to the end
+// of its quarter of an hour on a busy machine.
 {
-  test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide, on any page, at any scroll position`, async () => {
+  const width = WIDTHS[0];
+  const everyWidth = async (page: Page, what: string) => {
+    for (const wide of WIDTHS) {
+      await page.setViewportSize({ width: wide, height: IPHONE.viewport.height });
+      await sidewaysEverywhere(page, `${what} at ${wide}`);
+    }
+    await page.setViewportSize({ width, height: IPHONE.viewport.height });
+  };
+
+  test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide, on any page of a workspace, an account or the server, at any scroll position`, async () => {
     test.setTimeout(900_000);
-    const width = WIDTHS[0];
-    const everyWidth = async (page: Page, what: string) => {
-      for (const wide of WIDTHS) {
-        await page.setViewportSize({ width: wide, height: IPHONE.viewport.height });
-        await sidewaysEverywhere(page, `${what} at ${wide}`);
-      }
-      await page.setViewportSize({ width, height: IPHONE.viewport.height });
-    };
     const owner = await account("Wanda", browser, width);
     const other = await account("Walt", browser, width);
     const third = await account("Wes", browser, width);
@@ -230,6 +233,9 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
       const { token } = await api(owner, "POST", `${W}/invites`, { role: "member" });
       await api(p, "POST", `/api/invites/${token}/accept`);
     }
+    // the other two only write, through the api: their pages are put away, or each
+    // would go on drawing its sky beside the one that is measured
+    for (const p of [other, third]) await p.page.goto("about:blank");
     const view = await api(owner, "GET", W);
     const general = (view.channels as Array<{ id: number; slug: string }>).find((c) => c.slug === "general")!;
     const room = await api(owner, "POST", `${W}/channels`, { slug: "a-room-with-a-very-long-name-indeed", name: "a-room-with-a-very-long-name-indeed", kind: "public", topic: "A topic long enough to need more than one line on any phone held upright" });
@@ -239,6 +245,17 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
     }
     await api(owner, "POST", `${W}/sections`, { name: "A section named with forty characters!!" });
     const thread = (await api(owner, "GET", `${W}/channels/${general.id}/messages`)).messages?.[0];
+    // what 0.8's pages list, with something long in each: a report waiting and one decided,
+    // a token, a room with a rule of its own, a hold
+    const byThird = await api(third, "POST", `${W}/channels/${general.id}/messages`, { body: `A message to report, with ${"a-word-that-does-not-break-anywhere-".repeat(3)} in it` });
+    const second = await api(third, "POST", `${W}/channels/${general.id}/messages`, { body: "Another one to report, short" });
+    await api(other, "POST", `${W}/channels/${general.id}/messages/${byThird.id}/report`, { category: "other", reason: `A reason as long as a reason gets: ${"words upon words, ".repeat(12)}and an address https://example.test/${"x".repeat(80)}` });
+    await api(other, "POST", `${W}/channels/${general.id}/messages/${second.id}/report`, { category: "spam", reason: "" });
+    const decidedReport = ((await api(owner, "GET", `${W}/reports`)).reports as Array<{ id: number; category: string }>).find((p) => p.category === "spam")!;
+    await api(owner, "POST", `${W}/reports/${decidedReport.id}`, { status: "resolved", remove: false, note: `A word for the reporter, ${"long enough to wrap twice on a phone, ".repeat(3)}thank you` });
+    await api(owner, "POST", `${W}/tokens`, { name: "A token with a name as long as a name may be", scopes: ["read", "write"], days: 365 });
+    await api(owner, "PUT", `${W}/channels/${room.id}/retention`, { days: 7 });
+    await api(owner, "POST", `${W}/holds`, { kind: "room", channelId: room.id, reason: `A matter with a long name: ${"case-number-without-a-break-".repeat(4)}` });
 
     const inside = [
       `/w/${slug}/c/${general.id}`,
@@ -252,6 +269,9 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
       `/w/${slug}/files`,
       `/w/${slug}/search?q=message`,
       `/w/${slug}/settings`,
+      `/w/${slug}/reports`,
+      `/w/${slug}/reports?status=handled`,
+      `/w/${slug}/tokens`,
       `/w/${slug}/security`,
       `/w/${slug}/statistics`,
       `/w/${slug}/statistics?by=week&from=${new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)}`,
@@ -274,22 +294,36 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
       await page.waitForTimeout(300);
       await everyWidth(page, "a room with a thread asked for");
     }
+    // what a member who reported sees: their reports, and their tokens
+    for (const path of [`/w/${slug}/reports`, `/w/${slug}/tokens`, `/w/${slug}/settings`]) {
+      await other.page.goto(path);
+      await other.page.waitForLoadState("load");
+      await other.page.waitForTimeout(300);
+      for (const wide of WIDTHS) {
+        await other.page.setViewportSize({ width: wide, height: IPHONE.viewport.height });
+        await sidewaysEverywhere(other.page, `${path} as a member at ${wide}`);
+      }
+    }
     // the instance's admin pages
     const admin = await browser.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
     const ap = await admin.newPage();
     await ap.goto("/login");
     await api({ context: admin }, "POST", "/api/signup", { email: `${ADMIN}@example.test`, username: ADMIN, displayName: "Admin", password: PASSWORD }).catch(() => api({ context: admin }, "POST", "/api/login", { username: ADMIN, password: PASSWORD }));
-    for (const tab of ["", "?tab=statistics", "?tab=work", "?tab=log"]) {
+    for (const tab of ["", "?tab=workspaces", "?tab=statistics", "?tab=work", "?tab=log", "?tab=security", "?tab=settings"]) {
       await ap.goto(`/admin${tab}`);
       await ap.waitForLoadState("load");
       await ap.waitForTimeout(300);
       await everyWidth(ap, `/admin${tab}`);
     }
     await admin.close();
-    // and the pages anybody reads
+    for (const p of [owner, other, third]) await p.context.close();
+  });
+
+  test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide on the pages anybody reads, in three languages`, async () => {
+    test.setTimeout(600_000);
     const outside = await browser.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
     const door = await outside.newPage();
-    for (const path of ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms", "/a-page-that-is-not-there"]) {
+    for (const path of ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms", "/accessibility", "/a-page-that-is-not-there"]) {
       for (const lang of ["en-GB", "ru", "ja"]) {
         await door.setExtraHTTPHeaders({ "accept-language": lang });
         await door.goto(path);
@@ -299,6 +333,5 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
       }
     }
     await outside.close();
-    for (const p of [owner, other, third]) await p.context.close();
   });
 }

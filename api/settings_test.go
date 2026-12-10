@@ -60,6 +60,22 @@ func TestSettingsRules(t *testing.T) {
 			t.Errorf("%s refuses %q: %v", key, good, err)
 		}
 	}
+	// the security log is kept longer from the page, never shorter than .env says
+	logDays, _ := ruleOf("SECURITY_LOG_DAYS")
+	said := envSettings["SECURITY_LOG_DAYS"]
+	for env, asked := range map[string]map[string]bool{
+		"365": {"1": false, "364": false, "365": true, "400": true, "3650": true, "0": true},
+		"0":   {"0": true, "1": false, "3650": false},
+		"30":  {"29": false, "30": true, "0": true},
+	} {
+		envSettings["SECURITY_LOG_DAYS"] = env
+		for value, taken := range asked {
+			if err := logDays.decides(value); (err == nil) != taken {
+				t.Errorf("SECURITY_LOG_DAYS=%s in .env, %s from the page: taken %v, want %v", env, value, err == nil, taken)
+			}
+		}
+	}
+	envSettings["SECURITY_LOG_DAYS"] = said
 	if _, ok := ruleOf("SESSION_SECRET"); ok {
 		t.Error("a secret is in the list of what the page may set")
 	}

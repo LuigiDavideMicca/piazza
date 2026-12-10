@@ -151,6 +151,11 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 	recheckSockets(target.UserID)
 	noted(r, m.WorkspaceID, "role", nameOf(r.Context(), target.UserID)+" is now "+string(in.Role))
 	audit(r, Event{Kind: "role.changed", Workspace: m.WorkspaceID, Subject: target.UserID, Target: string(was) + " to " + string(in.Role)})
+	// a guest cuts no token, and keeps none cut as a member: made a member
+	// again, they cut new ones
+	if in.Role == RoleGuest && was != RoleGuest {
+		dropPersonalTokens(r, m.WorkspaceID, target.UserID)
+	}
 	borgo.JSON(w, http.StatusOK, target)
 }
 

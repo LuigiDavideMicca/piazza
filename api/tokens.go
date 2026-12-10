@@ -244,9 +244,30 @@ func sweepTokens(ctx context.Context) {
 	}
 }
 
+// dropEveryPersonalToken withdraws every token somebody has, in every workspace: for a password
+// changed and for "sign out everywhere else", which is what somebody does
+// when another hand may have been on their account - and a token cut by
+// that hand would otherwise go on reading for up to a year
+func dropEveryPersonalToken(r *http.Request, userID int64) {
+	rows, err := db.DB.QueryContext(r.Context(),
+		`with gone as (delete from api_tokens where user_id = $1 and personal returning workspace_id)
+		 select workspace_id, count(*) from gone group by workspace_id`, userID)
+	if err != nil {
+		log.Printf("tokens: not withdrawn: %v", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var workspaceID, n int64
+		if rows.Scan(&workspaceID, &n) == nil {
+			audit(r, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
+		}
+	}
+}
+
 // dropPersonalTokens withdraws every token somebody has in a workspace, when
-// they leave it or are shown out of it: put away, a membership may come
-// back, and the keys cut before must not come back with it
+// they leave it, are shown out of it or are made a guest in it: put away, a
+// membership may come back, and the keys cut before must not come back with it
 func dropPersonalTokens(r *http.Request, workspaceID, userID int64) {
 	res, err := db.DB.ExecContext(r.Context(),
 		`delete from api_tokens where workspace_id = $1 and user_id = $2 and personal`, workspaceID, userID)

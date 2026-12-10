@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, run } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, run, test } from "./kit";
 import { tables } from "../locales";
 
 // What the api refuses reaches the person in their language: the api says

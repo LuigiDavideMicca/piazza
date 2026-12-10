@@ -33,7 +33,8 @@ import (
 // identity provider), where the other services are, and what guards the
 // door - SIGNIN, REQUIRE_TWO_STEP, SSO_SECOND_STEP, the session lengths, the
 // shortest password, INSTANCE_ADMINS, RATE_LIMITS. Whoever takes over an
-// admin's browser must not be able to take the guard off from a page.
+// admin's browser must not be able to take the guard off from a page - nor
+// to shorten the security log, which the page may only keep longer.
 
 // liveSettings is every such value as it holds now. Read through live(),
 // never kept: the next request may find another.
@@ -114,6 +115,43 @@ type settingRule struct {
 	Setting
 	// put a value in its place, or say why it is not one
 	set func(l *liveSettings, raw string) error
+	// what the page may not decide though .env could: nil for most. Given
+	// what .env says and what the page asks
+	page func(env, raw string) error
+}
+
+// decides is the rule as the page meets it: a value .env would take, and
+// one the page is allowed to put in its place
+func (rule settingRule) decides(raw string) error {
+	if err := rule.set(&liveSettings{}, raw); err != nil {
+		return err
+	}
+	if rule.page != nil {
+		return rule.page(envSettings[rule.Key], raw)
+	}
+	return nil
+}
+
+// The security log is what is read after an admin's browser was taken: the
+// page may keep it longer than .env says, never shorter, or whoever took
+// the browser would empty the log from it within the hour (0 is for good)
+func longerOnly(env, raw string) error {
+	days := func(v string) float64 {
+		n, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if n == 0 {
+			return math.Inf(1)
+		}
+		return n
+	}
+	if days(raw) < days(env) {
+		return fmt.Errorf("the page keeps it longer than .env says (%s), never shorter", strings.TrimSpace(env))
+	}
+	return nil
+}
+
+func (rule settingRule) onPage(page func(env, raw string) error) settingRule {
+	rule.page = page
+	return rule
 }
 
 func choice(key, group string, choices []string, into func(l *liveSettings, v string)) settingRule {
@@ -179,7 +217,7 @@ var settingRules = []settingRule{
 	onOff("MESSAGE_REPORTS", "features", func(l *liveSettings, on bool) { l.reports = on }),
 
 	// a fraction or a negative is a typo, and a typo must not empty the log
-	whole("SECURITY_LOG_DAYS", "keeping", "days", 0, 3650, func(l *liveSettings, n int) { l.securityLogDays = n }),
+	whole("SECURITY_LOG_DAYS", "keeping", "days", 0, 3650, func(l *liveSettings, n int) { l.securityLogDays = n }).onPage(longerOnly),
 	whole("DRAFT_DAYS", "keeping", "days", 1, 365, func(l *liveSettings, n int) { l.draftDays = n }),
 	// below three, a count on a day can be one person's
 	whole("STATS_MIN_COUNT", "keeping", "", 3, 100, func(l *liveSettings, n int) { l.statsMinCount = n }),
@@ -288,8 +326,10 @@ func loadSettings(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		if err := rule.set(l, d.value); err != nil {
-			// a rule writes nothing it refuses: what .env said is still in place
+		// a rule writes nothing it refuses: what .env said is still in place
+		if err := rule.decides(d.value); err != nil {
+			log.Printf("piazza: the admin page's %s is passed over, .env holds: %v", rule.Key, err)
+		} else if err := rule.set(l, d.value); err != nil {
 			log.Printf("piazza: the admin page's %s is passed over, .env holds: %v", rule.Key, err)
 		}
 	}
@@ -328,7 +368,7 @@ func listSettings(ctx context.Context) ([]Setting, error) {
 		s.Value = s.Env
 		if d, ok := rows[s.Key]; ok {
 			// one the rule refuses is not what holds: loadSettings passed it over
-			if rule.set(&liveSettings{}, d.value) == nil {
+			if rule.decides(d.value) == nil {
 				at := d.at
 				s.Value, s.Decided, s.By, s.At = d.value, true, d.by, &at
 			}
@@ -386,7 +426,7 @@ func adminSetSetting(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "value", "that is too long for a setting")
 		return
 	}
-	if err := rule.set(&liveSettings{}, value); err != nil {
+	if err := rule.decides(value); err != nil {
 		failField(w, http.StatusBadRequest, "value", lang.Say("{key} cannot be that: {why}", "key", rule.Key, "why", err.Error()))
 		return
 	}

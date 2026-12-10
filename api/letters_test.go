@@ -34,7 +34,7 @@ func everyLetter(code string) map[string]letter {
 		status  string
 		removed bool
 	}{"report removed": {"resolved", true}, "report resolved": {"resolved", false}, "report dismissed": {"dismissed", false}} {
-		out[name] = reportLetter(code, "Grace", "Acme", how.status, how.removed, "https://chat.example/w/acme/reports")
+		out[name] = reportLetter(code, detailFull, "Grace", "Acme", how.status, how.removed, "https://chat.example/w/acme/reports")
 	}
 	title, body := messageNote(code, detailFull, "Grace", "general", false, "")
 	out["push message"] = letter{title, body}

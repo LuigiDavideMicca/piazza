@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
-import { expect, test } from "@playwright/test";
-import { person } from "./kit";
+import { expect } from "@playwright/test";
+import { person, test } from "./kit";
 
 // the six digits an authenticator would show for a key
 function digits(key: string, at = Date.now()): string {

@@ -341,12 +341,23 @@ test("piazza in a hand", async ({ request }) => {
   // files on their way under the field: a picture sent up, a report held on
   // its way, and a film refused for its size, each with its own way out
   {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/attachments", async (route) => {
-      if (route.request().method() === "POST" && (route.request().postDataBuffer() ?? Buffer.alloc(0)).includes("held-on-its-way")) await held;
-      await route.continue().catch(() => {});
+    // One file is held on its way, in the page itself: its request is kept
+    // from leaving until the pictures are taken. Not with page.route - the
+    // WebKit this runs in hands a route no upload at all (the handler is
+    // never called for a request with a file in it), so the file went up
+    // at once and there was nothing left to stop.
+    await page.evaluate(() => {
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (body) {
+        const held = body instanceof FormData && ([...body.values()] as unknown[]).some((v) => v instanceof File && v.name.includes("held-on-its-way"));
+        if (!held) return send.call(this, body);
+        // a request that never left is stopped in silence by the browser: this one
+        // says it was stopped, as one on its way does
+        this.abort = () => void this.dispatchEvent(new ProgressEvent("abort"));
+      };
+      (window as unknown as { unhold: () => void }).unhold = () => void (XMLHttpRequest.prototype.send = send);
     });
+    const release = () => page.evaluate(() => (window as unknown as { unhold: () => void }).unhold());
     await page.locator(".room-foot input[type=file]").setInputFiles([
       { name: "the-garden-in-april.png", mimeType: "image/png", buffer: png(900, 1200) },
       { name: "the-quarter-in-numbers-held-on-its-way.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(400 * 1024, 37) },
@@ -361,8 +372,7 @@ test("piazza in a hand", async ({ request }) => {
     await tap(pending.getByRole("button", { name: /^Remove the-whole/ }), "put away the refused file");
     await tap(pending.getByRole("button", { name: /^Remove the-garden/ }), "take back the picture");
     if (await pending.locator("li").count()) report.push("!! the files under the field did not all go by their buttons");
-    release();
-    await page.unroute("**/attachments");
+    await release();
   }
 
   // the room's pinned messages

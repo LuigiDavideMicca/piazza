@@ -178,6 +178,28 @@ const back = await call(olga, "POST", `${W}/members/${nina.id}/reactivate`, {});
 if (back.status !== 200) console.log("reactivate:", back.status, JSON.stringify(back.body));
 t = await asToken(ninaToken, "GET", "/api/me");
 expect(t.status === 401, `and brought back, the old token stays withdrawn (${t.status})`);
+// a password changed, "sign out everywhere else", a member made a guest: what was cut before goes
+const tess = await user("tess");
+await call(tess, "POST", `/api/invites/${(await call(olga, "POST", `${W}/invites`, { role: "member" })).body.token}/accept`);
+const cut = async (name: string) => (await call(tess, "POST", T, { name, scopes: ["read", "write"], days: 365 })).body.secret as string;
+let hers = await cut("before the password");
+t = await asToken(hers, "GET", "/api/me");
+r = await call(tess, "POST", "/api/profile/password", { current: password, next: "another long password 2" });
+let after = await asToken(hers, "GET", "/api/me");
+expect(t.status === 200 && r.status === 200 && after.status === 401, `a password changed withdraws the tokens cut under the old one (${t.status} ${r.status} ${after.status})`);
+lines = await log("token.personal-revoked");
+expect(lines.some((e) => e.subject === `@${tess.username}` && e.target === "1 personal tokens"), "and that is a line of the log");
+hers = await cut("before everywhere else");
+r = await call(tess, "POST", "/api/profile/sessions/revoke");
+after = await asToken(hers, "GET", "/api/me");
+expect(r.status === 200 && after.status === 401, `"sign out everywhere else" is everywhere: a token too (${r.status} ${after.status})`);
+hers = await cut("before being a guest");
+r = await call(olga, "POST", `${W}/members/role`, { username: tess.username, role: "guest" });
+after = await asToken(hers, "GET", "/api/me");
+const member = await call(olga, "POST", `${W}/members/role`, { username: tess.username, role: "member" });
+t = await asToken(hers, "GET", "/api/me");
+expect(r.status === 200 && after.status === 401 && member.status === 200 && t.status === 401, `made a guest, a member's tokens are withdrawn, and do not come back with the role (${r.status} ${after.status} ${member.status} ${t.status})`);
+await call(olga, "DELETE", `${W}/members/${tess.id}`);
 const unsigned = await fetch(base + T);
 expect(unsigned.status === 401, `nobody signed in lists nothing (${unsigned.status})`);
 
@@ -350,6 +372,42 @@ expect(
   "the log says a report was made and decided, names no room its admin could not read, and holds none of the words",
 );
 
+// a room's rule is tried where it can be set: not in a private room the owner is not in, not in a conversation
+const den = (await call(ada, "POST", `${W}/channels`, { slug: "den", name: "den", kind: "private", topic: "" })).body;
+const inDen = await say(ada, `${W}/channels/${den.id}`, "old, in a room the owner is not in");
+await sql`update messages set created_at = now() - interval '50 days' where id = ${inDen.id}`;
+const trial = { days: 0, dmDays: null, fileDays: null, voiceDays: null, roomDays: 7 };
+r = await call(olga, "POST", `${W}/retention/preview`, { ...trial, channelId: den.id });
+const faceTrial = await call(olga, "POST", `${W}/retention/preview`, { ...trial, channelId: face.id ?? face.channel?.id });
+const mineTrial = await call(olga, "POST", `${W}/retention/preview`, { ...trial, channelId: vault.id });
+expect(
+  den.id > 0 && r.status === 404 && faceTrial.status === 404 && mineTrial.status === 200,
+  `the preview of a room's rule counts nothing in a private room its owner is not in, nor in other people's conversation (${r.status} ${faceTrial.status} ${mineTrial.status})`,
+);
+
+// a hold is not lost by its keeper leaving: alone in a workspace with a hold standing, an account is not deleted with it
+const lone = await call(sam, "POST", `${other.W}/holds`, { kind: "room", channelId: other.general.id, reason: "kept" });
+r = await call(sam, "POST", "/api/profile/delete", { password });
+const still = await call(sam, "GET", other.W);
+expect(lone.status === 201 && r.status === 409 && still.status === 200, `somebody alone in a workspace with a hold standing does not take it away by deleting their account (${lone.status} ${r.status} ${still.status})`);
+await call(sam, "DELETE", `${other.W}/holds/${lone.body.id}`);
+
+// a report about an admin's own message is the other admins' to read and to decide
+const byAda = await say(ada, G, "said by the admin, and reported");
+r = await call(nina, "POST", `${G}/messages/${byAda.id}/report`, { category: "abuse", reason: `the admin wrote this ${run}` });
+const adaSees = (await call(ada, "GET", `${W}/reports`)).body;
+const olgaSees = (await call(olga, "GET", `${W}/reports`)).body;
+const about = (olgaSees.reports as any[]).find((p) => p.body === "said by the admin, and reported");
+expect(
+  r.status === 201 && about?.reporter === `@${nina.username}` && !(adaSees.reports as any[]).some((p) => p.body === "said by the admin, and reported") && !JSON.stringify(adaSees).includes(`the admin wrote this ${run}`) && adaSees.open === olgaSees.open - 1,
+  `the admin whose message was reported is not shown the report, who made it or why (${r.status} ${adaSees.open} ${olgaSees.open})`,
+);
+expect((await call(ada, "GET", W)).body.reportsOpen === adaSees.open, "nor is it counted in their frame");
+r = await call(ada, "POST", `${W}/reports/${about.id}`, { status: "dismissed" });
+const decided = await call(olga, "POST", `${W}/reports/${about.id}`, { status: "dismissed", note: "" });
+const adaHandled = (await call(ada, "GET", `${W}/reports?status=handled`)).body;
+expect(r.status === 404 && decided.status === 200 && !(adaHandled.reports as any[]).some((p) => p.body === "said by the admin, and reported") && !JSON.stringify(adaHandled).includes(`the admin wrote this ${run}`), `and they do not decide it: an owner does (${r.status} ${decided.status})`);
+
 // --- 5. the settings of the server -------------------------------------------------------------
 async function admin(): Promise<Client> {
   const c = await browser();
@@ -382,6 +440,14 @@ for (const key of ["SESSION_SECRET", "DATA_KEY", "DATABASE_URL", "REQUIRE_TWO_ST
 }
 r = await call(root, "PUT", `${A}/SIGNUPS`, { value: "everybody" });
 const bad = await call(root, "PUT", `${A}/DRAFT_DAYS`, { value: "9000" });
+// whoever took an admin's browser does not empty the security log from it
+const logDays = settings.find((s) => s.key === "SECURITY_LOG_DAYS");
+if (Number(logDays.env) > 1) {
+  const shorter = await call(root, "PUT", `${A}/SECURITY_LOG_DAYS`, { value: "1" });
+  const longer = await call(root, "PUT", `${A}/SECURITY_LOG_DAYS`, { value: logDays.env === "0" ? "0" : String(Math.min(3650, Number(logDays.env) + 30)) });
+  await call(root, "DELETE", `${A}/SECURITY_LOG_DAYS`);
+  expect(shorter.status === 400 && longer.status === 200, `the security log is kept longer from the page, never shorter than .env says (${shorter.status} ${longer.status})`);
+}
 const script = await call(root, "PUT", `${A}/REPORT_CONTACT`, { value: "javascript:alert(1)" });
 expect(r.status === 400 && bad.status === 400 && script.status === 400, `a value .env would refuse is refused here (${r.status} ${bad.status} ${script.status})`);
 // forged from another site: no csrf token, the cookie alone
