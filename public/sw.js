@@ -12,7 +12,7 @@
 // page comes from the server, as it does without it.
 
 // rewritten by every `borgo build`, so that a new build is a new worker
-const BUILD = "1586249112148734703";
+const BUILD = "unbuilt";
 const SHELL = "piazza-shell-" + BUILD;
 // what the offline page is made of: files anybody may read
 const OFFLINE = ["/offline.html", "/offline.css", "/offline.js", "/logo.svg", "/icon-192.png"];
@@ -81,7 +81,18 @@ function keptWords() {
   return Promise.race([asked, new Promise((resolve) => setTimeout(() => resolve(null), 400))]);
 }
 
-const ownPath = (value) => (typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "");
+// a path of this server, or nothing: read as the browser will read it when
+// it is opened, so that //host and /\host - another site, to a browser -
+// are not taken for a path
+const ownPath = (value) => {
+  if (typeof value !== "string" || !value.startsWith("/")) return "";
+  try {
+    const to = new URL(value, self.location.origin);
+    return to.origin === self.location.origin ? to.pathname + to.search + to.hash : "";
+  } catch {
+    return "";
+  }
+};
 
 // What a push says. The server sends a declarative web push message
 // ({ web_push: 8030, notification: { title, body, navigate, tag, lang },

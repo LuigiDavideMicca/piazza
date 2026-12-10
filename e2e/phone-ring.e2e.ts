@@ -45,8 +45,30 @@ async function worker(page: Page) {
 async function push(cdp: CDPSession, registrationId: string, data: string) {
   await cdp.send("ServiceWorker.deliverPushMessage", { origin: BASE, registrationId, data });
 }
-const shown = (page: Page) =>
-  page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, url: (n.data as { url?: string } | null)?.url })));
+// What the worker showed, asked of the worker itself: every notification it
+// handed to the browser and was told is shown. Not the browser's own list:
+// the headless Chromium this runs in now and then lists nothing for a
+// notification whose showNotification resolved (one push in thirty or so,
+// the next one listed again), which is the browser's and not piazza's.
+type Shown = { title: string; body: string; tag: string; url?: string };
+async function watchShown(context: BrowserContext) {
+  const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  await sw.evaluate(() => {
+    const scope = self as unknown as { __shown?: unknown[]; registration: ServiceWorkerRegistration };
+    if (scope.__shown) return;
+    const said: unknown[] = (scope.__shown = []);
+    const registration = scope.registration;
+    const show = registration.showNotification.bind(registration);
+    registration.showNotification = async (title: string, options?: NotificationOptions) => {
+      await show(title, options);
+      said.push({ title, body: options?.body ?? "", tag: options?.tag ?? "", url: (options?.data as { url?: string } | undefined)?.url });
+    };
+  });
+  return {
+    shown: () => sw.evaluate(() => (self as unknown as { __shown: Shown[] }).__shown.slice()),
+    forget: () => sw.evaluate(() => void ((self as unknown as { __shown: Shown[] }).__shown.length = 0)),
+  };
+}
 
 test("a push is always shown: with the app in sight, unreadable, or written as before 0.8", async () => {
   test.setTimeout(90_000);
@@ -64,27 +86,31 @@ test("a push is always shown: with the app in sight, unreadable, or written as b
   await cdp.send("ServiceWorker.enable");
   await expect.poll(() => registrationId).not.toBe("");
   expect(await page.evaluate(() => document.visibilityState), "the room is in sight while the pushes arrive").toBe("visible");
+  const { shown, forget } = await watchShown(ada.context);
 
   // what the server sends: a declarative web push message
   const to = `/w/${slug}/c/${general.id}#m-7`;
   await push(cdp, registrationId, JSON.stringify({ web_push: 8030, notification: { title: "Bea in #general", body: "are you there?", navigate: `${BASE}${to}`, tag: "piazza-1", lang: "en", silent: false }, app_badge: 3 }));
-  await expect.poll(() => shown(page)).toContainEqual({ title: "Bea in #general", body: "are you there?", tag: "piazza-1", url: to });
+  await expect.poll(shown).toContainEqual({ title: "Bea in #general", body: "are you there?", tag: "piazza-1", url: to });
 
   // what piazza sent before 0.8, still in a queue somewhere
   await push(cdp, registrationId, JSON.stringify({ title: "Bea wrote to you", body: "old form", url: "/w/x/c/2", tag: "piazza-2" }));
-  await expect.poll(() => shown(page)).toContainEqual({ title: "Bea wrote to you", body: "old form", tag: "piazza-2", url: "/w/x/c/2" });
+  await expect.poll(shown).toContainEqual({ title: "Bea wrote to you", body: "old form", tag: "piazza-2", url: "/w/x/c/2" });
 
   // an address that is not this server's is never opened: the app is
   await push(cdp, registrationId, JSON.stringify({ web_push: 8030, notification: { title: "Elsewhere", body: "", navigate: "https://evil.example/x", tag: "piazza-3" } }));
-  await expect.poll(async () => (await shown(page)).find((n) => n.tag === "piazza-3")?.url).toBe("/x");
+  await expect.poll(async () => (await shown()).find((n) => n.tag === "piazza-3")?.url).toBe("/x");
   await push(cdp, registrationId, JSON.stringify({ title: "Elsewhere too", url: "//evil.example/x", tag: "piazza-4" }));
-  await expect.poll(async () => (await shown(page)).find((n) => n.tag === "piazza-4")?.url).toBe("/app");
+  await expect.poll(async () => (await shown()).find((n) => n.tag === "piazza-4")?.url).toBe("/app");
+  // nor one a browser reads as another site's though it begins like a path
+  await push(cdp, registrationId, JSON.stringify({ title: "Elsewhere again", url: "/\\evil.example/x", tag: "piazza-5" }));
+  await expect.poll(async () => (await shown()).find((n) => n.tag === "piazza-5")?.url).toBe("/app");
 
   // not ours, not whole, or nothing at all: something is shown all the same
   for (const junk of ["{not json", JSON.stringify({ nothing: "useful" }), ""]) {
-    for (const note of await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).filter((n) => n.tag === "piazza").map((n) => (n.close(), 1)))) void note;
+    await forget();
     await push(cdp, registrationId, junk);
-    await expect.poll(async () => (await shown(page)).find((n) => n.tag === "piazza"), `a push of ${JSON.stringify(junk)} shows something`).toEqual({ title: "piazza", body: "Something new is waiting for you", tag: "piazza", url: "/app" });
+    await expect.poll(async () => (await shown()).find((n) => n.tag === "piazza"), `a push of ${JSON.stringify(junk)} shows something`).toEqual({ title: "piazza", body: "Something new is waiting for you", tag: "piazza", url: "/app" });
   }
   await ada.context.close();
 });
@@ -192,6 +218,43 @@ test("without a connection the app opens on the rooms it last saw, and what is w
   await expect(page.locator("#rooms button.room")).toHaveCount(0);
   await expect(page.locator("#rooms")).not.toContainText("Bottega in galleria");
   await ugo.context.close();
+});
+
+// The public pages are rendered once, for nobody, and that copy is served to
+// everybody: to somebody signed in it says that nobody is. A browser that
+// took its word emptied itself - the rooms kept for the offline page, the
+// messages waiting to be sent - when its person read the terms.
+test("somebody signed in reads the public pages and this browser forgets nothing; when the session has ended, it does", async () => {
+  test.setTimeout(120_000);
+  const ivo = await onPhone(webkit, "Ivo");
+  const { room } = await place(ivo, "reads", "Bottega che legge");
+  const page = ivo.page;
+  await page.goto(room);
+  const held = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ me: string | null; views: number }>((done) => {
+          const open = indexedDB.open("piazza", 1);
+          open.onsuccess = () => {
+            const get = open.result.transaction("kept").objectStore("kept").get("views");
+            get.onsuccess = () => done({ me: localStorage.getItem("piazza-me"), views: Object.keys(get.result ?? {}).length });
+          };
+        }),
+    );
+  await expect.poll(held).toEqual({ me: String(ivo.id), views: 1 });
+  for (const path of ["/about", "/privacy", "/terms", "/accessibility", "/about"]) {
+    const asked = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/waiting");
+    await page.goto(path);
+    // the page asked the server who is signed in, and was answered
+    expect((await asked).status(), `${path} asks the server before it forgets anything`).toBe(200);
+    await page.waitForTimeout(400);
+    expect(await held(), `after reading ${path}`).toEqual({ me: String(ivo.id), views: 1 });
+  }
+  // the session ended somewhere else: the same pages now empty the browser
+  await api(ivo, "POST", "/api/logout");
+  await page.goto("/terms");
+  await expect.poll(held).toEqual({ me: null, views: 0 });
+  await ivo.context.close();
 });
 
 // an iPhone's tab has no Notification and no PushManager at all

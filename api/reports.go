@@ -232,6 +232,11 @@ func tellAdmins(ctx context.Context, workspaceID int64, slug string) {
 	}
 }
 
+// notAbout keeps a report from the admin whose message it is about: they
+// are not shown who reported them and why, and they do not decide it. The
+// other admins and the owners do. ($N is the reader)
+const notAbout = ` is distinct from `
+
 // reportsWaiting is how many reports wait in a workspace, for the frame of
 // an admin; 0 for anybody else
 func reportsWaiting(ctx context.Context, m Membership) int {
@@ -239,7 +244,7 @@ func reportsWaiting(ctx context.Context, m Membership) int {
 		return 0
 	}
 	var n int
-	db.DB.QueryRowContext(ctx, `select count(*) from message_reports where workspace_id = $1 and status = 'open'`, m.WorkspaceID).Scan(&n)
+	db.DB.QueryRowContext(ctx, `select count(*) from message_reports where workspace_id = $1 and status = 'open' and author_id`+notAbout+`$2`, m.WorkspaceID, m.UserID).Scan(&n)
 	return n
 }
 
@@ -269,8 +274,8 @@ func listReports(w http.ResponseWriter, r *http.Request) {
 		   from message_reports p
 		   left join channels c on c.id = p.channel_id
 		   left join messages msg on msg.id = p.message_id
-		  where p.workspace_id = $1 and (p.status = 'open') <> $2 and ($3 = 0 or `+cursor+`)
-		  order by `+order+` limit $4`, m.WorkspaceID, handled, before, reportsPage+1)
+		  where p.workspace_id = $1 and (p.status = 'open') <> $2 and ($3 = 0 or `+cursor+`) and p.author_id`+notAbout+`$5
+		  order by `+order+` limit $4`, m.WorkspaceID, handled, before, reportsPage+1, m.UserID)
 	if err != nil {
 		log.Printf("reports: %v", err)
 		fail(w, http.StatusInternalServerError, "could not read the reports")
@@ -425,7 +430,7 @@ func decideReport(w http.ResponseWriter, r *http.Request) {
 	var channelID, messageID, reporter, author sql.NullInt64
 	err = tx.QueryRowContext(r.Context(),
 		`update message_reports set status = $3, removed = $4, handled_by = $5, handled_by_name = $6, handled_at = now(), note = $7
-		  where id = $1 and workspace_id = $2 and status = 'open'
+		  where id = $1 and workspace_id = $2 and status = 'open' and author_id`+notAbout+`$5
 		returning channel_id, message_id, reporter_id, author_id`,
 		id, m.WorkspaceID, in.Status, remove, me.UserID, "@"+me.Username, note).Scan(&channelID, &messageID, &reporter, &author)
 	if err != nil {
@@ -474,7 +479,11 @@ func decideReport(w http.ResponseWriter, r *http.Request) {
 
 // what the reporter is told, in a note to a closed browser and a letter:
 // that it was looked at and what was done, never by whom
-func reportAnswer(code, workspace, status string, removed bool) (title, body string) {
+func reportAnswer(code, detail, workspace, status string, removed bool) (title, body string) {
+	// told to say only that something waits: not where, and not that it is about a report
+	if detail == detailHidden {
+		return "piazza", lang.T(code, "Something new is waiting for you")
+	}
 	title = lang.T(code, "Your report in {workspace} was looked at", "workspace", workspace)
 	switch {
 	case removed:
@@ -487,8 +496,16 @@ func reportAnswer(code, workspace, status string, removed bool) (title, body str
 	return title, body
 }
 
-func reportLetter(code, name, workspace, status string, removed bool, url string) letter {
-	title, body := reportAnswer(code, workspace, status, removed)
+func reportLetter(code, detail, name, workspace, status string, removed bool, url string) letter {
+	if detail == detailHidden {
+		// the way in is the list of workspaces, which names none of them
+		return letter{Subject: lang.T(code, "Something new is waiting for you on piazza"), Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "Open piazza to read it"),
+			link("/app"),
+		)}
+	}
+	title, body := reportAnswer(code, detail, workspace, status, removed)
 	return letter{Subject: title, Body: paragraphs(
 		lang.T(code, "Ciao {name},", "name", name),
 		body,
@@ -514,17 +531,11 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 	// limit (api/telling.go): told to say only that something waits, the
 	// note and the letter do not say what was decided
 	pushNoteTo(ctx, db.DB, workspaceID, 0, []int64{reporter}, event, func(code, detail string) pushNote {
-		title, body := reportAnswer(code, workspace, status, removed)
-		if detail == detailHidden {
-			body = lang.T(code, "Open piazza to read it")
-		}
+		title, body := reportAnswer(code, detail, workspace, status, removed)
 		return pushNote{Title: title, Body: body, URL: path, Tag: "piazza-report-" + itoa(reportID)}
 	}, 12*time.Hour)
 	if verified {
-		l := reportLetter(code, name, workspace, status, removed, instance.publicURL+path)
-		if detailFor(ctx, workspaceID, reporter) == detailHidden {
-			l.Body = paragraphs(lang.T(code, "Ciao {name},", "name", name), lang.T(code, "Open piazza to read it"), instance.publicURL+path)
-		}
+		l := reportLetter(code, detailFor(ctx, workspaceID, reporter), name, workspace, status, removed, instance.publicURL+path)
 		if err := sendMail(ctx, db.DB, event, email, l.Subject, l.Body); err != nil {
 			log.Printf("report: the letter was not written: %v", err)
 		}

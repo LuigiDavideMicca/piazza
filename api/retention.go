@@ -260,6 +260,15 @@ func previewRetention(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusBadRequest, "roomDays", "a number of days from 1 to 3650, or 0 to keep everything")
 		return
 	}
+	// a room's own rule is tried where it can be set (setRoomRetention): in a
+	// room this owner reads, and not a conversation. Otherwise the counts
+	// would say how much is said, and since when, in a room they are not in
+	if in.ChannelID != 0 {
+		if c, err := readableChannel(r.Context(), in.ChannelID, m); err != nil || c.Kind == "dm" {
+			fail(w, http.StatusNotFound, "no such channel")
+			return
+		}
+	}
 	out, err := countPast(r.Context(), m.WorkspaceID, in)
 	if err != nil {
 		log.Printf("retention: preview: %v", err)

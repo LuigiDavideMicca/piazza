@@ -17,13 +17,14 @@ Admins and owners find *Reports* in their sidebar, with the number that wait.
 
 - A report shows **the reported message**, copied when it was reported: the author may edit or delete it a minute later, and what was reported is what must be looked at.
 - **What was said around it** - two messages before and two after - and a link to the room are shown **only where the admin can read the room already**. For a private room they are not in, or a conversation between other people, the report says only that: *a private room you are not in*. Not its name, not who is in it, no way in. **A report opens no room to anybody.**
+- **A report about an admin's own message is not theirs**: it is not shown to them - not who reported, not why - nor counted for them, and they do not decide it. The other admins and the owners do. Where the author is the only one who could decide, the report waits: what is against the law has the address below.
 - **Resolved**, with or without **removing the message**; or **Dismiss**. A few words for the reporter, if any. A report is decided once.
 - Removing through a report works also where the admin is not in the room: somebody who was in it handed the message over, and taking it away shows the admin nothing more. It is written in the security log as an admin's deletion is (`message.deleted`, *reported*), and under a legal hold the message is kept aside like any other.
 - What else to do - a word with somebody, taking them out of a room, deactivating them - is done where it always was, under *People*.
 
 ## What is kept, and where it is written
 
-A report holds who reported, the kind and the reason, a copy of the message and the names of its files, and who decided what and when. It is deleted, with that copy, 180 days after it was decided, and with its workspace. The security log says that a report was made, resolved or dismissed, the kind, and where - a public room by name, otherwise *a private room* or *a conversation* - and never the reason, the message, or a room its reader could not read.
+The answer to the reporter follows what a notification may say ([phone.md](phone.md)): told to say only that something waits, the note and the letter name neither the workspace nor the report. A report holds who reported, the kind and the reason, a copy of the message and the names of its files, and who decided what and when. It is deleted, with that copy, 180 days after it was decided, and with its workspace. The security log says that a report was made, resolved or dismissed, the kind, and where - a public room by name, otherwise *a private room* or *a conversation* - and never the reason, the message, or a room its reader could not read.
 
 ## What is against the law
 

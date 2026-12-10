@@ -82,13 +82,26 @@ func inChosenLanguage(w http.ResponseWriter, r *http.Request) *http.Request {
 // it is one of this server's
 func backFrom(r *http.Request) string {
 	from, err := url.Parse(r.Referer())
-	if err != nil || from.Host != r.Host || !strings.HasPrefix(from.Path, "/") || strings.HasPrefix(from.Path, "//") || strings.HasPrefix(from.Path, "/api/") {
+	if err != nil || from.Host != r.Host || !strings.HasPrefix(from.Path, "/") || strings.HasPrefix(from.Path, "/api/") {
 		return "/"
 	}
-	if from.RawQuery != "" {
-		return from.Path + "?" + from.RawQuery
+	// a browser reads /\host and /<tab>/host as //host, which is another
+	// site: a path that starts with two separators, or holds a backslash or
+	// a control character anywhere, is not gone back to
+	if len(from.Path) > 1 && from.Path[1] == '/' {
+		return "/"
 	}
-	return from.Path
+	for _, c := range from.Path {
+		if c == '\\' || c < 0x20 || c == 0x7f {
+			return "/"
+		}
+	}
+	// as it was written in the address, never decoded: %2F stays %2F
+	back := from.EscapedPath()
+	if from.RawQuery != "" {
+		back += "?" + from.RawQuery
+	}
+	return back
 }
 
 // followed from a page of this server, by what the browser itself says

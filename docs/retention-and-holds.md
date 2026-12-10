@@ -51,7 +51,7 @@ Who set a hold, when and why, and how many deleted messages it has kept aside, i
 
 ### What a hold does not do
 
-- It does not stop an account from being deleted by its own person, or by an instance admin. What they wrote stays in the rooms, as it always did, signed *deleted user* - and is then nobody's by name, so a hold on *that person* no longer covers it. **Where the person may leave, hold the rooms as well.**
+- It does not stop an account from being deleted by its own person, or by an instance admin. What they wrote stays in the rooms, as it always did, signed *deleted user* - and is then nobody's by name, so a hold on *that person* no longer covers it. **Where the person may leave, hold the rooms as well.** A workspace somebody is alone in does not go with their account while a hold stands in it: they release the hold, or hand the workspace over, first.
 - It does not stop a message from being edited; the earlier words are in *What it said before*.
 - It does not reach backups, which age out on the operator's schedule, nor what an outgoing webhook already sent elsewhere.
 - It is not a judgement about what the law asks of you: that is yours and your counsel's.

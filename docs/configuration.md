@@ -220,6 +220,7 @@ What the page may set, and nothing else:
 | What the public pages say | `REPORT_CONTACT`, `ACCESSIBILITY_STATUS`, `ACCESSIBILITY_NOTES` |
 
 - A value is checked by the same rule in both places: what `.env` would refuse at start, the page refuses when it is saved.
+- **The security log is kept longer from the page, never shorter**: `SECURITY_LOG_DAYS` takes from the page only a number of days above the variable's (or `0`, for good). Whoever takes over an admin's browser cannot empty the log from it; to keep it for less, change `.env`.
 - A change holds from the answer on, in this process; another piazza on the same database reads it within a minute. The public pages (`/privacy`, `/terms`, `/accessibility`) are written again at once.
 - Every change is a line of the security log (`instance.setting`) and of the admin page's record. A notice's text is named there, not quoted.
 - The values are kept in the table `instance_settings`. A row the rule refuses - written by hand, or by a newer piazza - is passed over with a line in the server's log, and the variable holds.

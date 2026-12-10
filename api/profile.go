@@ -370,6 +370,8 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, Event{Kind: "password.changed"})
+	// the tokens cut under the old password go with the browsers signed in under it
+	dropEveryPersonalToken(r, me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -385,6 +387,8 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, Event{Kind: "session.revoked-all"})
+	// "everywhere else" is everywhere: a script holding a token is one more place
+	dropEveryPersonalToken(r, me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
