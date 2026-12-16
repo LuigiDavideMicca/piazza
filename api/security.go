@@ -216,8 +216,10 @@ type loginProbe struct {
 	found int64
 	// the code that let them in was one kept for a lost phone
 	recovery bool
-	// a second step is on for the account: a code is wanted
+	// a second step is on for the account: a code, or a passkey, is wanted
 	wanted bool
+	// the account keeps a passkey, which may answer in place of a code
+	passkey bool
 	// what the authenticator shares, opened. "" when the stored one did
 	// not open: then no six digits can be checked, and only a code kept
 	// for a lost phone is taken
@@ -231,7 +233,7 @@ type probeKey struct{}
 // secret is opened here, for a sign-in and for nothing else that looks an
 // account up. One that does not open leaves the second step wanted and
 // unanswerable by the app: the door stays shut, it is not left ajar
-func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool, last int64) {
+func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool, last int64, passkey bool) {
 	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok {
 		p.found = userID
 	}
@@ -239,6 +241,10 @@ func noteTwoStep(ctx context.Context, userID int64, stored string, enabled bool,
 		p.userID, p.wanted, p.last = userID, true, last
 		id := strconv.FormatInt(userID, 10)
 		p.secret, _ = openOr(sealTOTP, id, id, stored)
+	}
+	// a passkey is a second step of its own, with or without the app's
+	if p, ok := ctx.Value(probeKey{}).(*loginProbe); ok && passkey {
+		p.userID, p.wanted, p.passkey = userID, true, true
 	}
 }
 
@@ -315,8 +321,16 @@ func login(w http.ResponseWriter, r *http.Request) {
 	}
 	if probe.code == "" {
 		// the password was right and the code is still to come: a step, not
-		// yet a sign-in, and not a failure
-		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "enter the code your authenticator shows", Field: "code"})
+		// yet a sign-in, and not a failure. An account with passkeys is
+		// handed the challenge for one of them, which only a right password
+		// earns; the answer goes to /api/login/passkey
+		wanted := SecondStepWanted{Error: codeWanted, Field: "code"}
+		if probe.passkey {
+			wanted.Error = passkeyOrCodeWanted
+			wanted.Passkey = secondStepPasskey(r.Context(), probe.userID, "password")
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		borgo.JSON(w, http.StatusUnauthorized, wanted)
 		return
 	}
 	// six digits are a million guesses: a handful per account, then a wait
@@ -338,6 +352,11 @@ func login(w http.ResponseWriter, r *http.Request) {
 	signedInWithCode(r, probe, "password")
 	held.send(w)
 }
+
+const (
+	codeWanted          = "enter the code your authenticator shows"
+	passkeyOrCodeWanted = "use your passkey, or enter a code"
+)
 
 // failedSignIn writes down a password that did not open an account. Whose
 // account it was is said when there is one; what was typed is never kept - a
@@ -584,7 +603,7 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
-	if err := clearTwoStep(r.Context(), me.UserID); err != nil {
+	if err := clearTwoStep(r.Context(), me.UserID, false); err != nil {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}
@@ -595,7 +614,11 @@ func offTwoStep(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
-func clearTwoStep(ctx context.Context, userID int64) error {
+// clearTwoStep turns the app's code off. The codes for a lost device go
+// with it, unless a passkey is still a second step that needs them;
+// everything, passkeys too, is for an instance admin helping somebody who
+// lost every device they had.
+func clearTwoStep(ctx context.Context, userID int64, everything bool) error {
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -604,14 +627,21 @@ func clearTwoStep(ctx context.Context, userID int64) error {
 	if _, err := tx.ExecContext(ctx, `update users set totp_secret = null, totp_enabled_at = null, totp_last = 0 where id = $1`, userID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `delete from recovery_codes where user_id = $1`, userID); err != nil {
+	if everything {
+		if _, err := tx.ExecContext(ctx, `delete from passkeys where user_id = $1`, userID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx,
+		`delete from recovery_codes where user_id = $1 and not exists (select 1 from passkeys where user_id = $1)`, userID); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 // For whoever lost the phone and the codes with it: an instance admin takes
-// the second step off, and the password is the door again.
+// the second step off - the app's code and every passkey - and the password
+// is the door again.
 //
 //borgo:route POST /api/admin/users/{user}/two-step-off
 func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
@@ -619,7 +649,7 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := clearTwoStep(r.Context(), id); err != nil {
+	if err := clearTwoStep(r.Context(), id, true); err != nil {
 		fail(w, http.StatusInternalServerError, "could not turn it off")
 		return
 	}

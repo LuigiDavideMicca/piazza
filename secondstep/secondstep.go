@@ -90,11 +90,18 @@ func AsksAfterProvider(after AfterProvider, enrolled bool) bool {
 }
 
 // what the api still answers to an account that must set a second step up
-// and has not: setting it up, reading who one is, leaving, and the doors
+// and has not: setting it up - the app's code or a passkey -, reading who
+// one is, leaving, and the doors
 // that ask for no account at all, which the public pages are written from
 var open = map[string]bool{
 	"POST /api/profile/two-step/begin":   true,
 	"POST /api/profile/two-step/confirm": true,
+	"GET /api/profile/passkeys":          true,
+	"POST /api/profile/passkeys/begin":   true,
+	"POST /api/profile/passkeys":         true,
+	"POST /api/login/passkey/begin":      true,
+	"POST /api/login/passkey":            true,
+	"GET /api/sso/second-step/passkey":   true,
 	"GET /api/profile":                   true,
 	"GET /api/me":                        true,
 	"GET /api/instance":                  true,

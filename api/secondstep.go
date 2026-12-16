@@ -37,7 +37,8 @@ func secondStepPending(ctx context.Context, me Me) bool {
 	}
 	var username string
 	if err := db.DB.QueryRowContext(ctx,
-		`select totp_enabled_at is not null, instance_admin, username from users where id = $1`, me.UserID,
+		`select totp_enabled_at is not null or exists (select 1 from passkeys p where p.user_id = users.id), instance_admin, username
+		   from users where id = $1`, me.UserID,
 	).Scan(&who.Enrolled, &who.Admin, &username); err != nil {
 		// a database that does not answer opens no door
 		return true
@@ -160,7 +161,7 @@ func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, 
 	if err != nil {
 		return false, err
 	}
-	if !secondstep.AsksAfterProvider(instance.ssoSecondStep, probe.secret != "") {
+	if !secondstep.AsksAfterProvider(instance.ssoSecondStep, probe.secret != "" || probe.passkey) {
 		return false, nil
 	}
 	ssoStepSet(w, ssoWait(me, next), int(ssoStepWait/time.Second))
@@ -185,6 +186,12 @@ func ssoSignIn(w http.ResponseWriter, r *http.Request, me Me) error {
 	return nil
 }
 
+type SSOSecondStep struct {
+	Code string `json:"code"`
+	// in place of the code: a passkey's answer to GET /api/sso/second-step/passkey
+	Passkey *PasskeyCredential `json:"passkey,omitempty"`
+}
+
 type SSOSignedIn struct {
 	// where they were going when they were sent to the provider
 	Next string `json:"next"`
@@ -202,7 +209,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	in, err := borgo.Bind[TwoStepCode](r)
+	in, err := borgo.Bind[SSOSecondStep](r)
 	if err != nil {
 		borgo.BindError(w, err)
 		return
@@ -226,13 +233,22 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 	// read again now: suspended since, and there is no account; the second
 	// step taken off since by an admin, and there is no code to ask
 	probe, err := twoStepOf(r.Context(), waiting.me.Username)
-	if err != nil || (probe.secret != "" && probe.userID != waiting.me.UserID) {
+	if err != nil || ((probe.secret != "" || probe.passkey) && probe.userID != waiting.me.UserID) {
 		ssoWaitOver(token)
 		ssoStepSet(w, "", -1)
 		fail(w, http.StatusUnauthorized, "that sign-in ran out of time: begin it again")
 		return
 	}
-	if probe.secret != "" {
+	viaPasskey := false
+	if in.Passkey != nil {
+		// a passkey in place of the code, for the challenge this page was given
+		if why := passkeyAfterProvider(r, *in.Passkey, waiting.me.UserID); why != "" {
+			audit(r, Event{Kind: "signin.passkey", Failed: true, Reason: why, Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
+			refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that passkey did not sign you in", Field: "code"})
+			return
+		}
+		viaPasskey = true
+	} else if probe.secret != "" || probe.passkey {
 		probe.code = strings.TrimSpace(in.Code)
 		if probe.code == "" || !secondStep(r.Context(), probe) {
 			audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
@@ -250,6 +266,10 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	probe.userID = waiting.me.UserID
-	signedInWithCode(r, probe, "provider")
+	if viaPasskey {
+		audit(r, Event{Kind: "signin.passkey", Actor: probe.userID, Target: "provider"})
+	} else {
+		signedInWithCode(r, probe, "provider")
+	}
 	borgo.JSON(w, http.StatusOK, SSOSignedIn{Next: safeNextPath(waiting.next)})
 }

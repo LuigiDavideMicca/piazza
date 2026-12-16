@@ -113,7 +113,8 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
 		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
 		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null),
+		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null
+		           and not exists (select 1 from passkeys p where p.user_id = u.id)),
 		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
 	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
 	if err != nil {
@@ -153,7 +154,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		        u.suspended_at is not null, u.created_at,
 		        (select count(*) from memberships m where m.user_id = u.id),
 		        (select count(*) from messages msg where msg.user_id = u.id and msg.deleted_at is null),
-		        u.totp_enabled_at is not null, u.bot_of is not null
+		        u.totp_enabled_at is not null or exists (select 1 from passkeys p where p.user_id = u.id), u.bot_of is not null
 		   from users u`+where+` and ($3 = 0 or u.id < $3) order by u.id desc limit $2`, q, adminPage, before)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")

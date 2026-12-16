@@ -37,7 +37,8 @@ function QrCode({ text, label }: { text: string; label: string }) {
 // asked: this server asks this account for one (REQUIRE_TWO_STEP), and says
 // so beside the way to turn it off. kept: where "I have kept them" leads,
 // on the page somebody is held at until they have set it up.
-export function TwoStep({ on, asked = false, kept }: { on: boolean; asked?: boolean; kept?: string }) {
+// passkeys: how many the account keeps, each a second step of its own.
+export function TwoStep({ on, asked = false, kept, passkeys = 0 }: { on: boolean; asked?: boolean; kept?: string; passkeys?: number }) {
   const t = useT();
   const [enabled, setEnabled] = useState(on);
   const [setup, setSetup] = useState<TwoStepBegin | null>(null);
@@ -133,7 +134,9 @@ export function TwoStep({ on, asked = false, kept }: { on: boolean; asked?: bool
       ) : (
         <>
           <p className="quiet">
-            {t("Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.")}
+            {passkeys > 0
+              ? t("Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.")
+              : t("Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.")}
           </p>
           <button type="button" className="button small" onClick={begin}>
             {t("Set it up")}

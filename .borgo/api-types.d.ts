@@ -321,6 +321,7 @@ export interface Instance {
   ssoSecondStep: string;
   signin: string;
   passwordMin: number;
+  passkeys: boolean;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
@@ -352,6 +353,29 @@ export interface Workspace {
   role: "owner" | "admin" | "member" | "guest";
 }
 
+// PasskeyCredential as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyCredential$Request {
+  id?: string | null;
+  clientDataJSON?: string | null;
+  authenticatorData?: string | null;
+  signature?: string | null;
+  userHandle?: string | null;
+  publicKey?: string | null;
+  algorithm?: number | null;
+  transports?: Array<string> | null;
+}
+
+// PasskeySignIn as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeySignIn$Request {
+  credential?: PasskeyCredential$Request | null;
+}
+
 export interface Me {
   userId: number;
   username: string;
@@ -361,6 +385,23 @@ export interface Me {
   script?: boolean;
   personal?: boolean;
   sso?: boolean;
+}
+
+export interface PasskeyRef {
+  id: string;
+  transports: Array<string> | null;
+}
+
+export interface PasskeyOptions {
+  challenge: string;
+  rpId: string;
+  userId?: string;
+  userName?: string;
+  userDisplayName?: string;
+  credentials: Array<PasskeyRef> | null;
+  userVerification: string;
+  algorithms?: Array<number> | null;
+  timeoutMs: number;
 }
 
 // ForgotPassword as encoding/json reads it, which is not
@@ -406,6 +447,7 @@ export interface Profile {
   statusUntil: string | null;
   quiet: Quiet;
   twoStep: boolean;
+  passkeys: number;
   mustTwoStep: boolean;
   digest: boolean;
   language: string;
@@ -515,6 +557,58 @@ export interface NotifyDetail {
   most: string;
 }
 
+export interface PasskeyEntry {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastUsed: string | null;
+  synced: boolean;
+}
+
+export interface PasskeyList {
+  passkeys: Array<PasskeyEntry> | null;
+  password: boolean;
+  on: boolean;
+}
+
+// PasskeyMade as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyMade$Request {
+  name?: string | null;
+  credential?: PasskeyCredential$Request | null;
+}
+
+export interface PasskeyAdded {
+  passkey: PasskeyEntry;
+  codes: Array<string> | null;
+}
+
+// PasskeyBegin as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyBegin$Request {
+  password?: string | null;
+}
+
+// PasskeyName as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyName$Request {
+  name?: string | null;
+}
+
+// PasskeyRemove as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyRemove$Request {
+  password?: string | null;
+}
+
 // PasswordChange as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -606,6 +700,15 @@ export interface SignUp$Request {
   invite?: string | null;
   language?: string | null;
   chosen?: string | null;
+}
+
+// SSOSecondStep as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SSOSecondStep$Request {
+  code?: string | null;
+  passkey?: PasskeyCredential$Request | null;
 }
 
 export interface SSOSignedIn {
@@ -1963,6 +2066,8 @@ declare module "borgo-framework" {
     "POST /api/invites/{token}/accept": { response: Workspace };
     "GET /api/language": { response: unknown };
     "POST /api/login": { response: unknown };
+    "POST /api/login/passkey": { response: Me; request: PasskeySignIn$Request };
+    "POST /api/login/passkey/begin": { response: PasskeyOptions };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
@@ -1981,6 +2086,11 @@ declare module "borgo-framework" {
     "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "PUT /api/profile/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
+    "GET /api/profile/passkeys": { response: PasskeyList };
+    "POST /api/profile/passkeys": { response: PasskeyAdded; request: PasskeyMade$Request };
+    "POST /api/profile/passkeys/begin": { response: PasskeyOptions; request: PasskeyBegin$Request };
+    "PATCH /api/profile/passkeys/{id}": { response: Done; request: PasskeyName$Request };
+    "POST /api/profile/passkeys/{id}/remove": { response: Done; request: PasskeyRemove$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };
     "GET /api/profile/sessions": { response: SessionList };
@@ -1995,7 +2105,8 @@ declare module "borgo-framework" {
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
-    "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
+    "POST /api/sso/second-step": { response: SSOSignedIn; request: SSOSecondStep$Request };
+    "GET /api/sso/second-step/passkey": { response: PasskeyOptions };
     "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
     "GET /api/transfers/{id}": { response: Transfer };

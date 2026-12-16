@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
-import type { Instance, Profile, SecurityEvent, SessionEntry } from "@/.borgo/api-types";
+import type { Instance, PasskeyList, Profile, SecurityEvent, SessionEntry } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { PhaseSwitch, logout, setNotifications, wantsNotifications } from "@/components/Shell";
 import { Browsers, TwoStep } from "@/components/TwoStep";
+import { Passkeys } from "@/components/Passkeys";
 import { RecentActivity } from "@/components/SecurityLog";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
@@ -18,13 +19,14 @@ import { fields, instanceOf, refusal } from "@/lib/server";
 export const head = titled(({ t }) => t("You"));
 
 export async function loader(context: LoaderContext) {
-  const [profile, instance, signedIn, activity] = await Promise.all([
+  const [profile, instance, signedIn, activity, passkeys] = await Promise.all([
     context.api("GET /api/profile"),
     instanceOf(context),
     context.api("GET /api/profile/sessions"),
     context.api("GET /api/profile/activity"),
+    context.api("GET /api/profile/passkeys"),
   ]);
-  return { profile, instance, sessions: signedIn.sessions ?? [], activity: activity.events ?? [] };
+  return { profile, instance, sessions: signedIn.sessions ?? [], activity: activity.events ?? [], passkeys };
 }
 
 export async function action(context: ActionContext) {
@@ -138,12 +140,14 @@ export default function Settings({
   instance,
   sessions,
   activity,
+  passkeys,
   actionData,
 }: {
   profile: Profile;
   instance: Instance;
   sessions: SessionEntry[];
   activity: SecurityEvent[];
+  passkeys: PasskeyList;
   actionData?: Data;
 }) {
   const t = useT();
@@ -558,7 +562,12 @@ export default function Settings({
           </div>
           <PhaseSwitch />
         </div>
-        <TwoStep on={profile.twoStep} asked={instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin)} />
+        <TwoStep
+          on={profile.twoStep}
+          asked={profile.passkeys === 0 && (instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin))}
+          passkeys={profile.passkeys}
+        />
+        <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} />
         <Browsers initial={sessions} />
         <RecentActivity events={activity} />
         <div className="switch-row" id="others">
