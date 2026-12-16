@@ -167,6 +167,37 @@ for (const [method, path] of [
   expect(res.status === 403, `a bot's token: ${method} ${path} answers 403 (${res.status})`);
 }
 
+// --- after the identity provider ------------------------------------------------
+// where the app signs people in through one and asks piazza's own second step
+// after it, started besides with
+//   OIDC_ISSUER=http://127.0.0.1:5190 OIDC_CLIENT_ID=piazza OIDC_CLIENT_SECRET=s3cret
+//   SIGNUP_DOMAINS=example.test SSO_SECOND_STEP=piazza
+if (info.sso && info.ssoSecondStep === "piazza") {
+  const { startProvider } = await import("./provider");
+  const provider = await startProvider();
+  const claims = { sub: `pk-${victim.username}`, email: `${victim.username}@example.test`, email_verified: true };
+  const held = await browser();
+  const w = await provider.walk(held, claims);
+  expect(w.end.location === "/login/code" && !held.cookies.has("borgo_session"), `after the provider, an account whose only second step is a passkey is held for it (${w.end.location})`);
+  r = await call(await browser(), "GET", "/api/sso/second-step/passkey");
+  expect(r.status === 401, `a browser the provider did not send back is handed no challenge (${r.status})`);
+  r = await call(held, "GET", "/api/sso/second-step/passkey");
+  expect(r.status === 200 && r.body.credentials?.length === 1, `the held browser is handed the challenge for the victim's passkey (${r.status})`);
+  const challenge = r.body;
+  r = await call(held, "POST", "/api/sso/second-step", { code: "", passkey: thiefPhone.sign(challenge) });
+  expect(r.status === 401 && !held.cookies.has("borgo_session"), `another account's passkey does not finish it (${r.status})`);
+  r = await call(held, "GET", "/api/sso/second-step/passkey");
+  const answer = victimPhone.sign(r.body);
+  r = await call(await browser(), "POST", "/api/sso/second-step", { code: "", passkey: answer });
+  expect(r.status === 401, `the victim's answer, in a browser with no place in the queue, signs nobody in (${r.status})`);
+  r = await call(held, "GET", "/api/sso/second-step/passkey");
+  r = await call(held, "POST", "/api/sso/second-step", { code: "", passkey: victimPhone.sign(r.body) });
+  expect(r.status === 200 && (await signedInAs(held)) === victim.id, `the victim's passkey finishes the sign-in after the provider (${r.status})`);
+  provider.stop();
+} else {
+  console.log("skip the provider: this server does not ask piazza's second step after one");
+}
+
 // --- what the log keeps -------------------------------------------------------
 const lines = (await call(victim, "GET", "/api/profile/activity")).body.events as Array<{ kind: string; outcome: string; target: string; reason: string }>;
 expect(lines.some((l) => l.kind === "passkey.added" && l.target === "probe"), "the victim's log says a passkey was added, by its name");
