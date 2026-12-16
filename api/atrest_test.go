@@ -287,4 +287,14 @@ func TestAtRestWithoutADataKeyNothingIsSealed(t *testing.T) {
 	if _, isSealed, _ := storage.Form(context.Background(), store, key); isSealed {
 		t.Fatal("a file was sealed without a DATA_KEY")
 	}
+
+	// a pass that was through for a key is through no longer once a start
+	// writes files plain: the next start with the key looks at them all
+	db.DB.Exec(`insert into files_at_rest (area, key_id, finished_at) values ('emoji', 'abcdef01', now()) on conflict (area) do update set finished_at = now()`)
+	startSealFiles()
+	var left int
+	db.DB.QueryRow(`select count(*) from files_at_rest`).Scan(&left)
+	if left != 0 {
+		t.Fatal("a start without a DATA_KEY left a pass marked as through")
+	}
 }

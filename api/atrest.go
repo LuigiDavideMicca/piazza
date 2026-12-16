@@ -115,14 +115,19 @@ func init() {
 }
 
 // startSealFiles asks for the pass at every start: with a DATA_KEY it
-// takes up what is not done for the current key, without one it does
-// nothing
+// takes up what is not done for the current key; without one it forgets
+// how far any pass got, since files are written plain again from now on
 func startSealFiles() {
-	if !sealed.Ring().Files().Seals() {
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if !sealed.Ring().Files().Seals() {
+		// what this start writes is kept as it comes: a pass that was through
+		// is no longer, and the next start with a key looks at every file again
+		if _, err := db.DB.ExecContext(ctx, `delete from files_at_rest`); err != nil {
+			log.Printf("seal-files: %v", err)
+		}
+		return
+	}
 	report, err := restReport(ctx)
 	if err != nil {
 		log.Printf("seal-files: %v", err)
