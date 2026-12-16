@@ -32,6 +32,8 @@ import (
 // goes out with. Who may have them is each handler's, and is asked before
 // anything here is.
 
+// sealed with the files' keys by UseFileKeys (atrest.go), once main has
+// loaded them
 var store = openStore(env.Must())
 
 func openStore(e env.Server) storage.Store {
@@ -287,9 +289,12 @@ func MoveFiles(out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// the files as they are kept, sealed or not, into the bucket as they
+	// are: a file is sealed for its name, and the name does not change
+	bucket := storage.Raw(store)
 	var copied, there, moved int64
 	err = storage.Walk(dir, func(key string, size int64) error {
-		if info, err := store.Stat(ctx, key); err == nil {
+		if info, err := bucket.Stat(ctx, key); err == nil {
 			if info.Size == size {
 				there++
 				return nil
@@ -302,7 +307,7 @@ func MoveFiles(out io.Writer) error {
 			return err
 		}
 		defer f.Close()
-		if _, err := store.Put(ctx, key, f, f.Info().Size, storage.PutOptions{}); err != nil {
+		if _, err := bucket.Put(ctx, key, f, f.Info().Size, storage.PutOptions{}); err != nil {
 			return err
 		}
 		copied++

@@ -18,6 +18,7 @@ import (
 	"piazza/db"
 	"piazza/filetext"
 	"piazza/query"
+	"piazza/sealed"
 	"piazza/storage"
 )
 
@@ -213,12 +214,159 @@ func readWords(ctx context.Context, id string) error {
 		// the file went, or was read meanwhile
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx,
-		`insert into attachment_words (attachment_id, body, folded) values ($1, $2, search_fold($2))
-		 on conflict (attachment_id) do update set body = excluded.body, folded = excluded.folded, read_at = now()`, id, text); err != nil {
+	if err := keepWords(ctx, tx, id, text); err != nil {
 		return fmt.Errorf("keeping the words: %w", err)
 	}
 	return tx.Commit()
+}
+
+// the words of a file, as the database keeps them sealed (sealed.Purpose)
+const sealWords = "attachment_words.body"
+
+// keepWords writes what was read out of a file. With files sealed, the
+// words are sealed with them, and the index is given the blind numbers of
+// their characters and pairs (sealed.WordsKey) in place of the words: the
+// words cross to the database once, to be folded and cut into grams as
+// every message is, and are kept by it only sealed. Without, they are kept
+// as 0044 kept them.
+func keepWords(ctx context.Context, tx *sql.Tx, id, text string) error {
+	keys := sealed.Ring().Files().WordsKeys()
+	if len(keys) == 0 {
+		_, err := tx.ExecContext(ctx,
+			`insert into attachment_words (attachment_id, body, folded) values ($1, $2, search_fold($2))
+			 on conflict (attachment_id) do update set body = excluded.body, folded = excluded.folded,
+			    grams = null, grams_key = null, read_at = now()`, id, text)
+		return err
+	}
+	blind, body, err := blindWords(ctx, tx, id, text, keys[0])
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx,
+		`insert into attachment_words (attachment_id, body, folded, grams, grams_key) values ($1, $2, '', $3::int[], $4)
+		 on conflict (attachment_id) do update set body = excluded.body, folded = '', grams = excluded.grams,
+		    grams_key = excluded.grams_key, read_at = now()`, id, body, blind, keys[0].ID)
+	return err
+}
+
+// blindWords is what a file's words are kept as with files sealed: the
+// blind numbers of their grams, and the words sealed for their row
+func blindWords(ctx context.Context, ex interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, id, text string, key sealed.WordsKey) (string, string, error) {
+	var raw string
+	if err := ex.QueryRowContext(ctx, `select search_grams($1)::text`, text).Scan(&raw); err != nil {
+		return "", "", err
+	}
+	grams, err := parseGrams(raw)
+	if err != nil {
+		return "", "", err
+	}
+	body, err := sealed.Seal(sealed.Purpose(sealWords, id), text)
+	if err != nil {
+		return "", "", err
+	}
+	return gramsText(key.BlindAll(grams)), body, nil
+}
+
+// parseGrams reads an int[] as postgres writes it: {1,2,-3}
+func parseGrams(raw string) ([]int32, error) {
+	raw = strings.TrimSpace(raw)
+	if len(raw) < 2 || raw[0] != '{' || raw[len(raw)-1] != '}' {
+		return nil, fmt.Errorf("not an array of numbers: %.40q", raw)
+	}
+	inner := raw[1 : len(raw)-1]
+	if inner == "" {
+		return nil, nil
+	}
+	parts := strings.Split(inner, ",")
+	out := make([]int32, 0, len(parts))
+	for _, p := range parts {
+		n, err := strconv.ParseInt(strings.TrimSpace(p), 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("not an array of numbers: %w", err)
+		}
+		out = append(out, int32(n))
+	}
+	return out, nil
+}
+
+func gramsText(grams []int32) string {
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, g := range grams {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.FormatInt(int64(g), 10))
+	}
+	b.WriteByte('}')
+	return b.String()
+}
+
+// sealWordsBatch is the pass of atrest.go over the words already read: a
+// row kept as 0044 kept it, or made with a previous key, is sealed and
+// given the blind numbers of the current key. false when none is left.
+func sealWordsBatch(ctx context.Context, p restProgress) (bool, error) {
+	keys := sealed.Ring().Files().WordsKeys()
+	if len(keys) == 0 {
+		return false, nil
+	}
+	rows, err := db.DB.QueryContext(ctx,
+		`select attachment_id, body from attachment_words
+		  where attachment_id > $1 and grams_key is distinct from $2 order by attachment_id limit $3`, p.after, keys[0].ID, sealBatch*4)
+	if err != nil {
+		return false, err
+	}
+	type row struct{ id, body string }
+	var batch []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.body); err != nil {
+			rows.Close()
+			return false, err
+		}
+		batch = append(batch, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	if len(batch) == 0 {
+		return false, nil
+	}
+	var sealedN, resealed, unreadable int64
+	for _, r := range batch {
+		text, err := sealed.Open(sealed.Purpose(sealWords, r.id), r.body)
+		if err != nil {
+			log.Printf("piazza: files at rest: the words of %s cannot be opened and are left as they are: %v", r.id, err)
+			unreadable++
+			continue
+		}
+		blind, body, err := blindWords(ctx, db.DB, r.id, text, keys[0])
+		if err != nil {
+			return false, err
+		}
+		// only where the row still holds what was read: words read again in
+		// the meantime are not written over with the ones before
+		res, err := db.DB.ExecContext(ctx,
+			`update attachment_words set body = $2, folded = '', grams = $3::int[], grams_key = $4
+			  where attachment_id = $1 and body = $5`, r.id, body, blind, keys[0].ID, r.body)
+		if err != nil {
+			return false, err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			if sealed.Sealed(r.body) {
+				resealed++
+			} else {
+				sealedN++
+			}
+		}
+	}
+	_, err = db.DB.ExecContext(ctx,
+		`update files_at_rest set after = $2, sealed = sealed + $3, resealed = resealed + $4, unreadable = unreadable + $5
+		  where area = 'words' and key_id = $1`, p.keyID, batch[len(batch)-1].id, sealedN, resealed, unreadable)
+	return true, err
 }
 
 func settleWords(ctx context.Context, id, state string) {
@@ -238,38 +386,132 @@ const wordsPage = 8
 
 // filesByWords is the files whose words hold every term of a search, among
 // the files the searcher may have: the newest first, with the piece of
-// their words around the first term found
+// their words around the first term found.
+//
+// A row from before files were sealed is found as 0044 found it, by the
+// grams of its folded words and the words themselves. A sealed row is
+// found by the blind numbers of the same grams under its key, which say
+// that a file may hold the terms; its words are then opened here and
+// folded by the database, as the terms were, to say whether it does. The
+// numbers of every key the server holds are asked, so that what a previous
+// key indexed is found while the pass of atrest.go indexes it again.
 func filesByWords(ctx context.Context, ask *searchAsk) ([]FileEntry, error) {
 	if !live().fileSearch || len(ask.Folded) == 0 || ask.Grams == "{}" {
 		return nil, nil
 	}
+	grams, err := parseGrams(ask.Grams)
+	if err != nil {
+		return nil, err
+	}
 	args := []any{ask.Workspace, ask.User, ask.Grams}
-	cond := `search_pairs(w.folded) @> $3::int[]`
+	cond := `(w.grams_key is null and search_pairs(w.folded) @> $3::int[]`
 	for _, term := range ask.Folded {
 		if !query.Exact(term) {
 			args = append(args, term)
 			cond += ` and strpos(w.folded, $` + strconv.Itoa(len(args)) + `) > 0`
 		}
 	}
-	rows, err := db.DB.QueryContext(ctx, wordsSelect+` where`+readableWhere+` and `+cond+`
-	  order by m.created_at desc, a.id limit `+strconv.Itoa(wordsPage), args...)
+	cond += `)`
+	for _, key := range sealed.Ring().Files().WordsKeys() {
+		args = append(args, key.ID, gramsText(key.BlindAll(grams)))
+		cond += ` or (w.grams_key = $` + strconv.Itoa(len(args)-1) + ` and w.grams @> $` + strconv.Itoa(len(args)) + `::int[])`
+	}
+	out := []FileEntry{}
+	// a few pages of what the index says may hold the terms, until a page of
+	// what does is found: a long file holds most pairs there are
+	for page := 0; page < wordsPages && len(out) < wordsPage; page++ {
+		rows, err := db.DB.QueryContext(ctx, wordsSelect+` where`+readableWhere+` and (`+cond+`)
+		  order by m.created_at desc, a.id limit `+strconv.Itoa(wordsCandidates)+` offset `+strconv.Itoa(page*wordsCandidates), args...)
+		if err != nil {
+			return nil, err
+		}
+		var found []FileEntry
+		var bodies []string
+		for rows.Next() {
+			var f FileEntry
+			var thumb, body string
+			if err := rows.Scan(&f.File.ID, &f.File.ChannelID, &f.File.Filename, &f.File.Mime, &f.File.Bytes,
+				&f.File.Width, &f.File.Height, &thumb, &f.File.VoiceMs, &f.File.Wave, &f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind, &body); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			f.File.finish(thumb)
+			found = append(found, f)
+			bodies = append(bodies, body)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		holds, err := wordsHold(ctx, found, bodies, ask.Folded)
+		if err != nil {
+			return nil, err
+		}
+		for i, f := range found {
+			if holds[i] && len(out) < wordsPage {
+				f.Snippet = snippetOf(bodies[i], ask.Folded)
+				out = append(out, f)
+			}
+		}
+		if len(found) < wordsCandidates {
+			break
+		}
+	}
+	return out, nil
+}
+
+const (
+	// what one page of candidates holds, and how many pages are read
+	wordsCandidates = 40
+	wordsPages      = 5
+)
+
+// wordsHold says of each file found whether its words hold every term.
+// Sealed words are opened, in place in bodies, and folded by the database
+// together; words kept as they were were already compared there
+func wordsHold(ctx context.Context, found []FileEntry, bodies []string, terms []string) ([]bool, error) {
+	holds := make([]bool, len(found))
+	var open []int
+	var texts []string
+	for i, body := range bodies {
+		if !sealed.Sealed(body) {
+			holds[i] = true
+			continue
+		}
+		text, ok := openOr(sealWords, found[i].File.ID, found[i].File.ID, body)
+		if !ok {
+			bodies[i] = ""
+			continue
+		}
+		bodies[i] = text
+		open = append(open, i)
+		texts = append(texts, text)
+	}
+	if len(open) == 0 {
+		return holds, nil
+	}
+	rows, err := db.DB.QueryContext(ctx, `select search_fold(t) from unnest($1::text[]) with ordinality as u(t, n) order by n`, texts)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []FileEntry
-	for rows.Next() {
-		var f FileEntry
-		var thumb, body string
-		if err := rows.Scan(&f.File.ID, &f.File.ChannelID, &f.File.Filename, &f.File.Mime, &f.File.Bytes,
-			&f.File.Width, &f.File.Height, &thumb, &f.File.VoiceMs, &f.File.Wave, &f.MessageID, &f.By, &f.At, &f.ChannelName, &f.ChannelKind, &body); err != nil {
+	at := 0
+	for rows.Next() && at < len(open) {
+		var folded string
+		if err := rows.Scan(&folded); err != nil {
 			return nil, err
 		}
-		f.File.finish(thumb)
-		f.Snippet = snippetOf(body, ask.Folded)
-		out = append(out, f)
+		every := true
+		for _, term := range terms {
+			if !strings.Contains(folded, term) {
+				every = false
+				break
+			}
+		}
+		holds[open[at]] = every
+		at++
 	}
-	return out, rows.Err()
+	return holds, rows.Err()
 }
 
 // snippetOf is the piece of a file's words around the first term found in

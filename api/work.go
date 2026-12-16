@@ -94,6 +94,8 @@ func StartWork() {
 	go backfillThumbs()
 	// the files whose words were not read yet, or forgotten with FILE_SEARCH off
 	go startWords()
+	// what was kept before files were sealed, or sealed with a previous key
+	go startSealFiles()
 }
 
 // wakeWork is called after a transaction that wrote a job commits: it is

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +16,22 @@ import (
 //	DATABASE_URL=... SESSION_SECRET=... go test ./api -run FileWords -v
 
 func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
+	fileWordsAreFound(t, false)
+}
+
+// the same, with the files sealed: the words are kept sealed and found by
+// their blind numbers, by the same people and nobody else
+func TestFileWordsSealedAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
+	fileWordsAreFound(t, true)
+}
+
+func fileWordsAreFound(t *testing.T, sealing bool) {
 	openForLog(t)
 	ctx := context.Background()
 	useStore(t)
+	if sealing {
+		withFileKeys(t, testDataKeyA)
+	}
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
 	was := live().fileSearch
@@ -70,6 +84,14 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	locked, _ := file(general, "locked.pdf", "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>")
 	if state(secret) != "done" || state(open) != "done" || state(pic) != "none" || state(broken) != "none" || state(locked) != "none" {
 		t.Fatalf("states: %s %s %s %s %s", state(secret), state(open), state(pic), state(broken), state(locked))
+	}
+	if sealing {
+		var body, folded string
+		var key sql.NullString
+		db.DB.QueryRow(`select body, folded, grams_key from attachment_words where attachment_id = $1`, secret).Scan(&body, &folded, &key)
+		if !strings.HasPrefix(body, "enc:v1:") || strings.Contains(body, "xylophone") || folded != "" || !key.Valid {
+			t.Fatalf("the words are kept as they were read: %.40q %.40q %v", body, folded, key)
+		}
 	}
 
 	got := find(owner, "owner", "xylophone")
