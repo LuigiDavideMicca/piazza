@@ -32,7 +32,11 @@ export async function startProvider() {
       if (url.pathname === "/token") {
         const form = new URLSearchParams(await req.text());
         const claims = codes.get(form.get("code") ?? "");
-        if (!claims || form.get("client_secret") !== "s3cret" || !form.get("code_verifier")) return Response.json({ error: "invalid_grant" }, { status: 400 });
+        // the client's secret as the standard's default sends it, in the
+        // Authorization header (client_secret_basic), or in the form
+        const basic = (req.headers.get("authorization") ?? "").match(/^Basic (.+)$/);
+        const [id, secret] = basic ? Buffer.from(basic[1], "base64").toString().split(":").map(decodeURIComponent) : [form.get("client_id"), form.get("client_secret")];
+        if (!claims || id !== "piazza" || secret !== "s3cret" || !form.get("code_verifier")) return Response.json({ error: "invalid_grant" }, { status: 400 });
         codes.delete(form.get("code")!);
         return Response.json({ id_token: await sign(claims), access_token: "x", token_type: "Bearer" });
       }

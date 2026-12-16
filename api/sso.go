@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/oidc"
 
 	"piazza/db"
 	"piazza/env"
 	"piazza/lang"
-	"piazza/oidc"
 )
 
 // Signing in through the identity provider an organisation already has:
