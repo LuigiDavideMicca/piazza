@@ -4,6 +4,7 @@ import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
 import { phone } from "./phone";
+import { everyday } from "./everyday";
 import { chat } from "./chat";
 import { workspace } from "./workspace";
 import { account } from "./account";
@@ -12,4 +13,5 @@ import { pages } from "./pages";
 import { voice } from "./voice";
 import { bots } from "./bots";
 
-export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+
+export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };

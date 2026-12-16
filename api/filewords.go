@@ -244,11 +244,11 @@ func filesByWords(ctx context.Context, ask *searchAsk) ([]FileEntry, error) {
 		return nil, nil
 	}
 	args := []any{ask.Workspace, ask.User, ask.Grams}
-	cond := `search_pairs(w.folded) @> $3::int[]`
+	cond := `search_pairs(search_unmark(w.folded)) @> $3::int[]`
 	for _, term := range ask.Folded {
 		if !query.Exact(term) {
 			args = append(args, term)
-			cond += ` and strpos(w.folded, $` + strconv.Itoa(len(args)) + `) > 0`
+			cond += ` and strpos(search_unmark(w.folded), $` + strconv.Itoa(len(args)) + `) > 0`
 		}
 	}
 	rows, err := db.DB.QueryContext(ctx, wordsSelect+` where`+readableWhere+` and `+cond+`

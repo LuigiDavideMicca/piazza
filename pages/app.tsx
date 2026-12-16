@@ -36,6 +36,15 @@ export async function action(context: ActionContext) {
       return refusal(error, "the letter could not be sent");
     }
   }
+  // back after a while: every room of every workspace read at once
+  if (field("intent") === "read-all") {
+    try {
+      const done = await api("POST /api/read");
+      return { readRooms: done.rooms };
+    } catch (error) {
+      return refusal(error, "could not mark the rooms read");
+    }
+  }
   const name = field("name");
   const slug = field("slug").toLowerCase();
   try {
@@ -46,7 +55,7 @@ export async function action(context: ActionContext) {
   return redirect(`/w/${slug}`);
 }
 
-type Data = { error?: string; field?: string; resent?: boolean; values?: { name: string; slug: string } };
+type Data = { error?: string; field?: string; resent?: boolean; readRooms?: number; values?: { name: string; slug: string } };
 
 export default function AppHome({
   workspaces,
@@ -114,6 +123,20 @@ export default function AppHome({
       )}
 
       <InstallHint />
+      {workspaces.length > 0 && (
+        <form method="post" className="read-everywhere">
+          <CsrfField />
+          <input type="hidden" name="intent" value="read-all" />
+          <button type="submit" className="button small quiet-button">
+            <Icon name="check" size={16} /> {t("Mark every room read, in every workspace")}
+          </button>
+          {actionData?.readRooms !== undefined && (
+            <span className="saved" role="status">
+              {actionData.readRooms === 0 ? t("Nothing was waiting.") : actionData.readRooms === 1 ? t("1 room read.") : t("{n} rooms read.", { n: actionData.readRooms })}
+            </span>
+          )}
+        </form>
+      )}
       {workspaces.length > 0 ? (
         <ul className="squares">
           {workspaces.map((w) => (

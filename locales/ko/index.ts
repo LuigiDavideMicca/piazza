@@ -11,5 +11,6 @@ import { more } from "./more";
 import { governance } from "./governance";
 import { phone } from "./phone";
 import { bots } from "./bots";
+import { everyday } from "./everyday";
 
-export const ko: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+export const ko: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };

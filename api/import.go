@@ -249,6 +249,8 @@ type importer struct {
 	pictures   []string
 	readable   []string
 	savedEmoji []string
+	// the names of the emoji brought: a reaction may be one of them
+	emojiNames map[string]bool
 	report     TransferReport
 	skipped    skipList
 	progress   TransferProgress
@@ -589,6 +591,10 @@ func (in *importer) bringEmoji() error {
 			in.ws, e.Name, stored.Key, stored.Type, in.task.userID); err != nil {
 			return err
 		}
+		if in.emojiNames == nil {
+			in.emojiNames = map[string]bool{}
+		}
+		in.emojiNames[e.Name] = true
 		n++
 	}
 	return nil
@@ -869,7 +875,8 @@ func (in *importer) message(channelID int64, m *archive.Message, ids map[int64]i
 		}
 	}
 	for _, r := range m.Reactions {
-		if !isEmoji(r.Emoji) {
+		name, own := ownEmojiName(r.Emoji)
+		if !isEmoji(r.Emoji) && !(own && in.emojiNames[name]) {
 			in.skip("reactions", 1)
 			continue
 		}
