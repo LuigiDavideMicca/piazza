@@ -46,7 +46,7 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           GOVULNCHECK="$(go env GOPATH)/bin/govulncheck" bun scripts/govulncheck.ts
-      - run: test -z "$(gofmt -l api db main.go access linkpreview totp passkey secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext backup)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview totp passkey secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext backup directory scim)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the codes of a second step, who owes one, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
@@ -59,7 +59,7 @@ jobs:
       # is written. The queue, the schedule, the attempt limits, the stores and
       # the sign-in through a provider are borgo's, and tested in borgo
       # and what a passkey must be before it is kept or opens anything
-      - run: go test ./access ./linkpreview ./totp ./passkey ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db ./backup
+      - run: go test ./access ./linkpreview ./totp ./passkey ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db ./backup ./directory ./scim
       # the security log's own rule and its sweep, against the database; and what is a person's
       # own - the sections of their sidebar, their drafts - and the statistics that name nobody
       # and 0.8's phone: what a notification says and to whom, the bytes of a push, who is here
@@ -70,7 +70,7 @@ jobs:
       # the export, and a report shows an admin nothing of a room they are not in; and the files kept
       # before a DATA_KEY are sealed behind the app, and sealed again for a new key, the words read out of
       # them too
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey'
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey|Everyday|Directory|SCIM|ProviderThatSaysNothing|TheGroupsAToken|AnAccountTheProvider'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -95,7 +95,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings filewords realtime stream square faces talk rooms perms people find guard record push later voice audit own phone atrest; do
+          for probe in identity attachments pictures recordings filewords realtime stream square faces talk rooms perms people find guard record push later voice audit own phone atrest everyday; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
