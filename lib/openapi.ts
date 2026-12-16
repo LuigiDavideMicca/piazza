@@ -430,7 +430,40 @@ export function markdown(doc: ReturnType<typeof build>): string {
     for (const e of Object.values(events)) out.push(`| \`${e.topic}\` | \`${e.event}\` | ${refName(e.data)} | ${e.askedOnly ? "asked" : ""} |`);
     out.push("");
   }
+  out.push(
+    "## The shapes",
+    "",
+    "What each name above holds: a field and its type, `?` where it may be left out. A `$Request` is a body as the server reads it, where every field may be left out or null.",
+    "",
+  );
+  for (const [name, schema] of Object.entries(doc.components.schemas as Record<string, any>)) {
+    const props = schema.properties as Record<string, any> | undefined;
+    if (!props) {
+      out.push(`- \`${name}\`: ${typeText(schema)}`);
+      continue;
+    }
+    const required = new Set<string>(schema.required ?? []);
+    const fields = Object.entries(props).map(([f, t]) => `\`${f}${required.has(f) ? "" : "?"}\` ${typeText(t)}`);
+    out.push(`- \`${name}\`: ${fields.join(", ") || "nothing"}`);
+  }
+  out.push("");
   return out.join("\n");
+}
+
+// a schema in a few words, as a field's type is written in the list of shapes
+function typeText(schema: any): string {
+  if (schema === undefined || Object.keys(schema).length === 0) return "anything";
+  if (schema.$ref) return refName(schema).replace(/`/g, "");
+  if (schema.enum) return schema.enum.map((v: unknown) => JSON.stringify(v)).join(" | ");
+  if ("const" in schema) return JSON.stringify(schema.const);
+  if (schema.anyOf) return schema.anyOf.map(typeText).join(" | ");
+  if (Array.isArray(schema.type)) return schema.type.join(" | ");
+  if (schema.type === "array") return `${typeText(schema.items)}[]`;
+  if (schema.type === "string" && schema.format === "binary") return "file";
+  if (schema.type === "object" && schema.properties) {
+    return `{ ${Object.entries(schema.properties as Record<string, any>).map(([f, t]) => `${f}: ${typeText(t)}`).join(", ")} }`;
+  }
+  return String(schema.type ?? "anything");
 }
 
 function refName(schema: any): string {

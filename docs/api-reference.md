@@ -533,3 +533,242 @@ What `GET /api/w/{workspace}/events` writes, besides `ready`, `missed` and `clos
 | `user:{id}` | `thread-read` | `ThreadRead` |  |
 | `workspace:{id}` | `changed` | `Changed` |  |
 | `workspace:{id}` | `presence` | `Presence` | asked |
+
+## The shapes
+
+What each name above holds: a field and its type, `?` where it may be left out. A `$Request` is a body as the server reads it, where every field may be left out or null.
+
+- `AccountDeletion$Request`: `password?` string | null
+- `Action`: `id` number, `actor` string, `action` string, `target` string, `at` string
+- `ActionList`: `actions` Action[] | null, `hasMore` boolean
+- `Activity`: `workspace` string, `channelId` number, `mention` boolean, `quiet` boolean
+- `AdminAction`: `id` number, `admin` string, `action` string, `target` string, `createdAt` string
+- `AdminActions`: `actions` AdminAction[] | null, `hasMore` boolean
+- `AdminGrant$Request`: `admin?` boolean | null
+- `AdminOverview`: `version` string, `people` number, `suspended` number, `workspaces` number, `messages` number, `files` number, `storageBytes` number, `signups` string, `mail` boolean, `rateLimits` boolean, `requireTwoStep` string, `ssoSecondStep` string, `sso` string, `withoutTwoStep` number, `securityLogDays` number, `signin` string, `breakGlass` number, `sessionLifetimeMinutes` number, `sessionIdleMinutes` number, `stricterWorkspaces` number, `passwordMin` number, `commonRefused` number
+- `AdminUser`: `id` number, `username` string, `displayName` string, `email` string, `emailVerified` boolean, `admin` boolean, `suspended` boolean, `createdAt` string, `workspaces` number, `messages` number, `twoStep` boolean, `bot` boolean
+- `AdminUsers`: `users` AdminUser[] | null, `total` number
+- `AdminWork`: `counts` WorkCount[] | null, `dead` DeadJob[] | null
+- `AdminWorkspace`: `id` number, `slug` string, `name` string, `createdAt` string, `owners` string, `members` number, `messages` number, `storageBytes` number, `lastMessage` string | null
+- `AdminWorkspaces`: `workspaces` AdminWorkspace[] | null, `total` number
+- `Attachment`: `id` string, `channelId` number, `filename` string, `mime` string, `bytes` number, `url` string, `width` number, `height` number, `thumb` string, `tiny` string, `huge` boolean, `voiceMs` number, `wave` string
+- `AttachmentForm$Request`: `file?` file | null, `voiceMs?` number | null, `wave?` string | null
+- `AvatarForm$Request`: `file?` file | null
+- `AwayList`: `people` AwayMember[] | null
+- `AwayMember`: `id` number, `username` string, `displayName` string, `avatar` string, `role` "owner" | "admin" | "member" | "guest", `why` string, `since` string, `until` string | null, `by` string, `claimEmail` string
+- `Bot`: `id` number, `name` string, `username` string, `lastUsed` string | null
+- `Can`: `openPublicRoom` boolean, `openPrivateRoom` boolean, `invite` boolean, `callRoom` boolean, `pin` boolean, `addEmoji` boolean
+- `Changed`: `workspace` string
+- `Channel`: `id` number, `workspaceId` number, `slug` string, `name` string, `kind` string, `topic` string, `archived` boolean, `unread` number, `mentions` number, `muted` boolean, `peerId` number, `peerName` string, `peerAvatar` string, `group` boolean, `posting` string, `calling` string, `default` boolean, `left` boolean, `starred` boolean, `notify` string
+- `ChannelDetail`: `channel` Channel, `members` Person[] | null, `canManage` boolean, `canCall` boolean, `canPin` boolean
+- `ChannelInvite$Request`: `userId?` number | null
+- `ChannelList`: `channels` Channel[] | null
+- `ChannelPatch$Request`: `name?` string | null, `topic?` string | null, `archived?` boolean | null, `posting?` string | null, `kind?` string | null, `calling?` string | null, `default?` boolean | null
+- `ClaimInvite$Request`: `email?` string | null
+- `Comeback$Request`: `until?` string | null
+- `CustomEmoji`: `name` string, `url` string, `by` number
+- `DeadJob`: `id` number, `kind` string, `key` string, `attempts` number, `lastError` string, `createdAt` string, `diedAt` string
+- `DigestChoice`: `on` boolean
+- `DigestChoice$Request`: `on?` boolean | null
+- `Done`: `ok` boolean
+- `Draft`: `channelId` number, `thread` number, `body` string, `updatedAt` string | null
+- `DraftChanged`: `workspace` string, `channelId` number, `thread` number, `body` string, `updatedAt` string | null, `tab` string
+- `DraftSave$Request`: `thread?` number | null, `body?` string | null, `tab?` string | null
+- `DraftsSetting`: `local` boolean
+- `DraftsSetting$Request`: `local?` boolean | null
+- `EditHistory`: `edits` PastBody[] | null
+- `EmailChange$Request`: `email?` string | null, `password?` string | null
+- `EmojiForm$Request`: `name?` string | null, `file?` file | null
+- `ExportList`: `exports` Transfer[] | null
+- `Face`: `userId` number, `displayName` string, `avatar` string
+- `FileEntry`: `file` Attachment, `messageId` number, `by` string, `at` string, `channelName` string, `channelKind` string, `snippet` string
+- `FileList`: `files` FileEntry[] | null, `hasMore` boolean
+- `FollowToggle`: `following` boolean
+- `FollowToggle$Request`: `following?` boolean | null
+- `ForgotPassword$Request`: `email?` string | null
+- `ForwardTo$Request`: `channelId?` number | null, `body?` string | null
+- `Forwarded`: `author` string, `body` string, `room` string
+- `Found`: `message` Message, `channelName` string, `channelKind` string
+- `FoundList`: `items` Found[] | null
+- `Gif`: `id` string, `title` string, `preview` string, `full` string, `width` number, `height` number
+- `GifResults`: `enabled` boolean, `gifs` Gif[] | null
+- `GroupForm$Request`: `handle?` string | null, `name?` string | null, `userIds?` number[] | null
+- `GuestUntil$Request`: `until?` string | null
+- `HookDone`: `ok` boolean, `id` number
+- `HookPost$Request`: `text?` string | null, `body?` string | null, `thread?` number | null, `alsoInRoom?` boolean | null
+- `ImportList`: `may` boolean, `why` string, `maxBytes` number, `chunk` number, `imports` Transfer[] | null
+- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string
+- `Integrations`: `bots` Bot[] | null, `webhooks` Webhook[] | null, `outgoing` Outgoing[] | null, `outgoingTo` string
+- `Invite`: `id` number, `token` string, `role` "owner" | "admin" | "member" | "guest", `expiresAt` string, `createdBy` string, `email` string, `sent` boolean, `maxUses` number, `uses` number, `until` string | null, `rooms` string[] | null, `usedBy` InviteUse[] | null
+- `InviteInfo`: `workspace` string, `slug` string, `role` "owner" | "admin" | "member" | "guest", `invitedBy` string, `until` string | null
+- `InviteList`: `invites` Invite[] | null
+- `InviteUse`: `name` string, `at` string
+- `InvitesWritten`: `invites` Invite[] | null
+- `Keywords`: `words` string[] | null
+- `Keywords$Request`: `words?` string[] | null
+- `LanguageChoice`: `language` string, `browser` string
+- `LanguageChoice$Request`: `language?` string | null, `browser?` string | null
+- `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number
+- `LegalHolds`: `holds` LegalHold[] | null
+- `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
+- `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"
+- `Message`: `id` number, `channelId` number, `userId` number, `username` string, `displayName` string, `avatar` string, `body` string, `createdAt` string, `editedAt` string | null, `pinned` boolean, `replyTo` Quote | null, `threadRoot` number, `alsoInRoom` boolean, `deleted` boolean, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null, `attachments` Attachment[] | null, `reactions` Reaction[] | null, `forward` Forwarded | null, `poll` Poll | null, `previews` Preview[] | null, `callRefused` boolean, `voice` VoiceNote | null
+- `MessageEdit$Request`: `body?` string | null
+- `MessageList`: `messages` Message[] | null, `hasMore` boolean, `hasNewer` boolean, `saved` number[] | null, `unread` ThreadUnread[] | null
+- `MessageRef`: `id` number
+- `MuteToggle$Request`: `muted?` boolean | null
+- `NewBot$Request`: `name?` string | null
+- `NewChannel$Request`: `slug?` string | null, `name?` string | null, `kind?` string | null, `topic?` string | null
+- `NewDM$Request`: `userId?` number | null, `userIds?` number[] | null
+- `NewImport$Request`: `source?` string | null, `address?` string | null, `name?` string | null, `size?` number | null
+- `NewInvite$Request`: `role?` "owner" | "admin" | "member" | "guest" | null, `email?` string | null, `maxUses?` number | null, `days?` number | null, `until?` string | null, `rooms?` number[] | null
+- `NewInvites$Request`: `emails?` string[] | null, `role?` "owner" | "admin" | "member" | "guest" | null, `until?` string | null, `rooms?` number[] | null
+- `NewLegalHold$Request`: `kind?` string | null, `channelId?` number | null, `userId?` number | null, `reason?` string | null
+- `NewMessage$Request`: `body?` string | null, `attachments?` string[] | null, `key?` string | null, `replyTo?` number | null, `alsoInRoom?` boolean | null, `draft?` number | null
+- `NewOutgoing$Request`: `name?` string | null, `channelId?` number | null, `url?` string | null, `trigger?` string | null
+- `NewPassword$Request`: `password?` string | null
+- `NewPersonalToken$Request`: `name?` string | null, `scopes?` string[] | null, `days?` number | null
+- `NewPoll$Request`: `question?` string | null, `options?` string[] | null, `multiple?` boolean | null
+- `NewReminder$Request`: `note?` string | null, `remindAt?` string | null, `messageId?` number | null, `channelId?` number | null
+- `NewReport$Request`: `category?` string | null, `reason?` string | null
+- `NewScheduled$Request`: `body?` string | null, `sendAt?` string | null
+- `NewSection$Request`: `name?` string | null
+- `NewWebhook$Request`: `name?` string | null, `channelId?` number | null
+- `NewWorkspace$Request`: `slug?` string | null, `name?` string | null
+- `NotificationChoice`: `email` boolean
+- `NotificationChoice$Request`: `email?` boolean | null
+- `NotifyDetail`: `detail` string, `most` string
+- `NotifyDetail$Request`: `detail?` string | null, `most?` string | null
+- `NotifyLevel`: `level` string
+- `NotifyLevel$Request`: `level?` string | null
+- `Outgoing`: `id` number, `name` string, `channelId` number, `channelName` string, `url` string, `trigger` string, `lastStatus` number, `lastAt` string | null, `stopped` boolean
+- `OwnReport`: `id` number, `at` string, `category` string, `reason` string, `status` string, `removed` boolean, `handledAt` string | null, `note` string
+- `OwnReports`: `reports` OwnReport[] | null
+- `PasswordChange$Request`: `current?` string | null, `next?` string | null
+- `PastBody`: `body` string, `replacedAt` string
+- `PermissionChange$Request`: `permission?` string | null, `level?` string | null
+- `PermissionList`: `permissions` PermissionSetting[] | null
+- `PermissionSetting`: `permission` string, `level` string, `default` string
+- `Person`: `id` number, `username` string, `displayName` string, `role` "owner" | "admin" | "member" | "guest", `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `timezone` string, `bot` boolean, `until` string | null
+- `PersonalToken`: `id` number, `name` string, `scopes` string[] | null, `userId` number, `username` string, `createdAt` string, `expiresAt` string, `lastUsed` string | null, `expired` boolean
+- `PersonalTokenMade`: `token` PersonalToken, `secret` string
+- `PersonalTokens`: `tokens` PersonalToken[] | null, `on` boolean, `maxDays` number
+- `PinToggle$Request`: `pinned?` boolean | null
+- `Poll`: `multiple` boolean, `closed` boolean, `options` PollOption[] | null
+- `PollOption`: `id` number, `label` string, `userIds` number[] | null
+- `Presence`: `online` number[] | null, `away` number[] | null
+- `Preview`: `url` string, `title` string, `description` string, `site` string
+- `Profile`: `userId` number, `username` string, `email` string, `displayName` string, `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `emailVerified` boolean, `instanceAdmin` boolean, `notifyEmail` boolean, `statusUntil` string | null, `quiet` Quiet, `twoStep` boolean, `mustTwoStep` boolean, `digest` boolean, `language` string, `draftsLocal` boolean, `notifyDetail` string, `notifyDetailMax` string
+- `ProfilePatch$Request`: `displayName?` string | null, `statusEmoji?` string | null, `statusText?` string | null, `bio?` string | null, `statusUntil?` string | null
+- `PushGone$Request`: `endpoint?` string | null
+- `PushKey`: `key` string
+- `PushSubscription$Request`: `endpoint?` string | null, `keys?` { p256dh: string | null, auth: string | null } | null
+- `Quiet`: `timezone` string, `from` string, `to` string, `until` string | null
+- `Quiet$Request`: `timezone?` string | null, `from?` string | null, `to?` string | null, `until?` string | null
+- `Quote`: `id` number, `displayName` string, `body` string
+- `Rang`: `workspace` string, `id` number, `note` string
+- `Reaction`: `emoji` string, `userIds` number[] | null
+- `ReactionToggle$Request`: `emoji?` string | null
+- `ReactionUpdate`: `id` number, `reactions` Reaction[] | null
+- `ReadMark`: `channelId` number
+- `Received`: `bytes` number
+- `RecoveryCodes`: `codes` string[] | null
+- `Reminder`: `id` number, `note` string, `remindAt` string, `rang` boolean, `messageId` number, `channelId` number, `excerpt` string
+- `ReminderList`: `items` Reminder[] | null
+- `Report`: `id` number, `at` string, `reporter` string, `category` string, `reason` string, `author` string, `body` string, `files` string, `saidAt` string, `room` string, `roomKind` string, `channelId` number, `messageId` number, `readable` boolean, `context` ReportLine[] | null, `gone` boolean, `status` string, `removed` boolean, `handledBy` string, `handledAt` string | null, `note` string
+- `ReportDecision$Request`: `status?` string | null, `remove?` boolean | null, `note?` string | null
+- `ReportLine`: `id` number, `author` string, `body` string, `at` string, `reported` boolean
+- `ReportList`: `reports` Report[] | null, `hasMore` boolean, `open` number
+- `ResetInfo`: `username` string, `displayName` string
+- `ResetLink`: `path` string, `expiresAt` string
+- `Retention`: `days` number, `dmDays` number | null, `fileDays` number | null, `voiceDays` number | null, `rooms` RoomRetention[] | null
+- `Retention$Request`: `days?` number | null, `dmDays?` number | null, `fileDays?` number | null, `voiceDays?` number | null, `rooms?` RoomRetention$Request[] | null
+- `RetentionPreview`: `roomMessages` number, `dmMessages` number, `files` number, `voiceMessages` number, `pinned` number, `held` number, `oldest` string | null
+- `RetentionTrial$Request`: `days?` number | null, `dmDays?` number | null, `fileDays?` number | null, `voiceDays?` number | null, `rooms?` RoomRetention$Request[] | null, `channelId?` number | null, `roomDays?` number | null
+- `RoleChange$Request`: `username?` string | null, `role?` "owner" | "admin" | "member" | "guest" | null
+- `RoomCommand`: `command` string, `bot` string
+- `RoomCommands`: `commands` RoomCommand[] | null
+- `RoomPlacement`: `section` number, `before` number
+- `RoomPlacement$Request`: `section?` number | null, `before?` number | null
+- `RoomRetention`: `channelId` number, `name` string, `days` number
+- `RoomRetention$Request`: `channelId?` number | null, `name?` string | null, `days?` number | null
+- `RoomRetentionChange`: `days` number | null
+- `RoomRetentionChange$Request`: `days?` number | null
+- `SSOSignedIn`: `next` string
+- `SaveToggle`: `saved` boolean
+- `SaveToggle$Request`: `saved?` boolean | null
+- `Scheduled`: `id` number, `channelId` number, `channelName` string, `channelKind` string, `body` string, `sendAt` string, `failed` string
+- `ScheduledList`: `items` Scheduled[] | null
+- `SearchHit`: `message` Message, `channelName` string, `channelKind` string
+- `SearchResults`: `hits` SearchHit[] | null, `hasMore` boolean, `sort` string, `next` string, `terms` string[] | null, `people` Person[] | null, `files` FileEntry[] | null
+- `Secret`: `id` number, `name` string, `secret` string, `url` string
+- `SectionList`: `sections` SidebarSection[] | null
+- `SectionOrder$Request`: `order?` number[] | null
+- `SectionPatch$Request`: `name?` string | null, `collapsed?` boolean | null
+- `SecurityEvent`: `id` number, `at` string, `kind` string, `outcome` string, `reason` string, `actor` string, `subject` string, `workspace` string, `target` string, `network` string, `agent` string, `byOther` boolean
+- `SecurityEvents`: `events` SecurityEvent[] | null, `hasMore` boolean
+- `SessionEntry`: `id` string, `current` boolean, `createdAt` string, `lastSeen` string, `userAgent` string, `ip` string
+- `SessionList`: `sessions` SessionEntry[] | null
+- `SessionPolicy`: `lifetimeMinutes` number, `idleMinutes` number
+- `SessionPolicy$Request`: `lifetimeMinutes?` number | null, `idleMinutes?` number | null
+- `SessionPolicyView`: `lifetimeMinutes` number, `idleMinutes` number, `serverLifetimeMinutes` number, `serverIdleMinutes` number
+- `Setting`: `key` string, `group` string, `kind` string, `choices` string[] | null, `min` number, `max` number, `unit` string, `value` string, `env` string, `decided` boolean, `by` string, `at` string | null
+- `SettingChange$Request`: `value?` string | null
+- `SettingList`: `settings` Setting[] | null
+- `SidebarSection`: `id` number, `name` string, `collapsed` boolean, `rooms` number[] | null
+- `SignUp$Request`: `username?` string | null, `password?` string | null, `email?` string | null, `displayName?` string | null, `invite?` string | null, `language?` string | null, `chosen?` string | null
+- `Skip`: `code` string, `count` number
+- `StarToggle`: `starred` boolean
+- `StarToggle$Request`: `starred?` boolean | null
+- `Statistics`: `from` string, `to` string, `by` string, `minCount` number, `points` StatsPoint[] | null, `rooms` StatsRoom[] | null, `totals` StatsTotals
+- `Stats`: `workspaces` number, `channels` number, `messages` number, `people` number
+- `StatsPoint`: `starts` string, `messages` number | null, `active` number | null, `files` number | null, `fileBytes` number | null, `voiceMessages` number | null, `calls` number | null, `members` number, `joined` number, `storageBytes` number
+- `StatsRoom`: `id` number, `name` string, `kind` string, `messages` number | null, `files` number | null
+- `StatsTotals`: `messages` number | null, `files` number | null, `fileBytes` number | null, `voiceMessages` number | null, `calls` number | null
+- `Suspension$Request`: `suspended?` boolean | null
+- `Thread`: `root` Message, `answers` Message[] | null, `hasMore` boolean, `hasNewer` boolean, `following` boolean, `unread` number, `firstUnread` number, `saved` number[] | null
+- `ThreadActivity`: `workspace` string, `channelId` number, `rootId` number, `mention` boolean, `quiet` boolean
+- `ThreadCounts`: `unread` number, `mentions` number
+- `ThreadEntry`: `root` Message, `last` Message[] | null, `unread` number, `channelName` string, `channelKind` string
+- `ThreadList`: `threads` ThreadEntry[] | null
+- `ThreadMark`: `rootId` number, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null
+- `ThreadRead`: `workspace` string, `rootId` number
+- `ThreadUnread`: `rootId` number, `unread` number
+- `Transfer`: `id` string, `kind` string, `state` string, `address` string, `name` string, `size` number, `bytes` number, `progress` TransferProgress, `report` TransferReport | null, `error` string, `downloaded` boolean, `createdAt` string, `expiresAt` string
+- `TransferProgress`: `rooms` number, `roomsDone` number, `messages` number, `files` number
+- `TransferReport`: `workspace` string, `rooms` number, `messages` number, `files` number, `people` number, `matched` number, `placeholders` number, `skipped` Skip[] | null
+- `TwoStepBegin`: `secret` string, `uri` string
+- `TwoStepCode$Request`: `code?` string | null
+- `TwoStepOff$Request`: `password?` string | null
+- `Typing`: `userId` number, `displayName` string
+- `Usage`: `storageBytes` number, `storageMax` number, `members` number, `maxMembers` number, `rooms` number, `messages` number, `files` number
+- `UserGroup`: `id` number, `handle` string, `name` string, `userIds` number[] | null
+- `VoiceCandidate`: `candidate` string, `sdpMid` string, `sdpMLineIndex` number | null, `usernameFragment` string
+- `VoiceCandidate$Request`: `candidate?` string | null, `sdpMid?` string | null, `sdpMLineIndex?` number | null, `usernameFragment?` string | null
+- `VoiceDeclined`: `channelId` number, `userId` number
+- `VoiceIce`: `ice` VoiceIceServer[] | null
+- `VoiceIceServer`: `urls` string[] | null, `username?` string, `credential?` string
+- `VoiceLeft`: `channelId` number, `peer` string, `reason` string
+- `VoiceNote`: `sessionId` number, `startedAt` string, `endedAt` string | null, `seconds` number, `peak` number
+- `VoicePeer$Request`: `peer?` string | null
+- `VoicePerson`: `userId` number, `sitting` number, `muted` boolean, `camera` boolean, `screen` boolean
+- `VoiceRing`: `workspace` string, `channelId` number, `from` number, `fromName` string, `ringing` boolean
+- `VoiceSeat`: `peer` string, `state` VoiceState, `ice` VoiceIceServer[] | null, `relay` boolean, `beat` number
+- `VoiceShow$Request`: `peer?` string | null, `muted?` boolean | null, `camera?` boolean | null, `screen?` boolean | null
+- `VoiceSignal`: `kind` string, `sdp` string, `main` string, `screen` string, `candidate` VoiceCandidate | null
+- `VoiceSignal$Request`: `kind?` string | null, `sdp?` string | null, `main?` string | null, `screen?` string | null, `candidate?` VoiceCandidate$Request | null
+- `VoiceSignalled`: `channelId` number, `from` number, `sitting` number, `signals` VoiceSignal[] | null
+- `VoiceSignals$Request`: `peer?` string | null, `to?` number | null, `signals?` VoiceSignal$Request[] | null
+- `VoiceState`: `channelId` number, `on` boolean, `sessionId` number, `startedBy` number, `startedAt` string | null, `people` VoicePerson[] | null, `max` number, `rev` number
+- `Vote$Request`: `optionId?` number | null, `on?` boolean | null
+- `Waiting`: `count` number, `latest?` WaitingNote | null
+- `WaitingNote`: `title` string, `url` string, `at` string
+- `Webhook`: `id` number, `name` string, `channelId` number, `channelName` string, `lastUsed` string | null
+- `WorkCount`: `kind` string, `state` string, `n` number
+- `Workspace`: `id` number, `slug` string, `name` string, `role` "owner" | "admin" | "member" | "guest"
+- `WorkspaceDeletion$Request`: `confirm?` string | null
+- `WorkspaceList`: `workspaces` Workspace[] | null, `canCreate` boolean, `why` string
+- `WorkspacePatch$Request`: `name?` string | null
+- `WorkspaceView`: `workspace` Workspace, `channels` Channel[] | null, `members` Person[] | null, `online` number[] | null, `away` number[] | null, `notifyDetail` string, `groups` UserGroup[] | null, `maxUploadMb` number, `emoji` CustomEmoji[] | null, `can` Can, `namedElsewhere` number, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `fileSearch` boolean, `threads` ThreadCounts, `deactivated` number[] | null, `sections` SidebarSection[] | null, `draftsLocal` boolean, `reports` boolean, `reportsOpen` number, `reportContact` string, `personalTokens` boolean
+- `ErrorBody`: `error` string, `field?` string
+- `StreamEvent`: `topic` string, `data` anything
