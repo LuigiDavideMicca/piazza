@@ -240,13 +240,37 @@ sh backup.sh remote:my-bucket     # and off this machine
 
 Any S3-compatible bucket with a free tier is enough for a team's worth of chat.
 
-**Restore** with `deploy/restore.sh <dump> [files.tar.gz]`. It replaces what the database holds and asks before it does. Try it once on another machine before the day it matters: a backup nobody has restored is a hope.
+### Sealed before they leave
 
-**With the files in a bucket** (`STORAGE=s3`, below) the two things are the database and the bucket. The nightly profile and `backup.sh` write the dump and no tarball, and say so in their log: the files are not on this machine to put in one. The bucket is backed up the bucket's way - turn on versioning, so that a file deleted or overwritten can be had back for as long as the service keeps old versions, or copy it to a second bucket on a schedule (`rclone sync s3remote:piazza-files backupremote:piazza-files`, or the service's own replication). A restore is then the dump, put back with `restore.sh` and no tarball, beside a bucket that holds the files the dump names. A file in the bucket that the dump does not name is litter and harms nothing; a file the dump names and the bucket lacks is a broken picture in a message.
+From 0.8 `backup.sh` seals both files before it writes them: the dump goes from `pg_dump`, and the tarball from `tar`, through the app's own `backup-seal` into `piazza-<stamp>.dump.age` and `piazza-<stamp>.files.tar.gz.age`, and nothing plain is written on the way. They are [age](https://age-encryption.org) files, written by the specification's own Go implementation: the `age` command opens them on any machine, without piazza.
+
+**Sealed to a key whose secret half is not on the server** - the way to choose. Make one, on the server or anywhere:
+
+```bash
+docker compose run --rm --no-deps app ./dist/api backup-key > piazza-backup-key.txt
+```
+
+It prints the public half, a long line beginning `age1pq1`: put it in `.env` as `BACKUP_RECIPIENTS=age1pq1...` and `docker compose up -d`. Then **take `piazza-backup-key.txt` off the server** - into a password manager, onto a key that lives in a drawer - and delete it there. The server can seal backups and cannot open them: somebody who breaks into it gets no old backup by it, and the bucket the backups go to holds nothing it can read. The key is a hybrid of ML-KEM-768 and X25519, as age makes them from 1.3, so that a backup recorded today is not opened by a quantum computer later. Several keys, separated by spaces or commas, are each able to open every backup; `age1...` keys from `age-keygen` are taken too, though age does not mix them with post-quantum ones.
+
+**Or with a passphrase**: `BACKUP_PASSPHRASE_FILE`, the path inside the app's container of a file whose first line is it, mounted as `DATA_KEY_FILE` is in [files at rest](files-at-rest.md#the-key-in-a-file). Scrypt, at age's own work factor. The passphrase is on the server, so it keeps a copy that left the machine closed, and not the server itself.
+
+**Without either**, `backup.sh` writes the backup plain, says so, and **does not copy it anywhere**: `BACKUP_ALLOW_PLAIN=1 sh backup.sh remote:...` copies it anyway, for a destination that seals what it is given itself, an [rclone crypt](https://rclone.org/crypt/) remote. A nightly cron line from before 0.8 that copies off the machine stops copying until one of the two is set: the line in `backups/backup.log` says why.
+
+The nightly profile does not seal: its copies stay on the machine, beside the database they copy, and the files in its tarball are as sealed as they are on the volume ([files at rest](files-at-rest.md#what-the-server-still-sees)). What leaves the machine goes through `backup.sh`.
+
+**Restore** with `deploy/restore.sh`. It replaces what the database holds and asks before it does. A sealed backup is opened first, with the key file (`-i`) or the passphrase file (`-p`), and nothing is stopped or replaced until both have opened whole:
+
+```bash
+sh restore.sh -i ~/piazza-backup-key.txt backups/piazza-20261216-031500.dump.age backups/piazza-20261216-031500.files.tar.gz.age
+```
+
+Without piazza, `age -d -i piazza-backup-key.txt piazza-<stamp>.dump.age > piazza.dump` (age 1.3 or later, for a post-quantum key) gives back the dump `pg_restore` reads. Try a restore once on another machine before the day it matters: a backup nobody has restored is a hope, and a key that opens it is part of the backup.
+
+**With the files in a bucket** (`STORAGE=s3`, below) the two things are the database and the bucket. The nightly profile and `backup.sh` write the dump and no tarball, and say so in their log: the files are not on this machine to put in one. The bucket is backed up the bucket's way - turn on versioning, so that a file deleted or overwritten can be had back for as long as the service keeps old versions, or copy it to a second bucket on a schedule (`rclone sync s3remote:piazza-files backupremote:piazza-files`, or the service's own replication). With a `DATA_KEY` the files in it are sealed, and a copy of them is too. A restore is then the dump, put back with `restore.sh` and no tarball, beside a bucket that holds the files the dump names. A file in the bucket that the dump does not name is litter and harms nothing; a file the dump names and the bucket lacks is a broken picture in a message.
 
 ### The key that is not in the backup
 
-A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY` - and in no backup: whoever gets hold of a dump alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were.
+A dump holds a few things sealed: the secrets of the authenticator apps, what outgoing webhooks sign with, the keys of web push, and the words read out of files. The tarball of the files, and the bucket, hold them sealed too. They open with one key, and the key is in `.env` - `DATA_KEY`, or `SESSION_SECRET` on an instance that set no `DATA_KEY`, which then seals no file - or in the file `DATA_KEY_FILE` names, and in no backup: whoever gets hold of a dump or a tarball alone gets none of them. Everything else in a dump reads without the key: messages, accounts, and passwords as the hashes they always were - which is why `backup.sh` seals the dump as a whole, with a key of its own.
 
 So a restore needs two things, the dump and the `.env` it was taken under, and they are kept apart on purpose. Copy `.env` once to where the backups are not - a password manager is the right size for it - and again whenever a key in it changes. Restored beside another key, piazza starts and works, and what was sealed is lost: [configuration](configuration.md#the-key-to-what-the-database-keeps-sealed) says what that means for each kind and how each is set right.
 
@@ -254,8 +278,8 @@ So a restore needs two things, the dump and the `.env` it was taken under, and t
 
 1. Make a new one: `openssl rand -base64 32`.
 2. In `.env`, in one change, move the current key to `DATA_KEY_PREVIOUS` and set the new one as `DATA_KEY`. On an instance that had no `DATA_KEY`, only add `DATA_KEY`: the key derived from `SESSION_SECRET` is still tried by itself.
-3. `docker compose up -d`. As it starts the app opens with the old key whatever that key sealed and seals it with the new one, and says how many in `docker compose logs app`: `... sealed again with the current key`.
-4. Take `DATA_KEY_PREVIOUS` out at the next change of `.env`, once that line of the log has been seen and no later line says a value `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
+3. `docker compose up -d`. As it starts the app opens with the old key whatever that key sealed and seals it with the new one, and says how many in `docker compose logs app`: `... sealed again with the current key`. The files are sealed again behind it, a few at a time, as [files at rest](files-at-rest.md#changing-the-key) says.
+4. Take `DATA_KEY_PREVIOUS` out at the next change of `.env`, once that line of the log has been seen, `/admin` says the files are sealed with the new key and nothing is still being sealed, and no later line says a value or a file `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
 
 A key that leaked together with a dump has given away what that dump held sealed, and changing the key does not take that back: have the second steps set up again and the outgoing webhooks made again.
 

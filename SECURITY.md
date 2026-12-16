@@ -19,13 +19,14 @@ The latest release. Fixes are not backported.
 - Passwords are PBKDF2-SHA256 hashes; sessions are signed, HttpOnly cookies that a password change or reset revokes everywhere.
 - Roles are read from the database on every request, never from the cookie.
 - A bot's token and a webhook's address are kept only as a hash. What has to be read back - the secret an authenticator app shares, what an outgoing webhook signs with, the server's web push key and what each browser gave to be written to - is sealed in the database with AES-256-GCM, each value for its own column and row, under a key that is in the environment and not in the database (`DATA_KEY`, or one derived from `SESSION_SECRET`). A dump or a backup alone does not yield them.
+- With a `DATA_KEY` (or `DATA_KEY_FILE`), the files are sealed where they are kept, on the disk or in the bucket: a key of its own for each, sealed under a key derived from `DATA_KEY`, AES-256-GCM in pieces of 64 KiB. The words read out of files are kept sealed and indexed by a blind index, which is not encryption. `deploy/backup.sh` seals the dump and the files with age before they are written, to keys whose secret half is not on the server. [docs/files-at-rest.md](docs/files-at-rest.md) says what the server still sees.
 - Reset and confirmation links are 32 random bytes, stored only as a hash, single use, short lived, and built from `PUBLIC_URL` rather than from a request's `Host`.
 - An invite link written from 0.6 on is kept only as its SHA-256, so a copy of the database lets nobody in, and it is shown once, when it is written. One written before 0.6 was kept as it was, and works until it expires.
 - Files are served by the api after the same check as the room they were sent in, with a sandboxing content security policy.
 - CSRF protection on forms and on `/api` calls, a strict content security policy, and attempt limits on signing in, signing up, resets, messages and uploads.
 - No third-party scripts, no telemetry.
 
-What it does not have: end-to-end encryption. Whoever runs an instance can read its database, messages included, and holds the key to what is sealed in it.
+What it does not have: end-to-end encryption. Whoever runs an instance can read its database, messages included, and holds the key to what is sealed in it, the files among them.
 
 ## Verifying a release
 
