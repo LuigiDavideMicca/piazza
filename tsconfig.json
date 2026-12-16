@@ -20,5 +20,5 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["**/*", ".borgo/api-types.d.ts"]
+  "include": ["**/*", ".borgo/api-types.d.ts", ".borgo/page-routes.d.ts"]
 }

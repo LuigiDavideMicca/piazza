@@ -10,7 +10,9 @@
     "build": "bun scripts/locales.ts && borgo build",
     "start": "borgo start",
     "export": "borgo export",
-    "doctor": "borgo doctor"
+    "doctor": "borgo doctor",
+    "typecheck": "go tool borgogen && tsc --noEmit -p .",
+    "check": "borgo check"
   },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2",
