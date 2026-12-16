@@ -93,7 +93,10 @@ expect(
 );
 expect(await ears.until((f) => f[0]?.event === "ready"), "a person's token opens one too");
 expect(!bot.frames[0].data.events.includes("typing") && ears.frames[0].data.events.includes("typing"), "typing is sent only to a stream that asks for it");
+// one after the other: two opened together race for the last place, and
+// either may be the one told no
 const third = listen(marcoToken);
+expect(await third.until((f) => f[0]?.event === "ready"), "a token's second stream opens");
 const fourth = listen(marcoToken);
 await Promise.race([fourth.opened, settle(2000)]);
 expect(fourth.status() === 429, `a token holds two streams at once, not three (${fourth.status()})`);

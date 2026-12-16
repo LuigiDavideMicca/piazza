@@ -179,8 +179,6 @@ jobs:
           bun probes/instance.ts http://localhost:3000
           bun probes/letters.ts http://localhost:3000
           bun probes/calls.ts http://localhost:3000
-          # passkeys need a name to be made for: PUBLIC_URL gives this boot one
-          bun probes/passkeys.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       - name: probes, as a server with a provider to sign in through and webhooks that may call this machine
         env:
@@ -240,6 +238,9 @@ jobs:
           bun run start > app8.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
+          # passkeys need a name to be made for, which PUBLIC_URL gives, and no letter to confirm an
+          # address first; here the probe also finishes a sign-in with one after the provider
+          bun probes/passkeys.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       # the door as the operator and the owner decide it: as shipped (with a provider beside
       # the password), then the same database with the provider as the only door
