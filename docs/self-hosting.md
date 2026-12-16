@@ -123,7 +123,7 @@ What happens to somebody who comes through the provider:
 - An account made this way has no password until its owner sets one from "Forgot your password?", which needs mail.
 - A second step set in piazza is not asked of somebody who came through the provider: there, the second step is the provider's to ask. That is `SSO_SECOND_STEP=provider`, the default. With `SSO_SECOND_STEP=piazza`, an account that has a second step here is asked for its code after the provider too, and `REQUIRE_TWO_STEP` applies to whoever comes through the provider as it does to everybody else. piazza does not read what the provider's token says about how somebody signed in there (`amr`, `acr`): with `provider`, make the second step mandatory at the provider itself.
 
-piazza believes a token only if the provider signed it with RS256. A provider set to sign with another algorithm signs nobody in.
+piazza believes a token only if the provider signed it with RS256 or ES256, with a key its discovery document lists. A provider set to sign with another algorithm - HS256 with the client's secret among them - signs nobody in.
 
 ### Only through the provider
 
