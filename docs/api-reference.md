@@ -173,6 +173,26 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/read` | - |  | `ReadAllDone` | Every room of every workspace this person is in, read. |
 
+## scim
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/scim/v2/Groups` | - |  | not JSON |  |
+| `POST` | `/api/scim/v2/Groups` | - |  | not JSON |  |
+| `DELETE` | `/api/scim/v2/Groups/{id}` | - |  | not JSON | A group deleted is the workspace's group gone with it. |
+| `GET` | `/api/scim/v2/Groups/{id}` | - |  | not JSON |  |
+| `PATCH` | `/api/scim/v2/Groups/{id}` | - |  | not JSON |  |
+| `PUT` | `/api/scim/v2/Groups/{id}` | - |  | not JSON |  |
+| `GET` | `/api/scim/v2/ResourceTypes` | - |  | not JSON |  |
+| `GET` | `/api/scim/v2/Schemas` | - |  | not JSON |  |
+| `GET` | `/api/scim/v2/ServiceProviderConfig` | - |  | not JSON | GET /ServiceProviderConfig |
+| `GET` | `/api/scim/v2/Users` | - |  | not JSON |  |
+| `POST` | `/api/scim/v2/Users` | - |  | not JSON |  |
+| `DELETE` | `/api/scim/v2/Users/{id}` | - |  | not JSON | A person deleted is put away, as one made inactive is, and is no SCIM person here any more |
+| `GET` | `/api/scim/v2/Users/{id}` | - |  | not JSON |  |
+| `PATCH` | `/api/scim/v2/Users/{id}` | - |  | not JSON |  |
+| `PUT` | `/api/scim/v2/Users/{id}` | - |  | not JSON |  |
+
 ## signup
 
 | | Route | Token | Takes | Gives | |
@@ -285,6 +305,18 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `POST` | `/api/w/{workspace}/channels/{channel}/voice/leave` | - | `VoicePeer$Request` | `Done` |  |
 | `POST` | `/api/w/{workspace}/channels/{channel}/voice/show` | - | `VoiceShow$Request` | `VoiceState` |  |
 | `POST` | `/api/w/{workspace}/channels/{channel}/voice/signal` | - | `VoiceSignals$Request` | `Done` | Two browsers finding each other. |
+
+## workspace: directory
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/directory` | - |  | `DirectoryView` |  |
+| `PUT` | `/api/w/{workspace}/directory/decides` | - | `DirectoryDecides$Request` | `Done` | The owner's word that the provider decides who is in at all. |
+| `GET` | `/api/w/{workspace}/directory/preview` | - |  | `DirectoryPreview` | Who would be put away if the provider decided who is in, as the rules stand |
+| `PUT` | `/api/w/{workspace}/directory/rules` | - | `NewDirectoryRule$Request` | `Done` | A rule is written by the admins, as an invite is |
+| `DELETE` | `/api/w/{workspace}/directory/rules/{id}` | - |  | `Done` |  |
+| `POST` | `/api/w/{workspace}/directory/tokens` | - |  | `SCIMTokenMade` |  |
+| `DELETE` | `/api/w/{workspace}/directory/tokens/{id}` | - |  | `Done` |  |
 
 ## workspace: dms
 
@@ -590,6 +622,11 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `DeadJob`: `id` number, `kind` string, `key` string, `attempts` number, `lastError` string, `createdAt` string, `diedAt` string
 - `DigestChoice`: `on` boolean
 - `DigestChoice$Request`: `on?` boolean | null
+- `DirectoryDecides$Request`: `decides?` boolean | null
+- `DirectoryPreview`: `leaving` string[] | null, `count` number
+- `DirectoryRoom`: `id` number, `name` string, `kind` string
+- `DirectoryRule`: `id` number, `group` string, `role` string, `rooms` DirectoryRoom[] | null
+- `DirectoryView`: `provider` boolean, `providerName` string, `groupsClaim` string, `recheckHours` number, `decides` boolean, `rules` DirectoryRule[] | null, `scim` boolean, `scimUrl` string, `tokens` SCIMToken[] | null, `people` number, `groups` number
 - `Done`: `ok` boolean
 - `Draft`: `channelId` number, `thread` number, `body` string, `updatedAt` string | null
 - `DraftChanged`: `workspace` string, `channelId` number, `thread` number, `body` string, `updatedAt` string | null, `tab` string
@@ -617,7 +654,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `HookDone`: `ok` boolean, `id` number
 - `HookPost$Request`: `text?` string | null, `body?` string | null, `thread?` number | null, `alsoInRoom?` boolean | null
 - `ImportList`: `may` boolean, `why` string, `maxBytes` number, `chunk` number, `imports` Transfer[] | null
-- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
+- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `ssoGroups` boolean, `scim` boolean, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
 - `Integrations`: `bots` Bot[] | null, `webhooks` Webhook[] | null, `outgoing` Outgoing[] | null, `outgoingTo` string
 - `Invite`: `id` number, `token` string, `role` "owner" | "admin" | "member" | "guest", `expiresAt` string, `createdBy` string, `email` string, `sent` boolean, `maxUses` number, `uses` number, `until` string | null, `rooms` string[] | null, `usedBy` InviteUse[] | null
 - `InviteInfo`: `workspace` string, `slug` string, `role` "owner" | "admin" | "member" | "guest", `invitedBy` string, `until` string | null
@@ -640,6 +677,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `NewBot$Request`: `name?` string | null
 - `NewChannel$Request`: `slug?` string | null, `name?` string | null, `kind?` string | null, `topic?` string | null
 - `NewDM$Request`: `userId?` number | null, `userIds?` number[] | null
+- `NewDirectoryRule$Request`: `group?` string | null, `role?` string | null, `rooms?` number[] | null
 - `NewImport$Request`: `source?` string | null, `address?` string | null, `name?` string | null, `size?` number | null
 - `NewInvite$Request`: `role?` "owner" | "admin" | "member" | "guest" | null, `email?` string | null, `maxUses?` number | null, `days?` number | null, `until?` string | null, `rooms?` number[] | null
 - `NewInvites$Request`: `emails?` string[] | null, `role?` "owner" | "admin" | "member" | "guest" | null, `until?` string | null, `rooms?` number[] | null
@@ -728,6 +766,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `RoomRetention$Request`: `channelId?` number | null, `name?` string | null, `days?` number | null
 - `RoomRetentionChange`: `days` number | null
 - `RoomRetentionChange$Request`: `days?` number | null
+- `SCIMToken`: `id` number, `createdAt` string, `createdBy` string, `lastUsed` string | null
+- `SCIMTokenMade`: `token` SCIMToken, `secret` string, `url` string
 - `SSOSecondStep$Request`: `code?` string | null, `passkey?` PasskeyCredential$Request | null
 - `SSOSignedIn`: `next` string
 - `SaveToggle`: `saved` boolean

@@ -71,6 +71,9 @@
       "name": "read"
     },
     {
+      "name": "scim"
+    },
+    {
       "name": "signup"
     },
     {
@@ -99,6 +102,9 @@
     },
     {
       "name": "workspace: channels"
+    },
+    {
+      "name": "workspace: directory"
     },
     {
       "name": "workspace: dms"
@@ -3562,6 +3568,523 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/Groups": {
+      "get": {
+        "operationId": "scimListGroups",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "scimCreateGroup",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/Groups/{id}": {
+      "delete": {
+        "operationId": "scimDeleteGroup",
+        "summary": "A group deleted is the workspace's group gone with it.",
+        "description": "A group deleted is the workspace's group gone with it. Its people stay in the workspace; a rule that named it lets nobody in through it now.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "scimReadGroup",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "scimPatchGroup",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "scimReplaceGroup",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/ResourceTypes": {
+      "get": {
+        "operationId": "scimResourceTypes",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/Schemas": {
+      "get": {
+        "operationId": "scimSchemas",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/ServiceProviderConfig": {
+      "get": {
+        "operationId": "scimConfig",
+        "summary": "GET /ServiceProviderConfig",
+        "description": "GET /ServiceProviderConfig: what this server does of the standard\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/Users": {
+      "get": {
+        "operationId": "scimListUsers",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "scimCreateUser",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scim/v2/Users/{id}": {
+      "delete": {
+        "operationId": "scimDeleteUser",
+        "summary": "A person deleted is put away, as one made inactive is, and is no SCIM person here any more",
+        "description": "A person deleted is put away, as one made inactive is, and is no SCIM person here any more: what they wrote stays, and the account with it.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "scimReadUser",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "scimPatchUser",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "scimReplaceUser",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "scim"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
             "description": "A refusal.",
@@ -7362,6 +7885,374 @@
             }
           }
         },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory": {
+      "get": {
+        "operationId": "readDirectory",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/decides": {
+      "put": {
+        "operationId": "setDirectoryDecides",
+        "summary": "The owner's word that the provider decides who is in at all.",
+        "description": "The owner's word that the provider decides who is in at all. Put away is whoever the provider knows - signed in through it with its groups, or held over SCIM - and no rule lets in; the preview says who, first.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryDecides$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/preview": {
+      "get": {
+        "operationId": "previewDirectory",
+        "summary": "Who would be put away if the provider decided who is in, as the rules stand",
+        "description": "Who would be put away if the provider decided who is in, as the rules stand: asked before the owner switches it on.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/rules": {
+      "put": {
+        "operationId": "saveDirectoryRule",
+        "summary": "A rule is written by the admins, as an invite is",
+        "description": "A rule is written by the admins, as an invite is: a rule for admins only by an owner, and the rooms it names are the ones this hand may let somebody into (checkInviteRooms). A rule for a group that has one already takes its place.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDirectoryRule$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/rules/{id}": {
+      "delete": {
+        "operationId": "removeDirectoryRule",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/tokens": {
+      "post": {
+        "operationId": "cutSCIMToken",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCIMTokenMade"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/directory/tokens/{id}": {
+      "delete": {
+        "operationId": "withdrawSCIMToken",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: directory"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "2XX": {
             "description": "What it answers.",
@@ -12507,6 +13398,170 @@
         },
         "additionalProperties": false
       },
+      "DirectoryDecides$Request": {
+        "type": "object",
+        "properties": {
+          "decides": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "DirectoryPreview": {
+        "type": "object",
+        "properties": {
+          "leaving": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "leaving",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryRoom": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "group": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "rooms": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryRoom"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "group",
+          "role",
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryView": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "boolean"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "groupsClaim": {
+            "type": "string"
+          },
+          "recheckHours": {
+            "type": "number"
+          },
+          "decides": {
+            "type": "boolean"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DirectoryRule"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scim": {
+            "type": "boolean"
+          },
+          "scimUrl": {
+            "type": "string"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SCIMToken"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "type": "number"
+          },
+          "groups": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "provider",
+          "providerName",
+          "groupsClaim",
+          "recheckHours",
+          "decides",
+          "rules",
+          "scim",
+          "scimUrl",
+          "tokens",
+          "people",
+          "groups"
+        ],
+        "additionalProperties": false
+      },
       "Done": {
         "type": "object",
         "properties": {
@@ -13148,6 +14203,12 @@
           "sso": {
             "type": "string"
           },
+          "ssoGroups": {
+            "type": "boolean"
+          },
+          "scim": {
+            "type": "boolean"
+          },
           "signupDomains": {
             "anyOf": [
               {
@@ -13239,6 +14300,8 @@
           "maxMembers",
           "gifs",
           "sso",
+          "ssoGroups",
+          "scim",
           "signupDomains",
           "requireTwoStep",
           "ssoSecondStep",
@@ -14033,6 +15096,37 @@
             ]
           },
           "userIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewDirectoryRule$Request": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
             "anyOf": [
               {
                 "type": "array",
@@ -16467,6 +17561,53 @@
             ]
           }
         },
+        "additionalProperties": false
+      },
+      "SCIMToken": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "lastUsed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "createdBy",
+          "lastUsed"
+        ],
+        "additionalProperties": false
+      },
+      "SCIMTokenMade": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/SCIMToken"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "secret",
+          "url"
+        ],
         "additionalProperties": false
       },
       "SSOSecondStep$Request": {
