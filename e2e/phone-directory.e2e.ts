@@ -17,7 +17,7 @@ test.afterAll(async () => {
 test(`the identity provider's page fits a phone at ${WIDTHS.join(", ")} wide, and takes a finger`, async () => {
   const owner = await onPhone(phone, "Olga");
   const { slug, W } = await workspace("drp", "Directory on a phone", owner);
-  await api(owner, "POST", `${W}/channels`, { slug: "a-room-with-a-name-as-long-as-a-name-may-be", name: "a-room-with-a-name-as-long-as-a-name-may-be", kind: "public", topic: "" });
+  await api(owner, "POST", `${W}/channels`, { slug: "a-room-with-a-name-as-long-as-it-may", name: "a-room-with-a-name-as-long-as-it-may", kind: "public", topic: "" });
   await api(owner, "PUT", `${W}/directory/rules`, { group: "0a21f0f2-8d2a-4f8e-bf98-7363c4aed4ef-and-then-some-more-of-it", role: "admin", rooms: [] });
   await api(owner, "PUT", `${W}/directory/rules`, { group: "Engineering", role: "", rooms: [] });
   const page = owner.page;

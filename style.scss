@@ -7611,10 +7611,24 @@ html {
     }
   }
 
-  // a room to let the group into: a box and its name, a finger's height
+  // a room to let the group into: a box and its name, a finger's height,
+  // and room on each side of the box for a finger that lands beside it
   .rule-rooms label {
     min-height: 2.75rem;
+    padding: 0 0.5rem 0 0.8rem;
     overflow-wrap: anywhere;
+  }
+
+  .rule-rooms input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+  }
+
+  // every button of the page takes a finger, on a phone as on a desk
+  button,
+  .button {
+    min-height: 2.75rem;
   }
 
   .leaving {
