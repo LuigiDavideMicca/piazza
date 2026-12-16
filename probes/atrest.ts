@@ -77,6 +77,21 @@ expect(avatar.status === 200, `a face goes up (${avatar.status})`);
 got = await bytes(owner, avatar.body.avatar);
 expect(got.status === 200 && same(got.bytes, png) && got.headers.get("content-type") === "image/png", `and is shown as the picture it was (${got.status} ${got.headers.get("content-type")})`);
 
+// the words read out of a file, sealed with it, found without their accents
+const words = new FormData();
+words.append("file", new File([`Verbale ${run}: perché la città vota sì\n`], "verbale.txt", { type: "text/plain" }));
+const note = await call(owner, "POST", `/api/w/${slug}/channels/${room.body.id}/attachments`, words);
+await call(owner, "POST", `/api/w/${slug}/channels/${room.body.id}/messages`, { body: "il verbale", attachments: [note.body.id] });
+let found: any[] = [];
+for (let i = 0; i < 40 && found.length === 0; i++) {
+  await Bun.sleep(500);
+  found = (await call(owner, "GET", `/api/w/${slug}/search?q=${encodeURIComponent("perche citta")}`)).body?.files ?? [];
+}
+expect(found.some((f: any) => f.file?.id === note.body.id), `a file's words are found without their accents: "perche citta" finds "perché la città" (${found.length})`);
+const other = await workspace("restother", "Other", stranger);
+const theirs = (await call(stranger, "GET", `/api/w/${other.slug}/search?q=${encodeURIComponent("perche citta")}`)).body?.files ?? [];
+expect(!theirs.some((f: any) => f.file?.id === note.body.id), "and by nobody outside the room");
+
 // the bytes as they lie on the disk
 if (dir) {
   const id = String(up.body.url).split("/").pop()!;
