@@ -10,5 +10,6 @@ import { account } from "./account";
 import { site } from "./site";
 import { pages } from "./pages";
 import { voice } from "./voice";
+import { bots } from "./bots";
 
-export const zh: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+export const zh: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };

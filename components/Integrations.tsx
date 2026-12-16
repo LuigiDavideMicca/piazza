@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Integrations as List, Secret } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
+import { ApiWays } from "@/components/Tokens";
 import { dateTime, useHydrated } from "@/lib/format";
 import { parts, refused, useT } from "@/lib/i18n";
 
@@ -99,6 +100,7 @@ export function Integrations({ list }: { list: List }) {
           { header: <code>Authorization: Bearer</code> },
         )}
       </p>
+      <ApiWays slug={view.workspace.slug} />
       <ul className="later-list">
         {(list.bots ?? []).map((b) => (
           <li key={b.id}>

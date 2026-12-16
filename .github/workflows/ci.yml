@@ -74,6 +74,8 @@ jobs:
       - run: go test ./lang
       - run: go test ./api -run Letter
       - run: bunx tsc --noEmit -p .
+      # and the api's reference: written from the code, and as the code is
+      - run: bun scripts/openapi.ts --check
       - run: bun test lib
 
       # the probes attack a running app from outside. Two boots: the first as
@@ -86,7 +88,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit own phone; do
+          for probe in identity attachments pictures recordings filewords realtime stream square faces talk rooms perms people find guard record push later voice audit own phone; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare

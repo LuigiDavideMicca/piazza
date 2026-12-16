@@ -7580,3 +7580,9 @@ html {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+// 0.8, the stream of events and the api's reference: the address a token
+// listens on is one long word, and breaks rather than widen a phone's page
+.api-ways code {
+  overflow-wrap: anywhere;
+}
