@@ -59,7 +59,7 @@ piazza does not ask the provider in the background whether somebody still exists
 
 - **Make somebody.** Where nobody here has the address, a new account: no password, the address not yet confirmed. Its person signs in through the provider (which finds the account by its verified address), or sets a password from *Forgot your password?*, which proves the address. Not while `SIGNUPS` is `closed`, and only at the domains `SIGNUP_DOMAINS` names.
 - **Find somebody already in the workspace,** inside or away, by the address it knows them by: the account they have.
-- **Not pull in somebody of this server who is not in the workspace.** Their account is theirs: the provider is answered `409` (`uniqueness`), and an admin invites them. Once they are in, the provider finds them. The one exception is an address at a domain `SIGNUP_DOMAINS` names, which whoever runs piazza has said are the organisation's.
+- **Not pull in somebody of this server who is not in the workspace.** Their account is theirs, and any workspace's owner may connect a directory: the provider is answered `409` (`uniqueness`), and an admin invites them. Once they are in, the provider finds them.
 - **Deactivate** (`active: false`) or **delete** somebody: they are put away from the workspace as above. A deleted person is no SCIM person here any more; the account stays, with what it wrote.
 - **Keep groups.** A group of the provider's is a group of the workspace's, called with its `@handle` (made from its name), and a rule may name it.
 

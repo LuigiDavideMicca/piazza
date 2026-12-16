@@ -34,9 +34,9 @@ import (
 //     provider, or sets a password from "Forgot your password?" - which
 //     proves the address. Where somebody already has it, and is in this
 //     workspace or away from it, that account. Where somebody has it and is
-//     not in the workspace, nothing - a workspace's directory does not pull
-//     an account of this server into it - unless the address is at a domain
-//     SIGNUP_DOMAINS names, which the operator says are the organisation's.
+//     not in the workspace, nothing: a workspace's directory does not pull
+//     an account of this server into it. An admin invites them, and once
+//     they are in, the directory finds them.
 //   - It never changes an account's address, password or second step: only
 //     what it holds of its own (the userName, the names, the address as it
 //     sent them, read back to it), and the shown name of an account it made.
@@ -584,7 +584,7 @@ func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 	case other || linked:
 		scimRefuse(w, http.StatusConflict, "uniqueness", "somebody here has that address already")
 		return
-	case !inside && !away && !(len(signupDomains) > 0 && domainAllowed(address)):
+	case !inside && !away:
 		// an account of this server outside the workspace is not the
 		// workspace's directory's to pull in
 		scimRefuse(w, http.StatusConflict, "uniqueness",

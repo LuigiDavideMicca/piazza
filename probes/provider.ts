@@ -15,8 +15,12 @@ export async function startProvider() {
   const b64 = (data: string | ArrayBuffer) => Buffer.from(typeof data === "string" ? data : new Uint8Array(data)).toString("base64url");
   // what the next code stands for
   const codes = new Map<string, Record<string, unknown>>();
+  // a key of this run's own, named so: an app that kept the key of an
+  // earlier probe's provider reads the new one, as it would a provider that
+  // turned its keys, and two probes run one after the other against one app
+  const kid = `probe-${run}-${Math.random().toString(36).slice(2, 8)}`;
   const sign = async (claims: Record<string, unknown>) => {
-    const head = b64(JSON.stringify({ alg: "RS256", kid: "probe", typ: "JWT" }));
+    const head = b64(JSON.stringify({ alg: "RS256", kid, typ: "JWT" }));
     const body = b64(JSON.stringify(claims));
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
     return `${head}.${body}.${b64(sig)}`;
@@ -29,7 +33,7 @@ export async function startProvider() {
       if (url.pathname === "/.well-known/openid-configuration") {
         return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/keys` });
       }
-      if (url.pathname === "/keys") return Response.json({ keys: [{ ...jwk, kid: "probe", use: "sig", alg: "RS256" }] });
+      if (url.pathname === "/keys") return Response.json({ keys: [{ ...jwk, kid, use: "sig", alg: "RS256" }] });
       if (url.pathname === "/token") {
         const form = new URLSearchParams(await req.text());
         const claims = codes.get(form.get("code") ?? "");
