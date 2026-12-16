@@ -609,10 +609,10 @@ func beginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, providerOnlyWords)
 		return
 	}
-	// a challenge is a row, for five minutes: an address asks for a few
-	if ok, wait := limits.allow("passkey-begin|ip|"+clientIP(r), 30, time.Minute); !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
-		fail(w, http.StatusTooManyRequests, "too many attempts. Try again in a minute")
+	// a challenge is a row, for five minutes: an address asks for a few.
+	// Not a guess at anything - no signature can be guessed - so it is
+	// counted only where RATE_LIMITS counts
+	if !throttleIP(w, r, "passkey-begin", 30, time.Minute, "too many attempts") {
 		return
 	}
 	options, err := signingOptions(r.Context(), "sign-in", 0, "")
@@ -714,9 +714,7 @@ func passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, passkeysOff)
 		return
 	}
-	if ok, wait := limits.allow("passkey-signin|ip|"+clientIP(r), 30, time.Minute); !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
-		fail(w, http.StatusTooManyRequests, "too many attempts. Try again in a minute")
+	if !throttleIP(w, r, "passkey-signin", 30, time.Minute, "too many attempts") {
 		return
 	}
 	in, err := borgo.Bind[PasskeySignIn](r)
