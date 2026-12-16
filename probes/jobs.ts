@@ -14,7 +14,7 @@
 import { createHmac } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { base, browser, call, done, expect, run, settle, user, workspace, type Client } from "./kit";
+import { base, browser, call, done, expect, probePort, run, settle, user, workspace, type Client } from "./kit";
 
 const kept = join(tmpdir(), "piazza-jobs-probe.json");
 const password = "correct horse battery staple";
@@ -42,7 +42,7 @@ if (process.argv[3] === "prepare") {
   const olga = await user("olga");
   const { slug, W, general } = await workspace("jr", "Restart", olga);
   // nothing listens there yet: every try fails, and the posts wait
-  const made = await call(olga, "POST", `${W}/outgoing`, { name: "Later", channelId: general.id, url: "http://127.0.0.1:5193/restart", trigger: "" });
+  const made = await call(olga, "POST", `${W}/outgoing`, { name: "Later", channelId: general.id, url: `http://127.0.0.1:${probePort(3)}/restart`, trigger: "" });
   if (made.status !== 201) throw new Error(`prepare: the hook was not made (${made.status}): is the app running with OUTGOING_HOOKS=any?`);
   const ids: number[] = [];
   for (let i = 0; i < 5; i++) ids.push((await say(olga, W, general.id, `before the restart ${i}`)).id);
@@ -60,7 +60,7 @@ if (process.argv[3] === "after") {
   const arrived: { id: number; delivery: string; signed: boolean }[] = [];
   const receiver = Bun.serve({
     hostname: "127.0.0.1",
-    port: 5193,
+    port: probePort(3),
     async fetch(req) {
       const raw = await req.text();
       arrived.push({
@@ -145,7 +145,7 @@ const tries: { path: string; delivery: string; raw: string; signature: string }[
 let flaky = 0;
 const receiver = Bun.serve({
   hostname: "127.0.0.1",
-  port: 5192,
+  port: probePort(2),
   async fetch(req) {
     const path = new URL(req.url).pathname;
     const raw = await req.text();
@@ -159,7 +159,7 @@ const receiver = Bun.serve({
     return new Response("gone", { status: 410 });
   },
 });
-r = await call(olga, "POST", `${W}/outgoing`, { name: "Flaky", channelId: general.id, url: "http://127.0.0.1:5192/flaky", trigger: "/flaky" });
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Flaky", channelId: general.id, url: `http://127.0.0.1:${probePort(2)}/flaky`, trigger: "/flaky" });
 const secret = r.body.secret as string;
 expect(r.status === 201, `an admin points a word at an address that fails twice (${r.status})`);
 const asked = await say(marco, W, general.id, "/flaky are you there");
@@ -180,7 +180,7 @@ expect(flakyHook?.lastStatus === 200 && !flakyHook.stopped, `the hook says its l
 
 // --- refused for good: given up at once, kept for an admin -------------------------------
 const tokenPath = `/t/${"s3cr3t".repeat(6)}`;
-r = await call(olga, "POST", `${W}/outgoing`, { name: "Gone", channelId: general.id, url: `http://127.0.0.1:5192${tokenPath}`, trigger: "/gone" });
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Gone", channelId: general.id, url: `http://127.0.0.1:${probePort(2)}${tokenPath}`, trigger: "/gone" });
 expect(r.status === 201, `an address that refuses everything (${r.status})`);
 const before = (await work(boss)).dead.length as number;
 const refused = await say(marco, W, general.id, "/gone a word nobody else should read");

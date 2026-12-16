@@ -5,6 +5,11 @@ import { createHmac } from "node:crypto";
 export const base = process.argv[2] ?? "http://localhost:3000";
 export const origin = new URL(base).origin;
 export const run = Date.now().toString(36);
+// the ports of the servers a probe starts beside the app - the provider, the
+// addresses webhooks post to, a stand-in for GIPHY - from 5190 up, or from
+// PROBE_PORTS, for a machine where those are somebody else's. The provider's
+// is the first: the app's OIDC_ISSUER names it
+export const probePort = (n: number) => Number(process.env.PROBE_PORTS ?? 5190) + n;
 
 export type Client = { cookies: Map<string, string>; name: string; id: number; username: string };
 

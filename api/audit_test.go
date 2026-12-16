@@ -22,6 +22,10 @@ func openForLog(t *testing.T) {
 		if err := db.Open(); err != nil {
 			t.Fatal(err)
 		}
+		// the schema the app would apply at its start
+		if err := db.Migrate(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

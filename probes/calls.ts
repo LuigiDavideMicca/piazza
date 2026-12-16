@@ -12,7 +12,7 @@ const unquote = (raw: string) =>
   raw.replace(/=\r?\n/g, "").replace(/((?:=[0-9A-F]{2})+)/g, (run) => new TextDecoder().decode(Uint8Array.from(run.split("=").slice(1), (h) => parseInt(h, 16))));
 const relay = Bun.listen<{ buffer: string; data: boolean }>({
   hostname: "127.0.0.1",
-  port: 2525,
+  port: Number(process.env.SMTP_PORT ?? 2525),
   socket: {
     open(socket) {
       socket.data = { buffer: "", data: false };
