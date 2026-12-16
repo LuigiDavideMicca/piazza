@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 const (
@@ -120,6 +121,9 @@ type key struct {
 // Keyring seals with its first key and opens with any of them.
 type Keyring struct {
 	keys []key
+	// the keys of the files, derived the first time they are asked for
+	filesOnce sync.Once
+	files     *Files
 }
 
 // New makes a keyring that seals with current and still opens what the

@@ -223,6 +223,14 @@ func readWords(ctx context.Context, id string) error {
 // the words of a file, as the database keeps them sealed (sealed.Purpose)
 const sealWords = "attachment_words.body"
 
+// what grams_key holds: the key the numbers were made with, and the
+// version of how the grams are made. Should search_fold or search_pairs
+// change, this changes with them: the database cannot index the sealed
+// words again, and the pass of atrest.go does, as for a new key
+const wordsIndex = "g1"
+
+func wordsKeyID(key sealed.WordsKey) string { return key.ID + "." + wordsIndex }
+
 // keepWords writes what was read out of a file. With files sealed, the
 // words are sealed with them, and the index is given the blind numbers of
 // their characters and pairs (sealed.WordsKey) in place of the words: the
@@ -245,7 +253,7 @@ func keepWords(ctx context.Context, tx *sql.Tx, id, text string) error {
 	_, err = tx.ExecContext(ctx,
 		`insert into attachment_words (attachment_id, body, folded, grams, grams_key) values ($1, $2, '', $3::int[], $4)
 		 on conflict (attachment_id) do update set body = excluded.body, folded = '', grams = excluded.grams,
-		    grams_key = excluded.grams_key, read_at = now()`, id, body, blind, keys[0].ID)
+		    grams_key = excluded.grams_key, read_at = now()`, id, body, blind, wordsKeyID(keys[0]))
 	return err
 }
 
@@ -314,7 +322,7 @@ func sealWordsBatch(ctx context.Context, p restProgress) (bool, error) {
 	}
 	rows, err := db.DB.QueryContext(ctx,
 		`select attachment_id, body from attachment_words
-		  where attachment_id > $1 and grams_key is distinct from $2 order by attachment_id limit $3`, p.after, keys[0].ID, sealBatch*4)
+		  where attachment_id > $1 and grams_key is distinct from $2 order by attachment_id limit $3`, p.after, wordsKeyID(keys[0]), sealBatch*4)
 	if err != nil {
 		return false, err
 	}
@@ -351,7 +359,7 @@ func sealWordsBatch(ctx context.Context, p restProgress) (bool, error) {
 		// the meantime are not written over with the ones before
 		res, err := db.DB.ExecContext(ctx,
 			`update attachment_words set body = $2, folded = '', grams = $3::int[], grams_key = $4
-			  where attachment_id = $1 and body = $5`, r.id, body, blind, keys[0].ID, r.body)
+			  where attachment_id = $1 and body = $5`, r.id, body, blind, wordsKeyID(keys[0]), r.body)
 		if err != nil {
 			return false, err
 		}
@@ -413,7 +421,7 @@ func filesByWords(ctx context.Context, ask *searchAsk) ([]FileEntry, error) {
 	}
 	cond += `)`
 	for _, key := range sealed.Ring().Files().WordsKeys() {
-		args = append(args, key.ID, gramsText(key.BlindAll(grams)))
+		args = append(args, wordsKeyID(key), gramsText(key.BlindAll(grams)))
 		cond += ` or (w.grams_key = $` + strconv.Itoa(len(args)-1) + ` and w.grams @> $` + strconv.Itoa(len(args)) + `::int[])`
 	}
 	out := []FileEntry{}

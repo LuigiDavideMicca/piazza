@@ -87,10 +87,15 @@ type Files struct {
 // Files is what this keyring seals files with. It seals only when the
 // current key is a DATA_KEY; the previous DATA_KEYs still open.
 func (k *Keyring) Files() *Files {
-	f := &Files{}
 	if k == nil {
-		return f
+		return &Files{}
 	}
+	k.filesOnce.Do(func() { k.files = k.deriveFiles() })
+	return k.files
+}
+
+func (k *Keyring) deriveFiles() *Files {
+	f := &Files{}
 	for i, with := range k.keys {
 		if with.src.label != labelDataKey {
 			continue

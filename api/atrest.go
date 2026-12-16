@@ -163,8 +163,8 @@ func sealFilesStep(ctx context.Context) (string, string, error) {
 	if !files.Seals() {
 		return "", "", nil
 	}
-	keyID := files.KeyID()
 	for _, area := range restOrder {
+		keyID := restKey(files, area)
 		state, err := restState(ctx, area, keyID)
 		if err != nil {
 			return "", "", err
@@ -194,6 +194,17 @@ func sealFilesStep(ctx context.Context) (string, string, error) {
 		return area, after, nil
 	}
 	return "", "", nil
+}
+
+// the key an area's pass is for: the files' key, and for the words the
+// version of their index too
+func restKey(files *sealed.Files, area string) string {
+	if area == "words" {
+		if keys := files.WordsKeys(); len(keys) > 0 {
+			return wordsKeyID(keys[0])
+		}
+	}
+	return files.KeyID()
 }
 
 func areaNamed(name string) restArea {
@@ -368,7 +379,7 @@ func restReport(ctx context.Context) (RestReport, error) {
 	if !out.Sealing {
 		return out, nil
 	}
-	rows, err := db.DB.QueryContext(ctx, `select area, sealed, resealed, unreadable, finished_at is not null from files_at_rest where key_id = $1`, out.KeyID)
+	rows, err := db.DB.QueryContext(ctx, `select area, sealed, resealed, unreadable, finished_at is not null from files_at_rest where key_id in ($1, $2)`, out.KeyID, restKey(files, "words"))
 	if err != nil {
 		return out, err
 	}

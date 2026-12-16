@@ -14,7 +14,8 @@
 create table files_at_rest (
     area        text primary key check (area in ('attachments', 'avatars', 'emoji', 'held', 'words')),
     -- the key the pass seals with: eight hex digits derived from the key,
-    -- which say which key and nothing of it
+    -- which say which key and nothing of it; for the words, and the version
+    -- of their index after a dot
     key_id      text not null,
     -- the last file done, in the order the pass takes them
     after       text not null default '',

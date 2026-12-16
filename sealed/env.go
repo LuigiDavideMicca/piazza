@@ -81,7 +81,7 @@ func Load(getenv func(string) string) (ring *Keyring, note string, err error) {
 	if src, err := SessionSecret(getenv("SESSION_SECRET")); err == nil {
 		if current == nil {
 			current = &src
-			notes = append(notes, "secrets in the database are sealed with a key derived from SESSION_SECRET, and files are kept as they come; setting DATA_KEY separates the two and seals the files (docs/configuration.md)")
+			notes = append(notes, "secrets in the database are sealed with a key derived from SESSION_SECRET; setting DATA_KEY separates the two (docs/configuration.md)")
 		} else {
 			previous = append(previous, src)
 		}
