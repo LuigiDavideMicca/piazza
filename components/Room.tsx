@@ -801,6 +801,12 @@ export function Room({
     };
     document.addEventListener("visibilitychange", awake);
     window.addEventListener("online", catchUp);
+    // put back among the unread from a message's menu: the read this page
+    // was about to send is not sent
+    const heldUnread = (e: Event) => {
+      if ((e as CustomEvent<number>).detail === channel.id) clearTimeout(reading);
+    };
+    window.addEventListener("piazza:unread", heldUnread);
     const tick = setInterval(() => {
       setTyping((now) => {
         const live = Object.entries(now).filter(([, t]) => t.until > Date.now());
@@ -812,6 +818,7 @@ export function Room({
       gone = true;
       clearTimeout(reading);
       clearInterval(tick);
+      window.removeEventListener("piazza:unread", heldUnread);
       room.close();
       own.close();
       document.removeEventListener("visibilitychange", awake);

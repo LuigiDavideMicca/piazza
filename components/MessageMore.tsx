@@ -67,6 +67,10 @@ export function MessageMore({
     }
   };
   const unread = async () => {
+    // the room may be about to say it was read - it says so a moment after
+    // it opens, and after what arrives: that word is held back, or it would
+    // undo this one (components/Room.tsx)
+    window.dispatchEvent(new CustomEvent("piazza:unread", { detail: message.channelId }));
     if (await post(`${at}/unread`)) onClose();
   };
   const copy = async () => {
