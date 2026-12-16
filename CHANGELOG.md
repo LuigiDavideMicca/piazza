@@ -2,7 +2,7 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
-## 0.8.0 (not released yet)
+## 0.8.0
 
 ### A phone that rings
 
