@@ -12,6 +12,7 @@ const DID: Record<string, string> = {
   "signin.password": "signed in with the password",
   "signin.provider": "signed in through the sign-in service",
   "signin.second-step": "signed in with the second step",
+  "signin.passkey": "signed in with a passkey",
   signout: "signed out",
   "session.closed": "signed a browser out",
   "session.revoked-all": "signed every other browser out",
@@ -21,6 +22,8 @@ const DID: Record<string, string> = {
   "twostep.on": "turned the second step on",
   "twostep.off": "turned the second step off",
   "recovery.used": "used a recovery code",
+  "passkey.added": "added a passkey:",
+  "passkey.removed": "took a passkey away:",
   "account.deleted": "deleted the account",
   "export.account": "downloaded a copy of the account",
   "export.workspace": "asked for the export of the workspace",
@@ -79,6 +82,9 @@ const TRIED: Record<string, string> = {
   "signin.password": "A sign-in with the password failed",
   "signin.provider": "A sign-in through the sign-in service failed",
   "signin.second-step": "A second step at sign-in failed",
+  "signin.passkey": "A sign-in with a passkey failed",
+  "passkey.added": "Adding a passkey was refused",
+  "passkey.removed": "Taking a passkey away was refused",
   "password.changed": "A change of password was refused",
   "email.changed": "A change of email address was refused",
   "twostep.off": "Turning the second step off was refused",
@@ -96,6 +102,13 @@ const WHY: Record<string, string> = {
   "address not verified": "the address is not verified there",
   "address not allowed": "an address this server does not take",
   "provider only": "only the sign-in service opens this server",
+  "ran out of time": "it ran out of time",
+  "unknown passkey": "a passkey this server does not keep",
+  "another account's passkey": "a passkey of another account",
+  "wrong signature": "the passkey's signature was not right",
+  "counter went back": "a copy of the passkey, by its counter",
+  "too many tries": "too many tries",
+  unreadable: "what the browser sent could not be read",
 };
 
 // the kinds, by their first word, as the filter offers them
@@ -107,6 +120,7 @@ export const GROUPS: Record<string, string> = {
   email: "Email addresses",
   twostep: "Second step",
   recovery: "Recovery codes",
+  passkey: "Passkeys",
   token: "Tokens",
   message: "Messages deleted by an admin",
   room: "Rooms",
@@ -132,6 +146,7 @@ export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "impo
 const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
 
 function targetOf(e: SecurityEvent, t: Translate) {
+  if (e.kind === "signin.passkey") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
   if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
   if (e.kind === "role.changed") {
     const [from, to] = e.target.split(" to ");

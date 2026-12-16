@@ -1,7 +1,8 @@
 import { redirect, type LoaderContext } from "borgo-framework";
-import type { Instance, Profile } from "@/.borgo/api-types";
+import type { Instance, PasskeyList, Profile } from "@/.borgo/api-types";
 import { logout } from "@/components/Shell";
 import { Plaza } from "@/components/Site";
+import { Passkeys } from "@/components/Passkeys";
 import { TwoStep } from "@/components/TwoStep";
 import { safeNext } from "@/lib/format";
 import { titled } from "@/lib/head";
@@ -17,12 +18,12 @@ export const head = titled(({ t }) => t("Set up your second step"));
 // here, and is sent on to where the second step is kept by choice.
 export async function loader(context: LoaderContext) {
   const next = safeNext(new URL(context.request.url).searchParams.get("next"));
-  const [profile, instance] = await Promise.all([context.api("GET /api/profile"), instanceOf(context)]);
-  if (!profile.mustTwoStep) return redirect(profile.twoStep ? next : "/settings");
-  return { profile, instance, next };
+  const [profile, instance, passkeys] = await Promise.all([context.api("GET /api/profile"), instanceOf(context), context.api("GET /api/profile/passkeys")]);
+  if (!profile.mustTwoStep) return redirect(profile.twoStep || profile.passkeys > 0 ? next : "/settings");
+  return { profile, instance, next, passkeys };
 }
 
-export default function SecondStepOwed({ profile, instance, next }: { profile: Profile; instance: Instance; next: string }) {
+export default function SecondStepOwed({ profile, instance, next, passkeys }: { profile: Profile; instance: Instance; next: string; passkeys: PasskeyList }) {
   const t = useT();
   return (
     <Plaza
@@ -40,6 +41,8 @@ export default function SecondStepOwed({ profile, instance, next }: { profile: P
           : t("This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.")}
       </p>
       <TwoStep on={false} kept={next} />
+      {/* or a passkey, which is a second step as well: either lets them on */}
+      {passkeys.on && <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on kept={next} />}
     </Plaza>
   );
 }

@@ -51,20 +51,22 @@ var auth = borgo.Auth[User]{
 	Lookup: func(ctx context.Context, username string) (User, string, error) {
 		var u User
 		var secret string
-		var twoStep bool
+		var twoStep, passkey bool
 		var last int64
 		err := db.DB.QueryRowContext(ctx,
 			// by the name or by the address, whichever the person remembers. A
 			// suspended account has no row here, so it reads as a wrong password
-			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language from users
+			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language,
+			        exists (select 1 from passkeys p where p.user_id = users.id)
+			   from users
 			  where (username = $1 or email = $1) and suspended_at is null`,
 			strings.ToLower(strings.TrimSpace(username)),
-		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language)
+		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language, &passkey)
 		if err != nil {
 			return User{}, "", err
 		}
 		// for the sign-in that is asking: whether a code will be wanted
-		noteTwoStep(ctx, u.ID, secret, twoStep, last)
+		noteTwoStep(ctx, u.ID, secret, twoStep, last, passkey)
 		return u, u.Hash, nil
 	},
 	Principal: func(u User) any {
