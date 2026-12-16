@@ -272,6 +272,7 @@ func rollBotToken(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no such bot")
 		return
 	}
+	recheckStreams(id)
 	noted(r, m.WorkspaceID, "bot-rekeyed", name)
 	audit(r, Event{Kind: "token.rotated", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Secret{ID: id, Name: name, Secret: token})
@@ -293,6 +294,7 @@ func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
 		fail(w, http.StatusNotFound, map[string]string{"bot": "no such bot", "webhook": "no such webhook", "outgoing-hook": "no such outgoing-hook"}[what])
 		return
 	}
+	recheckStreams(id)
 	noted(r, m.WorkspaceID, what+"-removed", name)
 	audit(r, Event{Kind: removedKind[what], Workspace: m.WorkspaceID, Target: name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))

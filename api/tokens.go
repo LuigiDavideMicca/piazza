@@ -230,6 +230,7 @@ func revokePersonalToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, Event{Kind: "token.personal-revoked", Workspace: m.WorkspaceID, Subject: whose, Target: personalTokenLabel(name)})
+	recheckStreams(whose)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -242,6 +243,7 @@ func sweepTokens(ctx context.Context) {
 		    or not exists (select 1 from memberships m where m.workspace_id = t.workspace_id and m.user_id = t.user_id))`); err != nil {
 		log.Printf("tokens: sweep: %v", err)
 	}
+	recheckStreams()
 }
 
 // dropEveryPersonalToken withdraws every token somebody has, in every workspace: for a password
@@ -257,6 +259,7 @@ func dropEveryPersonalToken(r *http.Request, userID int64) {
 		return
 	}
 	defer rows.Close()
+	defer recheckStreams(userID)
 	for rows.Next() {
 		var workspaceID, n int64
 		if rows.Scan(&workspaceID, &n) == nil {
@@ -274,6 +277,7 @@ func dropPersonalTokens(r *http.Request, workspaceID, userID int64) {
 	if err != nil {
 		return
 	}
+	recheckStreams(userID)
 	if n, _ := res.RowsAffected(); n > 0 {
 		audit(r, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}

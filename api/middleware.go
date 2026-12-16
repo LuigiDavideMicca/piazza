@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"path"
 	"strconv"
@@ -137,7 +138,11 @@ func withToken(next http.Handler) http.Handler {
 		}
 		me.Script = true
 		me.Personal = personal
-		next.ServeHTTP(w, borgo.WithSession(r, me))
+		// and which key it was, by its fingerprint, for a stream that asks
+		// after it while it lasts (api/events.go)
+		r = borgo.WithSession(r, me)
+		r = r.WithContext(context.WithValue(r.Context(), heldTokenKey{}, heldToken{id: id, workspaceID: workspaceID, hash: tokenHash(token)}))
+		next.ServeHTTP(w, r)
 	})
 }
 

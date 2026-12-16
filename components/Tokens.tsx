@@ -5,6 +5,24 @@ import { ConfirmButton, CopyField } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
 import { parts, refused, useT } from "@/lib/i18n";
+import { REPO } from "@/lib/links";
+
+// what else a token does, beside calling: listening, and where every route is written down
+export function ApiWays({ slug }: { slug: string }) {
+  const t = useT();
+  return (
+    <p className="quiet api-ways">
+      {parts(
+        t("A token can also listen: {stream} sends what happens in the rooms it reads, as it happens. Every route, and which of them a token reaches, is in {reference}; this server gives the same as {spec}."),
+        {
+          stream: <code>GET /api/w/{slug}/events</code>,
+          reference: <a href={`${REPO}/blob/main/docs/api-reference.md`}>{t("the api's reference")}</a>,
+          spec: <a href="/api/openapi.json">OpenAPI</a>,
+        },
+      )}
+    </p>
+  );
+}
 
 // what a token may do, in words
 const MAY: Record<string, string> = { read: "reads", write: "writes" };
@@ -77,6 +95,7 @@ export function PersonalTokens({ mine, everybody }: { mine: List; everybody: Per
             { header: <code>Authorization: Bearer</code> },
           )}
         </p>
+        <ApiWays slug={view.workspace.slug} />
         {!mine.on && <p className="error">{t("Personal tokens are switched off on this server: the ones listed open nothing.")}</p>}
         {made && (
           <div className="notice" role="status">

@@ -314,7 +314,7 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 
 **Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing; a reaction is still one of the standard emoji. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
 
-**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. [Bots and webhooks](integrations.md) is the guide.
+**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. From 0.8 a token also listens: the rooms it reads come to it as things happen. [Bots and webhooks](integrations.md) is the guide, and [the api, route by route](api-reference.md) the reference.
 
 **What was done here.** A record of who joined, left and was removed, who was deactivated and brought back and whose last day as a guest came, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, what was decided about how long things are kept, who may do what, who calls a room and where newcomers start. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
 

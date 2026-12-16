@@ -1,0 +1,535 @@
+# The api, route by route
+
+<!-- written by `bun scripts/openapi.ts` from the code: do not edit by hand -->
+
+Every route of piazza's api, what it takes, what it gives back, and whether a token reaches it. The same as an OpenAPI 3.1 document is [`api/openapi.json`](../api/openapi.json), and every instance serves it at `/api/openapi.json`. Who a token is and what it may do is in [Bots and webhooks](integrations.md).
+
+**Token**: `read` or `write` is the scope a token needs; `-` is a route no token reaches. The names under *Takes* and *Gives* are the shapes in `components.schemas` of the document.
+
+## admin
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/admin/actions` | - |  | `AdminActions` | What was done from this page, newest first. |
+| `GET` | `/api/admin/jobs` | - |  | `AdminWork` | The work waiting, running, done and given up, by kind, and what gave up with the reason. |
+| `DELETE` | `/api/admin/jobs/{id}` | - |  | `Done` |  |
+| `POST` | `/api/admin/jobs/{id}/retry` | - |  | `Done` | a dead job is given all its attempts again, from now |
+| `GET` | `/api/admin/overview` | - |  | `AdminOverview` |  |
+| `GET` | `/api/admin/security` | - |  | `SecurityEvents` | Everything, for the people who run the instance. |
+| `GET` | `/api/admin/security/export` | - |  | not JSON |  |
+| `GET` | `/api/admin/settings` | - |  | `SettingList` |  |
+| `DELETE` | `/api/admin/settings/{key}` | - |  | `Setting` | Back to what .env says. |
+| `PUT` | `/api/admin/settings/{key}` | - | `SettingChange$Request` | `Setting` | One setting decided from the page. |
+| `GET` | `/api/admin/statistics` | - |  | `Statistics` |  |
+| `GET` | `/api/admin/statistics/export` | - |  | not JSON |  |
+| `GET` | `/api/admin/users` | - |  | `AdminUsers` |  |
+| `DELETE` | `/api/admin/users/{user}` | - |  | `Done` |  |
+| `POST` | `/api/admin/users/{user}/admin` | - | `AdminGrant$Request` | `Done` |  |
+| `POST` | `/api/admin/users/{user}/reset-link` | - |  | `ResetLink` | How somebody gets back in on a server that sends no mail |
+| `POST` | `/api/admin/users/{user}/suspend` | - | `Suspension$Request` | `Done` | a suspended account signs in nowhere |
+| `POST` | `/api/admin/users/{user}/two-step-off` | - |  | `Done` | For whoever lost the phone and the codes with it |
+| `GET` | `/api/admin/workspaces` | - |  | `AdminWorkspaces` |  |
+| `DELETE` | `/api/admin/workspaces/{id}` | - |  | `Done` |  |
+
+## attachments
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `DELETE` | `/api/attachments/{id}` | `write` |  | `Done` | taking a file back before it is sent |
+| `GET` | `/api/attachments/{id}` | `read` |  | not JSON | Served by go, not by public/ |
+| `GET` | `/api/attachments/{id}/thumb/{size}` | `read` |  | not JSON | the small copy, to whoever may have the picture |
+
+## avatars
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/avatars/{key}` | - |  | not JSON | a face is shown to whoever is signed in |
+
+## emoji
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/emoji/{key}` | - |  | not JSON | to whoever is in the workspace it belongs to, and to nobody else |
+
+## gifs
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/gifs` | - |  | `GifResults` |  |
+| `GET` | `/api/gifs/{id}/{size}` | - |  | not JSON |  |
+
+## hooks
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/hooks/{token}` | - | `HookPost$Request` | `HookDone` | Anybody who holds the address writes in its room, as its bot |
+| `POST` | `/api/hooks/{token}/slack` | - | `HookPost$Request` | `HookDone` | The same address with /slack after it reads everything posted to it as Slack's format. |
+
+## imports
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/imports` | - |  | `ImportList` |  |
+| `POST` | `/api/imports` | - | `NewImport$Request` | `Transfer` |  |
+| `PUT` | `/api/imports/{id}` | - |  | `Received` | One piece of the archive, its bytes the body, at the offset it says |
+| `POST` | `/api/imports/{id}/start` | - |  | `Transfer` | The archive has arrived whole |
+
+## instance
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/instance` | - |  | `Instance` |  |
+
+## invites
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/invites/{token}` | - |  | `InviteInfo` |  |
+| `POST` | `/api/invites/{token}/accept` | - |  | `Workspace` |  |
+
+## language
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/language` | - |  | not JSON | A plain link, so that it works where no script runs |
+
+## login
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/login` | - |  | not JSON |  |
+
+## logout
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/logout` | - |  | not JSON |  |
+
+## me
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/me` | `read` |  | `Me` |  |
+
+## openapi.json
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/openapi.json` | `read` |  | not JSON | Open to anybody, as the source it is written from is |
+
+## password
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/password/forgot` | - | `ForgotPassword$Request` | `Done` | Always the same answer, whether or not the address has an account |
+| `GET` | `/api/password/reset/{token}` | - |  | `ResetInfo` |  |
+| `POST` | `/api/password/reset/{token}` | - | `NewPassword$Request` | `Done` |  |
+
+## profile
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/profile` | - |  | `Profile` |  |
+| `PATCH` | `/api/profile` | - | `ProfilePatch$Request` | `Profile` |  |
+| `GET` | `/api/profile/activity` | - |  | `SecurityEvents` | A person's own |
+| `DELETE` | `/api/profile/avatar` | - |  | `Profile` |  |
+| `POST` | `/api/profile/avatar` | - | `AvatarForm$Request` | `Profile` |  |
+| `POST` | `/api/profile/delete` | - | `AccountDeletion$Request` | `Done` |  |
+| `PUT` | `/api/profile/digest` | - | `DigestChoice$Request` | `DigestChoice` |  |
+| `PUT` | `/api/profile/drafts` | - | `DraftsSetting$Request` | `DraftsSetting` | Kept on the device or on the server too. |
+| `POST` | `/api/profile/email` | - | `EmailChange$Request` | `Profile` | the password is asked again |
+| `GET` | `/api/profile/export` | - |  | not JSON | everything the server holds that this person wrote or set, as one file |
+| `PUT` | `/api/profile/language` | - | `LanguageChoice$Request` | `LanguageChoice` |  |
+| `PUT` | `/api/profile/notifications` | - | `NotificationChoice$Request` | `NotificationChoice` |  |
+| `PUT` | `/api/profile/notify-detail` | - | `NotifyDetail$Request` | `NotifyDetail` |  |
+| `POST` | `/api/profile/password` | - | `PasswordChange$Request` | `Done` |  |
+| `PUT` | `/api/profile/quiet` | - | `Quiet$Request` | `Quiet` |  |
+| `GET` | `/api/profile/sessions` | - |  | `SessionList` |  |
+| `DELETE` | `/api/profile/sessions/{id}` | - |  | `Done` |  |
+| `POST` | `/api/profile/sessions/revoke` | - |  | `Done` |  |
+| `POST` | `/api/profile/two-step/begin` | - |  | `TwoStepBegin` |  |
+| `POST` | `/api/profile/two-step/confirm` | - | `TwoStepCode$Request` | `RecoveryCodes` |  |
+| `POST` | `/api/profile/two-step/off` | - | `TwoStepOff$Request` | `Done` |  |
+| `POST` | `/api/profile/verify` | - |  | `Done` | a letter with a new confirmation link, for whoever lost the first |
+
+## push
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/push/key` | - |  | `PushKey` |  |
+| `DELETE` | `/api/push/subscriptions` | - | `PushGone$Request` | `Done` |  |
+| `POST` | `/api/push/subscriptions` | - | `PushSubscription$Request` | `Done` |  |
+
+## signup
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/signup` | - | `SignUp$Request` | `Me` |  |
+
+## sso
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/sso/callback` | - |  | not JSON |  |
+| `POST` | `/api/sso/second-step` | - | `TwoStepCode$Request` | `SSOSignedIn` | The second half of a sign-in through the provider, where SSO_SECOND_STEP is "piazza" |
+| `GET` | `/api/sso/start` | - |  | not JSON |  |
+
+## stats
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/stats` | - |  | `Stats` | the same numbers for every visitor |
+
+## transfers
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/transfers/{id}` | - |  | `Transfer` | how an export, or an import, is getting on |
+| `GET` | `/api/transfers/{id}/download` | - |  | not JSON | Its owner takes it once, within the day, and only while they still own the workspace. |
+
+## verify
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/verify/{token}` | - |  | `Done` | No session asked |
+
+## waiting
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/waiting` | - |  | `Waiting` |  |
+
+## workspace
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `DELETE` | `/api/w/{workspace}` | - | `WorkspaceDeletion$Request` | `Done` |  |
+| `GET` | `/api/w/{workspace}` | `read` |  | `WorkspaceView` |  |
+| `PATCH` | `/api/w/{workspace}` | - | `WorkspacePatch$Request` | `Workspace` |  |
+
+## workspace: actions
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/actions` | - |  | `ActionList` |  |
+
+## workspace: bots
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/bots` | - | `NewBot$Request` | `Secret` |  |
+| `DELETE` | `/api/w/{workspace}/bots/{id}` | - |  | `Done` |  |
+| `POST` | `/api/w/{workspace}/bots/{id}/token` | - |  | `Secret` | a new key for a bot |
+
+## workspace: channels
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/channels` | `read` |  | `ChannelList` |  |
+| `POST` | `/api/w/{workspace}/channels` | `write` | `NewChannel$Request` | `Channel` |  |
+| `DELETE` | `/api/w/{workspace}/channels/{channel}` | - |  | `Done` | A room is archived before it is deleted |
+| `GET` | `/api/w/{workspace}/channels/{channel}` | `read` |  | `ChannelDetail` |  |
+| `PATCH` | `/api/w/{workspace}/channels/{channel}` | - | `ChannelPatch$Request` | `Channel` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/attachments` | `write` | `AttachmentForm$Request` | `Attachment` | An upload waits, unlinked, for the message that carries it |
+| `GET` | `/api/w/{workspace}/channels/{channel}/commands` | `read` |  | `RoomCommands` | the commands a room's bots hear, to whoever may read the room. |
+| `GET` | `/api/w/{workspace}/channels/{channel}/draft` | `read` |  | `Draft` |  |
+| `PUT` | `/api/w/{workspace}/channels/{channel}/draft` | `write` | `DraftSave$Request` | `Draft` | The draft as it is now |
+| `POST` | `/api/w/{workspace}/channels/{channel}/join` | `write` |  | `Channel` | Back into a public room one had left, or was never in. |
+| `POST` | `/api/w/{workspace}/channels/{channel}/members` | - | `ChannelInvite$Request` | `Person` | how a private room gains a member, and how a guest gains a room at all |
+| `DELETE` | `/api/w/{workspace}/channels/{channel}/members/{user}` | - |  | `Done` | Walking out of a room, or being shown out of it. |
+| `GET` | `/api/w/{workspace}/channels/{channel}/messages` | `read` |  | `MessageList` | ?before=<id> pages back through history |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages` | `write` | `NewMessage$Request` | `Message` |  |
+| `DELETE` | `/api/w/{workspace}/channels/{channel}/messages/{message}` | `write` |  | `Done` |  |
+| `PATCH` | `/api/w/{workspace}/channels/{channel}/messages/{message}` | `write` | `MessageEdit$Request` | `Message` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/close` | `write` |  | `Message` | whoever asked closes it, or whoever keeps the room |
+| `GET` | `/api/w/{workspace}/channels/{channel}/messages/{message}/edits` | `read` |  | `EditHistory` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/follow` | `write` | `FollowToggle$Request` | `FollowToggle` | Asked of any message of a conversation |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/forward` | `write` | `ForwardTo$Request` | `Message` | Carried to another room this person can write in, with what it said and who said it where. |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/pin` | `write` | `PinToggle$Request` | `Message` | pinning is for whoever takes part in the room as a member, or for its admins, as the workspace says |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/reactions` | `write` | `ReactionToggle$Request` | `ReactionUpdate` | one click puts a reaction on, the same click takes it off |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/report` | - | `NewReport$Request` | `Done` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/save` | `write` | `SaveToggle$Request` | `SaveToggle` |  |
+| `GET` | `/api/w/{workspace}/channels/{channel}/messages/{message}/thread` | `read` |  | `Thread` | Asked of any message of it. |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/thread/read` | `write` |  | `Done` | The thread is read to its end |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/unread` | `write` |  | `Done` | Back among the unread, from this message on |
+| `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/vote` | `write` | `Vote$Request` | `Message` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/mute` | `write` | `MuteToggle$Request` | `Channel` | a muted room keeps counting and stops ringing. |
+| `POST` | `/api/w/{workspace}/channels/{channel}/notify` | `write` | `NotifyLevel$Request` | `NotifyLevel` |  |
+| `GET` | `/api/w/{workspace}/channels/{channel}/pins` | `read` |  | `MessageList` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/polls` | `write` | `NewPoll$Request` | `Message` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/read` | `write` |  | `Done` |  |
+| `PUT` | `/api/w/{workspace}/channels/{channel}/retention` | - | `RoomRetentionChange$Request` | `RoomRetentionChange` | A room's own rule, or back to the workspace's. |
+| `POST` | `/api/w/{workspace}/channels/{channel}/scheduled` | `write` | `NewScheduled$Request` | `Scheduled` |  |
+| `PUT` | `/api/w/{workspace}/channels/{channel}/section` | `write` | `RoomPlacement$Request` | `RoomPlacement` | A room moved into a section of this person's, before one of its rooms or at its end |
+| `POST` | `/api/w/{workspace}/channels/{channel}/star` | `write` | `StarToggle$Request` | `StarToggle` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/typing` | `write` |  | `Done` | who is typing is said by Go, with the name from the session |
+| `GET` | `/api/w/{workspace}/channels/{channel}/voice` | - |  | `VoiceState` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/beat` | - | `VoicePeer$Request` | `VoiceState` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/decline` | - |  | `Done` | "not now", from the side that was rung |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/ice` | - | `VoicePeer$Request` | `VoiceIce` | a relay's credential runs out |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/join` | - |  | `VoiceSeat` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/leave` | - | `VoicePeer$Request` | `Done` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/show` | - | `VoiceShow$Request` | `VoiceState` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/voice/signal` | - | `VoiceSignals$Request` | `Done` | Two browsers finding each other. |
+
+## workspace: dms
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/dms` | `write` | `NewDM$Request` | `Channel` | a direct conversation is a channel of its people, found again by its address |
+
+## workspace: emoji
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/emoji` | - | `EmojiForm$Request` | `CustomEmoji` | Who adds a picture to the workspace's own is the workspace's to say |
+| `DELETE` | `/api/w/{workspace}/emoji/{name}` | - |  | `Done` | An admin removes any |
+
+## workspace: events
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/events` | `read` |  | `StreamEvent` | The stream of a token's workspace. |
+
+## workspace: export
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/export` | - |  | not JSON | A small workspace's export, written as it is read and never held |
+
+## workspace: exports
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/exports` | - |  | `ExportList` |  |
+| `POST` | `/api/w/{workspace}/exports` | - |  | `Transfer` | The export is made by the queue and waits a day for its owner to take it, once. |
+
+## workspace: files
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/files` | `read` |  | `FileList` |  |
+
+## workspace: groups
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/groups` | - | `GroupForm$Request` | `UserGroup` |  |
+| `DELETE` | `/api/w/{workspace}/groups/{id}` | - |  | `Done` |  |
+| `PUT` | `/api/w/{workspace}/groups/{id}` | - | `GroupForm$Request` | `UserGroup` |  |
+
+## workspace: holds
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/holds` | - |  | `LegalHolds` | The holds of a workspace, standing first. |
+| `POST` | `/api/w/{workspace}/holds` | - | `NewLegalHold$Request` | `LegalHold` |  |
+| `DELETE` | `/api/w/{workspace}/holds/{id}` | - |  | `Done` | Released |
+
+## workspace: inbox
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/inbox` | `read` |  | `FoundList` | Everything that names one person in a workspace, in one place |
+
+## workspace: integrations
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/integrations` | - |  | `Integrations` |  |
+
+## workspace: invites
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/invites` | - |  | `InviteList` |  |
+| `POST` | `/api/w/{workspace}/invites` | - | `NewInvite$Request` | `Invite` | Who writes invites is the workspace's to say |
+| `POST` | `/api/w/{workspace}/invites/{id}/revoke` | - |  | `Done` | taken back by its number, as the people page knows it |
+| `DELETE` | `/api/w/{workspace}/invites/{token}` | - |  | `Done` | Taken back by its secret, as every invite was before it had a number. |
+| `POST` | `/api/w/{workspace}/invites/bulk` | - | `NewInvites$Request` | `InvitesWritten` | Many people at once |
+
+## workspace: keywords
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/keywords` | `read` |  | `Keywords` |  |
+| `PUT` | `/api/w/{workspace}/keywords` | `write` | `Keywords$Request` | `Keywords` |  |
+
+## workspace: members
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `DELETE` | `/api/w/{workspace}/members/{user}` | - |  | `Done` | leaving, or being shown the door |
+| `POST` | `/api/w/{workspace}/members/{user}/claim` | - | `ClaimInvite$Request` | `Invite` |  |
+| `POST` | `/api/w/{workspace}/members/{user}/deactivate` | - |  | `Done` | The lines are removeMember's |
+| `POST` | `/api/w/{workspace}/members/{user}/reactivate` | - | `Comeback$Request` | `Done` | Back as they went |
+| `PUT` | `/api/w/{workspace}/members/{user}/until` | - | `GuestUntil$Request` | `Done` | A guest's last day, set, moved or taken away by an admin. |
+| `GET` | `/api/w/{workspace}/members/away` | `read` |  | `AwayList` | who is away, for the admins who bring them back |
+| `POST` | `/api/w/{workspace}/members/role` | - | `RoleChange$Request` | `Membership` |  |
+
+## workspace: notify-detail
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/notify-detail` | - |  | `NotifyDetail` |  |
+| `PUT` | `/api/w/{workspace}/notify-detail` | - | `NotifyDetail$Request` | `NotifyDetail` |  |
+
+## workspace: outgoing
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/outgoing` | - | `NewOutgoing$Request` | `Secret` |  |
+| `DELETE` | `/api/w/{workspace}/outgoing/{id}` | - |  | `Done` |  |
+
+## workspace: permissions
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/permissions` | - |  | `PermissionList` | read by the admins, who live by these |
+| `PUT` | `/api/w/{workspace}/permissions` | - | `PermissionChange$Request` | `PermissionSetting` | One permission, moved to one level. |
+
+## workspace: presence
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/presence` | `write` |  | `Presence` |  |
+
+## workspace: reminders
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/reminders` | `read` |  | `ReminderList` |  |
+| `POST` | `/api/w/{workspace}/reminders` | `write` | `NewReminder$Request` | `Reminder` |  |
+| `DELETE` | `/api/w/{workspace}/reminders/{id}` | `write` |  | `Done` |  |
+
+## workspace: reports
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/reports` | - |  | `ReportList` | The reports of a workspace, for its admins and owners |
+| `POST` | `/api/w/{workspace}/reports/{id}` | - | `ReportDecision$Request` | `Done` | Resolved or dismissed, by an admin or an owner, once. |
+| `GET` | `/api/w/{workspace}/reports/mine` | - |  | `OwnReports` | What I reported, and what became of each. |
+
+## workspace: retention
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/retention` | - |  | `Retention` |  |
+| `PUT` | `/api/w/{workspace}/retention` | - | `Retention$Request` | `Retention` |  |
+| `POST` | `/api/w/{workspace}/retention/preview` | - | `RetentionTrial$Request` | `RetentionPreview` |  |
+
+## workspace: rooms
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/rooms/left` | `read` |  | `ChannelList` | The public rooms of a workspace this person reads and is not in |
+
+## workspace: saved
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/saved` | `read` |  | `FoundList` |  |
+
+## workspace: scheduled
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/scheduled` | `read` |  | `ScheduledList` |  |
+| `DELETE` | `/api/w/{workspace}/scheduled/{id}` | `write` |  | `Done` |  |
+
+## workspace: search
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/search` | `read` |  | `SearchResults` | the words somebody may find are the words they may read |
+
+## workspace: sections
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/sections` | `read` |  | `SectionList` |  |
+| `POST` | `/api/w/{workspace}/sections` | `write` | `NewSection$Request` | `SidebarSection` |  |
+| `PUT` | `/api/w/{workspace}/sections` | `write` | `SectionOrder$Request` | `Done` |  |
+| `DELETE` | `/api/w/{workspace}/sections/{id}` | `write` |  | `Done` | the section goes |
+| `PATCH` | `/api/w/{workspace}/sections/{id}` | `write` | `SectionPatch$Request` | `Done` |  |
+
+## workspace: security
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/security` | - |  | `SecurityEvents` | A workspace's own lines, for its owners |
+| `GET` | `/api/w/{workspace}/security/export` | - |  | not JSON |  |
+
+## workspace: sessions
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/sessions` | - |  | `SessionPolicyView` |  |
+| `PUT` | `/api/w/{workspace}/sessions` | - | `SessionPolicy$Request` | `SessionPolicy` |  |
+
+## workspace: statistics
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/statistics` | - |  | `Statistics` |  |
+| `GET` | `/api/w/{workspace}/statistics/export` | - |  | not JSON |  |
+
+## workspace: threads
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/threads` | `read` |  | `ThreadList` | The threads one person follows across a workspace, in the rooms they are in, those with something unread first, each with its last answers. |
+| `POST` | `/api/w/{workspace}/threads/read` | `write` |  | `Done` | Every thread this person follows here is read to its end, and so is every answer that names them in one. |
+
+## workspace: tokens
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/tokens` | - |  | `PersonalTokens` | Mine, or with ?all=1 and as an owner, everybody's. |
+| `POST` | `/api/w/{workspace}/tokens` | - | `NewPersonalToken$Request` | `PersonalTokenMade` |  |
+| `DELETE` | `/api/w/{workspace}/tokens/{id}` | - |  | `Done` | Withdrawn |
+
+## workspace: usage
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/usage` | - |  | `Usage` |  |
+
+## workspace: webhooks
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/webhooks` | - | `NewWebhook$Request` | `Secret` |  |
+| `DELETE` | `/api/w/{workspace}/webhooks/{id}` | - |  | `Done` |  |
+
+## workspaces
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/workspaces` | - |  | `WorkspaceList` |  |
+| `POST` | `/api/workspaces` | - | `NewWorkspace$Request` | `Workspace` |  |
+
+## The stream of events
+
+What `GET /api/w/{workspace}/events` writes, besides `ready`, `missed` and `closed`: each event's data is `{topic, data}`, and `data` is the shape below. The ones marked *asked* are sent only to a stream that names them in `?events=`.
+
+| Topic | Event | Data | |
+| --- | --- | --- | --- |
+| `channel:{id}` | `message` | `Message` |  |
+| `channel:{id}` | `message-deleted` | `MessageRef` |  |
+| `channel:{id}` | `message-edited` | `Message` |  |
+| `channel:{id}` | `message-reactions` | `ReactionUpdate` |  |
+| `channel:{id}` | `thread` | `ThreadMark` |  |
+| `channel:{id}` | `typing` | `Typing` | asked |
+| `thread:{id}` | `message` | `Message` |  |
+| `thread:{id}` | `message-deleted` | `MessageRef` |  |
+| `thread:{id}` | `message-edited` | `Message` |  |
+| `thread:{id}` | `message-reactions` | `ReactionUpdate` |  |
+| `user:{id}` | `activity` | `Activity` |  |
+| `user:{id}` | `changed` | `Changed` |  |
+| `user:{id}` | `read` | `ReadMark` |  |
+| `user:{id}` | `reminder` | `Rang` |  |
+| `user:{id}` | `thread-activity` | `ThreadActivity` |  |
+| `user:{id}` | `thread-read` | `ThreadRead` |  |
+| `workspace:{id}` | `changed` | `Changed` |  |
+| `workspace:{id}` | `presence` | `Presence` | asked |

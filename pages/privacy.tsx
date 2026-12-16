@@ -197,6 +197,11 @@ export default function Privacy({ instance }: { instance: Instance }) {
               )}
             </li>
           )}
+          <li>
+            {t(
+              "A bot of the workspace, and a script somebody runs with a token of their own, may listen to the rooms they can read as things happen there: the messages, the reactions and, when it asks for them, who is typing and who is around - what that bot or that person would see on the page, and only while they may see it. Nothing more is kept for them.",
+            )}
+          </li>
           <li>{t("Your name, username, picture, status and role are seen by the people you share a workspace with. Your email address is not shown to them.")}</li>
           <li>
             {t(

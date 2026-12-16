@@ -334,6 +334,8 @@ func loadSettings(ctx context.Context) error {
 		}
 	}
 	liveNow.Store(l)
+	// personal tokens switched off are heard by the streams now, not at their next tick
+	recheckStreams()
 	return nil
 }
 

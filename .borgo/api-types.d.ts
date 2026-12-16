@@ -1965,6 +1965,7 @@ declare module "borgo-framework" {
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
+    "GET /api/openapi.json": { response: unknown };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
     "GET /api/password/reset/{token}": { response: ResetInfo };
     "POST /api/password/reset/{token}": { response: Done; request: NewPassword$Request };
@@ -2057,6 +2058,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
+    "GET /api/w/{workspace}/events": { response: unknown };
     "GET /api/w/{workspace}/export": { response: unknown };
     "GET /api/w/{workspace}/exports": { response: ExportList };
     "POST /api/w/{workspace}/exports": { response: Transfer };
