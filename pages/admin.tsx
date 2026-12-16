@@ -197,6 +197,20 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           })}
         </li>
         <li>
+          {parts(t("Files at rest: {state}"), {
+            state: (
+              <strong>
+                {!overview.filesAtRest.sealing
+                  ? t("kept as they were sent - set DATA_KEY to seal them")
+                  : (overview.filesAtRest.pending?.length ?? 0) > 0
+                    ? t("sealed with key {key}, and what was kept before is being sealed", { key: overview.filesAtRest.keyId })
+                    : t("sealed with key {key}", { key: overview.filesAtRest.keyId })}
+              </strong>
+            ),
+          })}
+          {overview.filesAtRest.unreadable > 0 && <> · {t("files that cannot be opened: {n}, named in the log", { n: overview.filesAtRest.unreadable })}</>}
+        </li>
+        <li>
           {parts(t("Second step at sign-in: {state}"), {
             state: (
               <strong>

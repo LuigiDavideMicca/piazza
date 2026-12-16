@@ -38,6 +38,16 @@ export interface Done {
   ok: boolean;
 }
 
+export interface RestReport {
+  sealing: boolean;
+  keyId: string;
+  done: Array<string> | null;
+  pending: Array<string> | null;
+  sealed: number;
+  resealed: number;
+  unreadable: number;
+}
+
 export interface AdminOverview {
   version: string;
   people: number;
@@ -49,6 +59,7 @@ export interface AdminOverview {
   signups: string;
   mail: boolean;
   rateLimits: boolean;
+  filesAtRest: RestReport;
   requireTwoStep: string;
   ssoSecondStep: string;
   sso: string;
@@ -335,6 +346,7 @@ export interface Instance {
   retentionDefaultDays: number;
   accessibilityStatus: string;
   accessibilityNotes: string;
+  filesSealed: boolean;
 }
 
 export interface InviteInfo {

@@ -14,6 +14,7 @@ import (
 	"piazza/db"
 	"piazza/env"
 	"piazza/policy"
+	"piazza/sealed"
 	"piazza/secondstep"
 )
 
@@ -207,6 +208,9 @@ type Instance struct {
 	// "partial" or "full", and what is known not to work yet
 	AccessibilityStatus string `json:"accessibilityStatus"`
 	AccessibilityNotes  string `json:"accessibilityNotes"`
+	// files are sealed where they are kept: the privacy page says so, and
+	// says what that does not hide
+	FilesSealed bool `json:"filesSealed"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
@@ -257,6 +261,7 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		RetentionDefaultDays: live().retentionDefaultDays,
 		AccessibilityStatus:  live().accessibilityStatus,
 		AccessibilityNotes:   live().accessibilityNotes,
+		FilesSealed:          sealed.Ring().Files().Seals(),
 	})
 }
 

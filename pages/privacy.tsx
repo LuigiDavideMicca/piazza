@@ -205,6 +205,14 @@ export default function Privacy({ instance }: { instance: Instance }) {
             )}
           </li>
           <li>{t("{operator} has the access to the database and its backups that running a server implies.", { operator })}</li>
+          <li>
+            {instance.filesSealed
+              ? t(
+                  "Files - attachments, pictures, emoji, and the words read out of documents for search - are kept encrypted where this server stores them, with a key kept apart from them: a copy of the disk or of the storage alone does not open them. The server opens a file to show it to whoever may see it, so {operator} can read them too. Their names and sizes, and the messages themselves, are not encrypted this way.",
+                  { operator },
+                )
+              : t("Files are kept as they were sent, on this server's disk or in the storage it uses.")}
+          </li>
         </ul>
 
         <h2>{t("Who else is involved")}</h2>
