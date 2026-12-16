@@ -42,6 +42,11 @@ var sso = func() *oidc.Provider {
 		ClientSecret: deref(e.OIDC_CLIENT_SECRET),
 		RedirectURL:  instance.publicURL + "/api/sso/callback",
 	}
+	// OIDC_SCOPES: what else is asked beside what is always asked, for a
+	// provider that sends the groups only when asked for them (Okta)
+	if extra := strings.Fields(strings.ReplaceAll(deref(e.OIDC_SCOPES), ",", " ")); len(extra) > 0 {
+		p.Scopes = append([]string{"openid", "email", "profile"}, extra...)
+	}
 	if err := p.Usable(); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
@@ -168,6 +173,10 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, note)
 		return
 	}
+	// the provider vouched for them now, and said which groups they are in:
+	// the workspaces whose rules name those groups hear of it
+	// (api/directory.go), before the browser is let in anywhere
+	directoryAtSignIn(ctx, me.UserID, claims)
 	// SSO_SECOND_STEP: where the second step is piazza's and this account
 	// has one, the provider's word is half a sign-in, and the code is asked
 	held, err := ssoHeld(w, r, me, trip.Next)

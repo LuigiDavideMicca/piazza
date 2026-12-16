@@ -165,6 +165,10 @@ type Instance struct {
 	Gifs            bool   `json:"gifs"`
 	// the name of the identity provider people may sign in through, "" for none
 	SSO string `json:"sso"`
+	// the provider says which of its groups somebody is in (OIDC_GROUPS_CLAIM),
+	// and a workspace may hear of its people over SCIM: the privacy page says so
+	SSOGroups bool `json:"ssoGroups"`
+	SCIM      bool `json:"scim"`
 	// where an address must be for a new account, empty for anywhere
 	SignupDomains []string `json:"signupDomains"`
 	// who must have a second step at sign-in: "off", "admins" or "everyone".
@@ -236,6 +240,8 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		MaxMembers:        live().maxMembers,
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
+		SSOGroups:         sso != nil && directoryConf.groupsClaim != "",
+		SCIM:              directoryConf.scim,
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		SSOSecondStep:     string(instance.ssoSecondStep),
