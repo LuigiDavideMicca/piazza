@@ -217,6 +217,21 @@ export default function Privacy({ instance }: { instance: Instance }) {
               {t("Signing in with {sso} is answered by that provider: it tells this server who you are and your email address, and learns that you signed in here.", { sso: instance.sso })}
             </li>
           )}
+          {instance.sso && instance.ssoGroups && (
+            <li>
+              {t(
+                "{sso} also tells this server, at each sign-in, which of its groups you are in. The list is kept with your account until the next sign-in, and a workspace whose admins wrote rules for those groups lets you in, gives you a role and opens rooms to you by them; its owners may let the provider decide whether you are in at all.",
+                { sso: instance.sso },
+              )}
+            </li>
+          )}
+          {instance.scim && (
+            <li>
+              {t(
+                "A workspace may be connected to its organisation's directory over SCIM. The directory then sends your name, the address and the username it knows you by and the groups you are in, which are kept for that workspace, and it may let you into the workspace or put you away from it. It never changes your address, your password or your second step.",
+              )}
+            </li>
+          )}
           {instance.voice && instance.voiceStun && (
             <li>{t("When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.")}</li>
           )}

@@ -569,6 +569,9 @@ type accountExport struct {
 	// the messages they reported, as they wrote the report
 	Tokens  []exportedToken  `json:"tokens"`
 	Reports []exportedReport `json:"reports"`
+	// what the identity provider said of them: the groups of their last
+	// sign-in, and what a workspace's directory holds of them over SCIM
+	Directory exportedDirectory `json:"directory"`
 }
 
 type exportedToken struct {
@@ -707,6 +710,11 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := exportOwnKeeping(r.Context(), me.UserID, &out); err != nil {
+		log.Printf("export account: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if out.Directory, err = exportOwnDirectory(r.Context(), me.UserID); err != nil {
 		log.Printf("export account: %v", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return

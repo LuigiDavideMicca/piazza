@@ -869,8 +869,12 @@ type DirectoryPreview struct {
 //
 //borgo:route GET /api/w/{workspace}/directory/preview
 func previewDirectory(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleOwner)
+	me, m, ok := require(w, r, RoleOwner)
 	if !ok {
+		return
+	}
+	// it reads everybody the rules may concern: not a thing to ask in a loop
+	if !throttleUser(w, me.UserID, "directory-preview", 60, time.Hour, "that is a lot of looking for one hour") {
 		return
 	}
 	people, err := concerned(r.Context(), m.WorkspaceID)
@@ -970,4 +974,54 @@ func withdrawSCIMToken(w http.ResponseWriter, r *http.Request) {
 	noted(r, m.WorkspaceID, "scim-token-withdrawn", "")
 	audit(r, Event{Kind: "directory.token-revoked", Workspace: m.WorkspaceID, Target: "SCIM token " + strconv.FormatInt(id, 10)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// ---------------------------------------------------------------------------
+// what a person's own export holds of it
+
+type exportedDirectory struct {
+	// the groups the provider said at their last sign-in, null where it said none
+	ProviderGroups []string       `json:"providerGroups"`
+	SCIM           []exportedSCIM `json:"scim"`
+}
+
+type exportedSCIM struct {
+	Workspace   string `json:"workspace"`
+	UserName    string `json:"userName"`
+	Email       string `json:"email"`
+	GivenName   string `json:"givenName"`
+	FamilyName  string `json:"familyName"`
+	DisplayName string `json:"displayName"`
+	ExternalID  string `json:"externalId"`
+	Active      bool   `json:"active"`
+}
+
+func exportOwnDirectory(ctx context.Context, userID int64) (exportedDirectory, error) {
+	out := exportedDirectory{SCIM: []exportedSCIM{}}
+	var groups sql.NullString
+	err := db.DB.QueryRowContext(ctx,
+		`select array_to_json(groups)::text from user_identities where user_id = $1 and groups is not null order by vouched_at desc limit 1`, userID).Scan(&groups)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return out, err
+	}
+	if groups.Valid {
+		if err := json.Unmarshal([]byte(groups.String), &out.ProviderGroups); err != nil {
+			return out, err
+		}
+	}
+	rows, err := db.DB.QueryContext(ctx,
+		`select w.name, s.user_name, s.email, s.given_name, s.family_name, s.display_name, s.external_id, s.active
+		   from scim_users s join workspaces w on w.id = s.workspace_id where s.user_id = $1 order by w.name`, userID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e exportedSCIM
+		if err := rows.Scan(&e.Workspace, &e.UserName, &e.Email, &e.GivenName, &e.FamilyName, &e.DisplayName, &e.ExternalID, &e.Active); err != nil {
+			return out, err
+		}
+		out.SCIM = append(out.SCIM, e)
+	}
+	return out, rows.Err()
 }

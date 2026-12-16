@@ -72,6 +72,22 @@ const DID: Record<string, string> = {
   "admin.account-deleted": "deleted the account of",
   "admin.job-retried": "put back in the queue:",
   "admin.job-discarded": "threw away:",
+  // what the identity provider did, said of whom it was done to
+  "directory.in": "was let in by the identity provider",
+  "directory.back": "was brought back by the identity provider",
+  "directory.out": "was put away by the identity provider",
+  "directory.role": "was given another role by the identity provider:",
+  "directory.lapsed": "was signed out: the identity provider has not vouched for them lately",
+  "directory.account": "was given an account by the identity provider",
+  "directory.linked": "was found by the identity provider",
+  "directory.deleted": "was deleted by the identity provider",
+  "directory.group-made": "The identity provider made the group",
+  "directory.group-removed": "The identity provider removed the group",
+  "directory.rule-saved": "wrote a rule of the identity provider:",
+  "directory.rule-removed": "took away the rule for the group",
+  "directory.decides": "decided whether the identity provider decides who is in:",
+  "directory.token-created": "made a SCIM token",
+  "directory.token-revoked": "withdrew a SCIM token",
 };
 
 // what was tried and did not happen, said with nobody in front of it
@@ -96,6 +112,10 @@ const WHY: Record<string, string> = {
   "address not verified": "the address is not verified there",
   "address not allowed": "an address this server does not take",
   "provider only": "only the sign-in service opens this server",
+  "inactive in the directory": "inactive in the directory",
+  "in a group of a rule": "in a group of a rule",
+  "in the directory": "in the directory",
+  "in no group of a rule": "in no group of a rule",
 };
 
 // the kinds, by their first word, as the filter offers them
@@ -123,10 +143,14 @@ export const GROUPS: Record<string, string> = {
   workspace: "The workspace itself",
   admin: "What instance admins did",
   account: "Accounts deleted",
+  directory: "The identity provider",
 };
 
 // the groups a workspace's own lines fall in
-export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report"];
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report", "directory"];
+
+// lines with nobody in front of them: the identity provider did it, to no account
+const ALONE = new Set(["directory.group-made", "directory.group-removed"]);
 
 // where the thing happened is said after whose it was, set apart from it
 const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
@@ -158,6 +182,14 @@ export function sentence(e: SecurityEvent, t: Translate) {
           </>
         )}
         {object && <> · {object}</>}
+      </>
+    );
+  }
+  // what the identity provider did to no account: its words stand alone
+  if (ALONE.has(e.kind)) {
+    return (
+      <>
+        {t(DID[e.kind])} {object}
       </>
     );
   }
