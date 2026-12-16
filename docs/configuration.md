@@ -20,6 +20,9 @@ Some things piazza must be able to read back, so a hash will not do: the secret 
 | --- | --- | --- |
 | `DATA_KEY` | unset: derived from `SESSION_SECRET` | The key. 32 bytes or more, written in hex or base64: `openssl rand -base64 32`. One that is shorter, or neither hex nor base64, stops the boot and is named in the log. The installer writes one into a new `.env`. |
 | `DATA_KEY_PREVIOUS` | unset | The keys that sealed before `DATA_KEY`, comma separated. What one of them sealed is still opened, and none of them seals. Held to the same rule as `DATA_KEY`. |
+| `DATA_KEY_FILE` | unset | The key in a file instead of in the environment: a secret mounted into the container (`/run/secrets/piazza_data_key`), which `docker inspect`, a crash report or a process the app starts does not show. Its first line is the key; each line after it is a previous key, as `DATA_KEY_PREVIOUS` is. Lines that are empty or begin with `#` are passed over. Set together with `DATA_KEY`, the boot is refused; a file other accounts of the machine may read is said in the log. |
+
+**With a `DATA_KEY` the files are sealed too**, where they are kept, on the disk or in the bucket: attachments, their small copies, faces, emoji, the files a legal hold keeps, and the words read out of files for search. [Files at rest](files-at-rest.md) says how, what is sealed again when the key changes, and what the server still sees. The key derived from `SESSION_SECRET` never seals a file: it is replaced with the cookies' key, and a file must not be stranded with it.
 
 **With nothing set, nothing has to be.** An instance without `DATA_KEY` seals with a key derived from `SESSION_SECRET` (HKDF-SHA256, under a label of its own: it is not the key that signs the cookies) and says so in one line of the log at each start. An instance that upgrades from before 0.5 starts as it is: as it boots, it seals what it finds plain, a batch at a time, and says how many in the log.
 
@@ -31,7 +34,9 @@ Some things piazza must be able to read back, so a hash will not do: the secret 
 - an outgoing webhook posts nothing. Remove it and make it again; the receiver gets a new secret.
 - no closed browser is reached until its person next opens piazza with notifications on, when the browser subscribes again. The server's own push key is not replaced by itself: delete its row (`delete from instance_secrets where name = 'vapid'; delete from push_subscriptions;`) and start again for a new one.
 
-Each of these is one line in the log that names what did not open and on which row, never the value. Nothing else is touched: messages, files, passwords and sessions do not depend on this key, and the app starts and runs.
+- a file sealed with it is not shown: a picture is broken, a download answers that the file could not be read. The words read out of it are not found.
+
+Each of these is one line in the log that names what did not open and on which row or file, never the value. Nothing else is touched: messages, passwords and sessions do not depend on this key, and the app starts and runs.
 
 Changing the key without losing anything is in [self-hosting](self-hosting.md#the-key-that-is-not-in-the-backup).
 
@@ -272,6 +277,9 @@ The language of the public pages follows the visitor's browser, and since 0.8 a 
 | `GIPHY_API_KEY` | Switches gif search on. Only the server talks to GIPHY. |
 | `GIPHY_API_URL`, `GIPHY_MEDIA_URL` | Where the server asks GIPHY for a search and for a picture. Defaults `https://api.giphy.com` and `https://media.giphy.com/media`; nothing to change outside a test. The shipped compose file does not pass them to the app. |
 | `BACKUP_KEEP` | Compose, backup profile: how many nightly dumps, and as many tarballs of the files, are kept. Default 14. `deploy/backup.sh` reads the same name from the shell that runs it. |
+| `BACKUP_RECIPIENTS` | How `deploy/backup.sh` seals a backup before it is written: to these public keys, separated by spaces, commas or lines. `docker compose run --rm --no-deps app ./dist/api backup-key > piazza-backup-key.txt` makes one (post-quantum, `age1pq1...`) and prints its public half; keep the file it writes away from the server. Plain `age1...` keys from `age-keygen` are taken too, though not together with post-quantum ones. Public: it may sit in `.env`. [Backups](self-hosting.md#backups). |
+| `BACKUP_PASSPHRASE_FILE` | Or seal with a passphrase: the path, inside the app's container, of a file whose first line is it, 16 characters or more (`openssl rand -base64 32`). Not together with `BACKUP_RECIPIENTS`. The passphrase is on the server, so it keeps closed a copy that left the machine, not the server itself: prefer recipients. |
+| `BACKUP_ALLOW_PLAIN` | Read by `deploy/backup.sh` from the shell that runs it. Without a way to seal set, the script writes the backup plain and does not copy it off the machine; `1` copies it anyway, for a destination that seals what it is given itself (an rclone crypt remote). |
 
 borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does.
 

@@ -32,6 +32,9 @@ type AdminOverview struct {
 	Signups      string `json:"signups"`
 	Mail         bool   `json:"mail"`
 	RateLimits   bool   `json:"rateLimits"`
+	// whether the files are sealed where they are kept, with which key, and
+	// how far the pass that seals what was kept before is (atrest.go)
+	FilesAtRest RestReport `json:"filesAtRest"`
 	// REQUIRE_TWO_STEP and SSO_SECOND_STEP as this server read them, and the
 	// provider's name, "" where nobody signs in through one
 	RequireTwoStep string `json:"requireTwoStep"`
@@ -118,6 +121,10 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
 	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
 	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the instance")
+		return
+	}
+	if o.FilesAtRest, err = restReport(r.Context()); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return
 	}

@@ -167,6 +167,11 @@ services:
       # Unset, the key is derived from SESSION_SECRET
       DATA_KEY:
       DATA_KEY_PREVIOUS:
+      # or the key in a file, a secret mounted into the container (docs/files-at-rest.md)
+      DATA_KEY_FILE:
+      # how deploy/backup.sh seals a backup: public keys, or a passphrase file
+      BACKUP_RECIPIENTS:
+      BACKUP_PASSPHRASE_FILE:
     volumes:
       - attachments:/data/uploads
     depends_on:

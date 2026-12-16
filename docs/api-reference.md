@@ -98,6 +98,8 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Token | Takes | Gives | |
 | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/login` | - |  | not JSON |  |
+| `POST` | `/api/login/passkey` | - | `PasskeySignIn$Request` | `Me` | The answer of a passkey at the door |
+| `POST` | `/api/login/passkey/begin` | - |  | `PasskeyOptions` | For a sign-in by passkey alone |
 
 ## logout
 
@@ -142,6 +144,11 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `PUT` | `/api/profile/language` | - | `LanguageChoice$Request` | `LanguageChoice` |  |
 | `PUT` | `/api/profile/notifications` | - | `NotificationChoice$Request` | `NotificationChoice` |  |
 | `PUT` | `/api/profile/notify-detail` | - | `NotifyDetail$Request` | `NotifyDetail` |  |
+| `GET` | `/api/profile/passkeys` | - |  | `PasskeyList` |  |
+| `POST` | `/api/profile/passkeys` | - | `PasskeyMade$Request` | `PasskeyAdded` | The second half |
+| `PATCH` | `/api/profile/passkeys/{id}` | - | `PasskeyName$Request` | `Done` |  |
+| `POST` | `/api/profile/passkeys/{id}/remove` | - | `PasskeyRemove$Request` | `Done` | Taking a passkey away takes the password, as turning the app's code off does. |
+| `POST` | `/api/profile/passkeys/begin` | - | `PasskeyBegin$Request` | `PasskeyOptions` | The first half of making a passkey |
 | `POST` | `/api/profile/password` | - | `PasswordChange$Request` | `Done` |  |
 | `PUT` | `/api/profile/quiet` | - | `Quiet$Request` | `Quiet` |  |
 | `GET` | `/api/profile/sessions` | - |  | `SessionList` |  |
@@ -160,6 +167,12 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `DELETE` | `/api/push/subscriptions` | - | `PushGone$Request` | `Done` |  |
 | `POST` | `/api/push/subscriptions` | - | `PushSubscription$Request` | `Done` |  |
 
+## read
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/read` | - |  | `ReadAllDone` | Every room of every workspace this person is in, read. |
+
 ## signup
 
 | | Route | Token | Takes | Gives | |
@@ -171,7 +184,8 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Token | Takes | Gives | |
 | --- | --- | --- | --- | --- | --- |
 | `GET` | `/api/sso/callback` | - |  | not JSON |  |
-| `POST` | `/api/sso/second-step` | - | `TwoStepCode$Request` | `SSOSignedIn` | The second half of a sign-in through the provider, where SSO_SECOND_STEP is "piazza" |
+| `POST` | `/api/sso/second-step` | - | `SSOSecondStep$Request` | `SSOSignedIn` | The second half of a sign-in through the provider, where SSO_SECOND_STEP is "piazza" |
+| `GET` | `/api/sso/second-step/passkey` | - |  | `PasskeyOptions` | The challenge for a passkey of somebody the identity provider has just named, where SSO_SECOND_STEP is "piazza" |
 | `GET` | `/api/sso/start` | - |  | not JSON |  |
 
 ## stats
@@ -394,6 +408,12 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/w/{workspace}/presence` | `write` |  | `Presence` |  |
 
+## workspace: read
+
+| | Route | Token | Takes | Gives | |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/w/{workspace}/read` | `write` |  | `ReadAllDone` | Every room of one workspace, read. |
+
 ## workspace: reminders
 
 | | Route | Token | Takes | Gives | |
@@ -545,7 +565,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `AdminAction`: `id` number, `admin` string, `action` string, `target` string, `createdAt` string
 - `AdminActions`: `actions` AdminAction[] | null, `hasMore` boolean
 - `AdminGrant$Request`: `admin?` boolean | null
-- `AdminOverview`: `version` string, `people` number, `suspended` number, `workspaces` number, `messages` number, `files` number, `storageBytes` number, `signups` string, `mail` boolean, `rateLimits` boolean, `requireTwoStep` string, `ssoSecondStep` string, `sso` string, `withoutTwoStep` number, `securityLogDays` number, `signin` string, `breakGlass` number, `sessionLifetimeMinutes` number, `sessionIdleMinutes` number, `stricterWorkspaces` number, `passwordMin` number, `commonRefused` number
+- `AdminOverview`: `version` string, `people` number, `suspended` number, `workspaces` number, `messages` number, `files` number, `storageBytes` number, `signups` string, `mail` boolean, `rateLimits` boolean, `filesAtRest` RestReport, `requireTwoStep` string, `ssoSecondStep` string, `sso` string, `withoutTwoStep` number, `securityLogDays` number, `signin` string, `breakGlass` number, `sessionLifetimeMinutes` number, `sessionIdleMinutes` number, `stricterWorkspaces` number, `passwordMin` number, `commonRefused` number
 - `AdminUser`: `id` number, `username` string, `displayName` string, `email` string, `emailVerified` boolean, `admin` boolean, `suspended` boolean, `createdAt` string, `workspaces` number, `messages` number, `twoStep` boolean, `bot` boolean
 - `AdminUsers`: `users` AdminUser[] | null, `total` number
 - `AdminWork`: `counts` WorkCount[] | null, `dead` DeadJob[] | null
@@ -597,7 +617,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `HookDone`: `ok` boolean, `id` number
 - `HookPost$Request`: `text?` string | null, `body?` string | null, `thread?` number | null, `alsoInRoom?` boolean | null
 - `ImportList`: `may` boolean, `why` string, `maxBytes` number, `chunk` number, `imports` Transfer[] | null
-- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string
+- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
 - `Integrations`: `bots` Bot[] | null, `webhooks` Webhook[] | null, `outgoing` Outgoing[] | null, `outgoingTo` string
 - `Invite`: `id` number, `token` string, `role` "owner" | "admin" | "member" | "guest", `expiresAt` string, `createdBy` string, `email` string, `sent` boolean, `maxUses` number, `uses` number, `until` string | null, `rooms` string[] | null, `usedBy` InviteUse[] | null
 - `InviteInfo`: `workspace` string, `slug` string, `role` "owner" | "admin" | "member" | "guest", `invitedBy` string, `until` string | null
@@ -644,6 +664,17 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Outgoing`: `id` number, `name` string, `channelId` number, `channelName` string, `url` string, `trigger` string, `lastStatus` number, `lastAt` string | null, `stopped` boolean
 - `OwnReport`: `id` number, `at` string, `category` string, `reason` string, `status` string, `removed` boolean, `handledAt` string | null, `note` string
 - `OwnReports`: `reports` OwnReport[] | null
+- `PasskeyAdded`: `passkey` PasskeyEntry, `codes` string[] | null
+- `PasskeyBegin$Request`: `password?` string | null
+- `PasskeyCredential$Request`: `id?` string | null, `clientDataJSON?` string | null, `authenticatorData?` string | null, `signature?` string | null, `userHandle?` string | null, `publicKey?` string | null, `algorithm?` number | null, `transports?` string[] | null
+- `PasskeyEntry`: `id` number, `name` string, `createdAt` string, `lastUsed` string | null, `synced` boolean
+- `PasskeyList`: `passkeys` PasskeyEntry[] | null, `password` boolean, `on` boolean
+- `PasskeyMade$Request`: `name?` string | null, `credential?` PasskeyCredential$Request | null
+- `PasskeyName$Request`: `name?` string | null
+- `PasskeyOptions`: `challenge` string, `rpId` string, `userId?` string, `userName?` string, `userDisplayName?` string, `credentials` PasskeyRef[] | null, `userVerification` string, `algorithms?` number[] | null, `timeoutMs` number
+- `PasskeyRef`: `id` string, `transports` string[] | null
+- `PasskeyRemove$Request`: `password?` string | null
+- `PasskeySignIn$Request`: `credential?` PasskeyCredential$Request | null
 - `PasswordChange$Request`: `current?` string | null, `next?` string | null
 - `PastBody`: `body` string, `replacedAt` string
 - `PermissionChange$Request`: `permission?` string | null, `level?` string | null
@@ -658,7 +689,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `PollOption`: `id` number, `label` string, `userIds` number[] | null
 - `Presence`: `online` number[] | null, `away` number[] | null
 - `Preview`: `url` string, `title` string, `description` string, `site` string
-- `Profile`: `userId` number, `username` string, `email` string, `displayName` string, `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `emailVerified` boolean, `instanceAdmin` boolean, `notifyEmail` boolean, `statusUntil` string | null, `quiet` Quiet, `twoStep` boolean, `mustTwoStep` boolean, `digest` boolean, `language` string, `draftsLocal` boolean, `notifyDetail` string, `notifyDetailMax` string
+- `Profile`: `userId` number, `username` string, `email` string, `displayName` string, `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `emailVerified` boolean, `instanceAdmin` boolean, `notifyEmail` boolean, `statusUntil` string | null, `quiet` Quiet, `twoStep` boolean, `passkeys` number, `mustTwoStep` boolean, `digest` boolean, `language` string, `draftsLocal` boolean, `notifyDetail` string, `notifyDetailMax` string
 - `ProfilePatch$Request`: `displayName?` string | null, `statusEmoji?` string | null, `statusText?` string | null, `bio?` string | null, `statusUntil?` string | null
 - `PushGone$Request`: `endpoint?` string | null
 - `PushKey`: `key` string
@@ -670,6 +701,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Reaction`: `emoji` string, `userIds` number[] | null
 - `ReactionToggle$Request`: `emoji?` string | null
 - `ReactionUpdate`: `id` number, `reactions` Reaction[] | null
+- `ReadAll`: `workspace` string
+- `ReadAllDone`: `rooms` number
 - `ReadMark`: `channelId` number
 - `Received`: `bytes` number
 - `RecoveryCodes`: `codes` string[] | null
@@ -681,6 +714,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `ReportList`: `reports` Report[] | null, `hasMore` boolean, `open` number
 - `ResetInfo`: `username` string, `displayName` string
 - `ResetLink`: `path` string, `expiresAt` string
+- `RestReport`: `sealing` boolean, `keyId` string, `done` string[] | null, `pending` string[] | null, `sealed` number, `resealed` number, `unreadable` number
 - `Retention`: `days` number, `dmDays` number | null, `fileDays` number | null, `voiceDays` number | null, `rooms` RoomRetention[] | null
 - `Retention$Request`: `days?` number | null, `dmDays?` number | null, `fileDays?` number | null, `voiceDays?` number | null, `rooms?` RoomRetention$Request[] | null
 - `RetentionPreview`: `roomMessages` number, `dmMessages` number, `files` number, `voiceMessages` number, `pinned` number, `held` number, `oldest` string | null
@@ -694,6 +728,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `RoomRetention$Request`: `channelId?` number | null, `name?` string | null, `days?` number | null
 - `RoomRetentionChange`: `days` number | null
 - `RoomRetentionChange$Request`: `days?` number | null
+- `SSOSecondStep$Request`: `code?` string | null, `passkey?` PasskeyCredential$Request | null
 - `SSOSignedIn`: `next` string
 - `SaveToggle`: `saved` boolean
 - `SaveToggle$Request`: `saved?` boolean | null

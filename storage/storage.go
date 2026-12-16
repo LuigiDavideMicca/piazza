@@ -38,6 +38,9 @@ type (
 // ErrNotFound: no object under that key.
 var ErrNotFound = bstorage.ErrNotFound
 
+// ErrInvalidKey: not a key piazza makes; nothing is read or written.
+var ErrInvalidKey = bstorage.ErrInvalidKey
+
 // Settings is what the environment says about where the files go.
 type Settings struct {
 	// "disk" (or empty) or "s3"
@@ -98,10 +101,7 @@ func New(s Settings) (Store, error) {
 // Bucket is the bucket under a store New made, or nil for a directory: what
 // asks the bucket at boot whether it is there and private
 func Bucket(s Store) *bstorage.S3 {
-	if k, ok := s.(keys); ok {
-		s = k.Store
-	}
-	b, _ := s.(*bstorage.S3)
+	b, _ := unwrap(Raw(s)).(*bstorage.S3)
 	return b
 }
 

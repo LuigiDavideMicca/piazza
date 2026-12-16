@@ -29,6 +29,16 @@ export const env = defineEnv({
     // sealed before, comma separated: they still open, and never seal
     DATA_KEY: { optional: true },
     DATA_KEY_PREVIOUS: { optional: true },
+    // the key in a file instead - a secret mounted into the container, out
+    // of the environment: its first line is the key, the lines after it the
+    // ones before. With a DATA_KEY, from either, the files are sealed where
+    // they are kept too (docs/files-at-rest.md). Both set is refused
+    DATA_KEY_FILE: { optional: true },
+    // how deploy/backup.sh seals a backup before it is written: public keys
+    // (`piazza backup-key` makes one), or a file whose first line is a
+    // passphrase. Read by `piazza backup-seal`, never by the server
+    BACKUP_RECIPIENTS: { optional: true },
+    BACKUP_PASSPHRASE_FILE: { optional: true },
     // read by the go half too, from env/env.gen.go: one contract, refused in
     // the same words on both sides (F4, closed on 0.30)
     DATABASE_URL: { type: "url" },

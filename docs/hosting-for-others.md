@@ -50,7 +50,7 @@ HOSTED=1
 
 **Keep the attempt limits on** (`RATE_LIMITS` unset), and write `X-Forwarded-For` from the connection in your proxy, or every visitor shares one budget - or forges their own.
 
-**Back up off the machine, and restore once.** [Self-hosting](self-hosting.md#backups).
+**Back up off the machine, sealed, and restore once.** Set `BACKUP_RECIPIENTS` to a key whose secret half is not on the server, and keep `DATA_KEY` beside it, apart from the backups: [self-hosting](self-hosting.md#backups), [files at rest](files-at-rest.md).
 
 **Watch it.** An uptime monitor on `/readyz`; `docker compose logs`; `/admin` for who is here and what each workspace weighs.
 
