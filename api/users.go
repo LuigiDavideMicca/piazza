@@ -73,6 +73,10 @@ var auth = borgo.Auth[User]{
 	// SESSION_LIFETIME: the cookie's own life. CheckSession holds a browser
 	// to it besides, and to what is shorter - an idle limit, a workspace's
 	MaxAge: instance.sessions.Lifetime,
+	// the failed sign-ins of an address, BORGO_LOGIN_ATTEMPTS a minute, are
+	// counted where every piazza on the database reads them, and outlive a
+	// restart (api/limit.go)
+	LimitStore: limits,
 }
 
 type SignUp struct {

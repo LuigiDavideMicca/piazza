@@ -613,7 +613,7 @@ func signalVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// six people with a camera each find each other in well under this
-	if ok, wait := limits.allow("voice-signal|user|"+itoa(me.UserID), 300, 10*time.Second); !ok {
+	if ok, wait := localLimits.allow("voice-signal|user|"+itoa(me.UserID), 300, 10*time.Second); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
 		fail(w, http.StatusTooManyRequests, "that is a lot of signalling. Try again in a moment")
 		return
