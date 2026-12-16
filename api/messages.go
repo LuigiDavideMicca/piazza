@@ -1097,14 +1097,24 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if !isEmoji(in.Emoji) {
-		failField(w, http.StatusBadRequest, "emoji", "a reaction is an emoji")
-		return
-	}
+	// taken off first: a reaction already there goes whatever it is - one of
+	// the workspace's own pictures that was removed since included
 	res, err := db.DB.ExecContext(r.Context(),
 		`delete from reactions where message_id = $1 and user_id = $2 and emoji = $3`, msg.ID, me.UserID, in.Emoji)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n == 0 {
+			// put on: an emoji, or a picture the workspace has now
+			if !isEmoji(in.Emoji) {
+				ours, err := ownEmoji(r.Context(), c.WorkspaceID, in.Emoji)
+				if err != nil {
+					fail(w, http.StatusInternalServerError, "could not react")
+					return
+				}
+				if !ours {
+					failField(w, http.StatusBadRequest, "emoji", "a reaction is an emoji, or one of the workspace's own")
+					return
+				}
+			}
 			_, err = db.DB.ExecContext(r.Context(),
 				`insert into reactions (message_id, user_id, emoji) values ($1, $2, $3) on conflict do nothing`,
 				msg.ID, me.UserID, in.Emoji)

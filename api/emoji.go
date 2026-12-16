@@ -55,6 +55,31 @@ func emojiFor(ctx context.Context, workspaceID int64) ([]CustomEmoji, error) {
 	return out, rows.Err()
 }
 
+// ownEmoji says whether a reaction is one of the workspace's own pictures,
+// written as it is in a message: its :name: between two colons. A reaction
+// keeps the name and not the picture: one removed later leaves the name
+// behind, shown as the words it was, and nobody's reaction is taken away
+// with it. Only a picture that is there now may be added.
+func ownEmoji(ctx context.Context, workspaceID int64, s string) (bool, error) {
+	name, ok := ownEmojiName(s)
+	if !ok {
+		return false, nil
+	}
+	var there bool
+	err := db.DB.QueryRowContext(ctx,
+		`select exists (select 1 from custom_emoji where workspace_id = $1 and name = $2)`, workspaceID, name).Scan(&there)
+	return there, err
+}
+
+// ownEmojiName is the name inside :name:, when that is what s is
+func ownEmojiName(s string) (string, bool) {
+	if len(s) < 4 || s[0] != ':' || s[len(s)-1] != ':' {
+		return "", false
+	}
+	name := s[1 : len(s)-1]
+	return name, emojiNameRe.MatchString(name)
+}
+
 // Who adds a picture to the workspace's own is the workspace's to say:
 // its admins, as it ships, or every member.
 //
