@@ -63,13 +63,18 @@ expect((await call(ada, "GET", "/api/profile")).status === 200, "and the session
 got = await until429(() => call(ada, "POST", `${room}/typing`), 80);
 expect(got.passed === 40, `forty "is writing" a minute (${got.passed})`);
 got = await until429(() => call(ada, "POST", `/api/w/${slug}/presence`), 80);
-expect(got.passed === 30, `thirty heartbeats a minute (${got.passed})`);
+// forty since 0.8: a page also beats when it is looked at, put away, and come back to
+expect(got.passed === 40, `forty heartbeats a minute (${got.passed})`);
 const said = (await call(ada, "POST", `${room}/messages`, { body: "one line" })).body;
 got = await until429(() => call(ada, "PATCH", `${room}/messages/${said.id}`, { body: "one line, again" }), 60);
 expect(got.passed === 30, `thirty edits a minute (${got.passed})`);
 expect((await call(ada, "GET", `${room}/messages`)).status === 200, "reading is not counted with them");
 
 // --- signing in, by ip address ------------------------------------------------------------------
+// since 0.8 the failed sign-ins are counted in the database, and a restart
+// forgives nobody: what the probes before this boot spent from this address
+// is still counted until its minute is over. The minute is let pass
+await Bun.sleep(61_000);
 const guesser: Client = { cookies: new Map(), username: "guesser" };
 await call(guesser, "GET", "/login");
 got = await until429(() => call(guesser, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }), 40);

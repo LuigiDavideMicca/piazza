@@ -53,7 +53,7 @@ const unquote = (raw: string) =>
 
 const relay = Bun.listen<{ buffer: string; data: boolean }>({
   hostname: "127.0.0.1",
-  port: 2525,
+  port: Number(process.env.SMTP_PORT ?? 2525),
   socket: {
     open(socket) {
       socket.data = { buffer: "", data: false };

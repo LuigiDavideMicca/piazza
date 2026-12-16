@@ -23,6 +23,15 @@ type Server struct {
 	// a string, optional: nil when unset
 	DATA_KEY_PREVIOUS *string
 
+	// a string, optional: nil when unset
+	DATA_KEY_FILE *string
+
+	// a string, optional: nil when unset
+	BACKUP_RECIPIENTS *string
+
+	// a string, optional: nil when unset
+	BACKUP_PASSPHRASE_FILE *string
+
 	// a url
 	DATABASE_URL string
 
@@ -100,6 +109,18 @@ type Server struct {
 
 	// a string, default "single sign-on"
 	OIDC_NAME string
+
+	// a string, optional: nil when unset
+	OIDC_SCOPES *string
+
+	// a string, optional: nil when unset
+	OIDC_GROUPS_CLAIM *string
+
+	// a string, default "off"
+	OIDC_RECHECK string
+
+	// a string, default "off"
+	SCIM string
 
 	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
@@ -193,12 +214,36 @@ type Server struct {
 
 	// a number, default 3
 	STATS_MIN_COUNT float64
+
+	// a string, default "full"
+	NOTIFY_DETAIL_MAX string
+
+	// a string, default "on"
+	PERSONAL_TOKENS string
+
+	// a string, default "on"
+	MESSAGE_REPORTS string
+
+	// a number, default 0
+	RETENTION_DEFAULT_DAYS float64
+
+	// a string, optional: nil when unset
+	REPORT_CONTACT *string
+
+	// a string, default "unassessed"
+	ACCESSIBILITY_STATUS string
+
+	// a string, optional: nil when unset
+	ACCESSIBILITY_NOTES *string
 }
 
 var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
 	{Name: "DATA_KEY", Type: "string", Optional: true},
 	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
+	{Name: "DATA_KEY_FILE", Type: "string", Optional: true},
+	{Name: "BACKUP_RECIPIENTS", Type: "string", Optional: true},
+	{Name: "BACKUP_PASSPHRASE_FILE", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
 	{Name: "STORAGE", Type: "string", Default: "disk"},
@@ -225,6 +270,10 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_CLIENT_ID", Type: "string", Optional: true},
 	{Name: "OIDC_CLIENT_SECRET", Type: "string", Optional: true},
 	{Name: "OIDC_NAME", Type: "string", Default: "single sign-on"},
+	{Name: "OIDC_SCOPES", Type: "string", Optional: true},
+	{Name: "OIDC_GROUPS_CLAIM", Type: "string", Optional: true},
+	{Name: "OIDC_RECHECK", Type: "string", Default: "off"},
+	{Name: "SCIM", Type: "string", Default: "off"},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
@@ -256,6 +305,13 @@ var vars = []borgo.EnvVar{
 	{Name: "SECURITY_LOG_DAYS", Type: "number", Default: float64(365)},
 	{Name: "DRAFT_DAYS", Type: "number", Default: float64(30)},
 	{Name: "STATS_MIN_COUNT", Type: "number", Default: float64(3)},
+	{Name: "NOTIFY_DETAIL_MAX", Type: "string", Default: "full"},
+	{Name: "PERSONAL_TOKENS", Type: "string", Default: "on"},
+	{Name: "MESSAGE_REPORTS", Type: "string", Default: "on"},
+	{Name: "RETENTION_DEFAULT_DAYS", Type: "number", Default: float64(0)},
+	{Name: "REPORT_CONTACT", Type: "string", Optional: true},
+	{Name: "ACCESSIBILITY_STATUS", Type: "string", Default: "unassessed"},
+	{Name: "ACCESSIBILITY_NOTES", Type: "string", Optional: true},
 }
 
 // Load reads the variables, every refusal named.
@@ -273,6 +329,15 @@ func Load() (Server, error) {
 	}
 	if x, ok := v["DATA_KEY_PREVIOUS"].(string); ok {
 		s.DATA_KEY_PREVIOUS = &x
+	}
+	if x, ok := v["DATA_KEY_FILE"].(string); ok {
+		s.DATA_KEY_FILE = &x
+	}
+	if x, ok := v["BACKUP_RECIPIENTS"].(string); ok {
+		s.BACKUP_RECIPIENTS = &x
+	}
+	if x, ok := v["BACKUP_PASSPHRASE_FILE"].(string); ok {
+		s.BACKUP_PASSPHRASE_FILE = &x
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
@@ -328,6 +393,14 @@ func Load() (Server, error) {
 		s.OIDC_CLIENT_SECRET = &x
 	}
 	s.OIDC_NAME = v["OIDC_NAME"].(string)
+	if x, ok := v["OIDC_SCOPES"].(string); ok {
+		s.OIDC_SCOPES = &x
+	}
+	if x, ok := v["OIDC_GROUPS_CLAIM"].(string); ok {
+		s.OIDC_GROUPS_CLAIM = &x
+	}
+	s.OIDC_RECHECK = v["OIDC_RECHECK"].(string)
+	s.SCIM = v["SCIM"].(string)
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}
@@ -375,6 +448,17 @@ func Load() (Server, error) {
 	s.SECURITY_LOG_DAYS = v["SECURITY_LOG_DAYS"].(float64)
 	s.DRAFT_DAYS = v["DRAFT_DAYS"].(float64)
 	s.STATS_MIN_COUNT = v["STATS_MIN_COUNT"].(float64)
+	s.NOTIFY_DETAIL_MAX = v["NOTIFY_DETAIL_MAX"].(string)
+	s.PERSONAL_TOKENS = v["PERSONAL_TOKENS"].(string)
+	s.MESSAGE_REPORTS = v["MESSAGE_REPORTS"].(string)
+	s.RETENTION_DEFAULT_DAYS = v["RETENTION_DEFAULT_DAYS"].(float64)
+	if x, ok := v["REPORT_CONTACT"].(string); ok {
+		s.REPORT_CONTACT = &x
+	}
+	s.ACCESSIBILITY_STATUS = v["ACCESSIBILITY_STATUS"].(string)
+	if x, ok := v["ACCESSIBILITY_NOTES"].(string); ok {
+		s.ACCESSIBILITY_NOTES = &x
+	}
 	return s, nil
 }
 

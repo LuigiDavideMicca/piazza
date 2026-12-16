@@ -12,10 +12,15 @@ on:
 
 # An image is pushed only from a commit the checks passed on: a tag on a
 # commit that does not build, or that a probe breaks, moves no :latest.
+# The checks include the two vulnerability scans of ci.yml.
+#
+# What is pushed is signed, and says what is in it: docs/verifying-a-release.md
+# is how anybody checks both. Every action is taken at a commit, never at a
+# tag that can be moved; the version beside each is what that commit is.
 
+# each job asks for what it needs, and nothing is given to all of them
 permissions:
   contents: read
-  packages: write
 
 jobs:
   check:
@@ -24,17 +29,28 @@ jobs:
   image:
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # to push the image, its signature and its attestations to the registry
+      packages: write
+      # to be given, by GitHub, the short-lived token that says which workflow of
+      # which repository, at which tag, is running: what the signature is made with.
+      # There is no signing key to keep, and none to lose
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # the build reads the files and pushes nothing back: no token is left in the checkout
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
@@ -43,7 +59,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -55,3 +72,103 @@ jobs:
             VERSION=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('edge-{0}', github.sha) }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # From here on the image is named by its digest, which is what was pushed and
+      # cannot be moved, and never by a tag. The registry wants the name in lower case.
+      - id: pushed
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          test -n "$DIGEST"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}@${DIGEST}" >> "$GITHUB_OUTPUT"
+          # what the lists below are named after: 1.2.3 for the tag v1.2.3, or the commit
+          case "$GITHUB_REF" in
+            refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;;
+            *) version="edge-${GITHUB_SHA::7}" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The signature: made with the token above, it says that this digest was built
+      # by this file, in this repository, at this tag or branch, and it is written in
+      # sigstore's public log. It is kept in the registry beside the image.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: sign the image
+        env:
+          IMAGE: ${{ steps.pushed.outputs.image }}
+        run: cosign sign --yes "$IMAGE"
+
+      # What is in it: every package of the system, of node_modules and of the Go
+      # binary, as SPDX, one list for each of the two machines the image is built
+      # for. Syft is taken by digest (1.57.2) and reads the image from the registry.
+      - name: list what the image holds
+        env:
+          IMAGE: ${{ steps.pushed.outputs.image }}
+          VERSION: ${{ steps.pushed.outputs.version }}
+          SYFT: ghcr.io/anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+          SYFT_REGISTRY_AUTH_AUTHORITY: ghcr.io
+          SYFT_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
+          SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          mkdir sbom
+          for arch in amd64 arm64; do
+            docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD -e SYFT_CHECK_FOR_APP_UPDATE \
+              "$SYFT" scan "registry:$IMAGE" --platform "linux/$arch" \
+              --source-name "piazza-linux-$arch" --source-version "$VERSION" -o spdx-json \
+              > "sbom/piazza-$VERSION-linux-$arch.spdx.json"
+            # a list with nothing in it is a scan that failed quietly
+            test "$(jq '.packages | length' "sbom/piazza-$VERSION-linux-$arch.spdx.json")" -gt 20
+          done
+          ls -l sbom
+      # each list is signed as the image is and attached to it in the registry, so
+      # that it is found from the image and cannot be swapped for another
+      - name: attest the lists to the image
+        env:
+          IMAGE: ${{ steps.pushed.outputs.image }}
+        run: |
+          for list in sbom/*.spdx.json; do
+            cosign attest --yes --type spdxjson --predicate "$list" "$IMAGE"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/*.spdx.json
+          if-no-files-found: error
+
+  # A tag's lists also go on its release page, for whoever would rather download
+  # a file than ask the registry. The release of a tag is normally written by hand
+  # after the image is built, so there are two cases:
+  #   - the release is already there: the lists are added to it (and replace the
+  #     ones of an earlier run of the same tag);
+  #   - it is not: a DRAFT is made for the tag, holding the lists and nothing else.
+  #     Whoever writes the release then edits and publishes that draft -
+  #       gh release edit v1.2.3 --notes-file notes.md --draft=false
+  #     - and must not run `gh release create` for the tag, which would make a
+  #     second release without the lists.
+  # This is the only job that may write to the repository, and it runs no code
+  # from it: it downloads the lists and hands them to gh.
+  sbom:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+      - name: put the lists on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" sbom/*.spdx.json --clobber
+          else
+            gh release create "$TAG" sbom/*.spdx.json --draft --verify-tag --title "$TAG" \
+              --notes "A draft made by the release workflow to hold the lists of what the image contains (SBOM). Write the notes and publish it: gh release edit $TAG --notes-file notes.md --draft=false"
+          fi

@@ -248,12 +248,12 @@ func TestStatisticsCountWithoutNamingAnybody(t *testing.T) {
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
 
-	least := instance.statsMinCount
+	least := live().statsMinCount
 	if least < 3 {
 		least = 3
-		was := instance.statsMinCount
-		instance.statsMinCount = 3
-		defer func() { instance.statsMinCount = was }()
+		was := live().statsMinCount
+		live().statsMinCount = 3
+		defer func() { live().statsMinCount = was }()
 	}
 
 	people := []int64{w.user("Ada", false), w.user("Bea", false), w.user("Cal", false), w.user("Dan", false)}

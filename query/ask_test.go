@@ -128,7 +128,7 @@ func TestTermsAreAskedOfTheIndexAndCheckedAgainstTheText(t *testing.T) {
 	statement, args := asked(`Budget "for march" 预算 の`, "member").Hits()
 	sql := flat(statement, nil)
 	// the index first, and by itself: nothing else is asked where it is read
-	index := regexp.MustCompile(`from \(select m\.id, m\.channel_id, m\.user_id, m\.body, m\.created_at from messages m where m\.deleted_at is null and search_grams\(m\.body\) @> (\$\d+)::int\[\] offset 0\) m `).FindStringSubmatch(sql)
+	index := regexp.MustCompile(`from \(select m\.id, m\.channel_id, m\.user_id, m\.body, m\.created_at from messages m where m\.deleted_at is null and search_bare_grams\(m\.body\) @> (\$\d+)::int\[\] offset 0\) m `).FindStringSubmatch(sql)
 	if index == nil || argOf(t, args, index[1]) != "{1,2,3}" {
 		t.Fatalf("the index is not asked first\n%s", sql)
 	}
@@ -141,24 +141,24 @@ func TestTermsAreAskedOfTheIndexAndCheckedAgainstTheText(t *testing.T) {
 	if !reflect.DeepEqual(checked, []any{"budget", "for march"}) {
 		t.Errorf("checked against the text: %v\n%s", checked, sql)
 	}
-	if strings.Count(sql, "cross join lateral (select search_fold(m.body) as folded offset 0) f") != 1 {
+	if strings.Count(sql, "cross join lateral (select search_bare(m.body) as folded offset 0) f") != 1 {
 		t.Errorf("the message is not folded once\n%s", sql)
 	}
 	// nothing to check, and no edge of a word to look for: the message is not folded at all
 	for _, raw := range []string{"预算 の sort:new", "预算", "の"} {
-		if sql := flat(asked(raw, "member").Hits()); strings.Contains(sql, "search_fold") || strings.Contains(sql, "f.folded") {
+		if sql := flat(asked(raw, "member").Hits()); strings.Contains(sql, "search_bare(") || strings.Contains(sql, "f.folded") {
 			t.Errorf("%q reads the text\n%s", raw, sql)
 		}
 	}
 	// a filter alone asks nothing of the index, and postgres is left its way
 	sql = flat(asked("has:file from:ada", "member").Hits())
-	if strings.Contains(sql, "search_grams") || strings.Contains(sql, "offset 0") ||
+	if strings.Contains(sql, "search_bare_grams") || strings.Contains(sql, "offset 0") ||
 		!strings.Contains(sql, "from messages m where m.deleted_at is null and m.user_id = (select u.id from users u where u.username = $1) and exists (select 1 from attachments a where a.message_id = m.id) and m.channel_id = any") {
 		t.Errorf("a filter alone\n%s", sql)
 	}
 	// what narrows the messages by themselves is asked where the index is
 	statement, args = asked("budget has:link after:2026-01-02 before:2026-03-01 sort:new", "member").Hits()
-	own := regexp.MustCompile(`where m\.deleted_at is null and search_grams\(m\.body\) @> \$\d+::int\[\] and m\.body ~\* 'https\?://' and m\.created_at >= (\$\d+)::timestamptz and m\.created_at < (\$\d+)::timestamptz offset 0\) m`).FindStringSubmatch(flat(statement, nil))
+	own := regexp.MustCompile(`where m\.deleted_at is null and search_bare_grams\(m\.body\) @> \$\d+::int\[\] and m\.body ~\* 'https\?://' and m\.created_at >= (\$\d+)::timestamptz and m\.created_at < (\$\d+)::timestamptz offset 0\) m`).FindStringSubmatch(flat(statement, nil))
 	if own == nil || !argOf(t, args, own[1]).(time.Time).Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)) || !argOf(t, args, own[2]).(time.Time).Equal(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("the days\n%s", flat(statement, nil))
 	}

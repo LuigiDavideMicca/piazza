@@ -6,6 +6,15 @@
 # came from. On or off, that log gets the access log's cuts to addresses,
 # queries and cookies.
 {
+	# caddy has no timeouts of its own: a client that sends its headers a
+	# line every few seconds is kept for as long as it likes. A body is the
+	# app's to bound, by its progress and by how many one address sends
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
 	log default {
 		format filter {
 			wrap console

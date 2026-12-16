@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/oidc"
 
 	"piazza/db"
 	"piazza/env"
 	"piazza/lang"
-	"piazza/oidc"
 )
 
 // Signing in through the identity provider an organisation already has:
@@ -41,6 +41,11 @@ var sso = func() *oidc.Provider {
 		ClientID:     deref(e.OIDC_CLIENT_ID),
 		ClientSecret: deref(e.OIDC_CLIENT_SECRET),
 		RedirectURL:  instance.publicURL + "/api/sso/callback",
+	}
+	// OIDC_SCOPES: what else is asked beside what is always asked, for a
+	// provider that sends the groups only when asked for them (Okta)
+	if extra := strings.Fields(strings.ReplaceAll(deref(e.OIDC_SCOPES), ",", " ")); len(extra) > 0 {
+		p.Scopes = append([]string{"openid", "email", "profile"}, extra...)
 	}
 	if err := p.Usable(); err != nil {
 		log.Fatalf("piazza: %v", err)
@@ -168,6 +173,10 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, note)
 		return
 	}
+	// the provider vouched for them now, and said which groups they are in:
+	// the workspaces whose rules name those groups hear of it
+	// (api/directory.go), before the browser is let in anywhere
+	directoryAtSignIn(ctx, me.UserID, claims)
 	// SSO_SECOND_STEP: where the second step is piazza's and this account
 	// has one, the provider's word is half a sign-in, and the code is asked
 	held, err := ssoHeld(w, r, me, trip.Next)
@@ -212,7 +221,7 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 		err = scan(db.DB.QueryRowContext(ctx,
 			`select id, username, display_name, suspended_at is not null, language from users where email = $1`, claims.Email))
 		if errors.Is(err, sql.ErrNoRows) {
-			if instance.signups != "open" && !instanceEmpty(ctx) {
+			if live().signups != "open" && !instanceEmpty(ctx) {
 				return Me{}, "sso-no-account"
 			}
 			me, err = ssoCreate(ctx, claims, browser)

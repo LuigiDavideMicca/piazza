@@ -39,6 +39,8 @@ type Me struct {
 	// a script speaking with a token, not a person in a browser. Set by the
 	// token middleware alone: nothing that signs a cookie sets it
 	Script bool `json:"script,omitempty"`
+	// the token is a person's own, not a bot's: set as Script is
+	Personal bool `json:"personal,omitempty"`
 	// this browser was signed in by the identity provider, not by a password:
 	// where SSO_SECOND_STEP is "provider", the second step was the provider's
 	// to ask and REQUIRE_TWO_STEP is not asked of it again here
@@ -49,20 +51,22 @@ var auth = borgo.Auth[User]{
 	Lookup: func(ctx context.Context, username string) (User, string, error) {
 		var u User
 		var secret string
-		var twoStep bool
+		var twoStep, passkey bool
 		var last int64
 		err := db.DB.QueryRowContext(ctx,
 			// by the name or by the address, whichever the person remembers. A
 			// suspended account has no row here, so it reads as a wrong password
-			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language from users
+			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language,
+			        exists (select 1 from passkeys p where p.user_id = users.id)
+			   from users
 			  where (username = $1 or email = $1) and suspended_at is null`,
 			strings.ToLower(strings.TrimSpace(username)),
-		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language)
+		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language, &passkey)
 		if err != nil {
 			return User{}, "", err
 		}
 		// for the sign-in that is asking: whether a code will be wanted
-		noteTwoStep(ctx, u.ID, secret, twoStep, last)
+		noteTwoStep(ctx, u.ID, secret, twoStep, last, passkey)
 		return u, u.Hash, nil
 	},
 	Principal: func(u User) any {
@@ -71,6 +75,10 @@ var auth = borgo.Auth[User]{
 	// SESSION_LIFETIME: the cookie's own life. CheckSession holds a browser
 	// to it besides, and to what is shorter - an idle limit, a workspace's
 	MaxAge: instance.sessions.Lifetime,
+	// the failed sign-ins of an address, BORGO_LOGIN_ATTEMPTS a minute, are
+	// counted where every piazza on the database reads them, and outlive a
+	// restart (api/limit.go)
+	LimitStore: limits,
 }
 
 type SignUp struct {
@@ -84,6 +92,9 @@ type SignUp struct {
 	// speaks it: what the account's letters are written in until its
 	// person chooses one in settings
 	Language string `json:"language"`
+	// the language they chose in the header of the pages before signing up
+	// (api/tongue.go): the account starts with it as its own setting
+	Chosen string `json:"chosen"`
 }
 
 // asked by borgo.Signup before the password is hashed, so a refused form
@@ -134,11 +145,11 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	var user User
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
-		`insert into users (email, username, display_name, hash, instance_admin, browser_language)
-		 values ($1, $2, $3, $4, not exists (select 1 from users), $5)
-		 returning id, email, username, display_name`,
-		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language),
-	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName)
+		`insert into users (email, username, display_name, hash, instance_admin, browser_language, language)
+		 values ($1, $2, $3, $4, not exists (select 1 from users), $5, $6)
+		 returning id, email, username, display_name, language`,
+		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language), spokenOrNone(in.Chosen),
+	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName, &user.Language)
 	switch {
 	case isUnique(err, "users_email_key"):
 		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
@@ -172,10 +183,10 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 // for the caller to claim in the same transaction: one link, one account. A
 // second signup racing the first waits on the row and finds it claimed.
 func maySignUp(ctx context.Context, tx *sql.Tx, invite string) (string, error) {
-	if instance.signups == "open" || instanceEmpty(ctx) {
+	if live().signups == "open" || instanceEmpty(ctx) {
 		return "", nil
 	}
-	if instance.signups == "invite" {
+	if live().signups == "invite" {
 		// a link for many starts no more accounts than it lets people in,
 		// and belongs to none of them
 		var token string
@@ -211,8 +222,14 @@ func init() {
 
 // borgo's own, with a line in the security log for whoever was signed in
 func logout(w http.ResponseWriter, r *http.Request) {
-	if _, ok := borgo.GetSession[Me](r); ok {
+	if me, ok := borgo.GetSession[Me](r); ok {
 		audit(r, Event{Kind: "signout"})
+		// the door they see next is in the language they chose for their account
+		if me.Lang != "" {
+			rememberLanguage(w, r, me.Lang)
+		}
+		// a browser that signs out is told nothing more about anybody
+		forgetPushOf(r.Context(), me)
 	}
 	auth.LogoutHandler(w, r)
 }

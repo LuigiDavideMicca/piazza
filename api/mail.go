@@ -18,9 +18,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LuigiDavideMicca/borgo/jobs"
+
 	"piazza/db"
 	"piazza/env"
-	"piazza/jobs"
 )
 
 // Mail goes out through whatever smtp relay the operator names. The standard
@@ -148,7 +149,7 @@ func (m *mailer) compose(to, subject, body, key string) []byte {
 // transaction, it is sent if the transaction commits, and the caller wakes
 // the queue then. key says which event it is about; the same key is one
 // letter however many times it is written. It names rows, never a person.
-func sendMail(ctx context.Context, ex jobs.Execer, key, to, subject, body string) error {
+func sendMail(ctx context.Context, ex jobs.Executor, key, to, subject, body string) error {
 	if !mailEnabled() {
 		return nil
 	}

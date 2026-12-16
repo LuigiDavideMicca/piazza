@@ -29,6 +29,16 @@ export const env = defineEnv({
     // sealed before, comma separated: they still open, and never seal
     DATA_KEY: { optional: true },
     DATA_KEY_PREVIOUS: { optional: true },
+    // the key in a file instead - a secret mounted into the container, out
+    // of the environment: its first line is the key, the lines after it the
+    // ones before. With a DATA_KEY, from either, the files are sealed where
+    // they are kept too (docs/files-at-rest.md). Both set is refused
+    DATA_KEY_FILE: { optional: true },
+    // how deploy/backup.sh seals a backup before it is written: public keys
+    // (`piazza backup-key` makes one), or a file whose first line is a
+    // passphrase. Read by `piazza backup-seal`, never by the server
+    BACKUP_RECIPIENTS: { optional: true },
+    BACKUP_PASSPHRASE_FILE: { optional: true },
     // read by the go half too, from env/env.gen.go: one contract, refused in
     // the same words on both sides (F4, closed on 0.30)
     DATABASE_URL: { type: "url" },
@@ -92,6 +102,24 @@ export const env = defineEnv({
     OIDC_CLIENT_SECRET: { optional: true },
     // what the button says: "Continue with <this>"
     OIDC_NAME: { default: "single sign-on" },
+    // what else is asked of the provider beside "openid email profile",
+    // separated by spaces: "groups" for a provider that sends them only
+    // when asked (Okta)
+    OIDC_SCOPES: { optional: true },
+    // the claim of the provider's token that says which groups somebody is
+    // in: "groups", "roles", or a path into an object, "realm_access.roles".
+    // Unset, piazza reads no groups, and a workspace's rules let nobody in
+    // at a sign-in. Set, the provider's groups are trusted to place people
+    // in the workspaces whose admins wrote rules for them
+    OIDC_GROUPS_CLAIM: { optional: true },
+    // how long the provider's word that somebody may come in holds: past
+    // it, an account that came through the provider is signed out
+    // everywhere, its tokens of its own open nothing, until the provider
+    // vouches for it again. "off", or a number and h or d: "12h", "7d"
+    OIDC_RECHECK: { default: "off" },
+    // a workspace's owner may connect its identity provider over SCIM 2.0:
+    // "on" or "off"
+    SCIM: { default: "off" },
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },
@@ -206,6 +234,32 @@ export const env = defineEnv({
     // it, in a room or on a day, is shown as "fewer than", so that nobody
     // can be picked out of a number. 3 to 100
     STATS_MIN_COUNT: { type: "number", default: 3 },
+
+    // -- what leaves the server about a message ---------------------------------
+    // the most a notification - a note to a closed browser, a letter about a
+    // mention - may say on this instance: full (who, where and the first
+    // words), sender (who and where, nothing of what was said) or hidden
+    // (that something waits). A workspace and a person may choose less, never more
+    NOTIFY_DETAIL_MAX: { default: "full" },
+
+    // -- 0.8: tokens of one's own, reports, retention, notices ---------------------
+    // a member may cut a token of their own, to run a script as themselves
+    // in one workspace: "on" or "off". Off, the ones already made open nothing
+    PERSONAL_TOKENS: { default: "on" },
+    // a member may report a message to the admins of its workspace: "on" or "off"
+    MESSAGE_REPORTS: { default: "on" },
+    // days a new workspace keeps what is said in it, until its owner decides
+    // otherwise: 0 keeps everything, as before 0.8
+    RETENTION_DEFAULT_DAYS: { type: "number", default: 0 },
+    // where anybody writes about something on this server that is against
+    // the law: an email address or an https:// page. Shown on the terms
+    // page and wherever a message is reported. Unset, it is OPERATOR_EMAIL
+    REPORT_CONTACT: { optional: true },
+    // what the accessibility page says of this server: "unassessed" (nobody
+    // has checked it yet), "partial" or "full" conformance to WCAG 2.1 AA,
+    // and, in a few sentences, what is known not to work yet
+    ACCESSIBILITY_STATUS: { default: "unassessed" },
+    ACCESSIBILITY_NOTES: { optional: true },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

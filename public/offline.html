@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-phase="giorno">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>piazza</title>
+    <link rel="icon" href="/logo.svg" />
+    <meta name="theme-color" content="#7fb9d6" />
+    <link rel="stylesheet" href="/offline.css" />
+  </head>
+  <body>
+    <!-- What the service worker answers with when a page of piazza is asked
+         for and the server cannot be reached. A file anybody may read: what
+         it shows of its reader comes from their own browser (offline.js). -->
+    <main class="offline-page">
+      <header class="offline-head">
+        <img src="/logo.svg" alt="" width="40" height="40" />
+        <div>
+          <h1 id="title">You are offline</h1>
+          <p id="lead">piazza cannot reach its server. These are your rooms as they were when you last had a connection. What you write here waits on this device, and is sent when the connection is back.</p>
+        </div>
+      </header>
+      <p class="offline-actions">
+        <button type="button" id="again">Try again</button>
+        <span id="state" role="status" aria-live="polite"></span>
+      </p>
+      <section id="rooms" aria-live="polite"></section>
+      <section id="room" hidden>
+        <button type="button" id="back" class="plain">Back to the rooms</button>
+        <h2 id="room-name"></h2>
+        <ul id="waiting" class="waiting"></ul>
+        <form id="write">
+          <label for="words" id="words-label">Message</label>
+          <textarea id="words" rows="3" maxlength="8000" required></textarea>
+          <button type="submit" id="keep">Keep it to send</button>
+        </form>
+      </section>
+    </main>
+    <script src="/offline.js"></script>
+  </body>
+</html>

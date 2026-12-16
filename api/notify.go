@@ -107,10 +107,8 @@ func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string
 	if !mailEnabled() {
 		return
 	}
-	here := map[int64]bool{}
-	for _, id := range presence.online(workspaceID) {
-		here[id] = true
-	}
+	// here to see it: looking at a page of this workspace, and touching it
+	here := presence.attentive(workspaceID)
 	var absent []int64
 	for reader := range readers {
 		if reader == author.UserID || here[reader] || quiet[reader] {
@@ -131,27 +129,31 @@ func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string
 		return
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select u.id, u.email, coalesce(cm.muted, false), coalesce(cm.notify, 'all'), `+tongueOf("u")+`
+		`select u.id, u.email, coalesce(cm.muted, false), coalesce(cm.notify, 'all'), `+tongueOf("u")+`, u.notify_detail,
+		        coalesce((select w.notify_detail from workspaces w where w.id = $3), 'full')
 		   from users u left join channel_members cm on cm.user_id = u.id and cm.channel_id = $2
 		  where u.id = any($1) and u.notify_email and u.email_verified_at is not null and u.suspended_at is null`,
-		absent, c.ID)
+		absent, c.ID, workspaceID)
 	if err != nil {
 		log.Printf("notify: %v", err)
 		return
 	}
 	type reader struct {
-		id          int64
-		email, code string
+		id                  int64
+		email, code, detail string
 	}
 	var to []reader
 	now := time.Now()
 	for rows.Next() {
 		var r reader
 		var muted bool
-		var level string
-		if err := rows.Scan(&r.id, &r.email, &muted, &level, &r.code); err != nil {
+		var level, own, floor string
+		if err := rows.Scan(&r.id, &r.email, &muted, &level, &r.code, &own, &floor); err != nil {
 			break
 		}
+		// a letter crosses a mail relay as it is written: it says the least
+		// of what its reader, the workspace and the instance allow
+		r.detail = strictest(own, floor, instance.notifyDetail)
 		// a room told to ring for nothing writes no letters either
 		if level == "nothing" {
 			continue
@@ -169,7 +171,7 @@ func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string
 	said := excerpt(msg.Body)
 	url := link("/w/" + slug + "/c/" + itoa(c.ID) + "#m-" + itoa(msg.ID))
 	for _, r := range to {
-		l := mentionLetter(r.code, author.DisplayName, c.Name, c.Kind == "dm", workspace, said, url)
+		l := mentionLetter(r.code, r.detail, author.DisplayName, c.Name, c.Kind == "dm", workspace, said, url)
 		err := sendMail(ctx, db.DB, "mention:"+itoa(msg.ID)+":"+itoa(r.id), r.email, l.Subject, l.Body)
 		if err != nil {
 			log.Printf("notify: the letter about message %d to user %d was not written: %v", msg.ID, r.id, err)

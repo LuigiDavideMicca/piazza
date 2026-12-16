@@ -13,6 +13,7 @@ const KEYS: Array<[string[], string]> = [
   [["/"], "A command, at the start of a message: your status, the room, a question, a reminder"],
   [["Tab"], "Take the suggestion"],
   [["Esc"], "Close what is open, or stop answering"],
+  [["Shift", "Esc"], "Mark every room of the workspace read"],
 ];
 
 // Every key that does something here, in one place: opened with ? from

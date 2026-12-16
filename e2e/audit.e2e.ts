@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { BASE, api, instanceAdmin, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { BASE, api, instanceAdmin, person, workspace, test } from "./kit";
 
 test("a person sees a failed sign-in in their recent activity, and 'this wasn't me' leads to signing the others out and changing the password", async ({ browser, playwright }) => {
   const olga = await person(browser, "olga");

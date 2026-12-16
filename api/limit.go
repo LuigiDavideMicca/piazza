@@ -1,94 +1,86 @@
 package api
 
 import (
-	"net"
+	"context"
+	"log"
 	"net/http"
 	"path"
-	"piazza/lang"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/limitpg"
+
+	"piazza/db"
+	"piazza/lang"
 )
 
 // The attempt limits borgo leaves to the app. A proxy can count requests per
 // address; only the app knows that thirty messages in ten seconds from one
 // account is a script, or that the fifth reset for one inbox is harassment.
-// Fixed windows, held in this process like presence and the relay: one
-// instance, and a restart forgives everybody.
-type window struct {
-	count int
-	until time.Time
-}
-
+//
+// Since 0.8 they are counted in the database (borgo's limitpg, the
+// borgo_limits table), fixed windows every piazza on it shares: a restart no
+// longer forgives a guesser the attempts they spent, and two instances count
+// one visitor once. The few limits that are about this process's own work
+// and come many times a second - the signals of a call - stay in its memory
+// (borgo's MemoryLimitStore), where a count costs nothing.
 type limiter struct {
-	mu   sync.Mutex
-	hits map[string]*window
+	once  sync.Once
+	store borgo.LimitStore
+	// how the store is made: the database's, once it is open
+	open func() borgo.LimitStore
 }
 
-var limits = &limiter{hits: map[string]*window{}}
+var (
+	limits = &limiter{open: func() borgo.LimitStore { return limitpg.New(db.DB) }}
+	// this process's own
+	localLimits = &limiter{open: func() borgo.LimitStore { return borgo.NewMemoryLimitStore() }}
+)
 
-// true while key has attempts left in its window; otherwise how long to wait
+func (l *limiter) get() borgo.LimitStore {
+	l.once.Do(func() { l.store = l.open() })
+	return l.store
+}
+
+// Take and Forgive make the limiter a borgo.LimitStore: borgo's own count
+// of failed sign-ins (Auth.LimitStore, api/users.go) is kept beside
+// piazza's, in the same table
+func (l *limiter) Take(ctx context.Context, key string, most int, per time.Duration) (time.Duration, error) {
+	return l.get().Take(ctx, key, most, per)
+}
+
+func (l *limiter) Forgive(ctx context.Context, key string) error {
+	if f, ok := l.get().(borgo.LimitForgiver); ok {
+		return f.Forgive(ctx, key)
+	}
+	return nil
+}
+
+// true while key has attempts left in its window; otherwise how long to
+// wait. A count that cannot be kept - the database does not answer - is a
+// refusal for a second, as borgo's own sign-in limit refuses: a limit that
+// lets everybody through while it cannot count is no limit
 func (l *limiter) allow(key string, most int, per time.Duration) (bool, time.Duration) {
-	now := time.Now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	w := l.hits[key]
-	if w == nil || now.After(w.until) {
-		w = &window{until: now.Add(per)}
-		l.hits[key] = w
-	}
-	w.count++
-	if w.count > most {
-		return false, time.Until(w.until)
-	}
-	return true, 0
-}
-
-func (l *limiter) sweep() {
-	now := time.Now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for key, w := range l.hits {
-		if now.After(w.until) {
-			delete(l.hits, key)
-		}
-	}
-}
-
-func init() {
-	go func() {
-		for range time.Tick(time.Minute) {
-			limits.sweep()
-		}
-	}()
-}
-
-func privateAddress(raw string) bool {
-	ip := net.ParseIP(strings.TrimSpace(raw))
-	return ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
-}
-
-// The address a limit is counted against. The peer is the visitor when the
-// app faces the internet itself. Behind a proxy on a private address the
-// peer is the proxy, and the visitor is the last address in X-Forwarded-For
-// that is not private: the one the outermost proxy of ours wrote. A header
-// from a public peer is that peer's own claim and is not read at all.
-func clientIP(r *http.Request) string {
-	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	wait, err := l.get().Take(ctx, key, most, per)
 	if err != nil {
-		peer = r.RemoteAddr
+		log.Printf("limits: %v", err)
+		return false, time.Second
 	}
-	if !privateAddress(peer) {
-		return peer
-	}
-	chain := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
-	for i := len(chain) - 1; i >= 0; i-- {
-		if hop := strings.TrimSpace(chain[i]); hop != "" && !privateAddress(hop) {
-			return hop
-		}
-	}
-	return peer
+	return wait <= 0, wait
+}
+
+// The address a limit is counted against is borgo's: the peer, or behind a
+// proxy BORGO_TRUSTED_PROXIES names - loopback and the private ranges when
+// it is unset - the last address of X-Forwarded-For the proxy did not write
+// for itself. A header from any other peer is that peer's own claim and is
+// not read at all.
+func clientIP(r *http.Request) string {
+	return borgo.ClientIP(r)
 }
 
 // Returns false having already answered 429.
@@ -132,9 +124,24 @@ func throttleUser(w http.ResponseWriter, userID int64, name string, most int, pe
 // (every other limit is), it turns a token into its bot: api/middleware.go,
 // and it holds at the door an account that owes this server a second step:
 // api/secondstep.go.
-var Matcher = []string{"/api/*"}
+//
+// Since 0.8 it also stands in front of the pages, for one thing only: a
+// page is shown in the language its person chose in their settings, which
+// the front is told with borgo.SetLanguage (api/tongue.go, i18n.ts).
+var Matcher = []string{"/*"}
 
 func Middleware(next http.Handler) http.Handler {
+	guarded := guardAPI(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := path.Clean(r.URL.Path); p == "/api" || strings.HasPrefix(p, "/api/") {
+			guarded.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, inChosenLanguage(r))
+	})
+}
+
+func guardAPI(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !secondStepGate(w, r) {
 			return

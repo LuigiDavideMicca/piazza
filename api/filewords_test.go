@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -15,14 +16,27 @@ import (
 //	DATABASE_URL=... SESSION_SECRET=... go test ./api -run FileWords -v
 
 func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
+	fileWordsAreFound(t, false)
+}
+
+// the same, with the files sealed: the words are kept sealed and found by
+// their blind numbers, by the same people and nobody else
+func TestFileWordsSealedAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
+	fileWordsAreFound(t, true)
+}
+
+func fileWordsAreFound(t *testing.T, sealing bool) {
 	openForLog(t)
 	ctx := context.Background()
 	useStore(t)
+	if sealing {
+		withFileKeys(t, testDataKeyA)
+	}
 	w := &world{t: t, ctx: ctx}
 	defer w.cleanup()
-	was := instance.fileSearch
-	instance.fileSearch = true
-	defer func() { instance.fileSearch = was }()
+	was := live().fileSearch
+	live().fileSearch = true
+	defer func() { live().fileSearch = was }()
 
 	owner, member, guest := w.user("Olga", false), w.user("Marco", false), w.user("Gina", false)
 	ws := w.id(`insert into workspaces (slug, name) values ($1, 'Words') returning id`, "words-"+randomHex(4))
@@ -64,12 +78,20 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	}
 
 	secret, secretMsg := file(vault, "plan.txt", "The xylophone budget for next year.\n\nKyoto and 東京都の予算, line after line of it.")
-	open, _ := file(general, "notes.md", "# Minutes\nThe quarterly invoice is late again.")
+	open, _ := file(general, "notes.md", "# Minutes\nThe quarterly invoice is late again. La relazione è già pronta.")
 	pic, _ := file(general, "photo.png", "\x89PNG\r\n\x1a\n not words")
 	broken, _ := file(general, "report.pdf", "%PDF-1.4 this is not a pdf")
 	locked, _ := file(general, "locked.pdf", "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>")
 	if state(secret) != "done" || state(open) != "done" || state(pic) != "none" || state(broken) != "none" || state(locked) != "none" {
 		t.Fatalf("states: %s %s %s %s %s", state(secret), state(open), state(pic), state(broken), state(locked))
+	}
+	if sealing {
+		var body, folded string
+		var key sql.NullString
+		db.DB.QueryRow(`select body, folded, grams_key from attachment_words where attachment_id = $1`, secret).Scan(&body, &folded, &key)
+		if !strings.HasPrefix(body, "enc:v1:") || strings.Contains(body, "xylophone") || folded != "" || !key.Valid {
+			t.Fatalf("the words are kept as they were read: %.40q %.40q %v", body, folded, key)
+		}
 	}
 
 	got := find(owner, "owner", "xylophone")
@@ -94,6 +116,10 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	if got := find(member, "member", "quarterly invoice"); len(got) != 1 || got[0].File.ID != open {
 		t.Errorf("a member, in a public room: %+v", got)
 	}
+	// typed without its accents, a word is found with them
+	if got := find(member, "member", "gia pronta"); len(got) != 1 || got[0].File.ID != open {
+		t.Errorf("words without their accents: %+v", got)
+	}
 
 	// a message deleted takes its files out of search; the row goes with the file
 	w.exec(`update messages set deleted_at = now() where id = $1`, secretMsg)
@@ -108,7 +134,7 @@ func TestFileWordsAreFoundByWhoeverMayReadTheRoomAndNobodyElse(t *testing.T) {
 	}
 
 	// turned off: nothing is found, and the words are forgotten and wait
-	instance.fileSearch = false
+	live().fileSearch = false
 	if got := find(member, "member", "quarterly"); len(got) != 0 {
 		t.Errorf("FILE_SEARCH=off still finds files")
 	}

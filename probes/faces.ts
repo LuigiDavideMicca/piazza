@@ -2,6 +2,7 @@
 //   bun probes/faces.ts http://localhost:5100
 // the gif checks need the app started against the stand-in this probe runs:
 //   GIPHY_API_KEY=stub GIPHY_API_URL=http://127.0.0.1:5199 GIPHY_MEDIA_URL=http://127.0.0.1:5199/media
+// (or 9 above PROBE_PORTS, when that is set: kit.ts)
 const base = process.argv[2] ?? "http://localhost:3000";
 const origin = new URL(base).origin;
 const run = Date.now().toString(36);
@@ -53,7 +54,7 @@ const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
 const asked: string[] = [];
 const stub = Bun.serve({
-  port: 5199,
+  port: Number(process.env.PROBE_PORTS ?? 5190) + 9,
   hostname: "127.0.0.1",
   fetch(req) {
     const url = new URL(req.url);

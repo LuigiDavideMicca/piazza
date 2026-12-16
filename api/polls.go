@@ -269,6 +269,11 @@ func closePoll(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not close the question")
 		return
 	}
+	// an admin closing somebody else's question is written down, like an
+	// admin deleting somebody else's message
+	if msg.UserID != me.UserID {
+		audit(r, Event{Kind: "poll.closed", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
+	}
 	updated, ok := pollChanged(r.Context(), c, msg.ID)
 	if !ok {
 		fail(w, http.StatusInternalServerError, "closed, but could not be read back")

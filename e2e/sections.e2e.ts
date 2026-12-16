@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 test("sections of one's own sidebar: made, filled by dragging and from the header, folded, ordered, and the same in every tab", async ({ browser }) => {
   test.setTimeout(90_000);

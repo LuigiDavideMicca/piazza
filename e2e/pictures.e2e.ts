@@ -1,8 +1,8 @@
 // Files on their way and the pictures they become: progress for each file,
 // a way to stop each, a clear word when one cannot go, and a room that
 // shows a picture's small copy in a box that does not move when it loads.
-import { expect, test } from "@playwright/test";
-import { api, person, png, uploadFile, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, png, uploadFile, workspace, test } from "./kit";
 
 test("each file says how far it has gone, and can be stopped or tried again", async ({ browser, browserName }) => {
   const ada = await person(browser, "Ada");

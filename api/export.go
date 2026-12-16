@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -44,12 +45,14 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 	out := archive.NewWriter(w)
 	m := archive.Manifest{ExportedAt: time.Now().UTC(), Permissions: map[string]string{},
 		People: []archive.Person{}, Groups: []archive.Group{}, Emoji: []archive.Emoji{}, Rooms: []archive.Room{}}
-	var retention sql.NullInt64
-	if err := db.DB.QueryRowContext(ctx, `select name, slug, retention_days from workspaces where id = $1`, workspaceID).
-		Scan(&m.Name, &m.Address, &retention); err != nil {
+	var retention, dmDays, fileDays, voiceDays sql.NullInt64
+	if err := db.DB.QueryRowContext(ctx,
+		`select name, slug, retention_days, retention_dm_days, retention_file_days, retention_voice_days from workspaces where id = $1`, workspaceID).
+		Scan(&m.Name, &m.Address, &retention, &dmDays, &fileDays, &voiceDays); err != nil {
 		return err
 	}
 	m.RetentionDays = int(retention.Int64)
+	m.RetentionDMDays, m.RetentionFileDays, m.RetentionVoiceDays = intOrNil(dmDays), intOrNil(fileDays), intOrNil(voiceDays)
 	if err := eachRow(ctx, `select permission, level from workspace_permissions where workspace_id = $1`, []any{workspaceID}, func(rows *sql.Rows) error {
 		var p, l string
 		if err := rows.Scan(&p, &l); err != nil {
@@ -166,14 +169,15 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 
 	var roomIDs []int64
 	if err := eachRow(ctx, `select c.id, c.name, c.slug, c.kind, c.topic, c.archived_at is not null, c.posting, c.calling,
-	                               c.is_default, c.created_by, c.created_at
+	                               c.is_default, c.created_by, c.created_at, c.retention_days
 	                          from channels c where c.workspace_id = $1 and c.kind <> 'dm' order by c.id`, []any{workspaceID}, func(rows *sql.Rows) error {
 		var id int64
-		var by sql.NullInt64
+		var by, keep sql.NullInt64
 		r := archive.Room{}
-		if err := rows.Scan(&id, &r.Name, &r.Address, &r.Kind, &r.Topic, &r.Archived, &r.Posting, &r.Calling, &r.Default, &by, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&id, &r.Name, &r.Address, &r.Kind, &r.Topic, &r.Archived, &r.Posting, &r.Calling, &r.Default, &by, &r.CreatedAt, &keep); err != nil {
 			return err
 		}
+		r.RetentionDays = intOrNil(keep)
 		r.Ref, r.CreatedBy = roomRef(id), ref(by)
 		r.Messages = archive.RoomEntry(r.Ref)
 		roomIDs = append(roomIDs, id)
@@ -337,8 +341,91 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 			return err
 		}
 	}
+	if err := writeHolds(ctx, out, workspaceID, ref); err != nil {
+		return err
+	}
 	tell()
 	return out.Close()
+}
+
+// writeHolds adds what the legal holds of a workspace are and were, and
+// what was deleted by hand while one stood: the words in holds.json, the
+// files under held/. Conversations between people are in no export, and
+// what was kept of one is not in this one either.
+func writeHolds(ctx context.Context, out *archive.Writer, workspaceID int64, ref func(sql.NullInt64) string) error {
+	h := archive.Holds{Holds: []archive.Hold{}, Kept: []archive.HeldMessage{}}
+	if err := eachRow(ctx,
+		`select kind, channel_id, user_id, name, reason, set_by_name, set_at, released_at, released_by_name
+		   from legal_holds where workspace_id = $1 order by id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var hold archive.Hold
+			var room, person sql.NullInt64
+			if err := rows.Scan(&hold.Kind, &room, &person, &hold.Name, &hold.Reason, &hold.SetBy, &hold.SetAt, &hold.ReleasedAt, &hold.ReleasedBy); err != nil {
+				return err
+			}
+			if room.Valid {
+				hold.Ref = roomRef(room.Int64)
+			} else {
+				hold.Ref = ref(person)
+			}
+			h.Holds = append(h.Holds, hold)
+			return nil
+		}); err != nil {
+		return err
+	}
+	if len(h.Holds) == 0 {
+		return nil
+	}
+	var keys []string
+	if err := eachRow(ctx,
+		`select k.message_id, k.channel_id, k.user_id, k.body, k.said_at, k.deleted_at, k.deleted_by_name,
+		        coalesce((select json_agg(json_strip_nulls(json_build_object('ref', f.id, 'name', f.filename, 'mime', f.mime, 'bytes', f.bytes, 'voiceMs', f.voice_ms)) order by f.id)
+		                    from held_files f where f.message_id = k.message_id), '[]')
+		   from held_messages k join channels c on c.id = k.channel_id
+		  where k.workspace_id = $1 and c.kind <> 'dm' order by k.message_id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var k archive.HeldMessage
+			var room int64
+			var author sql.NullInt64
+			var files []byte
+			if err := rows.Scan(&k.Ref, &room, &author, &k.Body, &k.At, &k.DeletedAt, &k.DeletedBy, &files); err != nil {
+				return err
+			}
+			k.Room, k.Author = roomRef(room), ref(author)
+			if err := json.Unmarshal(files, &k.Files); err != nil {
+				return err
+			}
+			for _, f := range k.Files {
+				keys = append(keys, f.Ref)
+			}
+			h.Kept = append(h.Kept, k)
+			return nil
+		}); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(h, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := out.Entry(archive.HoldsName, bytes.NewReader(raw)); err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if !uploadKeyRe.MatchString(key) {
+			continue
+		}
+		f, err := uploads.Open(ctx, key)
+		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("held file %s: %w", key, err)
+		}
+		err = out.Entry(archive.HeldEntry(key), f)
+		f.Close()
+		if err != nil {
+			return fmt.Errorf("held file %s: %w", key, err)
+		}
+	}
+	return nil
 }
 
 // a room's messages, each with what hangs from it, as json the writer reads

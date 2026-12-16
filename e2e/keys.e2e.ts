@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { BASE, api, person, workspace } from "./kit";
+import { expect, type Page } from "@playwright/test";
+import { BASE, api, person, workspace, test } from "./kit";
 
 test("the keyboard reaches everything: the list of keys, what opens over the page, and a message's tools on a narrow screen", async ({ browser }) => {
   const olga = await person(browser, "olga");
@@ -96,7 +96,8 @@ test("piazza speaks the language somebody chooses, and the one their browser ask
   await page.keyboard.press("Escape");
 
   await page.goto("/settings");
-  await page.getByLabel("Language").selectOption("it");
+  // the setting of the account: since 0.8 the header offers the languages too, under the same name
+  await page.locator('select[name="language"]').selectOption("it");
   await expect.poll(() => langOf(page)).toBe("it");
   await page.goto(room);
   await page.locator("body").press("?");
@@ -110,7 +111,7 @@ test("piazza speaks the language somebody chooses, and the one their browser ask
 
 // every page, in Italian: rendered on the server and taken over by the browser without a
 // word of difference between the two, with no mark left unfilled in a sentence
-test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfilled", async ({ browser }) => {
+test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfilled", async ({ browser, playwright }) => {
   const olga = await person(browser, "olga");
   const marco = await person(browser, "marco");
   const { slug, W, general, room } = await workspace("k4", "Chiavi", olga, [[marco, "member"]]);
@@ -147,11 +148,18 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   expect(await sent("/settings")).toContain("<title>Tu · piazza</title>");
   // a cached public page is kept in each language, chosen by what the
   // browser asks for and not by the session: the document, its footer and
-  // its text are the reader's, with nothing marked as another language
+  // its text are the reader's, with nothing marked as another language.
+  // Asked by a browser that chose nothing: since 0.8 a language chosen in
+  // the header or in the settings stays chosen on these pages too (olga's
+  // browser would be answered in Italian whatever it asked for:
+  // e2e/phone-language.e2e.ts)
+  const anybody = await playwright.request.newContext();
   const cachedIn = async (path: string, accept: string) => {
-    const res = await olga.context.request.get(`${BASE}${path}`, { headers: { "Accept-Language": accept } });
+    const res = await anybody.get(`${BASE}${path}`, { headers: { "Accept-Language": accept } });
     return { html: await res.text(), spoken: res.headers()["content-language"] };
   };
+  const chosen = await olga.context.request.get(`${BASE}/privacy`, { headers: { "Accept-Language": "de-DE,de;q=0.9" } });
+  expect(chosen.headers()["content-language"], "the language olga chose stays chosen on a public page").toBe("it");
   const privacy = await cachedIn("/privacy", "it-IT,it;q=0.9");
   expect(privacy.spoken).toBe("it");
   expect(privacy.html.slice(0, 200)).toMatch(/<html[^>]* lang="it"/);

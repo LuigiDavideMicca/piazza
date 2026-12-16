@@ -48,6 +48,32 @@ describe("rich", () => {
     // a name the workspace took is the workspace's
     expect(rich(":tada:", nobody, "", ours)[0].inline[0].kind).toBe("emoji");
   });
+  test("a table is a row of cells, the dashes under it, and a row per line", () => {
+    const [before, table, after] = rich("the plan:\n| who | when | € |\n| :-- | :-: | --: |\n| **Ada** | Monday | 12 |\n| Piero | | 7 | extra |\nthat is all", nobody, "");
+    expect([before.kind, table.kind, after.kind]).toEqual(["p", "table", "p"]);
+    expect(table.align).toEqual(["left", "center", "right"]);
+    expect(table.head?.map((c) => c.map((s) => s.text).join(""))).toEqual(["who", "when", "€"]);
+    expect(table.rows?.length).toBe(2);
+    expect(table.rows?.[0][0]).toEqual([{ kind: "bold", text: "Ada" }]);
+    // one cell too many is cut, one too few is an empty one
+    expect(table.rows?.[1].map((c) => c.map((s) => s.text).join(""))).toEqual(["Piero", "", "7"]);
+  });
+  test("a table needs pipes on both of its first rows, the same number of cells, and dashes under them", () => {
+    expect(kinds("a | b\n--- | ---\n1 | 2")).toEqual(["table"]);
+    expect(kinds("a | b\nnot dashes\n1 | 2")).toEqual(["p"]);
+    expect(kinds("a | b | c\n--- | ---")).toEqual(["p"]);
+    expect(kinds("a line\n---")).toEqual(["p"]);
+    expect(kinds("5 | 3 is a pipe in a sentence")).toEqual(["p"]);
+    expect(kinds("```\n| a | b |\n| - | - |\n```")).toEqual(["code"]);
+  });
+  test("a pipe inside a cell is written \\|", () => {
+    const [table] = rich("| cmd | what |\n| --- | --- |\n| a \\| b | pipes |", nobody, "");
+    expect(table.rows?.[0][0]).toEqual([{ kind: "text", text: "a | b" }]);
+  });
+  test("plain says a table as its words", () => {
+    expect(plain("| who | when |\n| --- | --- |\n| Ada | Monday |")).toBe("who when Ada Monday");
+    expect(plain("a || b")).toBe("a || b");
+  });
   test("plain takes the marks off, list and heading marks too", () => {
     expect(plain("# Plan\n- one\n- two :tada:")).toBe("Plan one two 🎉");
   });

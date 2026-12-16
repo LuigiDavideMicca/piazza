@@ -13,7 +13,7 @@ import { VoiceLine } from "@/components/Voice";
 import { noteRoom, readRoom } from "@/lib/voice";
 import { draftKey } from "@/lib/drafts";
 import { ThreadPlace } from "@/components/Thread";
-import { QUICK, rememberEmoji } from "@/lib/emoji";
+import { ownName, QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
@@ -112,6 +112,32 @@ function Body({ message, usernames, me }: { message: Message; usernames: Set<str
               ))}
             </ul>
           )
+        ) : block.kind === "table" ? (
+          // wider than the message, it scrolls on its own and the page does not
+          <div key={i} className="table-wrap" role="region" aria-label={t("A table")} tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  {(block.head ?? []).map((cell, j) => (
+                    <th key={j} scope="col" className={block.align?.[j] ? `lean-${block.align[j]}` : undefined}>
+                      <Spans parts={cell} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(block.rows ?? []).map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, j) => (
+                      <td key={j} className={block.align?.[j] ? `lean-${block.align[j]}` : undefined}>
+                        <Spans parts={cell} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : block.kind === "quote" ? (
           <blockquote key={i}>
             <Spans parts={block.inline} />
@@ -181,12 +207,24 @@ function ThreadNote({ message, shared }: { message: Message; shared: Shared }) {
   );
 }
 
+// a reaction as it is shown: the glyph, or the workspace's own picture
+// by its :name:. A picture the workspace has since removed is its name,
+// as it would be in a message
+function ReactionGlyph({ emoji, pictures }: { emoji: string; pictures: Map<string, string> }) {
+  const name = ownName(emoji);
+  const url = name === null ? undefined : pictures.get(name);
+  if (url) return <img className="glyph own" src={url} alt={emoji} width={18} height={18} loading="lazy" />;
+  return <span className={name === null ? "glyph" : "glyph gone"}>{emoji}</span>;
+}
+
 export function MessageItem({ message, compact, flash, shared }: { message: Message; compact: boolean; flash: boolean; shared: Shared }) {
   const t = useT();
   const { base, local, meId, locked } = shared;
   const mine = message.userId === meId;
+  const frame = useFrame();
   // somebody the workspace deactivated: what they wrote stays, marked
-  const away = (useFrame().view.deactivated ?? []).includes(message.userId);
+  const away = (frame.view.deactivated ?? []).includes(message.userId);
+  const pictures = useMemo(() => new Map((frame.view.emoji ?? []).map((e) => [e.name, e.url])), [frame.view.emoji]);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(message.body);
   const [picking, setPicking] = useState(false);
@@ -419,7 +457,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
                     title={by.map((id) => shared.names.get(id) ?? t("someone")).join(", ")}
                     aria-label={`${r.emoji}, ${by.length}`}
                   >
-                    <span className="glyph">{r.emoji}</span> {by.length}
+                    <ReactionGlyph emoji={r.emoji} pictures={pictures} /> {by.length}
                   </button>
                 </li>
               );
@@ -495,7 +533,7 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
           <button type="button" className="ghost" onClick={() => setMore(!more)} aria-label={t("More")} title={t("More")} aria-expanded={more}>
             <Icon name="more" />
           </button>
-          {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} />}
+          {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} ours={frame.view.emoji ?? []} reacting />}
           {more && <MessageMore base={base} message={message} saved={kept} local={local} onSaved={shared.onSaved} onClose={() => setMore(false)} />}
         </div>
       )}
@@ -777,6 +815,7 @@ export function Room({
     const own = subscribe(`user:${me.userId}`, (event, data) => {
       if (event === "thread-activity" && data.channelId === channel.id) setWaits((known) => new Map(known).set(data.rootId, (known.get(data.rootId) ?? 0) + 1));
       if (event === "thread-read" && data.workspace === slug) setWaits((known) => (data.rootId ? new Map([...known].filter(([root]) => root !== data.rootId)) : new Map()));
+      if (event === "read-all" && data.workspace === slug) setWaits(new Map());
     });
     const reread = async () => {
       if (gone || past.current) return;
@@ -801,6 +840,12 @@ export function Room({
     };
     document.addEventListener("visibilitychange", awake);
     window.addEventListener("online", catchUp);
+    // put back among the unread from a message's menu: the read this page
+    // was about to send is not sent
+    const heldUnread = (e: Event) => {
+      if ((e as CustomEvent<number>).detail === channel.id) clearTimeout(reading);
+    };
+    window.addEventListener("piazza:unread", heldUnread);
     const tick = setInterval(() => {
       setTyping((now) => {
         const live = Object.entries(now).filter(([, t]) => t.until > Date.now());
@@ -812,6 +857,7 @@ export function Room({
       gone = true;
       clearTimeout(reading);
       clearInterval(tick);
+      window.removeEventListener("piazza:unread", heldUnread);
       room.close();
       own.close();
       document.removeEventListener("visibilitychange", awake);
@@ -1008,7 +1054,7 @@ export function Room({
     <>
       {offline && (
         <p className="offline" role="status">
-          {t("No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.")}
+          {t("No connection. What is said here will not reach you until it is back. What you write waits on this device, and is sent then.")}
         </p>
       )}
       <div className="room-tools">
@@ -1050,7 +1096,9 @@ export function Room({
             <h2>{channel.kind === "dm" ? t("You and {name}", { name: title }) : `#${title}`}</h2>
             <p>
               {channel.kind === "dm"
-                ? t("This is where the two of you talk. Nobody else reads it.")
+                ? channel.group
+                  ? t("This is where you talk together. Nobody else reads it: somebody added later is in a new conversation, and does not read this one.")
+                  : t("This is where the two of you talk. Nobody else reads it.")
                 : channel.kind === "private"
                   ? t("A room with a door: only the people added to it read what is said here.")
                   : t("The room begins here.")}

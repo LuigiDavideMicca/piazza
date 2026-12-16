@@ -69,6 +69,13 @@ export function findEmoji(query: string) {
   return EMOJI.flatMap((set) => set.items).filter((item) => item.words.includes(q));
 }
 
+// one of a workspace's own, as a reaction carries it: its :name:. The name
+// inside, or null for a glyph
+export function ownName(emoji: string): string | null {
+  const m = /^:([a-z0-9][a-z0-9_+-]{1,29}):$/.exec(emoji);
+  return m ? m[1] : null;
+}
+
 const RECENT = "piazza-emoji";
 
 export function recentEmoji(): string[] {

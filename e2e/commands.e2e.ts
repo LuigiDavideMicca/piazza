@@ -1,8 +1,8 @@
 // Slash commands, typed as a person types them: the menu a slash opens, by
 // the keyboard; each command done through the api, which says no where it
 // says no; and a slash that names no command, said so instead of sent.
-import { expect, test, type Page } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect, type Page } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 const field = (page: Page) => page.locator(".composer").getByRole("textbox", { name: "Message" });
 const notice = (page: Page) => page.locator(".composer .notice-quiet");

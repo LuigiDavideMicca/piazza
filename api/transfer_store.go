@@ -57,7 +57,7 @@ func (a area) SaveReader(ctx context.Context, name string, r io.Reader, max int6
 	if _, err := spool.Seek(0, io.SeekStart); err != nil {
 		return borgo.Stored{}, err
 	}
-	if err := store.Put(ctx, a.folder+stored.Key, spool, size); err != nil {
+	if _, err := store.Put(ctx, a.folder+stored.Key, spool, size, storage.PutOptions{ContentType: kind}); err != nil {
 		return borgo.Stored{}, err
 	}
 	return stored, nil

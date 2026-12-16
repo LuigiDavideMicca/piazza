@@ -344,7 +344,7 @@ func statsCells(scope string) string {
 // statistics reads a workspace's counts, or with workspaceID 0 the whole
 // instance's
 func statistics(ctx context.Context, workspaceID int64, from, to time.Time, by string) (Statistics, error) {
-	least := instance.statsMinCount
+	least := live().statsMinCount
 	out := Statistics{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), By: by, MinCount: least, Points: []StatsPoint{}, Rooms: []StatsRoom{}}
 	end := to.AddDate(0, 0, 1)
 	args := []any{workspaceID, by, out.From, end.Format(time.DateOnly), least}

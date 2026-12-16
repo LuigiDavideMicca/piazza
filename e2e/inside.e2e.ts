@@ -1,8 +1,8 @@
 // Search inside files, as a person uses it: a file sent through the
 // composer is found by a word inside it, with the piece of its words around
 // that word marked; somebody outside its room does not find it.
-import { expect, test } from "@playwright/test";
-import { api, person, run, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, run, workspace, test } from "./kit";
 
 test("a file is found by the words inside it, with the piece around them, and only by who may read its room", async ({ browser }) => {
   const olga = await person(browser, "olga");

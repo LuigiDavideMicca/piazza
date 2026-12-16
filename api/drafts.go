@@ -98,7 +98,7 @@ func readDraft(w http.ResponseWriter, r *http.Request) {
 		`select body, updated_at from drafts
 		  where user_id = $1 and channel_id = $2 and thread_root = $3
 		    and updated_at > now() - make_interval(days => $4)`,
-		me.UserID, c.ID, thread, instance.draftDays).Scan(&d.Body, &at)
+		me.UserID, c.ID, thread, live().draftDays).Scan(&d.Body, &at)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		fail(w, http.StatusInternalServerError, "could not read the draft")
 		return
@@ -253,7 +253,7 @@ func sweepDrafts(ctx context.Context) {
 	for range 100 {
 		res, err := db.DB.ExecContext(ctx,
 			`delete from drafts where ctid in (
-			   select ctid from drafts where updated_at < now() - make_interval(days => $1) limit 5000)`, instance.draftDays)
+			   select ctid from drafts where updated_at < now() - make_interval(days => $1) limit 5000)`, live().draftDays)
 		if err != nil {
 			log.Printf("sweep drafts: %v", err)
 			return

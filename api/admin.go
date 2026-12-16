@@ -32,6 +32,9 @@ type AdminOverview struct {
 	Signups      string `json:"signups"`
 	Mail         bool   `json:"mail"`
 	RateLimits   bool   `json:"rateLimits"`
+	// whether the files are sealed where they are kept, with which key, and
+	// how far the pass that seals what was kept before is (atrest.go)
+	FilesAtRest RestReport `json:"filesAtRest"`
 	// REQUIRE_TWO_STEP and SSO_SECOND_STEP as this server read them, and the
 	// provider's name, "" where nobody signs in through one
 	RequireTwoStep string `json:"requireTwoStep"`
@@ -102,9 +105,9 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o := AdminOverview{
-		Version: Version, Signups: instance.signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
+		Version: Version, Signups: live().signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
 		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
-		SecurityLogDays: instance.securityLogDays,
+		SecurityLogDays: live().securityLogDays,
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
 		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
@@ -113,10 +116,15 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
 		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
 		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users where totp_enabled_at is null and bot_of is null and suspended_at is null),
+		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null
+		           and not exists (select 1 from passkeys p where p.user_id = u.id)),
 		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
 	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
 	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the instance")
+		return
+	}
+	if o.FilesAtRest, err = restReport(r.Context()); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return
 	}
@@ -153,7 +161,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		        u.suspended_at is not null, u.created_at,
 		        (select count(*) from memberships m where m.user_id = u.id),
 		        (select count(*) from messages msg where msg.user_id = u.id and msg.deleted_at is null),
-		        u.totp_enabled_at is not null, u.bot_of is not null
+		        u.totp_enabled_at is not null or exists (select 1 from passkeys p where p.user_id = u.id), u.bot_of is not null
 		   from users u`+where+` and ($3 = 0 or u.id < $3) order by u.id desc limit $2`, q, adminPage, before)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")
@@ -478,6 +486,10 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	var slug string
 	if err := db.DB.QueryRowContext(r.Context(), `select slug from workspaces where id = $1`, id).Scan(&slug); err != nil {
 		fail(w, http.StatusNotFound, "no such workspace")
+		return
+	}
+	if n, err := holdsStanding(r.Context(), id, 0); err != nil || n > 0 {
+		fail(w, http.StatusConflict, "this workspace has a legal hold standing: its owners release it before it is closed")
 		return
 	}
 	if err := deleteWorkspace(r.Context(), id); err != nil {

@@ -24,19 +24,20 @@ A room of the workspace that is public, for anybody but a guest, or a room the s
 
 ## The fold
 
-Both sides of every comparison go through one function of the database, `search_fold` (migration `0026`), and through nothing else:
+Both sides of every comparison go through one function of the database, `search_bare` (migration `0130`; before 0.8 `search_fold`, of `0026`), and through nothing else:
 
 - compatibility forms are brought to the plain ones (Unicode NFKC): full-width `ＡＢＣ` is `abc`, half-width `ｶﾞｲﾄﾞ` is `ガイド`, the wide space is a space, `ﬁ` is `fi`;
 - case is folded with postgres's own Unicode table (`casefold`, collation `pg_unicode_fast`): `Straße` is `strasse`, and the database's locale has no say in it;
-- a line break or a tab is a space.
+- a line break or a tab is a space;
+- from 0.8, a Latin letter loses the accents on it (`search_unmark`): the text is decomposed (NFD), every mark of the block U+0300-U+036F that follows a letter `a` to `z` is taken away, and what is left is composed again (NFC). `perché` is `perche`, `mañana` is `manana`, `ação` is `acao`, `Müller` is `muller`. A mark on a letter of another script is the letter's own and stays: `й` is not `и`, `ガ` is not `カ`. A letter that is a letter of its own and not one with a mark - `ø`, `æ`, `ł`, `ß` before the fold made it `ss` - stays as it is.
 
-Accents are kept: `perche` does not find `perché`. The page marks what was found by folding the message the same way, a letter at a time (`lib/search.ts`), so a hit written wide is marked for a term typed narrow.
+The fold is the same on both sides, so a word typed with its accents finds it without them too, and `ano` and `año` find each other: the one price of it, and the one every chat that folds accents pays. The page marks what was found by folding the message the same way, a letter at a time (`lib/search.ts`), so a hit written wide, or with its accents, is marked whole for a term typed narrow and bare.
 
 This needs Postgres 18 (`casefold`, `pg_unicode_fast`) and a database in UTF-8, which is what the compose file makes.
 
 ## The index
 
-Trigrams, which `0008` indexed, cannot answer a question of one or two characters, and that is most questions in Chinese, Japanese and Korean. From `0027` on the index holds, for every message that is not deleted, **each character and each pair of characters that touch** in the folded text, spaces left out. It is a GIN index over an expression, `search_grams(body)`: no column was added to `messages`, and nothing keeps it up to date but postgres.
+Trigrams, which `0008` indexed, cannot answer a question of one or two characters, and that is most questions in Chinese, Japanese and Korean. From `0027` on the index holds, for every message that is not deleted, **each character and each pair of characters that touch** in the folded text, spaces left out. It is a GIN index over an expression, `search_bare_grams(body)` (`search_grams(body)` before 0.8): no column was added to `messages`, and nothing keeps it up to date but postgres.
 
 Each gram is kept as a number and not as a string: postgres sorts strings by the rules of a language, and the same index took five times as long to build that way. A character alone is its code point; a pair is its first character in the high sixteen bits and its second in the low. A character beyond the first 65,536 (an emoji, a rare ideograph) does not fit a half and is given one of the 2,048 values no character has, so a pair with one in it may be taken for another such pair, and never for a pair of ordinary characters.
 
@@ -79,7 +80,7 @@ psql -d piazza_bench -f scripts/search-bench.sql
 SEARCH_BENCH=1 DATABASE_URL=.../piazza_bench SESSION_SECRET=... go test ./api -run SearchBench -v
 ```
 
-Every question with words was answered by a bitmap scan of `messages_body_grams`; none read the table from end to end.
+Every question with words was answered by a bitmap scan of `messages_body_grams`; none read the table from end to end. (The table is the measure of 0.7. On 0.8's fold the same questions find the same messages through `messages_body_bare`; on a machine shared with other work, the run was too noisy to replace the times, and the commonest words were slower on it - see below.)
 
 | Asked | What it is | Named by the index | Found | Best of 25, ms |
 | --- | --- | ---: | ---: | ---: |
@@ -116,6 +117,12 @@ Newest first costs less than best first for the same words: nothing is weighed, 
 
 ## What the update does
 
+### 0.8: accents
+
+`0130` makes four functions - `search_unmark`, `search_bare`, `search_bare_grams`, `search_bare_asks` - and touches no table; `search_fold` and the others stay as they were. An index never notices that a function under it changed, so the old ones are not changed: `0131` builds `messages_body_bare` beside `messages_body_grams`, concurrently, and `0132` the same for the words of files, `attachment_words_bare`. Only then does `0133` drop the two old indexes, concurrently too. Each runs outside a transaction and begins by dropping what an interrupted run of it left, as `0027` does. A piazza of the version before, still running while a new one starts - or while `piazza migrate up` is run by hand - goes on answering from its own index until `0133`, and after it answers right, without an index; it is not meant to run long that way.
+
+Measured on the 200,000 messages of `scripts/search-bench.sql`, on a laptop shared with other work: the new index took **ten seconds to build, as `0027`'s does** (the old index, built again beside it for the comparison, took between thirteen and twenty), and is the same 23 MB. `search_unmark` is plpgsql and not SQL on purpose: postgres writes a SQL function into the query that calls it, and this one names its text three times, which did the fold three times over. Checking a common word against every message took about twice what it takes with the fold alone (190 against 95 ms on a quiet run); that is the cost a question that names a quarter of the table pays, and a question of a word said seldom does not notice it. Every message written costs a few microseconds more.
+
 `0026` makes four functions and touches no table. `0027` builds the index, and is the first migration that runs outside a transaction (`db.go`, `migrateOutside`): `create index concurrently` takes no lock that stops anybody reading or writing `messages`, at the price of reading the table twice.
 
 Measured on the same machine and table: **about ten seconds for 200,000 messages, five for every 100,000** (six seconds on the quietest run, sixteen on the busiest), with postgres's default `maintenance_work_mem`. As with every migration, the app does not open its port until it is done: a piazza with a million messages starts about a minute later than usual, once. A second container of the previous version, if one is still running, goes on serving meanwhile.
@@ -126,13 +133,16 @@ After the update every message written or edited costs the database some 50 micr
 
 ## Inside files
 
-From 0.7 the words of a pdf, a `.docx` and a file of text are read by the work queue (`api/filewords.go`, package `filetext`) and kept in `attachment_words`: as they were, for the line a result shows, and folded by `search_fold`, for an index on `search_pairs(folded)` - the same grams as the messages' (migrations `0044` and `0045`). A question asks that index for the pairs of its terms and checks each longer term against the folded words with `strpos`, as it does for messages, under the same rule of who may read what: a file is found when its message is not deleted and its room is one the searcher may read, the condition `readableWhere` puts on every list of files. They are the files of the first page of a search by words, after the ones whose name matches, eight at most, the newest first; they are not weighed.
+From 0.7 the words of a pdf, a `.docx` and a file of text are read by the work queue (`api/filewords.go`, package `filetext`) and kept in `attachment_words`: as they were, for the line a result shows, and folded by `search_fold`, for an index - the same grams as the messages' (migrations `0044` and `0045`). From 0.8 that index is over `search_pairs(search_unmark(folded))`, the folded words bare of accents (`0132`), and the column keeps the fold as it was. A question asks that index for the pairs of its terms and checks each longer term against the folded words with `strpos`, as it does for messages, under the same rule of who may read what: a file is found when its message is not deleted and its room is one the searcher may read, the condition `readableWhere` puts on every list of files. They are the files of the first page of a search by words, after the ones whose name matches, eight at most, the newest first; they are not weighed.
+
+**With the files sealed** (a `DATA_KEY` set, [files at rest](files-at-rest.md)), so are their words. `body` is kept sealed for its row, as the database's other secrets are, `folded` is left empty, and the index is on `grams` (migrations `0111` and `0112`): the same grams `search_bare_grams` makes (the fold bare of the accents of Latin letters, `0130`), each replaced by a number made with a key derived from `DATA_KEY` - HMAC-SHA256 of the gram, cut to 32 bits. A question asks for the numbers of its own grams, under every key the server holds, so that what a previous key indexed is found while it is indexed again. What the index hands back may hold the pairs without the term, as before; the words of each are opened here, folded by the database with `search_bare` as the terms were, and checked, a page of forty at a time, five pages at most. A row from before the files were sealed is found as it was until the pass of `api/atrest.go` seals it. The numbers are a blind index, not encryption: the same pair is the same number in every file, so somebody with the database can count them and tell which files share them, and guess a word from how often its pairs come. They keep the words out of a dump read as it is, and no more. If `search_bare` or `search_pairs` ever change, the sealed rows cannot be indexed again in SQL, where the words are not: the pass must, with `wordsIndex` in `api/filewords.go` changed (it is `g2` since accents were folded away).
 
 What is read is bounded before it is complete: 32 MB of file, 128 MB inflated in all, 300 pages, 100,000 characters, thirty seconds, one file at a time. A pdf is read without its cross-reference table - every object is found where it begins, and the objects of object streams by the stream's own index - and its text through each font's map to Unicode, or Windows' code page for a simple font without one. Where a word ends is guessed from where each run of text is put: a line drawn in pieces, as browsers print Chinese and Japanese, is not cut by spaces that were never there. Not read: an encrypted pdf, the text of a scan, a font that maps its glyphs to nothing, LZW and image filters. `FILE_SEARCH=off` reads nothing and forgets what was read.
 
 ## What is not there
 
-- Accents are not folded away, and there is no stemming: `invoice` finds `invoices` because it is part of it, `ran` does not find `run`.
+- No stemming: `invoice` finds `invoices` because it is part of it, `ran` does not find `run`.
+- Accents are taken off Latin letters only: Greek `ά` does not find `α`, and Vietnamese, whose marks are on Latin letters, is folded the same way as Italian.
 - No list of words too common to look for.
 - A search across workspaces.
 - The weights are constants in `query/ask.go`, chosen by reading results and not fitted to anybody's judgments of them.

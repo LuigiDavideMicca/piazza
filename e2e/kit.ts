@@ -1,5 +1,23 @@
-import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwright/test";
+import { test as base, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { crc32, deflateSync } from "node:zlib";
+
+// The test of the desk specs. One browser serves a whole run, and a test
+// opens a context in it for each person (person(), browser.newContext()):
+// nothing closed them, so every page of every earlier test stayed open to
+// the end of the run - drawing its sky, holding its socket, beating every
+// twenty seconds. By the last files there were about a hundred, and a click
+// waited seconds for a frame: commands, keys, sections and talk ran out of
+// their 45 seconds now and then, more often on a busy machine. Each test
+// now closes what it opened, passed or not.
+export const test = base.extend<{ closesWhatItOpened: void }>({
+  closesWhatItOpened: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close().catch(() => {})));
+    },
+    { auto: true },
+  ],
+});
 
 export const run = Date.now().toString(36);
 // where the app under test answers: playwright.config.ts starts it there

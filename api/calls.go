@@ -199,7 +199,7 @@ func sendDigests(ctx context.Context) {
 		return
 	}
 	rows, err := db.DB.QueryContext(ctx,
-		`select id, email, coalesce(digest_at, now() - interval '1 day'), `+tongueOf("users")+` from users
+		`select id, email, coalesce(digest_at, now() - interval '1 day'), `+tongueOf("users")+`, notify_detail from users
 		  where digest and email_verified_at is not null and suspended_at is null and bot_of is null
 		    and (digest_at is null or digest_at < now() - $1::interval)
 		  order by id limit 500`, digestEvery.String())
@@ -208,15 +208,15 @@ func sendDigests(ctx context.Context) {
 		return
 	}
 	type reader struct {
-		id          int64
-		email, code string
-		since       time.Time
+		id                  int64
+		email, code, detail string
+		since               time.Time
 	}
 	var due []reader
 	now := time.Now()
 	for rows.Next() {
 		var u reader
-		if rows.Scan(&u.id, &u.email, &u.since, &u.code) == nil && digestLooked.due(u.id, now) {
+		if rows.Scan(&u.id, &u.email, &u.since, &u.code, &u.detail) == nil && digestLooked.due(u.id, now) {
 			due = append(due, u)
 		}
 	}
@@ -233,7 +233,7 @@ func sendDigests(ctx context.Context) {
 		if quiet[u.id] {
 			continue
 		}
-		rooms, err := waitingFor(ctx, u.id, u.since)
+		rooms, err := waitingFor(ctx, u.id, u.since, u.detail)
 		if err != nil {
 			log.Printf("digest for %d: %v", u.id, err)
 			continue
@@ -276,9 +276,9 @@ func writeDigest(ctx context.Context, userID int64, email, subject, body string)
 
 // waitingFor counts, room by room, what a person has not read of what was
 // said since a moment, in the rooms they are in and have not told to be silent
-func waitingFor(ctx context.Context, userID int64, since time.Time) ([]waiting, error) {
+func waitingFor(ctx context.Context, userID int64, since time.Time, detail string) ([]waiting, error) {
 	rows, err := db.DB.QueryContext(ctx,
-		`select w.name, w.slug, c.id, c.name, c.kind, count(*)
+		`select w.name, w.slug, c.id, c.name, c.kind, w.notify_detail, count(*)
 		   from messages m
 		   join channels c on c.id = m.channel_id
 		   join workspaces w on w.id = c.workspace_id
@@ -291,7 +291,7 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]waiting, 
 		    and coalesce(cm.notify, 'all') <> 'nothing'
 		    and m.created_at > greatest(coalesce(cm.last_read_at, mem.created_at), $2)
 		    and m.created_at < now() - $3::interval
-		  group by w.name, w.slug, c.id, c.name, c.kind
+		  group by w.name, w.slug, c.id, c.name, c.kind, w.notify_detail
 		  order by w.name, count(*) desc limit 40`, userID, since, digestSettle.String())
 	if err != nil {
 		return nil, err
@@ -300,12 +300,15 @@ func waitingFor(ctx context.Context, userID int64, since time.Time) ([]waiting, 
 	var rooms []waiting
 	for rows.Next() {
 		var w waiting
-		var slug, kind string
+		var slug, kind, floor string
 		var id int64
-		if err := rows.Scan(&w.Workspace, &slug, &id, &w.Room, &kind, &w.Count); err != nil {
+		if err := rows.Scan(&w.Workspace, &slug, &id, &w.Room, &kind, &floor, &w.Count); err != nil {
 			return nil, err
 		}
 		w.DM, w.URL = kind == "dm", link("/w/"+slug+"/c/"+itoa(id))
+		// the day's letter never said what was said; where it was said is
+		// what the most private choice keeps out of it
+		w.Hidden = strictest(detail, floor, instance.notifyDetail) == detailHidden
 		rooms = append(rooms, w)
 	}
 	return rooms, rows.Err()

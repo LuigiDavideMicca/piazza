@@ -46,6 +46,8 @@ type Profile struct {
 	Quiet Quiet `json:"quiet"`
 	// a code from an authenticator is asked at sign-in
 	TwoStep bool `json:"twoStep"`
+	// how many passkeys the account keeps: each a second step too
+	Passkeys int `json:"passkeys"`
 	// this server asks this account for a second step and it has none: until
 	// it sets one up, the api answers it little else. Said to its owner only
 	MustTwoStep bool `json:"mustTwoStep"`
@@ -56,6 +58,10 @@ type Profile struct {
 	// drafts are kept on the device they are written on, and not on the
 	// server for the person's other devices
 	DraftsLocal bool `json:"draftsLocal"`
+	// what a notification says to this person, as they chose it, and the
+	// most the instance lets any say: api/telling.go
+	NotifyDetail    string `json:"notifyDetail"`
+	NotifyDetailMax string `json:"notifyDetailMax"`
 }
 
 type ProfilePatch struct {
@@ -83,11 +89,13 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local, notify_detail,
+		        (select count(*) from passkeys p where p.user_id = users.id)
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys)
+	p.NotifyDetailMax = instance.notifyDetail
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
 	if p.StatusUntil != nil && p.StatusUntil.Before(time.Now()) {
@@ -365,6 +373,8 @@ func changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, Event{Kind: "password.changed"})
+	// the tokens cut under the old password go with the browsers signed in under it
+	dropEveryPersonalToken(r, me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -380,6 +390,8 @@ func signOutEverywhereElse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, Event{Kind: "session.revoked-all"})
+	// "everywhere else" is everywhere: a script holding a token is one more place
+	dropEveryPersonalToken(r, me.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -416,6 +428,9 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not save that")
 		return
 	}
+	// and the pages nobody is signed in on follow it too, in this browser:
+	// "" goes back to what the browser asks for (api/tongue.go)
+	rememberLanguage(w, r, in.Language)
 	// the pages read it from the signed cookie: a new choice needs a new cookie
 	me.Lang = in.Language
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {

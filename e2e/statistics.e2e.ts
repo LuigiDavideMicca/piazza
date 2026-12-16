@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { BASE, api, instanceAdmin, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { BASE, api, instanceAdmin, person, workspace, test } from "./kit";
 
 test("statistics are read by a workspace's admins only, as charts with tables, a range and CSV", async ({ browser }) => {
   test.setTimeout(90_000);

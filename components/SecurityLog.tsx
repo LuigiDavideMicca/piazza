@@ -12,6 +12,7 @@ const DID: Record<string, string> = {
   "signin.password": "signed in with the password",
   "signin.provider": "signed in through the sign-in service",
   "signin.second-step": "signed in with the second step",
+  "signin.passkey": "signed in with a passkey",
   signout: "signed out",
   "session.closed": "signed a browser out",
   "session.revoked-all": "signed every other browser out",
@@ -21,12 +22,29 @@ const DID: Record<string, string> = {
   "twostep.on": "turned the second step on",
   "twostep.off": "turned the second step off",
   "recovery.used": "used a recovery code",
+  "passkey.added": "added a passkey:",
+  "passkey.removed": "took a passkey away:",
   "account.deleted": "deleted the account",
   "export.account": "downloaded a copy of the account",
   "export.workspace": "asked for the export of the workspace",
   "import.workspace": "brought the workspace in from an archive",
   "export.log": "downloaded the security log",
   "export.statistics": "downloaded the statistics",
+  "message.deleted": "deleted a message of",
+  "poll.closed": "closed a question of",
+  "room.changed": "changed the room",
+  "room.deleted": "deleted the room",
+  "room.member-added": "let into a private room",
+  "room.member-removed": "took out of a room",
+  "hold.set": "set a legal hold on",
+  "hold.released": "released the legal hold on",
+  "report.made": "reported",
+  "report.resolved": "resolved a report about",
+  "report.dismissed": "dismissed a report about",
+  "instance.setting": "changed a setting of the server:",
+  "token.personal-created": "made a token of their own:",
+  "token.personal-revoked": "withdrew a token of",
+  "token.personal-used": "used a token of their own for the first time today:",
   "token.created": "made a token for the bot",
   "token.rotated": "gave a new token to the bot",
   "token.revoked": "took the token away from the bot",
@@ -57,6 +75,22 @@ const DID: Record<string, string> = {
   "admin.account-deleted": "deleted the account of",
   "admin.job-retried": "put back in the queue:",
   "admin.job-discarded": "threw away:",
+  // what the identity provider did, said of whom it was done to
+  "directory.in": "was let in by the identity provider",
+  "directory.back": "was brought back by the identity provider",
+  "directory.out": "was put away by the identity provider",
+  "directory.role": "was given another role by the identity provider:",
+  "directory.lapsed": "was signed out: the identity provider has not vouched for them lately",
+  "directory.account": "was given an account by the identity provider",
+  "directory.linked": "was found by the identity provider",
+  "directory.deleted": "was deleted by the identity provider",
+  "directory.group-made": "The identity provider made the group",
+  "directory.group-removed": "The identity provider removed the group",
+  "directory.rule-saved": "wrote a rule of the identity provider:",
+  "directory.rule-removed": "took away the rule for the group",
+  "directory.decides": "decided whether the identity provider decides who is in:",
+  "directory.token-created": "made a SCIM token",
+  "directory.token-revoked": "withdrew a SCIM token",
 };
 
 // what was tried and did not happen, said with nobody in front of it
@@ -64,6 +98,9 @@ const TRIED: Record<string, string> = {
   "signin.password": "A sign-in with the password failed",
   "signin.provider": "A sign-in through the sign-in service failed",
   "signin.second-step": "A second step at sign-in failed",
+  "signin.passkey": "A sign-in with a passkey failed",
+  "passkey.added": "Adding a passkey was refused",
+  "passkey.removed": "Taking a passkey away was refused",
   "password.changed": "A change of password was refused",
   "email.changed": "A change of email address was refused",
   "twostep.off": "Turning the second step off was refused",
@@ -81,6 +118,17 @@ const WHY: Record<string, string> = {
   "address not verified": "the address is not verified there",
   "address not allowed": "an address this server does not take",
   "provider only": "only the sign-in service opens this server",
+  "ran out of time": "it ran out of time",
+  "unknown passkey": "a passkey this server does not keep",
+  "another account's passkey": "a passkey of another account",
+  "wrong signature": "the passkey's signature was not right",
+  "counter went back": "a copy of the passkey, by its counter",
+  "too many tries": "too many tries",
+  unreadable: "what the browser sent could not be read",
+  "inactive in the directory": "inactive in the directory",
+  "in a group of a rule": "in a group of a rule",
+  "in the directory": "in the directory",
+  "in no group of a rule": "in no group of a rule",
 };
 
 // the kinds, by their first word, as the filter offers them
@@ -92,7 +140,13 @@ export const GROUPS: Record<string, string> = {
   email: "Email addresses",
   twostep: "Second step",
   recovery: "Recovery codes",
-  token: "Bot tokens",
+  passkey: "Passkeys",
+  token: "Tokens",
+  message: "Messages deleted by an admin",
+  room: "Rooms",
+  hold: "Legal holds",
+  report: "Reports",
+  instance: "Server settings",
   webhook: "Incoming webhooks",
   outgoing: "Outgoing webhooks",
   export: "Exports",
@@ -103,17 +157,26 @@ export const GROUPS: Record<string, string> = {
   workspace: "The workspace itself",
   admin: "What instance admins did",
   account: "Accounts deleted",
+  directory: "The identity provider",
 };
 
 // the groups a workspace's own lines fall in
-export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace"];
+export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report", "directory"];
+
+// lines with nobody in front of them: the identity provider did it, to no account
+const ALONE = new Set(["directory.group-made", "directory.group-removed"]);
+
+// where the thing happened is said after whose it was, set apart from it
+const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
 
 function targetOf(e: SecurityEvent, t: Translate) {
+  if (e.kind === "signin.passkey") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
   if (e.kind === "signin.second-step") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
   if (e.kind === "role.changed") {
     const [from, to] = e.target.split(" to ");
     return to ? `${t(from)} → ${t(to)}` : e.target;
   }
+  if (PLACED.has(e.kind) && e.target) return `· ${e.target}`;
   return e.target;
 }
 
@@ -134,6 +197,14 @@ export function sentence(e: SecurityEvent, t: Translate) {
           </>
         )}
         {object && <> · {object}</>}
+      </>
+    );
+  }
+  // what the identity provider did to no account: its words stand alone
+  if (ALONE.has(e.kind)) {
+    return (
+      <>
+        {t(DID[e.kind])} {object}
       </>
     );
   }

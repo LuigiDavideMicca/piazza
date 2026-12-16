@@ -107,6 +107,11 @@ type WorkspaceView struct {
 	Channels  []Channel `json:"channels"`
 	Members   []Person  `json:"members"`
 	Online    []int64   `json:"online"`
+	// who of those has not touched piazza for a while
+	Away []int64 `json:"away"`
+	// what a notification about this workspace says to this person: the
+	// least of their choice, the workspace's and the instance's
+	NotifyDetail string `json:"notifyDetail"`
 	// the names that call several people at once
 	Groups []UserGroup `json:"groups"`
 	// megabytes one file may weigh on this instance: the composer says so
@@ -139,6 +144,13 @@ type WorkspaceView struct {
 	Sections []SidebarSection `json:"sections"`
 	// this person keeps what they half write on the device only
 	DraftsLocal bool `json:"draftsLocal"`
+	// a message may be reported to the admins here; for an admin, how many
+	// reports wait; and where to write about what is against the law
+	Reports       bool   `json:"reports"`
+	ReportsOpen   int    `json:"reportsOpen"`
+	ReportContact string `json:"reportContact"`
+	// a member may cut a token of their own
+	PersonalTokens bool `json:"personalTokens"`
 }
 
 type ChannelDetail struct {
@@ -219,11 +231,11 @@ func cannotCreate(ctx context.Context, userID int64) (string, error) {
 	}
 	admin := isInstanceAdmin(ctx, userID)
 	switch {
-	case instance.workspaceCreation == "admins" && !admin:
+	case live().workspaceCreation == "admins" && !admin:
 		return "on this server workspaces are opened by its admins: ask one of them, or follow an invite link", nil
 	case mailEnabled() && !verified && !admin:
 		return "confirm your email address first: the link is in the letter this server sent you", nil
-	case instance.maxWorkspaces > 0 && owned >= instance.maxWorkspaces && !admin:
+	case live().maxWorkspaces > 0 && owned >= live().maxWorkspaces && !admin:
 		return "you own " + strconv.Itoa(owned) + " workspaces, which is as many as one account may here", nil
 	}
 	return "", nil
@@ -272,8 +284,10 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	var ws Workspace
 	if err := tx.QueryRowContext(r.Context(),
-		`insert into workspaces (slug, name) values ($1, $2) returning id, slug, name`,
-		in.Slug, in.Name,
+		// a new workspace keeps what is said for as long as the instance says
+		// one does until its owner decides: RETENTION_DEFAULT_DAYS, 0 for good
+		`insert into workspaces (slug, name, retention_days) values ($1, $2, nullif($3, 0)) returning id, slug, name`,
+		in.Slug, in.Name, live().retentionDefaultDays,
 	).Scan(&ws.ID, &ws.Slug, &ws.Name); err != nil {
 		if isUnique(err, "workspaces_slug_key") {
 			failField(w, http.StatusConflict, "slug", "that address is taken")
@@ -430,9 +444,10 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(instance.maxUploadBytes >> 20),
+	view := WorkspaceView{Workspace: Workspace{ID: m.WorkspaceID, Slug: r.PathValue("workspace"), Role: m.Role}, MaxUploadMB: int(live().maxUploadBytes >> 20),
 		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
-		VoiceMessages: instance.voiceMessages, VoiceMessageSeconds: instance.voiceMessageSeconds, FileSearch: instance.fileSearch}
+		VoiceMessages: live().voiceMessages, VoiceMessageSeconds: live().voiceMessageSeconds, FileSearch: live().fileSearch,
+		Reports: live().reports, ReportsOpen: reportsWaiting(r.Context(), m), ReportContact: reportContact(), PersonalTokens: live().personalTokens}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -480,12 +495,18 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	for _, p := range view.Members {
 		visible[p.ID] = true
 	}
-	view.Online = []int64{}
+	view.Online, view.Away = []int64{}, []int64{}
 	for _, id := range presence.online(m.WorkspaceID) {
 		if visible[id] {
 			view.Online = append(view.Online, id)
 		}
 	}
+	for _, id := range presence.away(m.WorkspaceID) {
+		if visible[id] {
+			view.Away = append(view.Away, id)
+		}
+	}
+	view.NotifyDetail = detailFor(r.Context(), m.WorkspaceID, m.UserID)
 	borgo.JSON(w, http.StatusOK, view)
 }
 
@@ -757,6 +778,15 @@ func channelPeople(ctx context.Context, c Channel) ([]Person, error) {
 	return out, rows.Err()
 }
 
+// roomLabel is a room as the record and the security log name it: by its
+// name, and a conversation by what it is - its name is the people in it
+func roomLabel(c Channel) string {
+	if c.Kind == "dm" {
+		return "a conversation"
+	}
+	return "#" + c.Name
+}
+
 func canManage(m Membership, c Channel) bool {
 	return c.Kind != "dm" && m.Role.atLeast(RoleAdmin)
 }
@@ -933,6 +963,12 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, wasDefault, c))
+	// what changes who reads a room, or whether anything more is said in it,
+	// is the security log's too: a private room opened to everybody shows
+	// them all that was said in it
+	if was != c.Kind || in.Archived != nil || in.Posting != nil {
+		audit(r, Event{Kind: "room.changed", Workspace: m.WorkspaceID, Target: "#" + c.Name + changed(ChannelPatch{Archived: in.Archived, Posting: in.Posting}, was, c.Default, c)})
+	}
 	borgo.JSON(w, http.StatusOK, c)
 }
 
@@ -954,6 +990,11 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if !c.Archived {
 		fail(w, http.StatusConflict, "archive the room first: a room can be deleted only once it is archived")
+		return
+	}
+	// a room under a hold, or one somebody under a hold wrote in, stays
+	if kept, err := roomHeld(r.Context(), c); err != nil || kept {
+		fail(w, http.StatusConflict, "a legal hold covers what was said in this room: an owner releases it before the room is deleted")
 		return
 	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -996,6 +1037,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	// whoever had it open is holding the topic of a room that is gone
 	recheckTopic(topicOf("channel:", c.ID))
 	noted(r, m.WorkspaceID, "room-deleted", "#"+c.Name)
+	audit(r, Event{Kind: "room.deleted", Workspace: m.WorkspaceID, Target: "#" + c.Name})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -1055,6 +1097,10 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(person.ID, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name)
+	// let into a private room, somebody reads everything said in it so far
+	if c.Kind != "public" {
+		audit(r, Event{Kind: "room.member-added", Workspace: m.WorkspaceID, Subject: person.ID, Target: "#" + c.Name})
+	}
 	borgo.JSON(w, http.StatusOK, person)
 }
 
@@ -1108,6 +1154,7 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	recheckSockets(target)
 	if target != me.UserID {
 		noted(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name)
+		audit(r, Event{Kind: "room.member-removed", Workspace: m.WorkspaceID, Subject: target, Target: "#" + c.Name})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

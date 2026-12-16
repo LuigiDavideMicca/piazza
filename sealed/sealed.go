@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 const (
@@ -112,11 +113,17 @@ func decode(s string) ([]byte, bool) {
 type key struct {
 	id   string
 	aead cipher.AEAD
+	// what it was derived from: the files' keys and the words' are derived
+	// from the same source under labels of their own (files.go)
+	src Source
 }
 
 // Keyring seals with its first key and opens with any of them.
 type Keyring struct {
 	keys []key
+	// the keys of the files, derived the first time they are asked for
+	filesOnce sync.Once
+	files     *Files
 }
 
 // New makes a keyring that seals with current and still opens what the
@@ -151,7 +158,7 @@ func New(current Source, previous ...Source) (*Keyring, error) {
 		if err != nil {
 			return nil, err
 		}
-		k.keys = append(k.keys, key{id: hex.EncodeToString(id), aead: aead})
+		k.keys = append(k.keys, key{id: hex.EncodeToString(id), aead: aead, src: src})
 	}
 	return k, nil
 }

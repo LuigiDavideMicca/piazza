@@ -33,7 +33,7 @@ func init() {
 		}
 		// an invite makes an account with a password, which this refuses: the
 		// two together would let nobody new in, and say nothing about it
-		if instance.signups == "invite" {
+		if live().signups == "invite" {
 			log.Fatalf(`piazza: SIGNUPS is "invite" and SIGNIN is "provider": an invite makes an account with a password, which SIGNIN refuses. Use SIGNUPS=open with SIGNUP_DOMAINS, or closed`)
 		}
 		if len(instance.admins) == 0 {
@@ -95,15 +95,7 @@ func automatic(r *http.Request) bool {
 // browser has run out of time would go on hearing what is said until its tab
 // closed. Every so often, the sessions whose time is over are marked ended,
 // and their sockets are sent back to dial again: the handshake asks again,
-// and CheckSession now says nobody.
-func StartSessionSweeper() {
-	go func() {
-		for {
-			sweepSessions(context.Background())
-			time.Sleep(sweepEvery())
-		}
-	}()
-}
+// and CheckSession now says nobody. On the schedule: api/schedule.go.
 
 // often enough that a socket outlives its session by little: a quarter of a
 // minute, or a twelfth of an idle limit where that is shorter

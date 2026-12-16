@@ -99,6 +99,7 @@ func recheckSockets(users ...int64) {
 	// goes out on a socket that is still there
 	recheckVoiceUsers(touched)
 	borgo.Disconnect(func(me Me, _ []string) bool { return touched[me.UserID] })
+	recheckStreams(users...)
 	// and what they kept of a room they lost - its place in their sidebar,
 	// what they had half written there - is let go of with it, beside the
 	// request rather than in its way: what is read is filtered by access
@@ -114,4 +115,5 @@ func recheckSockets(users ...int64) {
 func recheckTopic(topic string) {
 	recheckVoiceTopic(topic)
 	borgo.Disconnect(func(_ Me, topics []string) bool { return slices.Contains(topics, topic) })
+	recheckStreams()
 }

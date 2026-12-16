@@ -38,6 +38,16 @@ export interface Done {
   ok: boolean;
 }
 
+export interface RestReport {
+  sealing: boolean;
+  keyId: string;
+  done: Array<string> | null;
+  pending: Array<string> | null;
+  sealed: number;
+  resealed: number;
+  unreadable: number;
+}
+
 export interface AdminOverview {
   version: string;
   people: number;
@@ -49,6 +59,7 @@ export interface AdminOverview {
   signups: string;
   mail: boolean;
   rateLimits: boolean;
+  filesAtRest: RestReport;
   requireTwoStep: string;
   ssoSecondStep: string;
   sso: string;
@@ -81,6 +92,33 @@ export interface SecurityEvent {
 export interface SecurityEvents {
   events: Array<SecurityEvent> | null;
   hasMore: boolean;
+}
+
+export interface Setting {
+  key: string;
+  group: string;
+  kind: string;
+  choices: Array<string> | null;
+  min: number;
+  max: number;
+  unit: string;
+  value: string;
+  env: string;
+  decided: boolean;
+  by: string;
+  at: string | null;
+}
+
+export interface SettingList {
+  settings: Array<Setting> | null;
+}
+
+// SettingChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SettingChange$Request {
+  value?: string | null;
 }
 
 export interface StatsPoint {
@@ -289,11 +327,14 @@ export interface Instance {
   maxMembers: number;
   gifs: boolean;
   sso: string;
+  ssoGroups: boolean;
+  scim: boolean;
   signupDomains: Array<string> | null;
   requireTwoStep: string;
   ssoSecondStep: string;
   signin: string;
   passwordMin: number;
+  passkeys: boolean;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;
@@ -302,6 +343,13 @@ export interface Instance {
   voiceMessageSeconds: number;
   draftDays: number;
   statsMinCount: number;
+  reports: boolean;
+  reportContact: string;
+  personalTokens: boolean;
+  retentionDefaultDays: number;
+  accessibilityStatus: string;
+  accessibilityNotes: string;
+  filesSealed: boolean;
 }
 
 export interface InviteInfo {
@@ -319,6 +367,29 @@ export interface Workspace {
   role: "owner" | "admin" | "member" | "guest";
 }
 
+// PasskeyCredential as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyCredential$Request {
+  id?: string | null;
+  clientDataJSON?: string | null;
+  authenticatorData?: string | null;
+  signature?: string | null;
+  userHandle?: string | null;
+  publicKey?: string | null;
+  algorithm?: number | null;
+  transports?: Array<string> | null;
+}
+
+// PasskeySignIn as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeySignIn$Request {
+  credential?: PasskeyCredential$Request | null;
+}
+
 export interface Me {
   userId: number;
   username: string;
@@ -326,7 +397,25 @@ export interface Me {
   sid?: string;
   lang?: string;
   script?: boolean;
+  personal?: boolean;
   sso?: boolean;
+}
+
+export interface PasskeyRef {
+  id: string;
+  transports: Array<string> | null;
+}
+
+export interface PasskeyOptions {
+  challenge: string;
+  rpId: string;
+  userId?: string;
+  userName?: string;
+  userDisplayName?: string;
+  credentials: Array<PasskeyRef> | null;
+  userVerification: string;
+  algorithms?: Array<number> | null;
+  timeoutMs: number;
 }
 
 // ForgotPassword as encoding/json reads it, which is not
@@ -372,10 +461,13 @@ export interface Profile {
   statusUntil: string | null;
   quiet: Quiet;
   twoStep: boolean;
+  passkeys: number;
   mustTwoStep: boolean;
   digest: boolean;
   language: string;
   draftsLocal: boolean;
+  notifyDetail: string;
+  notifyDetailMax: string;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -465,6 +557,72 @@ export interface NotificationChoice {
   email: boolean;
 }
 
+// NotifyDetail as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NotifyDetail$Request {
+  detail?: string | null;
+  most?: string | null;
+}
+
+export interface NotifyDetail {
+  detail: string;
+  most: string;
+}
+
+export interface PasskeyEntry {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastUsed: string | null;
+  synced: boolean;
+}
+
+export interface PasskeyList {
+  passkeys: Array<PasskeyEntry> | null;
+  password: boolean;
+  on: boolean;
+}
+
+// PasskeyMade as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyMade$Request {
+  name?: string | null;
+  credential?: PasskeyCredential$Request | null;
+}
+
+export interface PasskeyAdded {
+  passkey: PasskeyEntry;
+  codes: Array<string> | null;
+}
+
+// PasskeyBegin as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyBegin$Request {
+  password?: string | null;
+}
+
+// PasskeyName as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyName$Request {
+  name?: string | null;
+}
+
+// PasskeyRemove as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface PasskeyRemove$Request {
+  password?: string | null;
+}
+
 // PasswordChange as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -544,6 +702,10 @@ export interface PushSubscription$Request {
   keys?: { p256dh?: string | null; auth?: string | null } | null;
 }
 
+export interface ReadAllDone {
+  rooms: number;
+}
+
 // SignUp as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -555,6 +717,16 @@ export interface SignUp$Request {
   displayName?: string | null;
   invite?: string | null;
   language?: string | null;
+  chosen?: string | null;
+}
+
+// SSOSecondStep as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface SSOSecondStep$Request {
+  code?: string | null;
+  passkey?: PasskeyCredential$Request | null;
 }
 
 export interface SSOSignedIn {
@@ -652,6 +824,8 @@ export interface WorkspaceView {
   channels: Array<Channel> | null;
   members: Array<Person> | null;
   online: Array<number> | null;
+  away: Array<number> | null;
+  notifyDetail: string;
   groups: Array<UserGroup> | null;
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
@@ -667,6 +841,10 @@ export interface WorkspaceView {
   deactivated: Array<number> | null;
   sections: Array<SidebarSection> | null;
   draftsLocal: boolean;
+  reports: boolean;
+  reportsOpen: number;
+  reportContact: string;
+  personalTokens: boolean;
 }
 
 // WorkspacePatch as encoding/json reads it, which is not
@@ -899,6 +1077,7 @@ export interface MessageList {
 export interface NewMessage$Request {
   body?: string | null;
   attachments?: Array<string> | null;
+  key?: string | null;
   replyTo?: number | null;
   alsoInRoom?: boolean | null;
   draft?: number | null;
@@ -963,6 +1142,15 @@ export interface ReactionUpdate {
   reactions: Array<Reaction> | null;
 }
 
+// NewReport as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewReport$Request {
+  category?: string | null;
+  reason?: string | null;
+}
+
 // SaveToggle as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1023,6 +1211,18 @@ export interface NewPoll$Request {
   question?: string | null;
   options?: Array<string> | null;
   multiple?: boolean | null;
+}
+
+// RoomRetentionChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomRetentionChange$Request {
+  days?: number | null;
+}
+
+export interface RoomRetentionChange {
+  days: number | null;
 }
 
 // NewScheduled as encoding/json reads it, which is not
@@ -1159,6 +1359,69 @@ export interface VoiceSignals$Request {
   signals?: Array<VoiceSignal$Request> | null;
 }
 
+export interface DirectoryRoom {
+  id: number;
+  name: string;
+  kind: string;
+}
+
+export interface DirectoryRule {
+  id: number;
+  group: string;
+  role: string;
+  rooms: Array<DirectoryRoom> | null;
+}
+
+export interface SCIMToken {
+  id: number;
+  createdAt: string;
+  createdBy: string;
+  lastUsed: string | null;
+}
+
+export interface DirectoryView {
+  provider: boolean;
+  providerName: string;
+  groupsClaim: string;
+  recheckHours: number;
+  decides: boolean;
+  rules: Array<DirectoryRule> | null;
+  scim: boolean;
+  scimUrl: string;
+  tokens: Array<SCIMToken> | null;
+  people: number;
+  groups: number;
+}
+
+// DirectoryDecides as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DirectoryDecides$Request {
+  decides?: boolean | null;
+}
+
+export interface DirectoryPreview {
+  leaving: Array<string> | null;
+  count: number;
+}
+
+// NewDirectoryRule as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewDirectoryRule$Request {
+  group?: string | null;
+  role?: string | null;
+  rooms?: Array<number> | null;
+}
+
+export interface SCIMTokenMade {
+  token: SCIMToken;
+  secret: string;
+  url: string;
+}
+
 // NewDM as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1204,6 +1467,35 @@ export interface GroupForm$Request {
   handle?: string | null;
   name?: string | null;
   userIds?: Array<number> | null;
+}
+
+export interface LegalHold {
+  id: number;
+  kind: string;
+  channelId: number;
+  userId: number;
+  name: string;
+  reason: string;
+  setBy: string;
+  setAt: string;
+  releasedAt: string | null;
+  releasedBy: string;
+  kept: number;
+}
+
+export interface LegalHolds {
+  holds: Array<LegalHold> | null;
+}
+
+// NewLegalHold as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewLegalHold$Request {
+  kind?: string | null;
+  channelId?: number | null;
+  userId?: number | null;
+  reason?: string | null;
 }
 
 export interface Found {
@@ -1402,6 +1694,7 @@ export interface PermissionChange$Request {
 
 export interface Presence {
   online: Array<number> | null;
+  away: Array<number> | null;
 }
 
 export interface Reminder {
@@ -1429,8 +1722,91 @@ export interface NewReminder$Request {
   channelId?: number | null;
 }
 
+export interface ReportLine {
+  id: number;
+  author: string;
+  body: string;
+  at: string;
+  reported: boolean;
+}
+
+export interface Report {
+  id: number;
+  at: string;
+  reporter: string;
+  category: string;
+  reason: string;
+  author: string;
+  body: string;
+  files: string;
+  saidAt: string;
+  room: string;
+  roomKind: string;
+  channelId: number;
+  messageId: number;
+  readable: boolean;
+  context: Array<ReportLine> | null;
+  gone: boolean;
+  status: string;
+  removed: boolean;
+  handledBy: string;
+  handledAt: string | null;
+  note: string;
+}
+
+export interface ReportList {
+  reports: Array<Report> | null;
+  hasMore: boolean;
+  open: number;
+}
+
+export interface OwnReport {
+  id: number;
+  at: string;
+  category: string;
+  reason: string;
+  status: string;
+  removed: boolean;
+  handledAt: string | null;
+  note: string;
+}
+
+export interface OwnReports {
+  reports: Array<OwnReport> | null;
+}
+
+// ReportDecision as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ReportDecision$Request {
+  status?: string | null;
+  remove?: boolean | null;
+  note?: string | null;
+}
+
+export interface RoomRetention {
+  channelId: number;
+  name: string;
+  days: number;
+}
+
 export interface Retention {
   days: number;
+  dmDays: number | null;
+  fileDays: number | null;
+  voiceDays: number | null;
+  rooms: Array<RoomRetention> | null;
+}
+
+// RoomRetention as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomRetention$Request {
+  channelId?: number | null;
+  name?: string | null;
+  days?: number | null;
 }
 
 // Retention as encoding/json reads it, which is not
@@ -1439,6 +1815,34 @@ export interface Retention {
 // is optional and admits null whatever its Go type is.
 export interface Retention$Request {
   days?: number | null;
+  dmDays?: number | null;
+  fileDays?: number | null;
+  voiceDays?: number | null;
+  rooms?: Array<RoomRetention$Request> | null;
+}
+
+// RetentionTrial as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RetentionTrial$Request {
+  days?: number | null;
+  dmDays?: number | null;
+  fileDays?: number | null;
+  voiceDays?: number | null;
+  rooms?: Array<RoomRetention$Request> | null;
+  channelId?: number | null;
+  roomDays?: number | null;
+}
+
+export interface RetentionPreview {
+  roomMessages: number;
+  dmMessages: number;
+  files: number;
+  voiceMessages: number;
+  pinned: number;
+  held: number;
+  oldest: string | null;
 }
 
 export interface ScheduledList {
@@ -1523,6 +1927,39 @@ export interface ThreadList {
   threads: Array<ThreadEntry> | null;
 }
 
+export interface PersonalToken {
+  id: number;
+  name: string;
+  scopes: Array<string> | null;
+  userId: number;
+  username: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsed: string | null;
+  expired: boolean;
+}
+
+export interface PersonalTokens {
+  tokens: Array<PersonalToken> | null;
+  on: boolean;
+  maxDays: number;
+}
+
+// NewPersonalToken as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewPersonalToken$Request {
+  name?: string | null;
+  scopes?: Array<string> | null;
+  days?: number | null;
+}
+
+export interface PersonalTokenMade {
+  token: PersonalToken;
+  secret: string;
+}
+
 export interface Usage {
   storageBytes: number;
   storageMax: number;
@@ -1540,6 +1977,17 @@ export interface Usage {
 export interface NewWebhook$Request {
   name?: string | null;
   channelId?: number | null;
+}
+
+export interface WaitingNote {
+  title: string;
+  url: string;
+  at: string;
+}
+
+export interface Waiting {
+  count: number;
+  latest?: WaitingNote | null;
 }
 
 export interface WorkspaceList {
@@ -1590,6 +2038,10 @@ export interface Typing {
 
 export interface ReadMark {
   channelId: number;
+}
+
+export interface ReadAll {
+  workspace: string;
 }
 
 export interface MessageRef {
@@ -1668,6 +2120,9 @@ declare module "borgo-framework" {
     "GET /api/admin/overview": { response: AdminOverview };
     "GET /api/admin/security": { response: SecurityEvents };
     "GET /api/admin/security/export": { response: unknown };
+    "GET /api/admin/settings": { response: SettingList };
+    "DELETE /api/admin/settings/{key}": { response: Setting };
+    "PUT /api/admin/settings/{key}": { response: Setting; request: SettingChange$Request };
     "GET /api/admin/statistics": { response: Statistics };
     "GET /api/admin/statistics/export": { response: unknown };
     "GET /api/admin/users": { response: AdminUsers };
@@ -1694,9 +2149,13 @@ declare module "borgo-framework" {
     "GET /api/instance": { response: Instance };
     "GET /api/invites/{token}": { response: InviteInfo };
     "POST /api/invites/{token}/accept": { response: Workspace };
+    "GET /api/language": { response: unknown };
     "POST /api/login": { response: unknown };
+    "POST /api/login/passkey": { response: Me; request: PasskeySignIn$Request };
+    "POST /api/login/passkey/begin": { response: PasskeyOptions };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
+    "GET /api/openapi.json": { response: unknown };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
     "GET /api/password/reset/{token}": { response: ResetInfo };
     "POST /api/password/reset/{token}": { response: Done; request: NewPassword$Request };
@@ -1712,6 +2171,12 @@ declare module "borgo-framework" {
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
+    "PUT /api/profile/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
+    "GET /api/profile/passkeys": { response: PasskeyList };
+    "POST /api/profile/passkeys": { response: PasskeyAdded; request: PasskeyMade$Request };
+    "POST /api/profile/passkeys/begin": { response: PasskeyOptions; request: PasskeyBegin$Request };
+    "PATCH /api/profile/passkeys/{id}": { response: Done; request: PasskeyName$Request };
+    "POST /api/profile/passkeys/{id}/remove": { response: Done; request: PasskeyRemove$Request };
     "POST /api/profile/password": { response: Done; request: PasswordChange$Request };
     "PUT /api/profile/quiet": { response: Quiet; request: Quiet$Request };
     "GET /api/profile/sessions": { response: SessionList };
@@ -1724,9 +2189,26 @@ declare module "borgo-framework" {
     "GET /api/push/key": { response: PushKey };
     "DELETE /api/push/subscriptions": { response: Done; request: PushGone$Request };
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
+    "POST /api/read": { response: ReadAllDone };
+    "GET /api/scim/v2/Groups": { response: unknown };
+    "POST /api/scim/v2/Groups": { response: unknown };
+    "DELETE /api/scim/v2/Groups/{id}": { response: unknown };
+    "GET /api/scim/v2/Groups/{id}": { response: unknown };
+    "PATCH /api/scim/v2/Groups/{id}": { response: unknown };
+    "PUT /api/scim/v2/Groups/{id}": { response: unknown };
+    "GET /api/scim/v2/ResourceTypes": { response: unknown };
+    "GET /api/scim/v2/Schemas": { response: unknown };
+    "GET /api/scim/v2/ServiceProviderConfig": { response: unknown };
+    "GET /api/scim/v2/Users": { response: unknown };
+    "POST /api/scim/v2/Users": { response: unknown };
+    "DELETE /api/scim/v2/Users/{id}": { response: unknown };
+    "GET /api/scim/v2/Users/{id}": { response: unknown };
+    "PATCH /api/scim/v2/Users/{id}": { response: unknown };
+    "PUT /api/scim/v2/Users/{id}": { response: unknown };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
-    "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
+    "POST /api/sso/second-step": { response: SSOSignedIn; request: SSOSecondStep$Request };
+    "GET /api/sso/second-step/passkey": { response: PasskeyOptions };
     "GET /api/sso/start": { response: unknown };
     "GET /api/stats": { response: Stats };
     "GET /api/transfers/{id}": { response: Transfer };
@@ -1761,6 +2243,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/forward": { response: Message; request: ForwardTo$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/pin": { response: Message; request: PinToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/reactions": { response: ReactionUpdate; request: ReactionToggle$Request };
+    "POST /api/w/{workspace}/channels/{channel}/messages/{message}/report": { response: Done; request: NewReport$Request };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/save": { response: SaveToggle; request: SaveToggle$Request };
     "GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread": { response: Thread };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/thread/read": { response: Done };
@@ -1771,6 +2254,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
     "POST /api/w/{workspace}/channels/{channel}/polls": { response: Message; request: NewPoll$Request };
     "POST /api/w/{workspace}/channels/{channel}/read": { response: Done };
+    "PUT /api/w/{workspace}/channels/{channel}/retention": { response: RoomRetentionChange; request: RoomRetentionChange$Request };
     "POST /api/w/{workspace}/channels/{channel}/scheduled": { response: Scheduled; request: NewScheduled$Request };
     "PUT /api/w/{workspace}/channels/{channel}/section": { response: RoomPlacement; request: RoomPlacement$Request };
     "POST /api/w/{workspace}/channels/{channel}/star": { response: StarToggle; request: StarToggle$Request };
@@ -1783,9 +2267,17 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/voice/leave": { response: Done; request: VoicePeer$Request };
     "POST /api/w/{workspace}/channels/{channel}/voice/show": { response: VoiceState; request: VoiceShow$Request };
     "POST /api/w/{workspace}/channels/{channel}/voice/signal": { response: Done; request: VoiceSignals$Request };
+    "GET /api/w/{workspace}/directory": { response: DirectoryView };
+    "PUT /api/w/{workspace}/directory/decides": { response: Done; request: DirectoryDecides$Request };
+    "GET /api/w/{workspace}/directory/preview": { response: DirectoryPreview };
+    "PUT /api/w/{workspace}/directory/rules": { response: Done; request: NewDirectoryRule$Request };
+    "DELETE /api/w/{workspace}/directory/rules/{id}": { response: Done };
+    "POST /api/w/{workspace}/directory/tokens": { response: SCIMTokenMade };
+    "DELETE /api/w/{workspace}/directory/tokens/{id}": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
+    "GET /api/w/{workspace}/events": { response: unknown };
     "GET /api/w/{workspace}/export": { response: unknown };
     "GET /api/w/{workspace}/exports": { response: ExportList };
     "POST /api/w/{workspace}/exports": { response: Transfer };
@@ -1793,6 +2285,9 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/groups": { response: UserGroup; request: GroupForm$Request };
     "DELETE /api/w/{workspace}/groups/{id}": { response: Done };
     "PUT /api/w/{workspace}/groups/{id}": { response: UserGroup; request: GroupForm$Request };
+    "GET /api/w/{workspace}/holds": { response: LegalHolds };
+    "POST /api/w/{workspace}/holds": { response: LegalHold; request: NewLegalHold$Request };
+    "DELETE /api/w/{workspace}/holds/{id}": { response: Done };
     "GET /api/w/{workspace}/inbox": { response: FoundList };
     "GET /api/w/{workspace}/integrations": { response: Integrations };
     "GET /api/w/{workspace}/invites": { response: InviteList };
@@ -1809,16 +2304,23 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
     "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
     "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };
+    "GET /api/w/{workspace}/notify-detail": { response: NotifyDetail };
+    "PUT /api/w/{workspace}/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
     "POST /api/w/{workspace}/outgoing": { response: Secret; request: NewOutgoing$Request };
     "DELETE /api/w/{workspace}/outgoing/{id}": { response: Done };
     "GET /api/w/{workspace}/permissions": { response: PermissionList };
     "PUT /api/w/{workspace}/permissions": { response: PermissionSetting; request: PermissionChange$Request };
     "POST /api/w/{workspace}/presence": { response: Presence };
+    "POST /api/w/{workspace}/read": { response: ReadAllDone };
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
     "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
+    "GET /api/w/{workspace}/reports": { response: ReportList };
+    "GET /api/w/{workspace}/reports/mine": { response: OwnReports };
+    "POST /api/w/{workspace}/reports/{id}": { response: Done; request: ReportDecision$Request };
     "GET /api/w/{workspace}/retention": { response: Retention };
     "PUT /api/w/{workspace}/retention": { response: Retention; request: Retention$Request };
+    "POST /api/w/{workspace}/retention/preview": { response: RetentionPreview; request: RetentionTrial$Request };
     "GET /api/w/{workspace}/rooms/left": { response: ChannelList };
     "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };
@@ -1837,9 +2339,13 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/statistics/export": { response: unknown };
     "GET /api/w/{workspace}/threads": { response: ThreadList };
     "POST /api/w/{workspace}/threads/read": { response: Done };
+    "GET /api/w/{workspace}/tokens": { response: PersonalTokens };
+    "POST /api/w/{workspace}/tokens": { response: PersonalTokenMade; request: NewPersonalToken$Request };
+    "DELETE /api/w/{workspace}/tokens/{id}": { response: Done };
     "GET /api/w/{workspace}/usage": { response: Usage };
     "POST /api/w/{workspace}/webhooks": { response: Secret; request: NewWebhook$Request };
     "DELETE /api/w/{workspace}/webhooks/{id}": { response: Done };
+    "GET /api/waiting": { response: Waiting };
     "GET /api/workspaces": { response: WorkspaceList };
     "POST /api/workspaces": { response: Workspace; request: NewWorkspace$Request };
   }
@@ -1860,6 +2366,7 @@ declare module "borgo-framework" {
     [k: `user:${string}/draft`]: DraftChanged;
     [k: `user:${string}/drafts`]: DraftsSetting;
     [k: `user:${string}/read`]: ReadMark;
+    [k: `user:${string}/read-all`]: ReadAll;
     [k: `user:${string}/reminder`]: Rang;
     [k: `user:${string}/thread-activity`]: ThreadActivity;
     [k: `user:${string}/thread-read`]: ThreadRead;

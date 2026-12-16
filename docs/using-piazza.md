@@ -17,11 +17,23 @@ What this covers: how to write a message, how to mention somebody, how to follow
 | `1. ` or `1) ` at the start of a line | a line of a numbered list |
 | `# `, `## ` or `### ` at the start of a line | a heading, in three sizes |
 | `:tada:` | the emoji by that name |
+| a row of cells between pipes, `| :--- | ---: |` under it, a row per line | a table |
 | a link, as is | a link |
 
 `Enter` sends. `Shift` + `Enter` starts a new line.
 
 The colour in a block of code comes from the shape of comments, strings, numbers and reserved words, not from a grammar for each language: it helps the eye and never changes what the code says. A block with no language named, or named `text`, gets none.
+
+**Tables.** A table is written as on GitHub: the first row between pipes, a row of dashes under it with as many cells, then a row per line, until a line without a pipe:
+
+```
+| Who   | When   | Hours |
+| :---- | :----: | ----: |
+| Ada   | Monday |     4 |
+| Piero | Friday |    12 |
+```
+
+A colon on the left of the dashes keeps that column to the left, on both sides centres it, on the right keeps it to the right, figures in line. A pipe inside a cell is written `\|`; a cell holds what a line does - **bold**, `code`, a link, a name. A table wider than the message scrolls sideways by itself, on a phone too, and the page stays where it is. Pasted from a spreadsheet it is tabs, not pipes: it stays as it came.
 
 `:name:` works for every emoji in the picker, by any of the words it is found by there: `:thumbs_up:` and `:yes:` are the same hand. A name that belongs to no emoji stays as you typed it. A workspace can add small pictures of its own, typed the same way; the picker lists them first, under *This workspace's*.
 
@@ -121,6 +133,7 @@ The three dots among a message's tools open what is done with it besides answeri
 - **Copy its address** copies a link that opens the room at that message, for whoever can read the room.
 - **Carry to another room** posts the message in another room you can write in, with who said it and where, and *A word with it* of your own if you like. It is a copy: an edit or a deletion at the source does not reach it. A long message is carried up to its first 2000 characters, and a message that was only a file is carried as the file's name.
 - **Remind me of it** rings at a time you choose and waits on the [Later](#later) page.
+- **Report to the admins**, on a message that is not yours: say what kind of thing is wrong with it and, if you like, why. The admins and owners of the workspace see the message as it was, your name and your words; whoever wrote it is not told who reported it. You are told what was decided, and *Reports* in the address `/w/…/reports` lists what you reported. [reports.md](reports.md)
 - **What it said before** is there on an edited message: each text an edit replaced, with the time it was replaced, for whoever can read the room. An edit changes a message, not the record of it.
 
 ## Waiting for you, Threads, Kept for later, Later, Files
@@ -134,6 +147,10 @@ One list, across rooms, of where you were named, called with `@channel`, `@here`
 ### Threads
 
 The threads you follow, those with something unread first, each with its last answers. Opening one reads it; *mark as read* does the same without opening it, and *Mark all as read* for all of them. The number beside the page's name counts the unread answers.
+
+### Every room read at once
+
+Back after a while, *Mark every room read* - in the sidebar, under the links, whenever something is unread, or `Shift` + `Esc` - reads every room of the workspace up to now, and every thread you follow in it: the counts, the bold rooms, *Waiting for you* and *Threads* are empty, in every tab and on every device. It reads what you can read and nothing more: no room is opened to you by it. *Your workspaces* has *Mark every room read, in every workspace* for all of them at once. A message said a moment later is new as any other.
 
 The two pages do not overlap: an answer that names you waits in *Waiting for you*, any other answer in a thread you follow waits in *Threads*, and opening the thread clears it from either.
 
@@ -155,7 +172,7 @@ Every file sent in a room you can read, newest first: its name, who sent it, whe
 
 ## Finding things
 
-*Search* finds the messages that hold every word you typed, in any order, in the rooms you can read. Part of a word finds it, and so does one character: in Chinese, Japanese or Korean, type the two characters of a word, or a piece of a sentence, and it is found wherever it stands. Capitals do not matter, nor whether a letter was typed wide or narrow: `budget` finds `ＢＵＤＧＥＴ`. Accents do: `perche` does not find `perché`.
+*Search* finds the messages that hold every word you typed, in any order, in the rooms you can read. Part of a word finds it, and so does one character: in Chinese, Japanese or Korean, type the two characters of a word, or a piece of a sentence, and it is found wherever it stands. Capitals do not matter, nor whether a letter was typed wide or narrow: `budget` finds `ＢＵＤＧＥＴ`. Nor do the accents of Latin letters: `perche` finds `perché`, `manana` finds `mañana`, `acao` finds `ação`, and the other way round. A mark on a letter of another script is the letter's own: `и` does not find `й`.
 
 Words between quotes are looked for in a row: `"quarterly report"` finds that, and not a message that says *report* in one sentence and *quarterly* in the next.
 
@@ -198,6 +215,7 @@ A search by words alone also shows, above the first page of messages, the people
 | `:name:` | an emoji by its name |
 | `Tab` | take the suggestion |
 | `Esc` | cancel an answer, or close what is open |
+| `Shift` + `Esc` | mark every room of the workspace read |
 
 What opens over the page - a menu, a picker, a thread, a picture - holds the keyboard while it is open: `Tab` goes round inside it, and closing it puts you back where you were. On a narrow screen, where a message shows its tools when touched, a small button on each message opens them from the keyboard too.
 
@@ -239,6 +257,8 @@ A call holds up to six people unless whoever runs the server says otherwise, and
 
 A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
 
+**Adding somebody.** The gear in a conversation's header lists who is in it and has *Add somebody*: tick one person or more and *Open the new conversation*. It is a new conversation, of all of you - the one you were in stays as it is, with everything said in it, and whoever you added does not read a word of it. That is on purpose: what was said between three people was said to those three. If you want the newcomer to know something, say it again in the new one, or carry a message there with *Carry to another room*. If the same people already have a conversation, that one opens, with what they said there. A face-to-face conversation grows the same way, into one of three.
+
 ## Groups
 
 A group is a handle that names several people at once: `@strings` in a message mentions each of the group's people who reads that room. It names them and lets nobody in: somebody who cannot read the room is not called and is not added.
@@ -250,6 +270,16 @@ The People page lists a workspace's groups and who is in each. Admins make them 
 Settings, under *This browser, and the others*.
 
 **Notifications** asks the browser for leave to notify you when somebody mentions you or writes to you face to face and you are not looking. With leave given it works in two ways: with a tab in the background, and with every tab closed. For the second, the browser is subscribed with its maker's push service, and when you are named, called by one of your words, answered in a conversation you follow or written to face to face while no tab of yours is open, it is sent a few words: who, where, the start of what was said, and the way there. They are encrypted for that one browser, so the push service carries what it cannot read. This needs a server reached over https and a browser that supports it; where it cannot be done, the switch says why and the open-tab notifications still work. Up to ten browsers per person are kept, and turning the switch off forgets this one.
+
+**On an iPhone or an iPad** a tab cannot notify, of Safari or of any other browser: notifications come once piazza is on the Home Screen. The settings say so where the switch would be, with the steps for the browser you are in - in Safari the Share button, *Add to Home Screen*, *Add*; in Chrome the Share button at the right of the address bar, then the same - and from then on you open piazza from its icon, which also shows how much waits for you. [piazza on a phone](phone.md) has the whole of it.
+
+**What a notification says** is yours to choose, just under that switch: who wrote, where and the first words; who wrote and where, and nothing of what was said; or only that something waits. It holds for every device of yours and for the letters, which cross the mail on their way to you. A workspace's admins may allow less for what is said there, and so may whoever runs the server: the most private of the choices is what is written.
+
+**A sound for a message** plays two soft notes when something rings for you while piazza is open. It is off until you turn it on, on that device only.
+
+**Without a connection** piazza still opens once it has been opened before: on your rooms as they last were, saying that it is offline. What you write then waits on the device, shown above the field with *Send now* and *Discard*, and is sent by itself when the connection is back - once, however many times it had to be tried. Signing out empties what the device kept.
+
+**Away.** Somebody who has piazza open and has not touched it for five minutes is shown with their lamp turned down: in the square, and not looking. What is for them then reaches their phone as if they had left.
 
 **A letter a day about what waits** is an email once a day at most, and only when something is unread: how much, in which rooms, and the way there. Nothing of what was said is in the letter. It needs a confirmed address and a server with mail, is not written during your quiet hours, and leaves out rooms set to *never rings*. This is a different letter from *A letter when you are away*, which is about one mention or direct message and carries it.
 
@@ -267,7 +297,9 @@ Turning it on shows ten codes for the day the phone is not with you. Each signs 
 
 Turning it off takes your password. If the phone and the codes are both gone, whoever runs the server can take the second step off your account; your password then signs you in alone.
 
-A server can ask for the second step: of its admins, or of every account. If it asks you and you have none, signing in takes you to a page that sets it up, and says why; nothing else opens until it is on. Turn it off later, and you are taken back there.
+**Passkeys.** A passkey is kept by your phone, your computer or a security key, and used with your fingerprint, your face or the device's PIN. In Settings, *Passkeys* → *Add a passkey*: give it a name you will recognise, type your password, *Go on*, then *Make the passkey*, and your device asks where to keep it. The first passkey of an account that had no second step turns the second step on: the other browsers are signed out, and ten codes for the day the device is not with you are shown once, as for the app. From then on a passkey is your second step after the password - *Use your passkey* sits above the place for the code - and on the sign-in page *Sign in with a passkey* signs you in by itself, without the password, where the device asked for your fingerprint, face or PIN. A passkey only answers this server, at its own address: a page that looks like it, at another address, gets nothing from it. The list says when each was made and last used, and whether your device syncs it to your others; rename one, or take it away with your password. The last second step taken away takes the ten codes with it. Taking the app's code off leaves your passkeys, and the codes, as they are.
+
+A server can ask for the second step: of its admins, or of every account. If it asks you and you have none, signing in takes you to a page that sets it up, and says why; nothing else opens until it is on. An authenticator app or a passkey: either is a second step. Turn it off later, and you are taken back there.
 
 **Where you are signed in** lists each browser signed in as you: what it says it is, the address it came from, when it signed in and when it was last here. *sign it out* closes one, and from its next request that browser is nobody. *Signed in somewhere you should not be?*, further down, signs out every browser but this one.
 
@@ -278,7 +310,7 @@ A server can ask for the second step: of its admins, or of every account. If it 
 
 **A server that signs people in through your organisation only** says so on its sign-in page: the *Continue with ...* button is the way in, and there is no password to set, change or forget. A first visit through it makes your account.
 
-**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask - unless whoever runs the server set it to ask piazza's own too, and then the code, or one of your ten codes, is asked on a page of its own after the provider sends you back.
+**Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask - unless whoever runs the server set it to ask piazza's own too, and then the code, a passkey, or one of your ten codes, is asked on a page of its own after the provider sends you back.
 
 ## The language
 
@@ -292,6 +324,8 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 
 **Who may do what.** The owner decides, for six things, whether every member does them or only the admins: opening a public room, opening a private room, inviting people, calling a whole room with `@channel` and `@here`, pinning messages, adding emoji. Each starts where it always was - members open public rooms, call a room and pin; admins open private rooms, invite and add emoji - so nothing changes until the owner changes it. A guest does none of them at either setting, and an owner all of them. A member who may invite writes invites for members and guests, reads and takes back their own, and an invite of theirs stops opening the door the moment the setting is taken back. A member who may add emoji takes back their own, and reaches the shelf from *Workspace emoji*. The pages hide what you may not do; the server is what refuses. Admins read the settings and do not change them.
 
+**How long things are kept, legal holds, reports, tokens.** From 0.8 the owner sets how long messages are kept by room and by kind, after seeing what a rule would delete, and can place a legal hold on a room or on what a person wrote: [retention-and-holds.md](retention-and-holds.md). Admins and owners decide the messages people report, under *Reports*: [reports.md](reports.md). Members cut tokens of their own under *Your tokens*, and an owner sees and withdraws them: [integrations.md](integrations.md#a-token-of-your-own).
+
 **The people.** The People page lists everybody, the members, the guests and - for the admins - whoever is deactivated, each with a count.
 
 - *Deactivate* closes the workspace to somebody at once: every page and every request of theirs is refused, the live connection their browser holds is cut, and no invite brings them back. Everything they wrote and sent stays where it is, under their name, with a *deactivated* mark beside it. *Bring back*, under *Deactivated*, gives them the same role, the same rooms and the same unread marks; on a server with a limit on people it needs a free place, since a deactivated person holds none. An admin deactivates and brings back members and guests; admins and owners are an owner's, and the last owner is never deactivated. *Remove* is for good: their rooms go with them, and an invite later brings them in as a newcomer. Neither is the instance admin's suspension, which closes the whole account.
@@ -299,9 +333,9 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 - **Inviting.** An invite for one person lets one person in, for a week. *A link for many people* lets in up to 500, open for 1 to 30 days, and anybody holding it walks in, so post it where only the people you mean read it. *Invite many people by email* takes up to 100 addresses at once and writes each its own invite for one person and a week: sent by mail where the server sends mail, shown once otherwise. Any invite can name rooms to land in besides the ones every newcomer starts in, and a guest lands only in those: whoever may invite names public rooms for members, and an admin names private rooms they are in and any room for a guest. An invite stands only while its writer could still write it, and its rooms only while its writer could still let somebody in.
 - **Waiting to be used** lists the invites still open: whom and how many they let in, until when, which rooms, how many have used a link for many and who. A link is shown once, when it is written: the server keeps only a fingerprint of it, so it cannot show it again. Write a new one if it is lost, and revoke the old.
 
-**Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing; a reaction is still one of the standard emoji. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
+**Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing, and react with it from the same picker. A picture removed later leaves its reactions behind as its `:name:`, in words. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
 
-**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. [Bots and webhooks](integrations.md) is the guide.
+**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. From 0.8 a token also listens: the rooms it reads come to it as things happen. [Bots and webhooks](integrations.md) is the guide, and [the api, route by route](api-reference.md) the reference.
 
 **What was done here.** A record of who joined, left and was removed, who was deactivated and brought back and whose last day as a guest came, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, what was decided about how long things are kept, who may do what, who calls a room and where newcomers start. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
 

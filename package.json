@@ -1,6 +1,6 @@
 {
   "name": "piazza",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Workspace chat you host yourself, built on borgo.",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -10,11 +10,13 @@
     "build": "bun scripts/locales.ts && borgo build",
     "start": "borgo start",
     "export": "borgo export",
-    "doctor": "borgo doctor"
+    "doctor": "borgo doctor",
+    "typecheck": "go tool borgogen && tsc --noEmit -p .",
+    "check": "borgo check"
   },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2",
-    "borgo-framework": "^1.3.0",
+    "borgo-framework": "^1.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "satori": "^0.64.3"

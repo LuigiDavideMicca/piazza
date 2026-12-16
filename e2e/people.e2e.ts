@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 test("an admin deactivates a member, whose words stay marked, and brings them back", async ({ browser }) => {
   const olga = await person(browser, "olga");

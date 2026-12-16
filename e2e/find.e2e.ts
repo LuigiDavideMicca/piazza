@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 test("search narrows by who and where, and files have a page of their own", async ({ browser }) => {
   const olga = await person(browser, "olga");

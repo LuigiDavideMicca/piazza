@@ -1,9 +1,10 @@
 // What the search page does with a hit: finds in it the terms the server
 // matched, and cuts the piece of the message that is shown around the first.
 //
-// The server compares folded text - search_fold, in the migration that made
+// The server compares folded text - search_bare, in the migration that made
 // the index: compatibility forms brought to the plain ones, case folded, a
-// line break made a space - and sends the terms folded that way. Here the
+// line break made a space, the accents of Latin letters taken off - and
+// sends the terms folded that way. Here the
 // message is folded the same, a letter at a time so that every piece of the
 // folded text knows which piece of the message it came from: "ＢＵＤＧＥＴ" is
 // marked for "budget", and "Straße" for "strasse", whole.
@@ -29,14 +30,22 @@ function letters(text: string): string[] {
   return Array.from(text);
 }
 
-// what postgres's casefold does and toLowerCase does not, where it is met
-const foldOne = (letter: string) =>
-  letter
+// what postgres's casefold does and toLowerCase does not, where it is met;
+// then, as search_unmark does, the marks on a Latin letter go: "é" is "e"
+// and "ñ" is "n", while "й" and "ガ" keep theirs
+const foldOne = (letter: string) => {
+  const folded = letter
     .normalize("NFKC")
     .toLowerCase()
     .replace(/ß/g, "ss")
     .replace(/ς/g, "σ")
     .replace(/[\t\n\r]/g, " ");
+  if (!/[\u00c0-\u024f\u0300-\u036f\u1e00-\u1eff]/.test(folded)) return folded;
+  return folded
+    .normalize("NFD")
+    .replace(/([a-z])[\u0300-\u036f]+/g, "$1")
+    .normalize("NFC");
+};
 
 export function fold(text: string): Folded {
   const out: Folded = { text: "", from: [], to: [], starts: [] };

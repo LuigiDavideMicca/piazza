@@ -2,7 +2,9 @@ package api
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"os"
 	"path/filepath"
@@ -91,7 +93,11 @@ func holdings(t *testing.T, workspaceID int64) []string {
 func useStore(t *testing.T) {
 	transferRoot = t.TempDir()
 	if os.Getenv("STORAGE") != "s3" {
-		store = storage.Disk{Dir: t.TempDir()}
+		disk, err := storage.New(storage.Settings{Dir: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		store = disk
 	}
 }
 
@@ -133,6 +139,14 @@ func TestTransferRoundTrip(t *testing.T) {
 	answer := w.id(`insert into messages (channel_id, user_id, body, thread_root, also_in_room, edited_at) values ($1, $2, 'agreed', $3, true, now()) returning id`, general, member, root)
 	w.exec(`insert into message_edits (message_id, body) values ($1, 'agred')`, answer)
 	w.exec(`insert into reactions (message_id, user_id, emoji) values ($1, $2, '👍'), ($1, $3, '👍'), ($1, $3, '🎉')`, root, owner, member)
+	// a reaction that is one of the workspace's own pictures goes and comes back with it
+	pixel, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+	parrot, err := emojiFiles.SaveReader(ctx, "ourparrot", bytes.NewReader(pixel), maxEmojiBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(`insert into custom_emoji (workspace_id, name, key, type, created_by) values ($1, 'ourparrot', $2, $3, $4)`, ws, parrot.Key, parrot.Type, owner)
+	w.exec(`insert into reactions (message_id, user_id, emoji) values ($1, $2, ':ourparrot:')`, root, member)
 	w.exec(`update messages set pinned_at = now(), pinned_by = $2 where id = $1`, root, owner)
 	poll := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'lunch?') returning id`, general, owner)
 	w.exec(`insert into polls (message_id) values ($1)`, poll)
@@ -203,6 +217,12 @@ func TestTransferRoundTrip(t *testing.T) {
 	if strings.Join(withoutDM, "\n") != strings.Join(after, "\n") {
 		t.Errorf("what came back differs:\n%s\n---\n%s", strings.Join(withoutDM, "\n"), strings.Join(after, "\n"))
 	}
+	var parrots int
+	db.DB.QueryRow(`select count(*) from reactions r join messages m on m.id = r.message_id join channels c on c.id = m.channel_id
+	                 where c.workspace_id = $1 and r.emoji = ':ourparrot:'`, copy).Scan(&parrots)
+	if parrots != 1 {
+		t.Errorf("the workspace's own picture as a reaction came back %d times", parrots)
+	}
 	// the voice message is still one, played as the sound it is
 	var voiceMime, wave string
 	var voiceMs int
@@ -220,9 +240,9 @@ func TestTransferRoundTrip(t *testing.T) {
 	}
 
 	// somebody who is not an instance admin: everybody else is a placeholder
-	was := instance.workspaceImport
-	instance.workspaceImport = "creators"
-	defer func() { instance.workspaceImport = was }()
+	was := live().workspaceImport
+	live().workspaceImport = "creators"
+	defer func() { live().workspaceImport = was }()
 	report, other, err := importInto(t, w, "import", path, member)
 	if err != nil {
 		t.Fatal(err)

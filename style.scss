@@ -7038,3 +7038,865 @@ html {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+// ---- 0.8: a phone that rings -------------------------------------------------
+
+// in the square, and not looking: the lamp is turned down
+.lamp.lit.low {
+  background: color-mix(in srgb, var(--window-lit) 55%, var(--window-empty));
+  box-shadow: 0 0 0 2px var(--stone);
+}
+
+// what waits to be sent, above the field it was written in
+.outbox {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 30vh;
+  overflow-y: auto;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 0.6rem;
+    align-items: center;
+    padding: 0.45rem 0.7rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 4%, transparent);
+  }
+
+  li.refused {
+    border-color: var(--danger, currentColor);
+  }
+
+  .outbox-body {
+    margin: 0;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .outbox-state {
+    grid-column: 1;
+    margin: 0;
+    font-size: 0.8rem;
+    opacity: 0.75;
+  }
+
+  .outbox-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    gap: 0.25rem;
+
+    button {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0.3rem 0.6rem;
+    }
+  }
+}
+
+// how to add piazza to the Home Screen: on the list of workspaces, and in
+// the settings where the switch for notifications would be
+.install-hint,
+.install-here {
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  text-align: start;
+
+  p {
+    margin: 0.3rem 0 0.6rem;
+    max-width: none;
+  }
+}
+
+.install-here {
+  margin: 0.8rem 0 0;
+}
+
+.install-hint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+}
+
+.install-steps {
+  details + details {
+    margin-top: 0.3rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  ol {
+    margin: 0.2rem 0 0.6rem;
+    padding-inline-start: 1.4rem;
+  }
+
+  li + li {
+    margin-top: 0.35rem;
+  }
+}
+
+// an iPhone tapped on a notification and opened nothing: what it was about
+.offered {
+  position: fixed;
+  z-index: 90;
+  inset: auto 0.75rem calc(0.75rem + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) 0.75rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+
+  a {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.6rem 0.9rem;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    font-size: 0.85rem;
+    text-decoration: underline;
+  }
+
+  button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.4rem;
+  }
+}
+
+// on a phone the choices of the settings are as tall as a finger
+@media (max-width: 720px) {
+  .switch-row select,
+  #notifications select,
+  #notifications .button {
+    min-height: 44px;
+  }
+
+  .switch-row select {
+    max-width: 100%;
+  }
+}
+
+// opened from the Home Screen: no browser around it, so nothing of the page
+// is selected or bounced by a thumb that only meant to scroll
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+// a switch is 30 px tall: what a finger may land on reaches past it
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+// the settings on a phone: everything to press is as tall as a finger
+@media (max-width: 720px) {
+  .settings-block :is(button:not(.switch), .button, select) {
+    min-height: 44px;
+  }
+}
+
+// ---- the language of the pages, in their header ---------------------------------
+.lang-pick {
+  position: relative;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.5rem;
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 0.95rem;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "▾";
+      font-size: 0.8em;
+      opacity: 0.7;
+    }
+  }
+
+  .lang-code {
+    display: none;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  ul {
+    position: absolute;
+    z-index: 30;
+    inset: calc(100% + 0.2rem) 0 auto auto;
+    min-width: 11rem;
+    max-height: min(70vh, 30rem);
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.3rem;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  }
+
+  // every header styles its links; these are rows of a list
+  ul a {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border-radius: 8px;
+    color: var(--ink);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    &[aria-current="true"] {
+      font-weight: 700;
+
+      &::after {
+        content: "✓";
+        margin-inline-start: auto;
+        padding-inline-start: 0.8rem;
+      }
+    }
+  }
+}
+
+// a narrow header has room for two letters, not for a language's whole name
+@media (max-width: 720px) {
+  .lang-pick {
+    .lang-name {
+      display: none;
+    }
+
+    .lang-code {
+      display: inline;
+    }
+  }
+}
+
+// on a phone every word of the public header takes a finger: its name and
+// its button too
+@media (max-width: 720px) {
+  .site-head .brand,
+  .site-head nav .button {
+    min-height: 44px;
+  }
+
+  .site-head nav .button {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+// --- 0.8: how long things are kept, holds, reports, tokens, the server's settings ---------
+
+// the four rules, each a label and its choice; one column on a phone
+.keeping-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.7rem 1rem;
+  align-items: end;
+  margin-bottom: 0.8rem;
+
+  select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .keeping-go {
+    grid-column: 1 / -1;
+  }
+}
+
+.keeping-count,
+.keeping-said {
+  margin: 0.3rem 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.keeping-said {
+  padding-left: 0;
+  list-style: none;
+}
+
+.keeping,
+.holds,
+.tokens {
+  .later-list li {
+    flex-wrap: wrap;
+  }
+
+  .later-list li > div {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  .stack.inline select,
+  .stack.inline input {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+// what a token may do: two boxes side by side, under one legend
+.field.checks {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  align-items: center;
+
+  legend {
+    padding: 0;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.2rem;
+  }
+}
+
+// a report: what kind, by whom, why, and the message as it was
+.report-list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0.8rem 0;
+}
+
+.report {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    align-items: baseline;
+  }
+
+  p,
+  blockquote {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .report-reason {
+    white-space: pre-line;
+  }
+}
+
+.report-said {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--hover);
+  border-radius: 0 8px 8px 0;
+
+  small {
+    color: var(--ink-soft);
+  }
+
+  p {
+    white-space: pre-wrap;
+  }
+}
+
+.report-around {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--line);
+  }
+
+  li.it {
+    border-left-color: var(--accent);
+  }
+
+  small {
+    color: var(--ink-soft);
+  }
+}
+
+.report-decide {
+  display: grid;
+  gap: 0.6rem;
+
+  input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// the report a message's three dots open
+.more .report-form {
+  textarea {
+    width: 100%;
+    min-width: 0;
+    resize: vertical;
+  }
+}
+
+// one setting of the server: what it decides, its value, and where the value comes from
+.instance-settings {
+  .setting {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .setting:last-child {
+    border-bottom: 0;
+  }
+
+  .setting .field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    align-items: baseline;
+  }
+
+  .setting code {
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .setting-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+
+    select,
+    input,
+    textarea {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    textarea,
+    input:not([type="number"]) {
+      flex: 1 1 16rem;
+    }
+
+    input[type="number"] {
+      width: 8.5rem;
+    }
+  }
+
+  .with-unit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .setting-from {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// what an operator wrote, kept in the lines they wrote it in
+.pre-line {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+// 0.8, the stream of events and the api's reference: the address a token
+// listens on is one long word, and breaks rather than widen a phone's page
+.api-ways code {
+  overflow-wrap: anywhere;
+}
+
+// 0.8, the everyday things: every room read at once, somebody added to a
+// conversation, a workspace's own emoji as a reaction, tables in messages
+
+// read everything: under the links of the sidebar, said with its key
+.row.read-all {
+  color: var(--ink-soft);
+
+  kbd {
+    margin-left: auto;
+    font-size: 0.7rem;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.read-everywhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+// a workspace's own picture as a reaction, at the size of a glyph; one the
+// workspace removed since is its name, quieter
+.reaction .glyph.own {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+}
+
+.reaction .glyph.gone {
+  color: var(--ink-soft);
+  font-size: 0.85em;
+}
+
+// somebody added to a conversation: the people to pick, a finger each
+.door-panel .widen {
+  h2 {
+    margin-bottom: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .pick-people {
+    display: grid;
+    gap: 0.1rem;
+    max-height: 16rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow-y: auto;
+  }
+
+  // the whole row is the box's label, with room around the box itself
+  .tick {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    input {
+      flex: none;
+      width: 1.15rem;
+      height: 1.15rem;
+    }
+  }
+}
+
+// a table in a message: as wide as its words, and when that is wider than
+// the message it scrolls by itself, never the page
+.body .table-wrap {
+  max-width: 100%;
+  margin: 0.35rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  table {
+    border-collapse: collapse;
+    font-size: 0.92em;
+  }
+
+  th,
+  td {
+    min-width: 4ch;
+    max-width: 32ch;
+    padding: 0.35rem 0.7rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+
+  th {
+    background: color-mix(in srgb, var(--ink) 5%, var(--paper-2));
+    font-weight: 600;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  th + th,
+  td + td {
+    border-left: 1px solid var(--line);
+  }
+
+  .lean-center {
+    text-align: center;
+  }
+
+  .lean-right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (max-width: 820px) {
+  .door-panel .widen .button {
+    min-height: 44px;
+  }
+
+  .row.read-all {
+    min-height: 44px;
+
+    kbd {
+      display: none;
+    }
+  }
+}
+
+// a reaction is pressed by a finger as often as anything else on a phone,
+// the workspace's own pictures among them: as large as a finger there
+@media (hover: none) {
+  .reactions {
+    gap: 0.5rem;
+  }
+
+  .reaction {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+// --- passkeys -----------------------------------------------------------------
+// The passkeys of the settings and of the page that waits for a second step,
+// and the buttons of the sign-in pages that use one. Beside the app's code,
+// in the same frame; on a phone every one of them a finger wide.
+.passkeys {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0;
+
+  .recovery {
+    columns: 2;
+    max-width: 26rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    user-select: all;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  li {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .passkey-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.3rem 1rem;
+
+    > div:first-child {
+      flex: 1 1 12rem;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .role {
+    margin-left: 0.4rem;
+  }
+}
+
+.passkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 0.6rem;
+
+  .field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+}
+
+.passkey-door {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+
+@media (pointer: coarse) {
+  .passkeys button,
+  .passkeys .button,
+  .passkeys input,
+  .passkey-door .button {
+    min-height: 44px;
+  }
+
+  .passkeys .ghost {
+    min-width: 44px;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// the identity provider: a workspace's rules, the owner's word, SCIM
+// (components/Directory.tsx)
+
+.directory {
+  .later-list li {
+    flex-wrap: wrap;
+  }
+
+  .later-list li > div {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  // a group's name is the provider's: an id of forty characters, unbroken
+  .group-name,
+  .leaving li {
+    overflow-wrap: anywhere;
+  }
+
+  .rule-form {
+    max-width: 36rem;
+
+    select,
+    input {
+      max-width: 100%;
+      min-width: 0;
+    }
+  }
+
+  // a room to let the group into: a box and its name, a finger's height,
+  // and room on each side of the box for a finger that lands beside it
+  .rule-rooms label {
+    min-height: 2.75rem;
+    padding: 0 0.5rem 0 0.8rem;
+    overflow-wrap: anywhere;
+  }
+
+  .rule-rooms input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+  }
+
+  // every button of the page takes a finger, on a phone as on a desk
+  button,
+  .button {
+    min-height: 2.75rem;
+  }
+
+  .leaving {
+    margin: 0.4rem 0 0.8rem;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+
+  .copy-field {
+    max-width: 100%;
+  }
+}

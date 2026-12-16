@@ -98,6 +98,20 @@ services:
       # hold back what fewer than 3 people wrote, as shipped
       DRAFT_DAYS:
       STATS_MIN_COUNT:
+      # the most a notification or a letter may say: full as shipped; sender
+      # or hidden keeps what was written out of every push and every mail
+      NOTIFY_DETAIL_MAX:
+      # 0.8: tokens of a member's own and reports of a message are on, a new
+      # workspace keeps everything, and the accessibility page says nobody has
+      # checked this server yet, as shipped. Each of these, like the limits
+      # above, may also be decided at /admin -> Settings, which stands before
+      # what is passed here
+      PERSONAL_TOKENS:
+      MESSAGE_REPORTS:
+      RETENTION_DEFAULT_DAYS:
+      REPORT_CONTACT:
+      ACCESSIBILITY_STATUS:
+      ACCESSIBILITY_NOTES:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"
@@ -105,6 +119,10 @@ services:
       OIDC_CLIENT_ID:
       OIDC_CLIENT_SECRET:
       OIDC_NAME:
+      OIDC_SCOPES:
+      OIDC_GROUPS_CLAIM:
+      OIDC_RECHECK:
+      SCIM:
       SIGNUP_DOMAINS:
       REQUIRE_TWO_STEP:
       SSO_SECOND_STEP:
@@ -122,11 +140,38 @@ services:
       BORGO_NOINDEX:
       BORGO_LOG_FORMAT:
       BORGO_SHUTDOWN_DELAY:
+      # borgo 1.4: how fast the pages are for their readers, traces to a
+      # collector, the schedule, and what one address may hold at once.
+      # docs/configuration.md#extras
+      BORGO_VITALS:
+      BORGO_VITALS_SAMPLE:
+      BORGO_OTEL_ENDPOINT:
+      BORGO_OTEL_HEADERS:
+      BORGO_OTEL_SERVICE:
+      BORGO_OTEL_SAMPLE:
+      BORGO_SERVER_TIMING:
+      BORGO_CRON:
+      BORGO_SHUTDOWN_TIMEOUT:
+      BORGO_LOGIN_ATTEMPTS:
+      BORGO_MAX_INFLIGHT:
+      # a chat holds one socket for each open tab, and an office reaches it
+      # from one address: borgo's 200 is too few for that
+      BORGO_MAX_CONNECTIONS_PER_CLIENT: "${BORGO_MAX_CONNECTIONS_PER_CLIENT:-1000}"
+      BORGO_MAX_BODIES_PER_CLIENT:
+      # the page service down this long and the app exits, for the restart
+      # policy to start it again: docker never restarts a container that is
+      # only unhealthy
+      BORGO_RENDER_DOWN_EXIT: "${BORGO_RENDER_DOWN_EXIT:-90s}"
       SESSION_SECRET_PREVIOUS:
       # the key to what the database keeps sealed, and the ones before it.
       # Unset, the key is derived from SESSION_SECRET
       DATA_KEY:
       DATA_KEY_PREVIOUS:
+      # or the key in a file, a secret mounted into the container (docs/files-at-rest.md)
+      DATA_KEY_FILE:
+      # how deploy/backup.sh seals a backup: public keys, or a passphrase file
+      BACKUP_RECIPIENTS:
+      BACKUP_PASSPHRASE_FILE:
     volumes:
       - attachments:/data/uploads
     depends_on:
@@ -138,6 +183,10 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    # a stop waits BORGO_SHUTDOWN_TIMEOUT (10s) for the requests and the work
+    # in flight - a letter going out, an export being written - after
+    # BORGO_SHUTDOWN_DELAY: docker's own ten seconds would cut it short
+    stop_grace_period: 30s
     restart: unless-stopped
 
   # https in front of the app: a certificate for PIAZZA_DOMAIN, obtained and

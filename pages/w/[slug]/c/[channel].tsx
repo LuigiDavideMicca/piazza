@@ -8,6 +8,9 @@ import { titled } from "@/lib/head";
 import { refused, useT } from "@/lib/i18n";
 import { fields, refusal } from "@/lib/server";
 
+// a conversation holds up to nine people (api/channels.go, maxGroup and me)
+const MAX_TOGETHER = 9;
+
 type Props = { detail: ChannelDetail; messages: Message[]; hasMore: boolean; saved: number[]; waits: ThreadUnread[] };
 
 export const head = titled<Props>((_, { detail }) => (detail.channel.kind === "dm" ? detail.channel.peerName : `#${detail.channel.name}`), { in: "workspace" });
@@ -71,6 +74,15 @@ export async function action(context: ActionContext) {
       case "add":
         await api("POST /api/w/{workspace}/channels/{channel}/members", { params: where, body: { userId: Number(field("userId")) } });
         return redirect(here);
+      case "widen": {
+        // somebody added to a conversation opens the conversation of all of
+        // them: what was said here stays here, and the newcomer reads none of it
+        const inside = field.all("inside").map(Number).filter(Boolean);
+        const added = field.all("userIds").map(Number).filter(Boolean);
+        if (added.length === 0) return { error: "pick somebody to add" };
+        const channel = await api("POST /api/w/{workspace}/dms", { params: { workspace: params.slug }, body: { userId: 0, userIds: [...inside, ...added] } });
+        return redirect(`/w/${params.slug}/c/${channel.id}`);
+      }
       case "remove": {
         const user = field("userId");
         await api("DELETE /api/w/{workspace}/channels/{channel}/members/{user}", { params: { ...where, user } });
@@ -110,7 +122,13 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
   // a public room is walked out of by any member in it, but for the one
   // room nobody leaves
   const mayLeave = channel.kind === "public" && view.workspace.role !== "guest" && channel.slug !== "general" && !channel.left;
-  const hasDoor = channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave);
+  // a conversation has a door too, for a member: who is in it, and adding
+  // somebody, which opens the conversation of all of them
+  const widens = channel.kind === "dm" && view.workspace.role !== "guest" && !channel.archived;
+  const others = inside.filter((p) => p.id !== me.userId);
+  const joinable = widens ? everyone.filter((p) => p.id !== me.userId && !inside.some((m) => m.id === p.id)) : [];
+  const room = MAX_TOGETHER - inside.length;
+  const hasDoor = widens || (channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave));
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
   // the section of this person's sidebar the room is in, if any
   const sections = useSections() ?? view.sections ?? [];
@@ -226,7 +244,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                 )}
                 {(channel.kind === "private" || inside.length > 0) && (
                   <>
-                    <h2>{channel.kind === "private" ? t("Inside") : t("Added by name")}</h2>
+                    <h2>{channel.kind === "private" ? t("Inside") : channel.kind === "dm" ? t("In this conversation") : t("Added by name")}</h2>
                     <ul className="inside">
                       {inside.map((p) => (
                         <li key={p.id}>
@@ -242,6 +260,30 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                       ))}
                     </ul>
                   </>
+                )}
+                {widens && joinable.length > 0 && room > 0 && (
+                  <form method="post" className="stack widen">
+                    <CsrfField />
+                    <input type="hidden" name="intent" value="widen" />
+                    {others.map((p) => (
+                      <input key={p.id} type="hidden" name="inside" value={p.id} />
+                    ))}
+                    <h2>{t("Add somebody")}</h2>
+                    <p className="quiet">
+                      {t("This opens a new conversation with all of you. What was said here stays here: whoever you add does not read it. If the same people already talk somewhere, that conversation opens.")}
+                    </p>
+                    <fieldset className="pick-people">
+                      <legend className="quiet">{room === 1 ? t("1 more fits") : t("up to {n} more fit", { n: room })}</legend>
+                      {joinable.map((p) => (
+                        <label key={p.id} className="tick">
+                          <input type="checkbox" name="userIds" value={p.id} /> {p.displayName} <span className="quiet">@{p.username}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <button type="submit" className="button small">
+                      {t("Open the new conversation")}
+                    </button>
+                  </form>
                 )}
                 {canManage && addable.length > 0 && (
                   <form method="post" className="stack inline">

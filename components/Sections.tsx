@@ -21,9 +21,10 @@ type Props = {
   setSections: (change: (now: SidebarSection[]) => SidebarSection[]) => void;
   active?: number | string;
   online: Set<number>;
+  away?: Set<number>;
 };
 
-export function RoomLists({ slug, live, sections, setSections, active, online }: Props) {
+export function RoomLists({ slug, live, sections, setSections, active, online, away }: Props) {
   const t = useT();
   const [error, setError] = useState("");
   const [menu, setMenu] = useState(0);
@@ -159,7 +160,7 @@ export function RoomLists({ slug, live, sections, setSections, active, online }:
           }}
           className={`row${active === c.id ? " current" : ""}${c.muted ? (c.mentions > 0 ? " unread muted" : " muted") : c.unread > 0 ? " unread" : ""}${dragging === c.id ? " dragged" : ""}`}
         >
-          {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={online.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
+          {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={online.has(c.peerId)} away={away?.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
           <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
           {c.mentions > 0 ? (
             <span className="badge mention">@{c.mentions}</span>

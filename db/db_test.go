@@ -1,66 +1,71 @@
 package db
 
 import (
-	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/LuigiDavideMicca/borgo/migrate"
 )
 
-func TestAMigrationOutsideATransactionIsCutIntoItsStatements(t *testing.T) {
-	body := "-- outside a transaction\r\n--\r\n-- why; and how\r\ndrop index concurrently if exists one;  \r\n" +
-		"create index concurrently one\n    on messages using gin (f(body))\n    where deleted_at is null;\n\n  -- a note; between two\nanalyze messages;\n"
-	want := []string{
-		"drop index concurrently if exists one",
-		"create index concurrently one\n    on messages using gin (f(body))\n    where deleted_at is null",
-		"analyze messages",
+// Every file of db/migrations is one borgo's runner takes: named for its
+// place, no two of one number, none that begins or ends a transaction of
+// its own, none that builds an index concurrently beside statements that
+// need a transaction. Refused here, not at the boot of a server.
+func TestEveryMigrationIsOneTheRunnerTakes(t *testing.T) {
+	names, err := migrate.Names(Migrations(), migrate.Postgres)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := Statements(body); !reflect.DeepEqual(got, want) {
-		t.Errorf("%q", got)
-	}
-	if got := Statements("-- only words\n\n"); len(got) != 0 {
-		t.Errorf("%q", got)
-	}
-	// the last statement may end the file without a line break
-	if got := Statements("select 1;\nselect 2;"); !reflect.DeepEqual(got, []string{"select 1", "select 2"}) {
-		t.Errorf("%q", got)
+	if len(names) < 50 || names[0] != "0001_init.sql" {
+		t.Errorf("the migrations are not where the runner looks: %q", names)
 	}
 }
 
-// What is embedded is what runs: every migration that asks to run outside a
-// transaction says so on its first line, where the runner looks, begins by
-// taking away what a failed run may have left, and holds nothing a
-// transaction would be needed to undo half of.
+// What runs outside a transaction is not rolled back when it stops half
+// way, and runs again from its first statement at the next boot: every
+// such file begins by taking away what a failed run may have left.
 func TestTheMigrationsThatRunOutsideATransactionCanRunTwice(t *testing.T) {
-	entries, err := migrations.ReadDir("migrations")
+	names, err := migrate.Names(Migrations(), migrate.Postgres)
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := 0
-	for _, entry := range entries {
-		raw, err := migrations.ReadFile("migrations/" + entry.Name())
+	for _, name := range names {
+		raw, err := migrations.ReadFile("migrations/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		body := string(raw)
-		if !strings.HasPrefix(body, outside) {
-			// comments aside, which may speak of it
-			if strings.Contains(strings.ToLower(strings.Join(Statements(body), "\n")), " concurrently ") {
-				t.Errorf("%s builds concurrently inside a transaction, which postgres refuses", entry.Name())
-			}
+		if !strings.HasPrefix(body, migrate.Outside) {
 			continue
 		}
 		found++
-		statements := Statements(body)
-		if len(statements) == 0 || !strings.HasPrefix(statements[0], "drop index concurrently if exists ") {
-			t.Errorf("%s does not begin by dropping what a failed run left: %q", entry.Name(), statements)
-		}
-		for _, statement := range statements {
-			if strings.Contains(statement, "$$") || strings.Contains(statement, ";") {
-				t.Errorf("%s holds a statement the cutter would cut wrong: %q", entry.Name(), statement)
-			}
+		parts := statements(body)
+		if len(parts) == 0 || !strings.HasPrefix(parts[0], "drop index concurrently if exists ") {
+			t.Errorf("%s does not begin by dropping what a failed run left: %q", name, parts)
 		}
 	}
 	if found == 0 {
 		t.Error("no migration runs outside a transaction: 0027 should")
 	}
+}
+
+// statements cuts a migration at the semicolons that end its lines, and
+// leaves the comment lines out: enough for the plain statements a file
+// that runs outside a transaction holds, for a test that applies the files
+// by hand in a schema of its own (threads_test.go)
+func statements(body string) []string {
+	var kept []string
+	for _, line := range strings.Split(body, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "--") {
+			kept = append(kept, strings.TrimRight(line, " \t\r"))
+		}
+	}
+	var out []string
+	for _, statement := range strings.Split(strings.Join(kept, "\n")+"\n", ";\n") {
+		if statement = strings.TrimSpace(statement); statement != "" {
+			out = append(out, statement)
+		}
+	}
+	return out
 }

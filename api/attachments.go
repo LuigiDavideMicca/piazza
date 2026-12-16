@@ -76,16 +76,16 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not store the upload")
 		return
 	}
-	if instance.maxStorageBytes > 0 && used >= instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && used >= live().maxStorageBytes {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
-	form, err := borgo.BindMultipartMax[AttachmentForm](r, instance.maxUploadBytes)
+	form, err := borgo.BindMultipartMax[AttachmentForm](r, live().maxUploadBytes)
 	if err != nil {
 		borgo.BindError(w, err)
 		return
 	}
-	if instance.maxStorageBytes > 0 && used+form.File.Size > instance.maxStorageBytes {
+	if live().maxStorageBytes > 0 && used+form.File.Size > live().maxStorageBytes {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
@@ -146,7 +146,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 }
 
 func storageFullWords() string {
-	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", instance.maxStorageBytes>>20)
+	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", live().maxStorageBytes>>20)
 }
 
 // Served by go, not by public/: an attachment in a private channel is as
@@ -241,21 +241,4 @@ func sweepUploads(ctx context.Context) {
 	}
 	rows.Close()
 	removeAttachments(ids)
-}
-
-// StartSweeper is called once the database is open
-func StartSweeper() {
-	go func() {
-		for {
-			sweepUploads(context.Background())
-			sweepEmailTokens(context.Background())
-			sweepOld(context.Background())
-			sweepSecurityLog(context.Background())
-			sweepTransfers(context.Background())
-			sweepDrafts(context.Background())
-			forgetLost(context.Background())
-			rollUpStats(context.Background())
-			time.Sleep(time.Hour)
-		}
-	}()
 }

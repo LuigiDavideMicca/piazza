@@ -11,6 +11,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -31,6 +32,8 @@ import (
 // goes out with. Who may have them is each handler's, and is asked before
 // anything here is.
 
+// sealed with the files' keys by UseFileKeys (atrest.go), once main has
+// loaded them
 var store = openStore(env.Must())
 
 func openStore(e env.Server) storage.Store {
@@ -59,8 +62,8 @@ func derefRaw(s *string) string {
 // the database is what piazza cannot start without, and an upload that
 // fails says so to whoever tried.
 func CheckStorage() {
-	s3, ok := store.(*storage.S3)
-	if !ok {
+	s3 := storage.Bucket(store)
+	if s3 == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -72,7 +75,7 @@ func CheckStorage() {
 	if s3.Public(ctx) {
 		log.Printf("piazza: WARNING: %s lists what it holds to anybody who asks: make it private - piazza never needs it to be public", s3.Name())
 	}
-	if s3.Endpoint.Scheme == "http" && !privateHost(s3.Endpoint.Hostname()) {
+	if endpoint, err := url.Parse(deref(env.Must().S3_ENDPOINT)); err == nil && endpoint.Scheme == "http" && !privateHost(endpoint.Hostname()) {
 		log.Printf("piazza: WARNING: %s is reached over plain http: the files cross the network unencrypted", s3.Name())
 	}
 	log.Printf("piazza: files are kept in %s", s3.Name())
@@ -132,7 +135,7 @@ func (a area) Save(ctx context.Context, f borgo.File) (borgo.Stored, error) {
 		return borgo.Stored{}, err
 	}
 	stored := borgo.Stored{Key: newFileKey(), Name: cleanFileName(f.Name), Type: kind, Size: size}
-	if err := store.Put(ctx, a.folder+stored.Key, rs, size); err != nil {
+	if _, err := store.Put(ctx, a.folder+stored.Key, rs, size, storage.PutOptions{ContentType: kind}); err != nil {
 		return borgo.Stored{}, err
 	}
 	return stored, nil
@@ -140,14 +143,15 @@ func (a area) Save(ctx context.Context, f borgo.File) (borgo.Stored, error) {
 
 // Put keeps bytes piazza made itself under a key it chose
 func (a area) Put(ctx context.Context, key string, b []byte) error {
-	return store.Put(ctx, a.folder+key, bytes.NewReader(b), int64(len(b)))
+	_, err := store.Put(ctx, a.folder+key, bytes.NewReader(b), int64(len(b)), storage.PutOptions{})
+	return err
 }
 
 // Remove deletes the file; one already gone is not an error.
 func (a area) Remove(key string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return store.Remove(ctx, a.folder+key)
+	return store.Delete(ctx, a.folder+key)
 }
 
 // Serve answers with the file, once the caller has decided this request may
@@ -210,7 +214,7 @@ func (a area) serve(w http.ResponseWriter, r *http.Request, s borgo.Stored, prev
 	}
 	h.Set("Cache-Control", "private, no-cache")
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": cleanFileName(s.Name)}))
-	http.ServeContent(w, r, "", file.ModTime(), file)
+	http.ServeContent(w, r, "", file.Info().ModTime, file)
 }
 
 // 128 random bits, as borgo.Uploads made them: the keys of files already
@@ -269,24 +273,29 @@ func removeAttachments(ids []string) {
 // where it would have. Nothing is deleted from the disk: that is the
 // operator's, once the app has been seen working on the bucket.
 func MoveFiles(out io.Writer) error {
-	s3, ok := store.(*storage.S3)
-	if !ok {
+	s3 := storage.Bucket(store)
+	if s3 == nil {
 		return errors.New("STORAGE is not s3: set STORAGE=s3 and the S3_ settings, then run this again")
 	}
 	ctx := context.Background()
 	if err := s3.Check(ctx); err != nil {
 		return err
 	}
-	disk := storage.Disk{Dir: env.Must().UPLOAD_DIR}
-	if _, err := os.Stat(disk.Dir); err != nil {
-		return fmt.Errorf("UPLOAD_DIR %s: %w", disk.Dir, err)
+	dir := env.Must().UPLOAD_DIR
+	if _, err := os.Stat(dir); err != nil {
+		return fmt.Errorf("UPLOAD_DIR %s: %w", dir, err)
 	}
+	disk, err := storage.New(storage.Settings{Dir: dir})
+	if err != nil {
+		return err
+	}
+	// the files as they are kept, sealed or not, into the bucket as they
+	// are: a file is sealed for its name, and the name does not change
+	bucket := storage.Raw(store)
 	var copied, there, moved int64
-	err := disk.Walk(func(key string, size int64) error {
-		if o, err := s3.Open(ctx, key); err == nil {
-			same := o.Size() == size
-			o.Close()
-			if same {
+	err = storage.Walk(dir, func(key string, size int64) error {
+		if info, err := bucket.Stat(ctx, key); err == nil {
+			if info.Size == size {
 				there++
 				return nil
 			}
@@ -298,7 +307,7 @@ func MoveFiles(out io.Writer) error {
 			return err
 		}
 		defer f.Close()
-		if err := s3.Put(ctx, key, f, f.Size()); err != nil {
+		if _, err := bucket.Put(ctx, key, f, f.Info().Size, storage.PutOptions{}); err != nil {
 			return err
 		}
 		copied++

@@ -2,7 +2,9 @@
 // OUTGOING_HOOKS=any (the receiver is on this machine):
 //   bun probes/bots.ts http://localhost:5100
 import { createHmac } from "node:crypto";
-import { base, call, done, expect, settle, user, workspace, type Client } from "./kit";
+import { base, call, done, expect, probePort, settle, user, workspace, type Client } from "./kit";
+
+const out = `http://127.0.0.1:${probePort(1)}`;
 
 const olga = await user("olga");
 const marco = await user("marco");
@@ -110,7 +112,7 @@ const slack = (path: string, body: unknown, type = "application/json") =>
   }));
 const inRoom = async (room: number, body: string) => ((await call(olga, "GET", `${W}/channels/${room}/messages`)).body.messages as any[]).find((m) => m.body === body);
 const calledIn = async (c: Client) => (await call(c, "GET", W)).body.channels.find((x: any) => x.id === general.id)?.mentions ?? 0;
-let s = await slack(hook, { channel: "#board", username: "Grafana", icon_emoji: ":fire:", icon_url: "http://127.0.0.1:5191/icon.png", text: "disk on <https://grafana.example.com/d/1|db-1> is *full* &amp; growing" });
+let s = await slack(hook, { channel: "#board", username: "Grafana", icon_emoji: ":fire:", icon_url: `${out}/icon.png`, text: "disk on <https://grafana.example.com/d/1|db-1> is *full* &amp; growing" });
 expect(s.status === 200 && s.text === "ok" && s.type.startsWith("text/plain"), `a post in Slack's format is answered as Slack answers (${s.status} ${s.text})`);
 const alert = ":fire: **Grafana**\ndisk on db-1 (https://grafana.example.com/d/1) is **full** & growing";
 expect((await inRoom(general.id, alert))?.displayName === "CI", "and said in the room in piazza's formatting, in the webhook's name, under the name the tool gave itself");
@@ -143,7 +145,7 @@ expect(Boolean(rang) && !/(^|[^a-z0-9._@-])@[a-z0-9]/i.test(rang.body) && rang.b
 for (const [what, path, body, type, why] of [
   ["attachments that are no list", hook, `{"channel": "#general", "attachments": {}}`, "application/json", "invalid_payload"],
   ["nothing to say", `${hook}/slack`, `{}`, "application/json", "no_text"],
-  ["only pictures and buttons", hook, `{"blocks": [{"type": "image", "image_url": "http://127.0.0.1:5191/x.png", "alt_text": "x"}, {"type": "actions"}]}`, "application/json", "no_text"],
+  ["only pictures and buttons", hook, `{"blocks": [{"type": "image", "image_url": "${out}/x.png", "alt_text": "x"}, {"type": "actions"}]}`, "application/json", "no_text"],
   ["a form without a payload", hook, "text=hello", "application/x-www-form-urlencoded", "invalid_payload"],
   ["what is not json", `${hook}/slack`, "deploy finished", "text/plain", "invalid_payload"],
   ["a payload nested a thousand deep", hook, `{"channel": "c", "x": ${"[".repeat(1000)}${"]".repeat(1000)}}`, "application/json", "invalid_payload"],
@@ -172,7 +174,7 @@ const mode = (await call(olga, "GET", `${W}/integrations`)).body.outgoingTo;
 const got: { body: any; signature: string; raw: string }[] = [];
 const receiver = Bun.serve({
   hostname: "127.0.0.1",
-  port: 5191,
+  port: probePort(1),
   async fetch(req) {
     const raw = await req.text();
     got.push({ body: JSON.parse(raw), signature: req.headers.get("x-piazza-signature") ?? "", raw });
@@ -182,10 +184,10 @@ const receiver = Bun.serve({
     return new Response(null, { status: 204 });
   },
 });
-r = await call(olga, "POST", `${W}/outgoing`, { name: "Weather", channelId: general.id, url: "http://127.0.0.1:5191/in", trigger: "/weather" });
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Weather", channelId: general.id, url: `${out}/in`, trigger: "/weather" });
 expect(r.status === 201 && r.body.secret.length === 48, `an admin points a word at an address (${r.status})`);
 const secret = r.body.secret as string;
-r = await call(olga, "POST", `${W}/outgoing`, { name: "Everything", channelId: general.id, url: "http://127.0.0.1:5191/all", trigger: "" });
+r = await call(olga, "POST", `${W}/outgoing`, { name: "Everything", channelId: general.id, url: `${out}/all`, trigger: "" });
 const allSecret = r.body.secret as string;
 // a word that begins with a slash is a command of the room, in the composer's menu, for whoever reads it
 r = await call(marco, "GET", `${G}/commands`);

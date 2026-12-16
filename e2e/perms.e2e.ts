@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 const rooms = (page: import("@playwright/test").Page) => page.locator("nav.portico section").filter({ has: page.getByRole("heading", { name: "Rooms", exact: true }) });
 

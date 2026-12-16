@@ -91,6 +91,9 @@ type MessageList struct {
 type NewMessage struct {
 	Body        string   `json:"body"`
 	Attachments []string `json:"attachments"`
+	// a name the browser gave this message, when it may send it twice: one
+	// that waited for the connection. The same key is said once
+	Key string `json:"key"`
 	// a message of this room: what is written is an answer in its thread,
 	// and stays there
 	ReplyTo int64 `json:"replyTo"`
@@ -639,12 +642,47 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
+	// sent with a key: the same key is the same message, said once (api/outbox.go)
+	if in.Key != "" {
+		if !messageKeyShape.MatchString(in.Key) {
+			failField(w, http.StatusBadRequest, "key", "that is not a key a browser makes")
+			return
+		}
+		state, said, err := takeMessageKey(r.Context(), me.UserID, c.ID, in.Key)
+		if err != nil {
+			log.Printf("outbox: %v", err)
+			fail(w, http.StatusInternalServerError, "could not send that")
+			return
+		}
+		switch state {
+		case keySaid:
+			msg, err := loadMessage(r.Context(), c.ID, said)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, "could not send that")
+				return
+			}
+			borgo.JSON(w, http.StatusOK, msg)
+			return
+		case keyOnItsWay:
+			fail(w, http.StatusConflict, "that message is already on its way")
+			return
+		case keyElsewhere:
+			failField(w, http.StatusUnprocessableEntity, "key", "that key was used for another message")
+			return
+		}
+	}
 	msg, no := say(r.Context(), c, r.PathValue("workspace"), me, m.Role, saying{Body: in.Body, Attachments: in.Attachments, ReplyTo: in.ReplyTo, AlsoInRoom: in.AlsoInRoom,
 		// what a script says wakes no hook, or two of them answer each other for ever
 		FromBot: me.Script})
 	if no != nil {
+		if in.Key != "" {
+			dropMessageKey(r.Context(), me.UserID, in.Key)
+		}
 		refuse(w, no.status, ErrorBody{Error: no.message, Field: no.field})
 		return
+	}
+	if in.Key != "" {
+		keepMessageKey(r.Context(), me.UserID, in.Key, msg.ID)
 	}
 	if in.Draft != nil && *in.Draft >= 0 {
 		clearDraft(r.Context(), me.UserID, c.ID, *in.Draft, r.PathValue("workspace"))
@@ -853,10 +891,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	notifyAbsent(ctx, c, c.WorkspaceID, slug, msg, me, hear, named, quiet)
 	// and the closed browsers of the same people: named, or written to, not
 	// here, and not asking for quiet
-	here := map[int64]bool{}
-	for _, id := range presence.online(c.WorkspaceID) {
-		here[id] = true
-	}
+	here := presence.attentive(c.WorkspaceID)
 	var away []int64
 	for reader := range hear {
 		if reader != me.UserID && !here[reader] && !quiet[reader] && (named[reader] || c.Kind == "dm") {
@@ -961,7 +996,9 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// its author, or an admin keeping the room in order - never in a dm,
 	// where there is no room to keep
-	if msg.UserID != me.UserID && !canManage(m, c) {
+	// and never by a token: a key cut for a script takes away what its own
+	// account said, not what an admin may
+	if msg.UserID != me.UserID && (me.Script || !canManage(m, c)) {
 		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
 		return
 	}
@@ -983,27 +1020,52 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, err = tx.ExecContext(r.Context(), `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
-	// a call's line takes with it what was kept of the call
-	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
-		if err == nil {
-			_, err = tx.ExecContext(r.Context(), `delete from `+table+` where message_id = $1`, msg.ID)
-		}
-	}
-	if err != nil || tx.Commit() != nil {
+	if unsay(r.Context(), tx, c, msg, "@"+me.Username) != nil {
 		fail(w, http.StatusInternalServerError, "could not delete the message")
 		return
 	}
+	// somebody else's words taken away is written down: who, whose, in which
+	// room and when - never what they were
+	if msg.UserID != me.UserID {
+		noted(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c))
+		audit(r, Event{Kind: "message.deleted", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
+	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// unsay takes a message out of its room, in tx and committing it: its words
+// and what hung from it go, its place stays for the answers under it. Under
+// a legal hold the words and the files are kept aside first (api/holds.go),
+// and the bytes stay where they are until the hold is released.
+func unsay(ctx context.Context, tx *sql.Tx, c Channel, msg Message, by string) error {
+	kept, err := keepAside(ctx, tx, c, msg, by)
+	if err == nil {
+		_, err = tx.ExecContext(ctx, `update messages set deleted_at = now(), body = '' where id = $1`, msg.ID)
+	}
+	// a call's line takes with it what was kept of the call
+	for _, table := range []string{"attachments", "reactions", "mentions", "voice_sessions"} {
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `delete from `+table+` where message_id = $1`, msg.ID)
+		}
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		return err
+	}
 	// the bytes go after the rows: a file with no row is litter, a row with
 	// no file is a broken message
-	gone := make([]string, len(msg.Attachments))
-	for i, a := range msg.Attachments {
-		gone[i] = a.ID
+	if !kept {
+		gone := make([]string, len(msg.Attachments))
+		for i, a := range msg.Attachments {
+			gone[i] = a.ID
+		}
+		removeAttachments(gone)
 	}
-	removeAttachments(gone)
 	revalidateStats()
-	toldDeleted(r.Context(), c, msg)
-	borgo.JSON(w, http.StatusOK, Done{OK: true})
+	toldDeleted(ctx, c, msg)
+	return nil
 }
 
 // one click puts a reaction on, the same click takes it off
@@ -1035,14 +1097,24 @@ func toggleReaction(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	if !isEmoji(in.Emoji) {
-		failField(w, http.StatusBadRequest, "emoji", "a reaction is an emoji")
-		return
-	}
+	// taken off first: a reaction already there goes whatever it is - one of
+	// the workspace's own pictures that was removed since included
 	res, err := db.DB.ExecContext(r.Context(),
 		`delete from reactions where message_id = $1 and user_id = $2 and emoji = $3`, msg.ID, me.UserID, in.Emoji)
 	if err == nil {
 		if n, _ := res.RowsAffected(); n == 0 {
+			// put on: an emoji, or a picture the workspace has now
+			if !isEmoji(in.Emoji) {
+				ours, err := ownEmoji(r.Context(), c.WorkspaceID, in.Emoji)
+				if err != nil {
+					fail(w, http.StatusInternalServerError, "could not react")
+					return
+				}
+				if !ours {
+					failField(w, http.StatusBadRequest, "emoji", "a reaction is an emoji, or one of the workspace's own")
+					return
+				}
+			}
 			_, err = db.DB.ExecContext(r.Context(),
 				`insert into reactions (message_id, user_id, emoji) values ($1, $2, $3) on conflict do nothing`,
 				msg.ID, me.UserID, in.Emoji)

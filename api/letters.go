@@ -77,12 +77,36 @@ func saidOrFile(code, said string) string {
 	return said
 }
 
-func mentionLetter(code, author, room string, dm bool, workspace, said, url string) letter {
+func mentionLetter(code, detail, author, room string, dm bool, workspace, said, url string) letter {
+	foot := lang.T(code, "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.") + "\n" +
+		lang.T(code, "To stop them: {link}", "link", link("/settings"))
+	// that something waits, and nothing of who, where or what: the way in
+	// is the list of workspaces, which names none of them
+	if detail == detailHidden {
+		return letter{
+			Subject: lang.T(code, "Something new is waiting for you on piazza"),
+			Body: paragraphs(
+				lang.T(code, "Somebody wrote to you or named you. This letter does not say who, where or what: it was asked to say nothing."),
+				lang.T(code, "Read it and answer:")+"\n"+link("/app"),
+				foot,
+			),
+		}
+	}
 	subject := lang.T(code, "{name} mentioned you in #{room}", "name", author, "room", room)
 	where := lang.T(code, "{name}, in #{room}:", "name", author, "room", room)
 	if dm {
 		subject = lang.T(code, "{name} wrote to you", "name", author)
 		where = lang.T(code, "{name}, in a conversation with you:", "name", author)
+	}
+	if detail == detailSender {
+		where = lang.T(code, "{name} mentioned you in #{room}. What was said is not in this letter.", "name", author, "room", room)
+		if dm {
+			where = lang.T(code, "{name} wrote to you. What was said is not in this letter.", "name", author)
+		}
+		return letter{
+			Subject: subject + " · " + workspace,
+			Body:    paragraphs(where, lang.T(code, "Read it and answer:")+"\n"+url, foot),
+		}
 	}
 	return letter{
 		Subject: subject + " · " + workspace,
@@ -90,8 +114,7 @@ func mentionLetter(code, author, room string, dm bool, workspace, said, url stri
 			where,
 			"    "+saidOrFile(code, said),
 			lang.T(code, "Read it and answer:")+"\n"+url,
-			lang.T(code, "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.")+"\n"+
-				lang.T(code, "To stop them: {link}", "link", link("/settings")),
+			foot,
 		),
 	}
 }
@@ -101,18 +124,28 @@ type waiting struct {
 	Workspace, Room, URL string
 	DM                   bool
 	Count                int
+	// the letter may say how much waits here, and not where
+	Hidden bool
 }
 
 func digestLetter(code string, rooms []waiting) letter {
-	total := 0
+	total, unnamed := 0, 0
 	lines := make([]string, 0, len(rooms))
 	for _, w := range rooms {
 		total += w.Count
+		// a room this letter may not name is counted, and that is all
+		if w.Hidden {
+			unnamed += w.Count
+			continue
+		}
 		where := "#" + w.Room
 		if w.DM {
 			where = lang.T(code, "a conversation with you")
 		}
 		lines = append(lines, "  "+w.Workspace+" · "+where+": "+lang.Number(code, w.Count)+"\n    "+w.URL)
+	}
+	if unnamed > 0 {
+		lines = append(lines, "  "+lang.T(code, "In rooms this letter does not name: {n}", "n", lang.Number(code, unnamed))+"\n    "+link("/app"))
 	}
 	return letter{
 		Subject: lang.Count(code, total, "1 message is waiting for you", "{n} messages are waiting for you"),
@@ -124,24 +157,38 @@ func digestLetter(code string, rooms []waiting) letter {
 	}
 }
 
-// what a closed browser is told about a message
-func messageNote(code, author, room string, dm bool, said string) (title, body string) {
+// what a closed browser is told about a message: who and where and the
+// first words, or who and where, or that something waits
+func messageNote(code, detail, author, room string, dm bool, said string) (title, body string) {
+	if detail == detailHidden {
+		return "piazza", lang.T(code, "Something new is waiting for you")
+	}
 	title = lang.T(code, "{name} in #{room}", "name", author, "room", room)
 	if dm {
 		title = lang.T(code, "{name} wrote to you", "name", author)
+	}
+	if detail == detailSender {
+		return title, lang.T(code, "Open piazza to read it")
 	}
 	return title, saidOrFile(code, said)
 }
 
 // ... about a call ringing for them
-func callNote(code, caller string) (title, body string) {
+func callNote(code, detail, caller string) (title, body string) {
+	if detail == detailHidden {
+		return lang.T(code, "Somebody is calling you"), lang.T(code, "Open piazza to answer")
+	}
 	return lang.T(code, "{name} is calling you", "name", caller), lang.T(code, "Open piazza to answer")
 }
 
 // ... about a reminder that is due: their own words, when they left some
-func reminderNote(code, words string) (title, body string) {
-	if strings.TrimSpace(words) == "" {
+// and a notification may say them
+func reminderNote(code, detail, words string) (title, body string) {
+	if strings.TrimSpace(words) == "" || detail != detailFull {
 		words = lang.T(code, "About a message you asked to be reminded of")
+	}
+	if detail == detailHidden {
+		words = lang.T(code, "Open piazza to read it")
 	}
 	return lang.T(code, "Reminder"), excerpt(words)
 }

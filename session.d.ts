@@ -9,6 +9,8 @@ declare module "borgo-framework" {
     lang?: string;
     // signed in by the identity provider, not by a password
     sso?: boolean;
+    // which of its person's sign-ins this browser is
+    sid?: string;
   }
 }
 

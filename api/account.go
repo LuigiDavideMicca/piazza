@@ -189,6 +189,8 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// whoever opened the link is nobody yet: the account is the subject
 	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
+	// and the tokens cut under the old password with them
+	dropEveryPersonalToken(r, t.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -391,6 +393,14 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	for _, s := range sole {
 		if s.Members > 1 {
 			held = append(held, s.Name)
+			continue
+		}
+		// a workspace they are alone in goes with them - unless a legal hold
+		// stands in it: what a hold keeps is not lost by its keeper leaving,
+		// as it is not by closing the workspace (closeWorkspace). They
+		// release the hold, or hand the workspace over, first
+		if n, err := holdsStanding(ctx, s.WorkspaceID, 0); err != nil || n > 0 {
+			held = append(held, s.Name)
 		}
 	}
 	if len(held) > 0 {
@@ -423,6 +433,11 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	}
 	rows.Close()
 
+	// what they reported stays to be decided, and no longer says who they
+	// were; what was reported of theirs stays as any message of theirs does
+	if _, err := tx.ExecContext(ctx, `update message_reports set reporter_name = '' where reporter_id = $1`, userID); err != nil {
+		return nil, err
+	}
 	var avatar string
 	err = tx.QueryRowContext(ctx,
 		`delete from users where id = $1 returning coalesce(avatar, '')`, userID).Scan(&avatar)
@@ -550,6 +565,68 @@ type accountExport struct {
 	Messages    []exportedMessage    `json:"messages"`
 	Sections    []exportedSection    `json:"sections"`
 	Drafts      []exportedDraft      `json:"drafts"`
+	// from 0.8: the tokens they cut for themselves - never the tokens - and
+	// the messages they reported, as they wrote the report
+	Tokens  []exportedToken  `json:"tokens"`
+	Reports []exportedReport `json:"reports"`
+	// and their passkeys, by the names they gave them: never a key
+	Passkeys []exportedPasskey `json:"passkeys"`
+	// what the identity provider said of them: the groups of their last
+	// sign-in, and what a workspace's directory holds of them over SCIM
+	Directory exportedDirectory `json:"directory"`
+}
+
+type exportedToken struct {
+	Workspace string     `json:"workspace"`
+	Name      string     `json:"name"`
+	Scopes    []string   `json:"scopes"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	LastUsed  *time.Time `json:"lastUsed"`
+}
+
+type exportedReport struct {
+	Workspace string     `json:"workspace"`
+	At        time.Time  `json:"at"`
+	Category  string     `json:"category"`
+	Reason    string     `json:"reason"`
+	Status    string     `json:"status"`
+	Removed   bool       `json:"removed"`
+	HandledAt *time.Time `json:"handledAt"`
+	Note      string     `json:"note"`
+}
+
+// exportOwnKeeping adds what 0.8 keeps of a person: their tokens, by name
+// and never by what opens anything, and their reports - what they wrote,
+// and what was answered; not the message reported, which is its author's
+func exportOwnKeeping(ctx context.Context, userID int64, out *accountExport) error {
+	out.Tokens, out.Reports = []exportedToken{}, []exportedReport{}
+	if err := eachRow(ctx,
+		`select w.name, t.name, array_to_string(t.scopes, ','), t.created_at, t.expires_at, t.last_used_at
+		   from api_tokens t join workspaces w on w.id = t.workspace_id where t.personal and t.user_id = $1 order by t.id`,
+		[]any{userID}, func(rows *sql.Rows) error {
+			var t exportedToken
+			var scopes string
+			if err := rows.Scan(&t.Workspace, &t.Name, &scopes, &t.CreatedAt, &t.ExpiresAt, &t.LastUsed); err != nil {
+				return err
+			}
+			t.Scopes = strings.Split(scopes, ",")
+			out.Tokens = append(out.Tokens, t)
+			return nil
+		}); err != nil {
+		return err
+	}
+	return eachRow(ctx,
+		`select w.name, p.created_at, p.category, p.reason, p.status, p.removed, p.handled_at, p.note
+		   from message_reports p join workspaces w on w.id = p.workspace_id where p.reporter_id = $1 order by p.id`,
+		[]any{userID}, func(rows *sql.Rows) error {
+			var p exportedReport
+			if err := rows.Scan(&p.Workspace, &p.At, &p.Category, &p.Reason, &p.Status, &p.Removed, &p.HandledAt, &p.Note); err != nil {
+				return err
+			}
+			out.Reports = append(out.Reports, p)
+			return nil
+		})
 }
 
 func download(w http.ResponseWriter, filename string, v any) {
@@ -630,6 +707,21 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		out.Messages = append(out.Messages, m)
 	}
 	if err := exportOwnSidebar(r.Context(), me.UserID, &out); err != nil {
+		log.Printf("export account: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if out.Passkeys, err = exportPasskeys(r.Context(), me.UserID); err != nil {
+		log.Printf("export account: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if err := exportOwnKeeping(r.Context(), me.UserID, &out); err != nil {
+		log.Printf("export account: %v", err)
+		fail(w, http.StatusInternalServerError, broke)
+		return
+	}
+	if out.Directory, err = exportOwnDirectory(r.Context(), me.UserID); err != nil {
 		log.Printf("export account: %v", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return

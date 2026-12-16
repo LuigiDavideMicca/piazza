@@ -455,10 +455,7 @@ func tellThread(ctx context.Context, c Channel, slug string, msg Message, author
 		return
 	}
 	levels, quiet := roomLevels(ctx, c.ID, ids), quietAmong(ctx, ids)
-	here := map[int64]bool{}
-	for _, id := range presence.online(c.WorkspaceID) {
-		here[id] = true
-	}
+	here := presence.attentive(c.WorkspaceID)
 	letters, lettered := map[int64]string{}, map[int64]bool{}
 	var away []int64
 	for _, id := range ids {

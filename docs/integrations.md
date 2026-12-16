@@ -16,13 +16,14 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 ```
 
 - **It is a member, and no more.** It reads and writes in the public rooms, and in the private rooms it has been added to, like anybody else. It has no profile to change, opens no workspace, writes no invites and reads no settings: those answer `403` to a token.
+- **It calls what is on a list.** From 0.8 the routes a token may call are written down one by one, each with what it asks - to read or to write ([`api/tokenroutes.go`](../api/tokenroutes.go)); every other route answers `403`, and so does a route added later until somebody decides (a test fails until they do). [What a token may call](#what-a-token-may-call) is the list in words.
 - **It belongs to one workspace.** Another workspace on the same server does not exist for it.
 - **No cookie, no CSRF token.** A request with a token carries neither.
 - **120 requests a minute** for each token; past that, `429` with `Retry-After`.
 - **A new token** can be cut at any time; the one before it stops working at once.
 - **Removing the bot** leaves what it said in place, as said by somebody who has gone.
 
-The routes and their shapes are the ones in `api/` of the repository: a bot posts with `POST /api/w/{workspace}/channels/{channel}/messages`, reads with `GET` on the same address, reacts, answers and asks questions with choices as a person does.
+Every route, what it takes and gives back, and whether a token reaches it is in [the api, route by route](api-reference.md), and as an OpenAPI 3.1 document every instance serves at `/api/openapi.json`. A bot posts with `POST /api/w/{workspace}/channels/{channel}/messages`, reads with `GET` on the same address, reacts, answers and asks questions with choices as a person does, and [listens](#listening-the-stream-of-events) on `GET /api/w/{workspace}/events`.
 
 **Answering in a thread.** A message posted with `replyTo` is an answer in the thread of that message, and stays there:
 
@@ -37,6 +38,79 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 - The people who follow the thread hear of it; `@channel` and `@here` call nobody from inside a thread.
 - `GET /api/w/{workspace}/channels/{channel}/messages` is the room's flow: it does not hold the answers that stayed in their threads. `GET …/messages/{id}/thread` is the thread of a message - `root`, a page of `answers`, and `hasMore`/`hasNewer`; `?before=<id>`, `?after=<id>` and `?around=<id>` page through a long one.
 - Before threads were places, `replyTo` alone put the answer in the room. A bot that relied on that now sends `alsoInRoom`.
+
+## A token of your own
+
+From 0.8 a member can also cut a token for themselves, under *Your tokens* in the sidebar: a key to their own account, in one workspace, for a script they run as themselves. Guests have none, and `PERSONAL_TOKENS=off` switches them off for the server.
+
+- **It is named, scoped and ends.** A name (what it is for), what it may do - `read`, `write`, or both - and a life of 1 to 365 days, chosen when it is made. Past its day it answers `401`. Ten at most for one person in one workspace.
+- **It is shown once.** piazza keeps its SHA-256 fingerprint and nothing that opens anything; a token begins `pz_p`, a bot's `pz_`.
+- **It is its person, in one workspace.** It reads the rooms they read and writes as them, with their name. Another workspace they are in answers `404`, a file kept in another too.
+- **It is less than its person.** An admin's or an owner's token keeps nothing of the workspace: no people, invites, roles, settings, retention, holds, reports, record, security log or export, and it deletes nobody else's message. Those are done in a browser, by a person.
+- **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed, deactivated or made a guest withdraws them all: brought back, a member cuts new ones. And so does what a person does when another hand may have been on their account - changing or resetting the password, *sign out everywhere else* - in every workspace: a token cut by that hand would otherwise read for up to a year.
+- **It is in the security log**: made, withdrawn, and the first time each day it opens something (`token.personal-created`, `token.personal-revoked`, `token.personal-used`).
+- 120 requests a minute, no cookie and no CSRF token, as a bot's.
+
+```sh
+curl https://chat.example.com/api/w/acme/channels/12/messages -H "Authorization: Bearer pz_p…"
+```
+
+## What a token may call
+
+| | Reads (`read`) | Writes (`write`) |
+| --- | --- | --- |
+| Itself | `GET /api/me` | |
+| The workspace | its frame (`GET /api/w/{workspace}`), the rooms, the files, search, the inbox, the threads followed | open a room where a member may, open a conversation, say it is here |
+| A room | its messages, a thread, what a message said before, the pins, its commands | a message, an edit or a deletion of its own, a reaction, a pin, a vote, a question, a file, a message for later, read and unread marks, join, mute, star |
+| Its person's own | kept messages, reminders, scheduled messages, words that call, sidebar sections, a draft | the same, changed |
+| A file | `GET /api/attachments/{id}` and its small copies | discard one not sent yet |
+| What happens | [the stream of events](#listening-the-stream-of-events) (`GET /api/w/{workspace}/events`) | |
+| The api | its reference, `GET /api/openapi.json` (open to anybody, with or without a token) | |
+
+Nothing else: not `/api/profile`, `/api/admin`, `/api/workspaces`, calls, nor anything of a workspace that is an admin's or an owner's. A bot's token has both scopes. [The api, route by route](api-reference.md) marks each route with what it asks of a token; `x-piazza-token` says the same in the OpenAPI document.
+
+## Listening: the stream of events
+
+From 0.8 a token hears what happens in the rooms its account reads, as it happens, without asking every few seconds. It opens one address and keeps it open; what comes is [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html), which any language reads with a few lines or a library it already has:
+
+```sh
+curl -N https://chat.example.com/api/w/acme/events -H "Authorization: Bearer pz_…"
+```
+
+```
+event: ready
+data: {"workspace":"acme","userId":41,"events":["activity","changed","message",…]}
+
+event: message
+data: {"topic":"channel:12","data":{"id":4711,"channelId":12,"userId":7,"body":"is the build green?",…}}
+```
+
+- **It hears what its account would see, and only while it would see it.** A bot hears the public rooms it has not left and the private rooms it was let into; a person's token, the rooms its person reads. Every event is asked again as it is about to be written whether the token opens it *now*: put out of a private room while listening, the next thing said there is not written to it; let in, the next thing is. The same question the pages' sockets are asked, by the same code, so the two cannot disagree.
+- **It ends when its key does.** A token withdrawn, cut again, past its day, or whose account is suspended, shown out of the workspace or made a guest: its stream writes `closed` and ends at once, and an event said in between is not written. `PERSONAL_TOKENS=off` closes the streams of every person's token. With nothing to say, a stream asks after its token every 25 seconds, and sends a comment line that keeps whatever sits in between from closing it.
+- **One workspace.** The stream is of the workspace in its address, which must be the token's own; what its person is told of another workspace is not written to it.
+- **What it carries.** Each event's name is what happened; its data is `{"topic", "data"}`: the topic it was said on, and what a page was given. `channel:<id>` is a room, `thread:<id>` the thread under message `<id>`, `workspace:<id>` the workspace, `user:<id>` the token's own account. The shapes are in [the reference](api-reference.md#the-stream-of-events).
+
+| Event | Said on | What it is |
+| --- | --- | --- |
+| `message` | a room, a thread | a message, or an answer in a thread |
+| `message-edited`, `message-deleted`, `message-reactions` | a room, a thread | what happened to one; a deletion carries only its `id` |
+| `thread` | a room | a thread under one of its messages moved: how many answers, the last, who |
+| `activity`, `thread-activity` | its own account | something was said where it is, or in a thread it follows; `mention` when it is named |
+| `read`, `thread-read` | its own account | it read a room or a thread, from somewhere else |
+| `reminder` | its own account | a reminder it set is due |
+| `changed` | the workspace, its own account | the workspace's frame moved - a room made, renamed, archived, somebody in or out: read `GET /api/w/{workspace}` again |
+| `typing` | a room | somebody is typing. Sent only when asked for |
+| `presence` | the workspace | who is here and who is away. Sent only when asked for |
+
+Besides them, `ready` first, `missed` when the stream fell behind (below) and `closed` last.
+
+- **`?events=` chooses.** `?events=message,typing` sends those and nothing else; the default is every event but `typing` and `presence`. A name the stream never sends is refused (`400`): calls, drafts and what a browser says to another are never on a stream.
+- **A room's message is heard once**, on its room. An answer said in its thread and in the room as well is heard on both topics, with the same `id`: a script that acts once per message keeps the ids it has seen.
+- **Nothing is kept for it.** The stream is not a queue: what was said while it was closed is not sent when it opens again, and a script that fell behind by more than 256 events is sent `missed` and the newer ones. After `ready` that came back, or a `missed`, it reads what it needs with `GET` (`?after=<id>` on a room's messages). `Last-Event-ID` is not read.
+- **Two at once for one token** (a script and the one that replaces it), and four for one account across its tokens; past that, `429`. Opening one is a request like any other in the 120 a minute; what comes on it is not counted. A server holds `BORGO_MAX_STREAMS` streams in all (ten thousand), and one address `BORGO_MAX_CONNECTIONS_PER_CLIENT` sockets and streams together (200); past either, `503` with `Retry-After`.
+- **Only a token opens it.** A person in a browser has the page's own socket, and is answered `403` here. A token that only writes is answered `403` too: listening is reading.
+
+Why not the socket the pages use: it reads a cookie, not a token, asks for an `Origin` a script does not send, and decides once, when it opens, what it may hear. A token is a key that can be withdrawn at any moment, so its stream asks event by event.
 
 ## An address that writes in a room
 

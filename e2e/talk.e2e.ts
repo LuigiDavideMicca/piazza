@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { api, person, workspace } from "./kit";
+import { expect } from "@playwright/test";
+import { api, person, workspace, test } from "./kit";
 
 // what 0.4 adds to a message's tools, as somebody uses them
 test("a message is kept, carried, put back among the unread, and shows what it said before", async ({ browser }) => {

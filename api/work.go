@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,18 +9,21 @@ import (
 	"net/http"
 	"net/textproto"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/db"
-	"piazza/jobs"
 	"piazza/sealed"
 )
 
 // What is done after the request that causes it - a letter, a push to a
 // closed browser, a post to an outgoing webhook, the card under a link - is
-// a row in the jobs table (package jobs) before it is anything else. A
+// a row in the borgo_jobs table (borgo's package jobs, which began as
+// piazza's own) before it is anything else. A
 // relay that is down, a push service that answers 503, an address that
 // times out: each is tried again later, each time later than the last,
 // and a restart loses none of it. What fails every time is kept, dead,
@@ -30,82 +32,98 @@ import (
 // the kinds, and how each is done: how many at once, how many times, and
 // how long between them. A letter can wait an hour for a relay to come
 // back; a push about a message is worth little after ten minutes of trying
-var workKinds = []jobs.Kind{
-	{Name: "mail", Workers: 2, Attempts: 8, Backoff: time.Minute, MaxBackoff: time.Hour, Timeout: time.Minute, Run: runMail},
-	{Name: "push", Workers: 8, Attempts: 5, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 30 * time.Second, Run: runPush},
-	{Name: "webhook", Workers: 8, Attempts: 10, Backoff: 5 * time.Second, MaxBackoff: time.Hour, Timeout: 30 * time.Second, Run: runWebhook},
-	{Name: "preview", Workers: 8, Attempts: 3, Backoff: 30 * time.Second, MaxBackoff: 5 * time.Minute, Timeout: 30 * time.Second, Run: runPreview},
-	// one picture at a time: decoding a large one takes a few hundred
-	// megabytes for a moment, and a small server has no more to give
-	{Name: "thumb", Workers: 1, Attempts: 4, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 2 * time.Minute, Run: runThumb},
-	// one file at a time too: a pdf is read whole into memory, 32 MB at
-	// most, and its reading stops itself after thirty seconds
-	{Name: "words", Workers: 1, Attempts: 3, Backoff: time.Minute, MaxBackoff: 30 * time.Minute, Timeout: time.Minute, Run: runWords},
+var workKinds []jobs.Kind
+
+// added in an init, as transfer.go adds its own: the kinds name the
+// functions that enqueue, which ask for the queue these kinds make
+func init() {
+	workKinds = append(workKinds, []jobs.Kind{
+		{Name: "mail", Concurrency: 2, Attempts: 8, Backoff: time.Minute, MaxBackoff: time.Hour, Timeout: time.Minute, Run: runMail},
+		{Name: "push", Concurrency: 8, Attempts: 5, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 30 * time.Second, Run: runPush},
+		{Name: "webhook", Concurrency: 8, Attempts: 10, Backoff: 5 * time.Second, MaxBackoff: time.Hour, Timeout: 30 * time.Second, Run: runWebhook},
+		{Name: "preview", Concurrency: 8, Attempts: 3, Backoff: 30 * time.Second, MaxBackoff: 5 * time.Minute, Timeout: 30 * time.Second, Run: runPreview},
+		// one picture at a time: decoding a large one takes a few hundred
+		// megabytes for a moment, and a small server has no more to give
+		{Name: "thumb", Concurrency: 1, Attempts: 4, Backoff: 30 * time.Second, MaxBackoff: 10 * time.Minute, Timeout: 2 * time.Minute, Run: runThumb},
+		// one file at a time too: a pdf is read whole into memory, 32 MB at
+		// most, and its reading stops itself after thirty seconds
+		{Name: "words", Concurrency: 1, Attempts: 3, Backoff: time.Minute, MaxBackoff: 30 * time.Minute, Timeout: time.Minute, Run: runWords},
+	}...)
 }
 
-var work *jobs.Queue
+// the queue, made the first time it is asked for: by then every file's
+// init has added its kinds to workKinds, and a job may be written before
+// StartWork - a kind is known to the queue from its registration, not from
+// its start
+var (
+	workOnce sync.Once
+	work     atomic.Pointer[jobs.Queue]
+)
+
+func queue() *jobs.Queue {
+	workOnce.Do(func() {
+		q := jobs.New(db.DB)
+		// what a job carries is sealed with its key, as every secret the
+		// database keeps is: a letter holds the link it is about. A payload
+		// that does not open is dead at once - the key that sealed it is gone,
+		// and it will not open next time either
+		q.Seal = func(kind, key, payload string) (string, error) {
+			return sealed.Seal(sealed.Purpose(sealJob, key), payload)
+		}
+		q.Open = func(kind, key, stored string) (string, error) {
+			return sealed.Open(sealed.Purpose(sealJob, key), stored)
+		}
+		for _, k := range workKinds {
+			q.Register(k)
+		}
+		work.Store(q)
+	})
+	return work.Load()
+}
 
 // StartWork is called once the database is open: whatever an earlier run
-// left undone is taken up first.
+// left undone is taken up first. The queue stops with the server, after
+// BORGO_SHUTDOWN_DELAY, and what is running is given BORGO_SHUTDOWN_TIMEOUT
+// to finish, as the requests in flight are; what has not is put back for
+// the next start
 func StartWork() {
-	work = jobs.New(db.DB)
-	for _, k := range workKinds {
-		work.Register(k)
+	if err := queue().Start(context.Background()); err != nil {
+		log.Fatalf("piazza: %v", err)
 	}
-	work.Start()
 	// the pictures that came before their copies did
 	go backfillThumbs()
 	// the files whose words were not read yet, or forgotten with FILE_SEARCH off
 	go startWords()
-}
-
-// StopWork is called once the server has stopped taking requests: what is
-// running is given until ctx is done to finish, and what has not is put
-// back for the next start.
-func StopWork(ctx context.Context) {
-	if work != nil {
-		work.Stop(ctx)
-	}
+	// what was kept before files were sealed, or sealed with a previous key
+	go startSealFiles()
 }
 
 // wakeWork is called after a transaction that wrote a job commits: it is
-// done now, not at the next look at the table
+// done now, not at the next look at the table. Before anything was written
+// there is no queue to wake, and none is made: it is made on the database,
+// once that is open
 func wakeWork() {
-	if work != nil {
-		work.Wake()
+	if q := work.Load(); q != nil {
+		q.Wake()
 	}
 }
 
 // enqueue writes a job of a kind, its key begun with the kind, carrying
 // what it needs sealed. Written on the database itself, it is woken at
 // once; written in a transaction, the caller wakes it after the commit.
-func enqueue(ctx context.Context, ex jobs.Execer, kind, key string, payload any) error {
+func enqueue(ctx context.Context, ex jobs.Executor, kind, key string, payload any) error {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	key = kind + ":" + key
-	box, err := sealed.Seal(sealed.Purpose(sealJob, key), string(raw))
-	if err != nil {
-		return fmt.Errorf("%s of row %s was not sealed, and not kept: %w", sealJob, key, err)
-	}
-	if _, err := jobs.Enqueue(ctx, ex, kind, key, box); err != nil {
-		return err
-	}
-	if _, plain := ex.(*sql.DB); plain {
-		wakeWork()
-	}
-	return nil
+	_, err = queue().Enqueue(ctx, ex, kind, kind+":"+key, string(raw))
+	return err
 }
 
-// payloadOf opens what a job carries. One that does not open will not
-// open next time either: the key that sealed it is gone
+// payloadOf reads what a job carries, opened by the queue before the run
+// sees it
 func payloadOf(j jobs.Job, into any) error {
-	plain, err := sealed.Open(sealed.Purpose(sealJob, j.Key), j.Payload)
-	if err != nil {
-		return jobs.Permanent(fmt.Errorf("what it carries cannot be opened: %w", err))
-	}
-	if err := json.Unmarshal([]byte(plain), into); err != nil {
+	if err := json.Unmarshal([]byte(j.Payload), into); err != nil {
 		return jobs.Permanent(fmt.Errorf("what it carries cannot be read: %w", err))
 	}
 	return nil
@@ -171,10 +189,10 @@ func adminJobs(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
-	counts, err := jobs.Counts(r.Context(), db.DB)
+	counts, err := queue().Counts(r.Context())
 	var dead []jobs.Dead
 	if err == nil {
-		dead, err = jobs.DeadJobs(r.Context(), db.DB, adminPage)
+		dead, err = queue().Dead(r.Context(), adminPage)
 	}
 	if err != nil {
 		log.Printf("admin jobs: %v", err)
@@ -215,7 +233,7 @@ func adminRetryJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	found, err := jobs.Retry(r.Context(), db.DB, id)
+	found, err := queue().Retry(r.Context(), id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not retry it")
 		return
@@ -224,7 +242,6 @@ func adminRetryJob(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no job given up under that number")
 		return
 	}
-	wakeWork()
 	record(r, "retried", "job "+itoa(id))
 	audit(r, Event{Kind: "admin.job-retried", Target: "job " + itoa(id)})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -236,7 +253,7 @@ func adminDiscardJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	found, err := jobs.Discard(r.Context(), db.DB, id)
+	found, err := queue().Discard(r.Context(), id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not throw it away")
 		return
