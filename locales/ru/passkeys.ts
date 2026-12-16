@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "удалить",
   "yes, take it away": "да, удалить",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "Выключен: ваш второй шаг — ключи доступа. Шесть цифр приложения-аутентификатора тоже могут им быть, для устройства без ключа доступа.",
-  "Sign in with a passkey": "Войти с ключом доступа",
+  "Sign in with a passkey": "Вход с ключом доступа",
   "Use your passkey": "Использовать ключ доступа",
   "Or enter a code below.": "Или введите код ниже.",
   "Log in again to try once more, or enter a code below.": "Войдите снова, чтобы попробовать ещё раз, или введите код ниже.",

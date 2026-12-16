@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "toglila",
   "yes, take it away": "sì, toglila",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "Disattivato: le tue passkey sono il tuo secondo passaggio. Anche le sei cifre di un'app di autenticazione possono esserlo, per un dispositivo senza passkey.",
-  "Sign in with a passkey": "Accedi con una passkey",
+  "Sign in with a passkey": "Entra con una passkey",
   "Use your passkey": "Usa la tua passkey",
   "Or enter a code below.": "Oppure inserisci un codice qui sotto.",
   "Log in again to try once more, or enter a code below.": "Accedi di nuovo per riprovare, oppure inserisci un codice qui sotto.",

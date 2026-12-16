@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "삭제",
   "yes, take it away": "네, 삭제할게요",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "꺼짐: 패스키가 2단계 인증이에요. 패스키가 없는 기기를 위해 인증 앱의 6자리 숫자도 쓸 수 있어요.",
-  "Sign in with a passkey": "패스키로 로그인",
+  "Sign in with a passkey": "패스키로 들어가기",
   "Use your passkey": "패스키 사용",
   "Or enter a code below.": "또는 아래에 코드를 입력하세요.",
   "Log in again to try once more, or enter a code below.": "다시 로그인해서 한 번 더 해 보거나, 아래에 코드를 입력하세요.",

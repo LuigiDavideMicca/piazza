@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "削除",
   "yes, take it away": "はい、削除します",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "オフ：パスキーが2段階認証です。パスキーのないデバイスのために、認証アプリの6桁のコードも使えます。",
-  "Sign in with a passkey": "パスキーでログイン",
+  "Sign in with a passkey": "パスキーでサインイン",
   "Use your passkey": "パスキーを使う",
   "Or enter a code below.": "または下にコードを入力してください。",
   "Log in again to try once more, or enter a code below.": "もう一度ログインしてやり直すか、下にコードを入力してください。",

@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "verwyder dit",
   "yes, take it away": "ja, verwyder dit",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "Af: jou wagwoordsleutels is jou tweede stap. 'n Waarmerk-toep se ses syfers kan ook een wees, vir 'n toestel sonder 'n wagwoordsleutel.",
-  "Sign in with a passkey": "Teken in met 'n wagwoordsleutel",
+  "Sign in with a passkey": "Gebruik 'n wagwoordsleutel om in te teken",
   "Use your passkey": "Gebruik jou wagwoordsleutel",
   "Or enter a code below.": "Of tik 'n kode hieronder in.",
   "Log in again to try once more, or enter a code below.": "Teken weer in om nog 'n keer te probeer, of tik 'n kode hieronder in.",

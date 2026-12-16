@@ -25,7 +25,7 @@ export const passkeys: Record<string, string> = {
   "take it away": "移除",
   "yes, take it away": "是的，移除",
   "Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.": "已关闭：你的通行密钥就是你的两步验证。身份验证器应用的六位数字也可以是，用于没有通行密钥的设备。",
-  "Sign in with a passkey": "用通行密钥登录",
+  "Sign in with a passkey": "以通行密钥进入",
   "Use your passkey": "使用你的通行密钥",
   "Or enter a code below.": "或者在下面输入代码。",
   "Log in again to try once more, or enter a code below.": "重新登录再试一次，或者在下面输入代码。",
