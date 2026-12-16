@@ -36,6 +36,8 @@ test("a picture and a file come back as they were sent, sealed or not", async ({
 });
 
 test("the admin page and the privacy page say whether the files are sealed", async ({ browser }) => {
+  // three pages and a second browser, one of them in Italian
+  test.setTimeout(90_000);
   const admin = await instanceAdmin(browser);
   const page = admin.page;
   const instance = await api(admin, "GET", "/api/instance");
