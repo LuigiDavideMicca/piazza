@@ -91,7 +91,11 @@ func holdings(t *testing.T, workspaceID int64) []string {
 func useStore(t *testing.T) {
 	transferRoot = t.TempDir()
 	if os.Getenv("STORAGE") != "s3" {
-		store = storage.Disk{Dir: t.TempDir()}
+		disk, err := storage.New(storage.Settings{Dir: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		store = disk
 	}
 }
 

@@ -17,7 +17,9 @@ import (
 )
 
 // One suite for every store: what the app relies on is the same whether
-// the files are on this disk or in a bucket.
+// the files are on this disk or in a bucket. The stores are borgo's, and so
+// is the rest of their tests - the signature against AWS's own example
+// among them; this is what piazza asks of them, through its own rule of keys.
 //
 // The bucket half runs when a bucket is named for it, as CI does with a
 // MinIO of its own:
@@ -25,7 +27,11 @@ import (
 //	STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-test \
 //	STORAGE_TEST_S3_ACCESS_KEY=... STORAGE_TEST_S3_SECRET_KEY=... go test ./storage
 func TestDisk(t *testing.T) {
-	suite(t, Disk{Dir: t.TempDir()})
+	store, err := New(Settings{Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	suite(t, store)
 }
 
 func TestS3(t *testing.T) {
@@ -41,27 +47,33 @@ func TestS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s3 := store.(*S3)
+	s3 := Bucket(store)
 	if err := s3.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if s3.Public(context.Background()) {
 		t.Error("the test bucket lists its contents to anybody")
 	}
-	suite(t, s3)
+	suite(t, store)
 
 	// a wrong secret is refused by the bucket, and the refusal does not
 	// carry the secret, or the signature, into the error
-	wrong := *s3
-	wrong.SecretKey = "not-the-secret-not-the-secret-xx"
-	err = wrong.Put(context.Background(), key(), bytes.NewReader([]byte("x")), 1)
+	const secret = "not-the-secret-not-the-secret-xx"
+	wrong, err := New(Settings{
+		Kind: "s3", Endpoint: endpoint, Bucket: os.Getenv("STORAGE_TEST_S3_BUCKET"),
+		AccessKey: os.Getenv("STORAGE_TEST_S3_ACCESS_KEY"), SecretKey: secret, PathStyle: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = wrong.Put(context.Background(), key(), bytes.NewReader([]byte("x")), 1, PutOptions{})
 	if err == nil {
 		t.Fatal("a wrong secret wrote a file")
 	}
-	if strings.Contains(err.Error(), wrong.SecretKey) || strings.Contains(err.Error(), "Signature=") {
+	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "Signature=") {
 		t.Errorf("the error carries a secret: %v", err)
 	}
-	if err := wrong.Check(context.Background()); err == nil {
+	if err := Bucket(wrong).Check(context.Background()); err == nil {
 		t.Error("a wrong secret passed the check at boot")
 	}
 }
@@ -78,7 +90,7 @@ func suite(t *testing.T, s Store) {
 	t.Run("a file goes in and comes out whole", func(t *testing.T) {
 		for _, k := range []string{key(), "avatars/" + key(), "emoji/" + key(), "thumbs/" + key() + ".640"} {
 			body := bytes.Repeat([]byte("piazza "), 3000)
-			if err := s.Put(ctx, k, bytes.NewReader(body), int64(len(body))); err != nil {
+			if _, err := s.Put(ctx, k, bytes.NewReader(body), int64(len(body)), PutOptions{}); err != nil {
 				t.Fatalf("put %s: %v", k, err)
 			}
 			o, err := s.Open(ctx, k)
@@ -90,13 +102,13 @@ func suite(t *testing.T, s Store) {
 			if err != nil || !bytes.Equal(got, body) {
 				t.Fatalf("read %s: %d bytes, %v", k, len(got), err)
 			}
-			if o.Size() != int64(len(body)) {
-				t.Errorf("size %d, want %d", o.Size(), len(body))
+			if o.Info().Size != int64(len(body)) {
+				t.Errorf("size %d, want %d", o.Info().Size, len(body))
 			}
-			if time.Since(o.ModTime()) > time.Hour {
-				t.Errorf("modified %v", o.ModTime())
+			if time.Since(o.Info().ModTime) > time.Hour {
+				t.Errorf("modified %v", o.Info().ModTime)
 			}
-			if err := s.Remove(ctx, k); err != nil {
+			if err := s.Delete(ctx, k); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -104,7 +116,7 @@ func suite(t *testing.T, s Store) {
 
 	t.Run("an empty file is a file", func(t *testing.T) {
 		k := key()
-		if err := s.Put(ctx, k, bytes.NewReader(nil), 0); err != nil {
+		if _, err := s.Put(ctx, k, bytes.NewReader(nil), 0, PutOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		o, err := s.Open(ctx, k)
@@ -113,10 +125,10 @@ func suite(t *testing.T, s Store) {
 		}
 		got, _ := io.ReadAll(o)
 		o.Close()
-		if len(got) != 0 || o.Size() != 0 {
+		if len(got) != 0 || o.Info().Size != 0 {
 			t.Errorf("%d bytes", len(got))
 		}
-		s.Remove(ctx, k)
+		s.Delete(ctx, k)
 	})
 
 	t.Run("seeking reads from where it is asked, as a range does", func(t *testing.T) {
@@ -125,8 +137,8 @@ func suite(t *testing.T, s Store) {
 		for i := range body {
 			body[i] = byte(i % 251)
 		}
-		s.Put(ctx, k, bytes.NewReader(body), int64(len(body)))
-		defer s.Remove(ctx, k)
+		s.Put(ctx, k, bytes.NewReader(body), int64(len(body)), PutOptions{})
+		defer s.Delete(ctx, k)
 		o, err := s.Open(ctx, k)
 		if err != nil {
 			t.Fatal(err)
@@ -156,9 +168,9 @@ func suite(t *testing.T, s Store) {
 
 	t.Run("a second put replaces the first", func(t *testing.T) {
 		k := "thumbs/" + key() + ".160"
-		s.Put(ctx, k, strings.NewReader("first"), 5)
-		s.Put(ctx, k, strings.NewReader("second!"), 7)
-		defer s.Remove(ctx, k)
+		s.Put(ctx, k, strings.NewReader("first"), 5, PutOptions{})
+		s.Put(ctx, k, strings.NewReader("second!"), 7, PutOptions{})
+		defer s.Delete(ctx, k)
 		o, err := s.Open(ctx, k)
 		if err != nil {
 			t.Fatal(err)
@@ -175,11 +187,11 @@ func suite(t *testing.T, s Store) {
 		if _, err := s.Open(ctx, k); !errors.Is(err, ErrNotFound) {
 			t.Errorf("open: %v", err)
 		}
-		if err := s.Remove(ctx, k); err != nil {
+		if err := s.Delete(ctx, k); err != nil {
 			t.Errorf("remove: %v", err)
 		}
-		s.Put(ctx, k, strings.NewReader("x"), 1)
-		s.Remove(ctx, k)
+		s.Put(ctx, k, strings.NewReader("x"), 1, PutOptions{})
+		s.Delete(ctx, k)
 		if _, err := s.Open(ctx, k); !errors.Is(err, ErrNotFound) {
 			t.Errorf("open after remove: %v", err)
 		}
@@ -187,7 +199,7 @@ func suite(t *testing.T, s Store) {
 
 	t.Run("a body shorter than it said leaves nothing behind", func(t *testing.T) {
 		k := key()
-		if err := s.Put(ctx, k, strings.NewReader("short"), 50); err == nil {
+		if _, err := s.Put(ctx, k, strings.NewReader("short"), 50, PutOptions{}); err == nil {
 			t.Error("a short body was written")
 		}
 		if _, err := s.Open(ctx, k); !errors.Is(err, ErrNotFound) {
@@ -199,14 +211,14 @@ func suite(t *testing.T, s Store) {
 		for _, k := range []string{"", "..", "../" + key(), key() + "/..", "/etc/passwd", "avatars/../" + key(),
 			"other/" + key(), strings.ToUpper(key()), key()[:31], key() + "x", "avatars//" + key(), key() + ".", key() + ".A",
 			key() + "..640", "thumbs/" + key() + "/.640", `avatars\` + key(), key() + "%2f"} {
-			if err := s.Put(ctx, k, strings.NewReader("x"), 1); err == nil {
+			if _, err := s.Put(ctx, k, strings.NewReader("x"), 1, PutOptions{}); err == nil {
 				t.Errorf("put %q was taken", k)
-				s.Remove(ctx, k)
+				s.Delete(ctx, k)
 			}
 			if _, err := s.Open(ctx, k); err == nil || errors.Is(err, ErrNotFound) {
 				t.Errorf("open %q: %v, want a refusal", k, err)
 			}
-			if err := s.Remove(ctx, k); err == nil {
+			if err := s.Delete(ctx, k); err == nil {
 				t.Errorf("remove %q was taken", k)
 			}
 		}
@@ -215,18 +227,21 @@ func suite(t *testing.T, s Store) {
 
 func TestDiskWalkFindsWhatPiazzaMadeAndNothingElse(t *testing.T) {
 	dir := t.TempDir()
-	d := Disk{Dir: dir}
+	d, err := New(Settings{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	made := map[string]bool{key(): true, "avatars/" + key(): true, "emoji/" + key(): true, "thumbs/" + key() + ".640": true}
 	for k := range made {
-		d.Put(ctx, k, strings.NewReader("abc"), 3)
+		d.Put(ctx, k, strings.NewReader("abc"), 3, PutOptions{})
 	}
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine"), 0o600)
 	os.MkdirAll(filepath.Join(dir, "elsewhere"), 0o700)
 	os.WriteFile(filepath.Join(dir, "elsewhere", key()), []byte("x"), 0o600)
 	os.WriteFile(filepath.Join(dir, "avatars", ".part-123"), []byte("x"), 0o600)
 	seen := map[string]bool{}
-	if err := d.Walk(func(k string, size int64) error {
+	if err := Walk(dir, func(k string, size int64) error {
 		if size != 3 {
 			t.Errorf("%s: %d bytes", k, size)
 		}
@@ -243,7 +258,7 @@ func TestDiskWalkFindsWhatPiazzaMadeAndNothingElse(t *testing.T) {
 			t.Errorf("%s not walked", k)
 		}
 	}
-	if err := (Disk{Dir: filepath.Join(dir, "nothing-here")}).Walk(func(string, int64) error { return nil }); err != nil {
+	if err := Walk(filepath.Join(dir, "nothing-here"), func(string, int64) error { return nil }); err != nil {
 		t.Errorf("a directory not made yet: %v", err)
 	}
 }
@@ -281,39 +296,15 @@ func TestSettings(t *testing.T) {
 			t.Errorf("%s: the error carries the secret: %v", c.name, err)
 		}
 	}
-	store, _ := New(Settings{Kind: "s3", Endpoint: "http://127.0.0.1:9000/", Bucket: "b.c", AccessKey: "a", SecretKey: "s", Prefix: "/piazza/", PathStyle: true})
-	s3 := store.(*S3)
-	if s3.Region != "us-east-1" || s3.Prefix != "piazza/" {
-		t.Errorf("region %q prefix %q", s3.Region, s3.Prefix)
-	}
-	if u := s3.objectURL("avatars/" + strings.Repeat("a", 32)).String(); u != "http://127.0.0.1:9000/b.c/piazza/avatars/"+strings.Repeat("a", 32) {
-		t.Errorf("path style: %s", u)
-	}
-	s3.PathStyle = false
-	if u := s3.objectURL(strings.Repeat("a", 32)).String(); u != "http://b.c.127.0.0.1:9000/piazza/"+strings.Repeat("a", 32) {
-		t.Errorf("host style: %s", u)
+	store, err := New(Settings{Kind: "s3", Endpoint: "http://127.0.0.1:9000/", Bucket: "b.c", AccessKey: "a", SecretKey: "s", Prefix: "/piazza/", PathStyle: true})
+	if err != nil || Bucket(store) == nil {
+		t.Errorf("a dotted bucket in the path, with a prefix: %v", err)
 	}
 	if _, err := New(Settings{Kind: "disk"}); err == nil {
 		t.Error("disk without a directory")
 	}
 	if _, err := New(Settings{Dir: "uploads"}); err != nil {
 		t.Errorf("disk as shipped: %v", err)
-	}
-}
-
-// What is signed is what AWS's own documentation signs: its example of a
-// GET of the first ten bytes of test.txt, in "Signature Calculations for
-// the Authorization Header", and the signature it gives.
-func TestSignatureIsAWSExample(t *testing.T) {
-	s := &S3{Region: "us-east-1", AccessKey: "AKIAIOSFODNN7EXAMPLE", SecretKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"}
-	req, _ := http.NewRequest(http.MethodGet, "https://examplebucket.s3.amazonaws.com/test.txt", nil)
-	req.Header.Set("Range", "bytes=0-9")
-	s.sign(req, emptyHash, time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC))
-	want := "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, " +
-		"SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, " +
-		"Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
-	if got := req.Header.Get("Authorization"); got != want {
-		t.Errorf("authorization:\n got %s\nwant %s", got, want)
 	}
 }
 

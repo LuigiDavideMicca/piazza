@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/db"
-	"piazza/jobs"
 	"piazza/picture"
 	"piazza/storage"
 )
@@ -209,12 +209,12 @@ func makeThumbs(ctx context.Context, id string) error {
 		return err
 	}
 	limit := min(int64(maxPictureBytes), max(live().maxUploadBytes, 1<<20))
-	if o.Size() > limit {
+	if o.Info().Size > limit {
 		o.Close()
 		settleThumb(ctx, id, "none", 0, 0)
 		return nil
 	}
-	data, err := io.ReadAll(io.LimitReader(o, o.Size()))
+	data, err := io.ReadAll(io.LimitReader(o, o.Info().Size))
 	o.Close()
 	if err != nil {
 		return err
