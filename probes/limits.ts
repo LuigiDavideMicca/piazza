@@ -71,6 +71,10 @@ expect(got.passed === 30, `thirty edits a minute (${got.passed})`);
 expect((await call(ada, "GET", `${room}/messages`)).status === 200, "reading is not counted with them");
 
 // --- signing in, by ip address ------------------------------------------------------------------
+// since 0.8 the failed sign-ins are counted in the database, and a restart
+// forgives nobody: what the probes before this boot spent from this address
+// is still counted until its minute is over. The minute is let pass
+await Bun.sleep(61_000);
 const guesser: Client = { cookies: new Map(), username: "guesser" };
 await call(guesser, "GET", "/login");
 got = await until429(() => call(guesser, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }), 40);
