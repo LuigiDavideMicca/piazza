@@ -8,8 +8,8 @@ export const bots: Record<string, string> = {
     "イベントのストリームはトークン用です。ページは自分のソケットでルームの動きを受け取ります",
   "ask for events the stream sends, by name, separated by commas":
     "ストリームが送るイベントを、名前でカンマ区切りで指定してください",
-  "a token holds two streams at once: close one first":
-    "1つのトークンが同時に開けるストリームは2つまでです。先に1つ閉じてください",
+  "that is as many streams as a token, or an account, holds at once: close one first":
+    "1つのトークン、または1つのアカウントが同時に開けるストリームの上限です。先に1つ閉じてください",
   "A bot of the workspace, and a script somebody runs with a token of their own, may listen to the rooms they can read as things happen there: the messages, the reactions and, when it asks for them, who is typing and who is around - what that bot or that person would see on the page, and only while they may see it. Nothing more is kept for them.":
     "ワークスペースのボットや、誰かが自分のトークンで動かすスクリプトは、読めるルームで起きていることをその場で聞くことができます。メッセージ、リアクション、そして求めた場合は誰が入力中か、誰がいるか。これはそのボットやその人がページで見られるものと同じで、見られる間に限られます。それ以上のものは何も保存されません。",
 };

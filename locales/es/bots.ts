@@ -8,8 +8,8 @@ export const bots: Record<string, string> = {
     "el flujo de eventos es para un token: una página escucha sus salas en su propio socket",
   "ask for events the stream sends, by name, separated by commas":
     "pide eventos que el flujo envía, por nombre, separados por comas",
-  "a token holds two streams at once: close one first":
-    "un token mantiene dos flujos a la vez: cierra uno primero",
+  "that is as many streams as a token, or an account, holds at once: close one first":
+    "ya son todos los flujos que un token, o una cuenta, mantiene a la vez: cierra uno primero",
   "A bot of the workspace, and a script somebody runs with a token of their own, may listen to the rooms they can read as things happen there: the messages, the reactions and, when it asks for them, who is typing and who is around - what that bot or that person would see on the page, and only while they may see it. Nothing more is kept for them.":
     "Un bot del espacio de trabajo, y un script que alguien usa con un token propio, pueden escuchar las salas que pueden leer mientras pasan las cosas: los mensajes, las reacciones y, si lo pide, quién está escribiendo y quién está presente - lo que ese bot o esa persona vería en la página, y solo mientras pueda verlo. No se guarda nada más para ellos.",
 };

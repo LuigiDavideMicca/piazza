@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -202,7 +203,9 @@ func TestTokenStreamEndsWithItsToken(t *testing.T) {
 			w.exec(`update api_tokens set token_hash = $1 where id = $2`, tokenHash(newToken()), h.id)
 		}},
 		{"withdrawn", true, func(h heldToken) { w.exec(`delete from api_tokens where id = $1`, h.id) }},
-		{"run out", true, func(h heldToken) { w.exec(`update api_tokens set expires_at = now() - interval '1 second' where id = $1`, h.id) }},
+		{"run out", true, func(h heldToken) {
+			w.exec(`update api_tokens set expires_at = now() - interval '1 second' where id = $1`, h.id)
+		}},
 		{"its person made a guest", true, func(heldToken) {
 			w.exec(`update memberships set role = 'guest' where workspace_id = $1 and user_id = $2`, w.ws, w.marco)
 		}},
@@ -381,5 +384,45 @@ func TestTokenStreamHearsItsWithdrawalAtOnce(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("a token cut again left its stream open: the tick is " + strconv.Itoa(int(streamRecheck/time.Second)) + "s away, and this is not it")
+	}
+}
+
+// two streams for one token, four for one account across its tokens
+func TestTokenStreamsAreCountedByTokenAndByAccount(t *testing.T) {
+	w := newStreamWorld(t)
+	defer w.cleanup()
+	held := map[string]heldToken{}
+	for _, name := range []string{"a", "b", "c"} {
+		held[name] = w.token(w.marco, true, "read")
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/w/{workspace}/events", func(rw http.ResponseWriter, r *http.Request) {
+		r = borgo.WithSession(r, Me{UserID: w.marco, Username: "marco", Script: true, Personal: true})
+		tokenEvents(rw, r.WithContext(context.WithValue(r.Context(), heldTokenKey{}, held[r.URL.Query().Get("t")])))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	var bodies []io.Closer
+	// closed before the server is, which waits for every stream to end
+	defer func() {
+		for _, b := range bodies {
+			b.Close()
+		}
+	}()
+	open := func(name string) int {
+		res, err := http.Get(server.URL + "/api/w/" + w.slug + "/events?t=" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies = append(bodies, res.Body)
+		return res.StatusCode
+	}
+	for i, c := range []struct {
+		token string
+		want  int
+	}{{"a", 200}, {"a", 200}, {"a", 429}, {"b", 200}, {"b", 200}, {"c", 429}} {
+		if got := open(c.token); got != c.want {
+			t.Errorf("stream %d, of token %s: %d, want %d", i+1, c.token, got, c.want)
+		}
 	}
 }

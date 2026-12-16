@@ -44,6 +44,10 @@ import (
 const (
 	// the streams one token may hold at once: a script and its restart
 	streamsPerToken = 2
+	// and one account across its tokens: each stream costs the database a
+	// few reads for every event of the workspace, and a member with ten
+	// tokens of their own is not to make a busy room cost thirty times more
+	streamsPerAccount = 4
 	// what waits to be written to one stream; past it the stream is told it
 	// missed something, and asks the api for what is current
 	streamQueue = 256
@@ -137,8 +141,9 @@ var streams = struct {
 	sync.Mutex
 	all     map[*tokenStream]struct{}
 	byToken map[int64]int
+	byUser  map[int64]int
 	n       atomic.Int64
-}{all: map[*tokenStream]struct{}{}, byToken: map[int64]int{}}
+}{all: map[*tokenStream]struct{}{}, byToken: map[int64]int{}, byUser: map[int64]int{}}
 
 func init() {
 	borgo.FanOut(func(topic, event string, data json.RawMessage) error {
@@ -237,13 +242,14 @@ func tokenEvents(w http.ResponseWriter, r *http.Request) {
 	s := &tokenStream{token: held, userID: me.UserID, slug: r.PathValue("workspace"), wants: wants,
 		queue: make(chan said, streamQueue), wake: make(chan struct{}, 1)}
 	streams.Lock()
-	if streams.byToken[held.id] >= streamsPerToken {
+	if streams.byToken[held.id] >= streamsPerToken || streams.byUser[me.UserID] >= streamsPerAccount {
 		streams.Unlock()
 		w.Header().Set("Retry-After", "30")
-		fail(w, http.StatusTooManyRequests, "a token holds two streams at once: close one first")
+		fail(w, http.StatusTooManyRequests, "that is as many streams as a token, or an account, holds at once: close one first")
 		return
 	}
 	streams.byToken[held.id]++
+	streams.byUser[me.UserID]++
 	streams.all[s] = struct{}{}
 	streams.n.Add(1)
 	streams.Unlock()
@@ -252,6 +258,9 @@ func tokenEvents(w http.ResponseWriter, r *http.Request) {
 		delete(streams.all, s)
 		if streams.byToken[held.id]--; streams.byToken[held.id] <= 0 {
 			delete(streams.byToken, held.id)
+		}
+		if streams.byUser[me.UserID]--; streams.byUser[me.UserID] <= 0 {
+			delete(streams.byUser, me.UserID)
 		}
 		streams.n.Add(-1)
 		streams.Unlock()

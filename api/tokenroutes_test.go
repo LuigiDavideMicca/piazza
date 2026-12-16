@@ -74,6 +74,8 @@ func TestWhatATokenMayCall(t *testing.T) {
 		{"GET", "/api/w/acme/channels/7/messages", true, false},
 		{"GET", "/api/w/acme/search", true, false},
 		{"GET", "/api/attachments/abc", true, false},
+		{"GET", "/api/w/acme/events", true, false},
+		{"GET", "/api/openapi.json", true, false},
 		{"POST", "/api/w/acme/channels/7/messages", false, true},
 		{"PATCH", "/api/w/acme/channels/7/messages/9", false, true},
 		{"DELETE", "/api/w/acme/channels/7/messages/9", false, true},

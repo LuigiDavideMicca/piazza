@@ -8,8 +8,8 @@ export const bots: Record<string, string> = {
     "die stroom van gebeure is vir 'n token: 'n bladsy hoor sy kamers op sy eie sok",
   "ask for events the stream sends, by name, separated by commas":
     "vra vir gebeure wat die stroom stuur, by naam, geskei deur kommas",
-  "a token holds two streams at once: close one first":
-    "'n token hou twee strome op 'n slag: maak eers een toe",
+  "that is as many streams as a token, or an account, holds at once: close one first":
+    "dis soveel strome as wat 'n token, of 'n rekening, op 'n slag hou: maak eers een toe",
   "A bot of the workspace, and a script somebody runs with a token of their own, may listen to the rooms they can read as things happen there: the messages, the reactions and, when it asks for them, who is typing and who is around - what that bot or that person would see on the page, and only while they may see it. Nothing more is kept for them.":
     "'n Bot van die werkruimte, en 'n skrip wat iemand met 'n eie token laat loop, kan luister na die kamers wat hulle kan lees terwyl dinge daar gebeur: die boodskappe, die reaksies en, as dit daarvoor vra, wie tik en wie hier is - wat daardie bot of daardie persoon op die bladsy sou sien, en net solank hulle dit mag sien. Niks meer word vir hulle gehou nie.",
 };
