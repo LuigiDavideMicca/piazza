@@ -234,7 +234,12 @@ test("somebody signed in reads the public pages and this browser forgets nothing
     page.evaluate(
       () =>
         new Promise<{ me: string | null; views: number }>((done) => {
+          // asked before the page has opened its database, this must not make
+          // one: a database made here has no store, and the page's own open
+          // of the same version would then find nothing to make
           const open = indexedDB.open("piazza", 1);
+          open.onupgradeneeded = () => open.transaction?.abort();
+          open.onerror = () => done({ me: localStorage.getItem("piazza-me"), views: 0 });
           open.onsuccess = () => {
             const get = open.result.transaction("kept").objectStore("kept").get("views");
             get.onsuccess = () => done({ me: localStorage.getItem("piazza-me"), views: Object.keys(get.result ?? {}).length });
