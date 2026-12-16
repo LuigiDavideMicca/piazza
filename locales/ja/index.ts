@@ -10,5 +10,6 @@ import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
 import { phone } from "./phone";
+import { everyday } from "./everyday";
 
-export const ja: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+export const ja: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };

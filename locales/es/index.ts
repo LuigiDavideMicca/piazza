@@ -10,5 +10,6 @@ import { letters } from "./letters";
 import { more } from "./more";
 import { governance } from "./governance";
 import { phone } from "./phone";
+import { everyday } from "./everyday";
 
-export const es: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+export const es: Record<string, string> = { ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };

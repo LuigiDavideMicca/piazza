@@ -185,6 +185,7 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <h2>{t("Who can read it")}</h2>
         <ul>
           <li>{t("A message is read by the people who may read its room: every member for a public room, the people added for a private one, the two of you face to face.")}</li>
+          <li>{t("A conversation is read by the people in it, and by nobody who comes later: adding somebody opens a new conversation of all of you, and what was said before stays with whoever heard it.")}</li>
           <li>
             {t(
               "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.",
