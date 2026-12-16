@@ -17,11 +17,23 @@ What this covers: how to write a message, how to mention somebody, how to follow
 | `1. ` or `1) ` at the start of a line | a line of a numbered list |
 | `# `, `## ` or `### ` at the start of a line | a heading, in three sizes |
 | `:tada:` | the emoji by that name |
+| a row of cells between pipes, `| :--- | ---: |` under it, a row per line | a table |
 | a link, as is | a link |
 
 `Enter` sends. `Shift` + `Enter` starts a new line.
 
 The colour in a block of code comes from the shape of comments, strings, numbers and reserved words, not from a grammar for each language: it helps the eye and never changes what the code says. A block with no language named, or named `text`, gets none.
+
+**Tables.** A table is written as on GitHub: the first row between pipes, a row of dashes under it with as many cells, then a row per line, until a line without a pipe:
+
+```
+| Who   | When   | Hours |
+| :---- | :----: | ----: |
+| Ada   | Monday |     4 |
+| Piero | Friday |    12 |
+```
+
+A colon on the left of the dashes keeps that column to the left, on both sides centres it, on the right keeps it to the right, figures in line. A pipe inside a cell is written `\|`; a cell holds what a line does - **bold**, `code`, a link, a name. A table wider than the message scrolls sideways by itself, on a phone too, and the page stays where it is. Pasted from a spreadsheet it is tabs, not pipes: it stays as it came.
 
 `:name:` works for every emoji in the picker, by any of the words it is found by there: `:thumbs_up:` and `:yes:` are the same hand. A name that belongs to no emoji stays as you typed it. A workspace can add small pictures of its own, typed the same way; the picker lists them first, under *This workspace's*.
 
@@ -136,6 +148,10 @@ One list, across rooms, of where you were named, called with `@channel`, `@here`
 
 The threads you follow, those with something unread first, each with its last answers. Opening one reads it; *mark as read* does the same without opening it, and *Mark all as read* for all of them. The number beside the page's name counts the unread answers.
 
+### Every room read at once
+
+Back after a while, *Mark every room read* - in the sidebar, under the links, whenever something is unread, or `Shift` + `Esc` - reads every room of the workspace up to now, and every thread you follow in it: the counts, the bold rooms, *Waiting for you* and *Threads* are empty, in every tab and on every device. It reads what you can read and nothing more: no room is opened to you by it. *Your workspaces* has *Mark every room read, in every workspace* for all of them at once. A message said a moment later is new as any other.
+
 The two pages do not overlap: an answer that names you waits in *Waiting for you*, any other answer in a thread you follow waits in *Threads*, and opening the thread clears it from either.
 
 ### Kept for later
@@ -156,7 +172,7 @@ Every file sent in a room you can read, newest first: its name, who sent it, whe
 
 ## Finding things
 
-*Search* finds the messages that hold every word you typed, in any order, in the rooms you can read. Part of a word finds it, and so does one character: in Chinese, Japanese or Korean, type the two characters of a word, or a piece of a sentence, and it is found wherever it stands. Capitals do not matter, nor whether a letter was typed wide or narrow: `budget` finds `ＢＵＤＧＥＴ`. Accents do: `perche` does not find `perché`.
+*Search* finds the messages that hold every word you typed, in any order, in the rooms you can read. Part of a word finds it, and so does one character: in Chinese, Japanese or Korean, type the two characters of a word, or a piece of a sentence, and it is found wherever it stands. Capitals do not matter, nor whether a letter was typed wide or narrow: `budget` finds `ＢＵＤＧＥＴ`. Nor do the accents of Latin letters: `perche` finds `perché`, `manana` finds `mañana`, `acao` finds `ação`, and the other way round. A mark on a letter of another script is the letter's own: `и` does not find `й`.
 
 Words between quotes are looked for in a row: `"quarterly report"` finds that, and not a message that says *report* in one sentence and *quarterly* in the next.
 
@@ -199,6 +215,7 @@ A search by words alone also shows, above the first page of messages, the people
 | `:name:` | an emoji by its name |
 | `Tab` | take the suggestion |
 | `Esc` | cancel an answer, or close what is open |
+| `Shift` + `Esc` | mark every room of the workspace read |
 
 What opens over the page - a menu, a picker, a thread, a picture - holds the keyboard while it is open: `Tab` goes round inside it, and closing it puts you back where you were. On a narrow screen, where a message shows its tools when touched, a small button on each message opens them from the keyboard too.
 
@@ -239,6 +256,8 @@ A call holds up to six people unless whoever runs the server says otherwise, and
 ## Conversations between several people
 
 A direct conversation holds up to nine people. On the People page, *Write to several people at once* lists everybody with a tick beside each name; tick up to eight and *Open the conversation*. The same people always find the same conversation, whoever opens it and in whatever order they were ticked, and each of them sees it under the names of the others. A member who is not one of them cannot read it. A guest opens none. For more than nine there are private rooms.
+
+**Adding somebody.** The gear in a conversation's header lists who is in it and has *Add somebody*: tick one person or more and *Open the new conversation*. It is a new conversation, of all of you - the one you were in stays as it is, with everything said in it, and whoever you added does not read a word of it. That is on purpose: what was said between three people was said to those three. If you want the newcomer to know something, say it again in the new one, or carry a message there with *Carry to another room*. If the same people already have a conversation, that one opens, with what they said there. A face-to-face conversation grows the same way, into one of three.
 
 ## Groups
 
@@ -312,9 +331,9 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 - **Inviting.** An invite for one person lets one person in, for a week. *A link for many people* lets in up to 500, open for 1 to 30 days, and anybody holding it walks in, so post it where only the people you mean read it. *Invite many people by email* takes up to 100 addresses at once and writes each its own invite for one person and a week: sent by mail where the server sends mail, shown once otherwise. Any invite can name rooms to land in besides the ones every newcomer starts in, and a guest lands only in those: whoever may invite names public rooms for members, and an admin names private rooms they are in and any room for a guest. An invite stands only while its writer could still write it, and its rooms only while its writer could still let somebody in.
 - **Waiting to be used** lists the invites still open: whom and how many they let in, until when, which rooms, how many have used a link for many and who. A link is shown once, when it is written: the server keeps only a fingerprint of it, so it cannot show it again. Write a new one if it is lost, and revoke the old.
 
-**Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing; a reaction is still one of the standard emoji. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
+**Its own emoji.** Up to 200 small pictures, each under a name of 2 to 30 characters (`a-z`, `0-9`, `_`, `+`, `-`) and each a png, jpeg, webp or gif under 256 KB. Give the name, then *Choose its picture*. Members type `:name:` or pick it from the picker when writing, and react with it from the same picker. A picture removed later leaves its reactions behind as its `:name:`, in words. The pictures are served to whoever is in the workspace and to nobody else. A name the workspace chose wins over a standard emoji with the same name.
 
-**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. [Bots and webhooks](integrations.md) is the guide.
+**Bots and webhooks.** A bot that speaks with a token, an address that writes in a room, and an address piazza posts to when something is said. From 0.8 a token also listens: the rooms it reads come to it as things happen. [Bots and webhooks](integrations.md) is the guide, and [the api, route by route](api-reference.md) the reference.
 
 **What was done here.** A record of who joined, left and was removed, who was deactivated and brought back and whose last day as a guest came, which roles changed, the invites written and taken back, which rooms were opened, changed and deleted and who was let into or taken out of one, the emoji and groups added and removed, what was decided about how long things are kept, who may do what, who calls a room and where newcomers start. Each line is written when the thing is done, with the name of whoever did it as it was then, fifty to a page. Admins read it; it records actions, never what anybody said.
 

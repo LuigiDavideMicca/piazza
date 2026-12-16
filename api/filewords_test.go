@@ -78,7 +78,7 @@ func fileWordsAreFound(t *testing.T, sealing bool) {
 	}
 
 	secret, secretMsg := file(vault, "plan.txt", "The xylophone budget for next year.\n\nKyoto and 東京都の予算, line after line of it.")
-	open, _ := file(general, "notes.md", "# Minutes\nThe quarterly invoice is late again.")
+	open, _ := file(general, "notes.md", "# Minutes\nThe quarterly invoice is late again. La relazione è già pronta.")
 	pic, _ := file(general, "photo.png", "\x89PNG\r\n\x1a\n not words")
 	broken, _ := file(general, "report.pdf", "%PDF-1.4 this is not a pdf")
 	locked, _ := file(general, "locked.pdf", "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>")
@@ -115,6 +115,10 @@ func fileWordsAreFound(t *testing.T, sealing bool) {
 	}
 	if got := find(member, "member", "quarterly invoice"); len(got) != 1 || got[0].File.ID != open {
 		t.Errorf("a member, in a public room: %+v", got)
+	}
+	// typed without its accents, a word is found with them
+	if got := find(member, "member", "gia pronta"); len(got) != 1 || got[0].File.ID != open {
+		t.Errorf("words without their accents: %+v", got)
 	}
 
 	// a message deleted takes its files out of search; the row goes with the file

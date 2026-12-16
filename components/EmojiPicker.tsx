@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { EMOJI, findEmoji, recentEmoji, rememberEmoji } from "@/lib/emoji";
+import { EMOJI, findEmoji, ownName, recentEmoji, rememberEmoji } from "@/lib/emoji";
 import { useT } from "@/lib/i18n";
 import { byTouch } from "@/lib/viewport";
 import { Sheet } from "./Sheet";
@@ -93,12 +93,15 @@ export function EmojiPicker({
   onClose,
   align = "left",
   ours,
+  reacting = false,
 }: {
   onPick: (glyph: string) => void;
   onClose: () => void;
   align?: "left" | "right";
-  // the workspace's own, where text is being written: picked, one is its :name:
+  // the workspace's own. Picked where text is being written, one is its
+  // :name: and a space after it; picked as a reaction, its :name: alone
   ours?: { name: string; url: string }[];
+  reacting?: boolean;
 }) {
   const t = useT();
   const ref = usePopover(onClose);
@@ -106,27 +109,48 @@ export function EmojiPicker({
   const [tab, setTab] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => setRecent(recentEmoji()), []);
+  const pictures = useMemo(() => new Map((ours ?? []).map((e) => [e.name, e.url])), [ours]);
   const found = useMemo(() => findEmoji(query), [query]);
+  const foundOurs = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/^:|:$/g, "");
+    return q ? (ours ?? []).filter((e) => e.name.includes(q)) : [];
+  }, [query, ours]);
   const pick = (glyph: string) => {
     rememberEmoji(glyph);
     onPick(glyph);
   };
-  const grid = (glyphs: string[]) => (
-    <div className="emoji-grid">
-      {glyphs.map((glyph) => (
-        <button key={glyph} type="button" onClick={() => pick(glyph)} aria-label={glyph}>
-          {glyph}
+  const pickOurs = (name: string) => {
+    rememberEmoji(`:${name}:`);
+    onPick(reacting ? `:${name}:` : `:${name}: `);
+  };
+  // one of the workspace's own among the recent ones is shown only where
+  // the workspace still has it: on a status, which is a glyph, never
+  const button = (glyph: string) => {
+    const name = ownName(glyph);
+    if (name !== null) {
+      const url = pictures.get(name);
+      if (!url) return null;
+      return (
+        <button key={glyph} type="button" onClick={() => pickOurs(name)} aria-label={glyph} title={glyph}>
+          <img src={url} alt="" width={22} height={22} loading="lazy" />
         </button>
-      ))}
-    </div>
-  );
+      );
+    }
+    return (
+      <button key={glyph} type="button" onClick={() => pick(glyph)} aria-label={glyph}>
+        {glyph}
+      </button>
+    );
+  };
+  const grid = (glyphs: string[]) => <div className="emoji-grid">{glyphs.map(button)}</div>;
+  const lately = recent.filter((glyph) => ownName(glyph) === null || pictures.has(ownName(glyph)!));
   return (
     <Sheet onClose={onClose}>
     <div className={`popover emoji-picker align-${align}`} ref={ref} role="dialog" aria-label={t("Pick an emoji")}>
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search: wine, party, thanks…")} aria-label={t("Search emoji")} autoFocus={!byTouch()} />
       {query.trim() ? (
-        found.length ? (
-          grid(found.map((item) => item.glyph))
+        found.length || foundOurs.length ? (
+          grid([...foundOurs.map((e) => `:${e.name}:`), ...found.map((item) => item.glyph)])
         ) : (
           <p className="quiet pad">{t("Nothing by that name.")}</p>
         )
@@ -142,19 +166,13 @@ export function EmojiPicker({
           {ours && ours.length > 0 && tab === 0 && (
             <>
               <h3>{t("This workspace's")}</h3>
-              <div className="emoji-grid">
-                {ours.map((e) => (
-                  <button key={e.name} type="button" onClick={() => onPick(`:${e.name}: `)} aria-label={`:${e.name}:`} title={`:${e.name}:`}>
-                    <img src={e.url} alt="" width={22} height={22} loading="lazy" />
-                  </button>
-                ))}
-              </div>
+              {grid(ours.map((e) => `:${e.name}:`))}
             </>
           )}
-          {recent.length > 0 && tab === 0 && (
+          {lately.length > 0 && tab === 0 && (
             <>
               <h3>{t("Lately")}</h3>
-              {grid(recent)}
+              {grid(lately)}
               <h3>{t(EMOJI[0].name)}</h3>
             </>
           )}

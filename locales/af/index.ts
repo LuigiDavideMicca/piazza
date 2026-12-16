@@ -4,12 +4,15 @@ import { refusals } from "./refusals";
 import { letters } from "./letters";
 import { more } from "./more";
 import { phone } from "./phone";
+import { everyday } from "./everyday";
 import { chat } from "./chat";
 import { workspace } from "./workspace";
 import { account } from "./account";
 import { site } from "./site";
 import { pages } from "./pages";
 import { voice } from "./voice";
+import { bots } from "./bots";
 import { atrest } from "./atrest";
 
-export const af: Record<string, string> = { ...atrest, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone };
+
+export const af: Record<string, string> = { ...atrest, ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };

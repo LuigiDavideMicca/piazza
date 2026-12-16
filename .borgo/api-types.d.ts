@@ -606,6 +606,10 @@ export interface PushSubscription$Request {
   keys?: { p256dh?: string | null; auth?: string | null } | null;
 }
 
+export interface ReadAllDone {
+  rooms: number;
+}
+
 // SignUp as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1868,6 +1872,10 @@ export interface ReadMark {
   channelId: number;
 }
 
+export interface ReadAll {
+  workspace: string;
+}
+
 export interface MessageRef {
   id: number;
 }
@@ -1977,6 +1985,7 @@ declare module "borgo-framework" {
     "POST /api/login": { response: unknown };
     "POST /api/logout": { response: unknown };
     "GET /api/me": { response: Me };
+    "GET /api/openapi.json": { response: unknown };
     "POST /api/password/forgot": { response: Done; request: ForgotPassword$Request };
     "GET /api/password/reset/{token}": { response: ResetInfo };
     "POST /api/password/reset/{token}": { response: Done; request: NewPassword$Request };
@@ -2005,6 +2014,7 @@ declare module "borgo-framework" {
     "GET /api/push/key": { response: PushKey };
     "DELETE /api/push/subscriptions": { response: Done; request: PushGone$Request };
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
+    "POST /api/read": { response: ReadAllDone };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
     "POST /api/sso/second-step": { response: SSOSignedIn; request: TwoStepCode$Request };
@@ -2069,6 +2079,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };
+    "GET /api/w/{workspace}/events": { response: unknown };
     "GET /api/w/{workspace}/export": { response: unknown };
     "GET /api/w/{workspace}/exports": { response: ExportList };
     "POST /api/w/{workspace}/exports": { response: Transfer };
@@ -2102,6 +2113,7 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/permissions": { response: PermissionList };
     "PUT /api/w/{workspace}/permissions": { response: PermissionSetting; request: PermissionChange$Request };
     "POST /api/w/{workspace}/presence": { response: Presence };
+    "POST /api/w/{workspace}/read": { response: ReadAllDone };
     "GET /api/w/{workspace}/reminders": { response: ReminderList };
     "POST /api/w/{workspace}/reminders": { response: Reminder; request: NewReminder$Request };
     "DELETE /api/w/{workspace}/reminders/{id}": { response: Done };
@@ -2156,6 +2168,7 @@ declare module "borgo-framework" {
     [k: `user:${string}/draft`]: DraftChanged;
     [k: `user:${string}/drafts`]: DraftsSetting;
     [k: `user:${string}/read`]: ReadMark;
+    [k: `user:${string}/read-all`]: ReadAll;
     [k: `user:${string}/reminder`]: Rang;
     [k: `user:${string}/thread-activity`]: ThreadActivity;
     [k: `user:${string}/thread-read`]: ThreadRead;

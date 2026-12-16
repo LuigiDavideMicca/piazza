@@ -201,7 +201,7 @@ func TestAtRestTheWordsOfFilesAreSealedAndStillFound(t *testing.T) {
 	msg := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, '') returning id`, room, owner)
 	id := randomHex(16)
 	w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes, words) values ($1, $2, $3, $4, 'n.txt', 'text/plain', 10, 'done')`, id, msg, room, owner)
-	text := "Minutes: the zebra abc bcd budget, Straße und Grüße"
+	text := "Minutes: the zebra abc bcd budget, Straße und Grüße, perché città"
 	// as 0044 kept it
 	w.exec(`insert into attachment_words (attachment_id, body, folded) values ($1, $2, search_fold($2))`, id, text)
 
@@ -224,6 +224,10 @@ func TestAtRestTheWordsOfFilesAreSealedAndStillFound(t *testing.T) {
 		}
 		if got := find("STRASSE"); len(got) != 1 {
 			t.Fatalf("%s: a word folded: %d", when, len(got))
+		}
+		// without the accents, as a hurried hand writes them
+		if got := find("perche citta grusse"); len(got) != 1 {
+			t.Fatalf("%s: words without their accents: %d", when, len(got))
 		}
 		// "abcd": every pair of it is in the file, the word is not
 		if got := find("abcd"); len(got) != 0 {
