@@ -1,0 +1,90 @@
+# The identity provider decides who is in
+
+From 0.8 the organisation's identity provider can say, for each workspace, who is in it, with which role and in which rooms, and take somebody out when they leave the organisation. It says so in two ways, which add up:
+
+- **At each sign-in**, the provider's token says which groups the person is in. Whoever runs piazza names the claim it is read from (`OIDC_GROUPS_CLAIM`).
+- **Over SCIM 2.0** (RFC 7643 and 7644), the provider tells a workspace as things change: it makes people, changes them, deactivates and deletes them, and keeps its groups. An owner of the workspace connects it, where whoever runs piazza allows it (`SCIM=on`).
+
+A workspace's admins write **rules** that turn the provider's groups into a role and rooms, on *Workspace settings* → *Identity provider*. An owner may say the provider **decides who is in** at all. Nothing of this changes anything until somebody sets it: an upgrade to 0.8 reads no groups, takes no SCIM and has no rules.
+
+## Rules
+
+A rule names a group as the provider writes it - a name for Okta, Authentik and Keycloak, an object id for Microsoft Entra - and says what its people are here:
+
+- **admins**, **members** or **guests**: whoever is in the group is let into the workspace with that role, the first time the provider says so, and holds it from then on. Somebody in several groups holds the highest of their roles. A rule that makes admins is an owner's to write, change and remove.
+- **nothing**: the rule only opens rooms, to whoever is already in.
+
+A rule may also name rooms its people are let into: public rooms, and private rooms the admin who writes it is in, as an invite may. A room the directory let somebody into is taken back when no rule names it for them any more; a room they joined by themselves is never taken back. Groups are compared without case.
+
+What a rule never does:
+
+- change an owner's role, or put the last owner away;
+- bring back somebody an admin deactivated, or a guest whose last day came: the admin's decision stands until an admin changes it;
+- make a member of a guest: an admin a rule made becomes a member again when they leave the group, a guest a rule made stays a guest;
+- change an admin an owner made by hand, when they are in no group of a rule.
+
+A rule saved or removed is applied at once to everybody it may concern, after the page has answered.
+
+## The provider decides who is in
+
+Switched on by an owner, it puts away whoever the provider knows - somebody who signed in through it with their groups, or whom it holds over SCIM - and no rule lets in. Put away is what an admin's *Deactivate* does: what they wrote stays under their name, the rooms they were in wait for them, every socket of theirs is asked again and refused, and their tokens of their own are withdrawn. The provider brings back whom it put away, when a rule lets them in again.
+
+Somebody of whom the provider has said nothing - who never signed in through it, on a server that reads no groups, and is not held over SCIM - is not touched. Neither is a provider whose token carries no groups claim: what it said last is kept, and the server's log says the claim was missing.
+
+Before switching it on, *See whom it would put away* lists them, as the rules stand.
+
+## The provider vouches for a while
+
+`OIDC_RECHECK=7d` makes a sign-in through the provider vouch for an account for seven days. Past them the account is signed out of every browser, its sockets are closed within a quarter of a minute, and its tokens of its own open nothing, until it signs in through the provider again. Somebody the provider no longer knows cannot, and so is out of every workspace without anybody touching piazza. The line `directory.lapsed` in the security log says when.
+
+It is meant for `SIGNIN=provider`. With passwords open, an account that came through the provider and lets the time run out can still sign in with a password, and is signed out again within the minute.
+
+piazza does not ask the provider in the background whether somebody still exists: the borgo `oidc` package piazza signs in with keeps no refresh token, and a provider's back-channel logout is not taken yet (below). SCIM is the way for the provider to say it the moment it happens.
+
+## SCIM
+
+### Connecting a provider
+
+1. Whoever runs piazza sets `SCIM=on`, and `PUBLIC_URL`.
+2. An owner of the workspace opens *Workspace settings* → *Identity provider* → *Rules and SCIM*, and makes a SCIM token. It is shown once; only its SHA-256 is kept. A workspace holds three at most, so that one can be turned without a moment in which the provider has none.
+3. At the provider, the SCIM base address is the one the page shows, `PUBLIC_URL/api/scim/v2`, and the token is sent as a bearer token. The token says which workspace: one provider application per workspace.
+
+**Okta.** In the app integration, *Provisioning* → *SCIM connection*: SCIM 2.0 base URL as above, unique identifier field `userName` (or `email`), supported actions *Push New Users*, *Push Profile Updates*, *Push Groups*; authentication *HTTP Header*, with the token. Then *To App*: *Create Users*, *Update User Attributes*, *Deactivate Users*. Okta deactivates and never deletes.
+
+**Microsoft Entra.** In the enterprise application, *Provisioning* → *Automatic*: *Tenant URL* as above, *Secret Token* the token, *Test Connection*. Entra matches people by `userName` and groups by `displayName`, and asks for a group's members one at a time. Rules name Entra's groups by their object id, which is also what its tokens carry in `groups`.
+
+**Authentik.** A *SCIM provider* with the base address and the token, attached to the application, with the users and groups it should sync. Authentik reads `/ServiceProviderConfig` first.
+
+### What the provider may do
+
+- **Make somebody.** Where nobody here has the address, a new account: no password, the address not yet confirmed. Its person signs in through the provider (which finds the account by its verified address), or sets a password from *Forgot your password?*, which proves the address. Not while `SIGNUPS` is `closed`, and only at the domains `SIGNUP_DOMAINS` names.
+- **Find somebody already in the workspace,** inside or away, by the address it knows them by: the account they have.
+- **Not pull in somebody of this server who is not in the workspace.** Their account is theirs, and any workspace's owner may connect a directory: the provider is answered `409` (`uniqueness`), and an admin invites them. Once they are in, the provider finds them.
+- **Deactivate** (`active: false`) or **delete** somebody: they are put away from the workspace as above. A deleted person is no SCIM person here any more; the account stays, with what it wrote.
+- **Keep groups.** A group of the provider's is a group of the workspace's, called with its `@handle` (made from its name), and a rule may name it.
+
+What the provider never does: change an account's address, password or second step. The address, names and `userName` it sends are kept as it sent them and read back to it; the shown name of an account is changed only where the provider made the account.
+
+### What is spoken
+
+`GET /ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`; `GET`, `POST` `/Users` and `/Groups`; `GET`, `PUT`, `PATCH`, `DELETE` `/Users/{id}` and `/Groups/{id}`. Filters are `attribute op "value"` joined by `and`, with `eq`, `ne`, `co`, `sw`, `ew` and `pr`, as the providers send them: `userName eq "..."`, `externalId eq "..."`, `emails[type eq "work"].value eq "..."`, `displayName eq "..."`, `id eq "..." and members eq "..."`. Patches with and without a path, Entra's capitals and its booleans written as strings. `excludedAttributes=members` is honoured; pages are `startIndex` and `count`, 100 by default and 200 at most.
+
+Not spoken: bulk, sorting, ETags, `or` and parentheses in filters, changing a password. `/Me` is not served.
+
+### Limits
+
+Twelve hundred requests a minute per token; thirty a minute per address with a token that opens nothing. A body of a megabyte. A thousand groups per workspace, ten thousand people per group, a hundred rules per workspace.
+
+## Who sees what
+
+- The rules, the owner's word and the counts of people and groups held over SCIM: the workspace's admins and owners. The SCIM tokens: its owners alone, and never the tokens themselves.
+- The groups the provider said somebody is in at their last sign-in are kept with their account (`user_identities.groups`), to apply the rules of a workspace when they change; the next sign-in replaces them. What SCIM sends of a person is kept for that workspace alone, and goes when the provider deletes them or the workspace closes. The privacy page says both, where they apply.
+- Every change the provider's word makes is a line of the security log with nobody as who did it (`directory.*`, [security-log.md](security-log.md)), and of the workspace's record.
+- No token, a bot's or a person's, reaches any of it; a SCIM token reaches SCIM and nothing else.
+
+## Not yet
+
+- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens.
+- **Asking the provider whether somebody still exists**, between sign-ins: the package keeps no refresh token. `OIDC_RECHECK` and SCIM stand for it.
+- **Entra's group overage**: somebody in more than 200 groups gets a note instead of the groups in their token; piazza keeps what it knew. Use SCIM, or Entra's *groups assigned to the application* option.
+- **Several providers** at once.

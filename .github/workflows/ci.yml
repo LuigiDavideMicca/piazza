@@ -152,12 +152,16 @@ jobs:
           OIDC_CLIENT_ID: piazza
           OIDC_CLIENT_SECRET: s3cret
           SIGNUP_DOMAINS: example.test
+          OIDC_GROUPS_CLAIM: groups
+          SCIM: "on"
           OUTGOING_HOOKS: any
           INSTANCE_ADMINS: jobsadmin,dataadmin,govadmin
         run: |
           bun run start > app5.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bun probes/sso.ts http://localhost:3000
+          # the provider's groups as roles and rooms, the owner's word, and SCIM from outside
+          bun probes/directory.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
           bun probes/data.ts http://localhost:3000
           bun probes/jobs.ts http://localhost:3000

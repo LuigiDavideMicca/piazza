@@ -47,7 +47,7 @@ func init() {
 			return false
 		}
 		var line time.Time
-		var suspended, known, revoked bool
+		var suspended, known, revoked, unvouched bool
 		var seen, began time.Time
 		var lifetime, idle sql.NullInt64
 		// no row for the user is a deleted account, and a suspended one is
@@ -56,12 +56,14 @@ func init() {
 		if err := db.DB.QueryRowContext(r.Context(),
 			`select u.sessions_valid_from, u.suspended_at is not null,
 			        s.id is not null, coalesce(s.revoked_at is not null, false), coalesce(s.last_seen_at, 'epoch'),
-			        coalesce(s.created_at, now()), p.lifetime, p.idle
+			        coalesce(s.created_at, now()), p.lifetime, p.idle, `+lapsed("u")+`
 			   from users u left join sessions s on s.id = $2 and s.user_id = u.id `+workspaceSessions+`
-			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen, &began, &lifetime, &idle); err != nil {
+			  where u.id = $1`, me.UserID, me.SID).Scan(&line, &suspended, &known, &revoked, &seen, &began, &lifetime, &idle, &unvouched); err != nil {
 			return false
 		}
-		if suspended || revoked || s.IssuedAt.Before(line) {
+		// OIDC_RECHECK: an account the provider has not vouched for lately is
+		// nobody's until it does again (api/directory.go)
+		if suspended || revoked || unvouched || s.IssuedAt.Before(line) {
 			return false
 		}
 		// SIGNIN=provider: a browser signed in with a password before the

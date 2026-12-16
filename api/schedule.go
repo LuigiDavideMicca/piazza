@@ -54,6 +54,7 @@ func StartSchedule() {
 	// little
 	sessions := borgo.Cron("@every "+sweepEvery().Truncate(time.Second).String(), "piazza.sessions", func(ctx context.Context) error {
 		sweepSessions(ctx)
+		sweepUnvouched(ctx)
 		return nil
 	})
 	sessions.Store = shared

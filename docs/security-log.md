@@ -39,6 +39,10 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `import.workspace` | a workspace brought in from an archive, piazza's own or Slack's; the target says which |
 | `member.claimed` | what an import kept for somebody, claimed through an invite written for it |
 | `role.changed`, `member.removed`, `settings.changed`, `workspace.renamed`, `workspace.closed` | what owners and admins did to a workspace: a role (from what to what), somebody shown the door, who may do what and how long messages are kept, its name, closing it |
+| `directory.in`, `directory.back`, `directory.out`, `directory.role` | what the identity provider's word did (0.8), with nobody as who did it: somebody let into the workspace, brought back, put away, given another role by a rule; with why, in fixed words |
+| `directory.account`, `directory.linked`, `directory.deleted`, `directory.group-made`, `directory.group-removed` | over SCIM (0.8): an account made for somebody nobody had here, a member found by the address the provider knows, a person deleted, a group made or removed |
+| `directory.rule-saved`, `directory.rule-removed`, `directory.decides`, `directory.token-created`, `directory.token-revoked` | what the admins and owners decided (0.8): a rule written or taken away, by its group; whether the provider decides who is in; a SCIM token made or withdrawn, by its number. Never the token |
+| `directory.lapsed` | an account signed out because the provider had not vouched for it within `OIDC_RECHECK` (0.8). The instance's, not a workspace's |
 | `admin.suspended`, `admin.let-back-in`, `admin.granted`, `admin.revoked`, `admin.reset-link`, `admin.account-deleted`, `account.deleted` | what an instance admin did to an account, and an account deleted by its own person |
 
 Each line has the time, the kind, *ok* or *failed* and why, who did it and to whom (by username, as it was then: an account can be deleted, the line stays), the workspace when it is a workspace's, what it was done to by name, the network and the browser's family.

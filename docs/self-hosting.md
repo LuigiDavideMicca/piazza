@@ -125,6 +125,8 @@ What happens to somebody who comes through the provider:
 
 piazza believes a token only if the provider signed it with RS256 or ES256, with a key its discovery document lists. A provider set to sign with another algorithm - HS256 with the client's secret among them - signs nobody in.
 
+The provider can also say who is in a workspace, with which role and in which rooms: from the groups its tokens carry (`OIDC_GROUPS_CLAIM`), over SCIM (`SCIM=on`), or both, and it can be made to vouch for each account again every so often (`OIDC_RECHECK`). [directory.md](directory.md) has the setting up, provider by provider.
+
 ### Only through the provider
 
 ```ini

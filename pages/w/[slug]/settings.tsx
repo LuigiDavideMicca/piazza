@@ -114,6 +114,15 @@ const DID: Record<string, string> = {
   "group-made": "made the group",
   "group-changed": "changed the group",
   "group-removed": "removed a group:",
+  "directory-rule": "wrote a rule of the identity provider:",
+  "directory-rule-removed": "took away the rule for the group",
+  "directory-decides": "decided that",
+  "scim-token": "made a SCIM token",
+  "scim-token-withdrawn": "withdrew a SCIM token",
+  "directory-in": "The identity provider let in",
+  "directory-back": "The identity provider brought back",
+  "directory-out": "The identity provider put away",
+  "directory-role": "The identity provider changed the role of",
   retention: "decided that",
   "message-deleted": "deleted a message",
   notifications: "decided that",
@@ -294,6 +303,16 @@ function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, mor
         <KeepingPanel rules={retention} />
 
         {owner && <HoldsPanel holds={holds} />}
+
+        <section className="panel" id="directory">
+          <h2>{t("Identity provider")}</h2>
+          <p className="quiet">{t("Who the organisation's identity provider lets in, with which role and into which rooms, and whether it decides who is in at all.")}</p>
+          <p>
+            <a className="button small quiet-button" href={`/w/${slug}/directory`}>
+              <Icon name="people" size={15} /> {t("Rules and SCIM")}
+            </a>
+          </p>
+        </section>
 
         <section className="panel" id="record">
           <h2>{t("What was done here")}</h2>

@@ -102,6 +102,18 @@ type Server struct {
 	OIDC_NAME string
 
 	// a string, optional: nil when unset
+	OIDC_SCOPES *string
+
+	// a string, optional: nil when unset
+	OIDC_GROUPS_CLAIM *string
+
+	// a string, default "off"
+	OIDC_RECHECK string
+
+	// a string, default "off"
+	SCIM string
+
+	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
 
 	// a string, default "off"
@@ -246,6 +258,10 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_CLIENT_ID", Type: "string", Optional: true},
 	{Name: "OIDC_CLIENT_SECRET", Type: "string", Optional: true},
 	{Name: "OIDC_NAME", Type: "string", Default: "single sign-on"},
+	{Name: "OIDC_SCOPES", Type: "string", Optional: true},
+	{Name: "OIDC_GROUPS_CLAIM", Type: "string", Optional: true},
+	{Name: "OIDC_RECHECK", Type: "string", Default: "off"},
+	{Name: "SCIM", Type: "string", Default: "off"},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
@@ -356,6 +372,14 @@ func Load() (Server, error) {
 		s.OIDC_CLIENT_SECRET = &x
 	}
 	s.OIDC_NAME = v["OIDC_NAME"].(string)
+	if x, ok := v["OIDC_SCOPES"].(string); ok {
+		s.OIDC_SCOPES = &x
+	}
+	if x, ok := v["OIDC_GROUPS_CLAIM"].(string); ok {
+		s.OIDC_GROUPS_CLAIM = &x
+	}
+	s.OIDC_RECHECK = v["OIDC_RECHECK"].(string)
+	s.SCIM = v["SCIM"].(string)
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}

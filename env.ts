@@ -92,6 +92,24 @@ export const env = defineEnv({
     OIDC_CLIENT_SECRET: { optional: true },
     // what the button says: "Continue with <this>"
     OIDC_NAME: { default: "single sign-on" },
+    // what else is asked of the provider beside "openid email profile",
+    // separated by spaces: "groups" for a provider that sends them only
+    // when asked (Okta)
+    OIDC_SCOPES: { optional: true },
+    // the claim of the provider's token that says which groups somebody is
+    // in: "groups", "roles", or a path into an object, "realm_access.roles".
+    // Unset, piazza reads no groups, and a workspace's rules let nobody in
+    // at a sign-in. Set, the provider's groups are trusted to place people
+    // in the workspaces whose admins wrote rules for them
+    OIDC_GROUPS_CLAIM: { optional: true },
+    // how long the provider's word that somebody may come in holds: past
+    // it, an account that came through the provider is signed out
+    // everywhere, its tokens of its own open nothing, until the provider
+    // vouches for it again. "off", or a number and h or d: "12h", "7d"
+    OIDC_RECHECK: { default: "off" },
+    // a workspace's owner may connect its identity provider over SCIM 2.0:
+    // "on" or "off"
+    SCIM: { default: "off" },
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },

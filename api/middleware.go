@@ -84,6 +84,7 @@ func withToken(next http.Handler) http.Handler {
 			        t.personal, t.name, array_to_string(t.scopes, ','), t.expires_at, w.slug
 			   from api_tokens t join users u on u.id = t.user_id join workspaces w on w.id = t.workspace_id
 			  where t.token_hash = $1 and u.suspended_at is null
+			    and (not t.personal or not `+lapsed("u")+`)
 			    and (not t.personal or exists (select 1 from memberships m
 			          where m.workspace_id = t.workspace_id and m.user_id = t.user_id and m.role <> 'guest' and `+present("m")+`))`,
 			tokenHash(token)).Scan(&id, &workspaceID, &me.UserID, &me.Username, &me.DisplayName, &seen, &usedToday,

@@ -13,5 +13,6 @@ import { phone } from "./phone";
 import { bots } from "./bots";
 import { everyday } from "./everyday";
 import { passkeys } from "./passkeys";
+import { directory } from "./directory";
 
-export const pt: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys };
+export const pt: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory };

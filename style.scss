@@ -7839,3 +7839,64 @@ html {
     min-width: 44px;
   }
 }
+
+// ---------------------------------------------------------------------------
+// the identity provider: a workspace's rules, the owner's word, SCIM
+// (components/Directory.tsx)
+
+.directory {
+  .later-list li {
+    flex-wrap: wrap;
+  }
+
+  .later-list li > div {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  // a group's name is the provider's: an id of forty characters, unbroken
+  .group-name,
+  .leaving li {
+    overflow-wrap: anywhere;
+  }
+
+  .rule-form {
+    max-width: 36rem;
+
+    select,
+    input {
+      max-width: 100%;
+      min-width: 0;
+    }
+  }
+
+  // a room to let the group into: a box and its name, a finger's height,
+  // and room on each side of the box for a finger that lands beside it
+  .rule-rooms label {
+    min-height: 2.75rem;
+    padding: 0 0.5rem 0 0.8rem;
+    overflow-wrap: anywhere;
+  }
+
+  .rule-rooms input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+  }
+
+  // every button of the page takes a finger, on a phone as on a desk
+  button,
+  .button {
+    min-height: 2.75rem;
+  }
+
+  .leaving {
+    margin: 0.4rem 0 0.8rem;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+
+  .copy-field {
+    max-width: 100%;
+  }
+}

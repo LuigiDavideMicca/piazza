@@ -316,6 +316,8 @@ export interface Instance {
   maxMembers: number;
   gifs: boolean;
   sso: string;
+  ssoGroups: boolean;
+  scim: boolean;
   signupDomains: Array<string> | null;
   requireTwoStep: string;
   ssoSecondStep: string;
@@ -1345,6 +1347,69 @@ export interface VoiceSignals$Request {
   signals?: Array<VoiceSignal$Request> | null;
 }
 
+export interface DirectoryRoom {
+  id: number;
+  name: string;
+  kind: string;
+}
+
+export interface DirectoryRule {
+  id: number;
+  group: string;
+  role: string;
+  rooms: Array<DirectoryRoom> | null;
+}
+
+export interface SCIMToken {
+  id: number;
+  createdAt: string;
+  createdBy: string;
+  lastUsed: string | null;
+}
+
+export interface DirectoryView {
+  provider: boolean;
+  providerName: string;
+  groupsClaim: string;
+  recheckHours: number;
+  decides: boolean;
+  rules: Array<DirectoryRule> | null;
+  scim: boolean;
+  scimUrl: string;
+  tokens: Array<SCIMToken> | null;
+  people: number;
+  groups: number;
+}
+
+// DirectoryDecides as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DirectoryDecides$Request {
+  decides?: boolean | null;
+}
+
+export interface DirectoryPreview {
+  leaving: Array<string> | null;
+  count: number;
+}
+
+// NewDirectoryRule as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface NewDirectoryRule$Request {
+  group?: string | null;
+  role?: string | null;
+  rooms?: Array<number> | null;
+}
+
+export interface SCIMTokenMade {
+  token: SCIMToken;
+  secret: string;
+  url: string;
+}
+
 // NewDM as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -2113,6 +2178,21 @@ declare module "borgo-framework" {
     "DELETE /api/push/subscriptions": { response: Done; request: PushGone$Request };
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
     "POST /api/read": { response: ReadAllDone };
+    "GET /api/scim/v2/Groups": { response: unknown };
+    "POST /api/scim/v2/Groups": { response: unknown };
+    "DELETE /api/scim/v2/Groups/{id}": { response: unknown };
+    "GET /api/scim/v2/Groups/{id}": { response: unknown };
+    "PATCH /api/scim/v2/Groups/{id}": { response: unknown };
+    "PUT /api/scim/v2/Groups/{id}": { response: unknown };
+    "GET /api/scim/v2/ResourceTypes": { response: unknown };
+    "GET /api/scim/v2/Schemas": { response: unknown };
+    "GET /api/scim/v2/ServiceProviderConfig": { response: unknown };
+    "GET /api/scim/v2/Users": { response: unknown };
+    "POST /api/scim/v2/Users": { response: unknown };
+    "DELETE /api/scim/v2/Users/{id}": { response: unknown };
+    "GET /api/scim/v2/Users/{id}": { response: unknown };
+    "PATCH /api/scim/v2/Users/{id}": { response: unknown };
+    "PUT /api/scim/v2/Users/{id}": { response: unknown };
     "POST /api/signup": { response: Me; request: SignUp$Request };
     "GET /api/sso/callback": { response: unknown };
     "POST /api/sso/second-step": { response: SSOSignedIn; request: SSOSecondStep$Request };
@@ -2175,6 +2255,13 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/voice/leave": { response: Done; request: VoicePeer$Request };
     "POST /api/w/{workspace}/channels/{channel}/voice/show": { response: VoiceState; request: VoiceShow$Request };
     "POST /api/w/{workspace}/channels/{channel}/voice/signal": { response: Done; request: VoiceSignals$Request };
+    "GET /api/w/{workspace}/directory": { response: DirectoryView };
+    "PUT /api/w/{workspace}/directory/decides": { response: Done; request: DirectoryDecides$Request };
+    "GET /api/w/{workspace}/directory/preview": { response: DirectoryPreview };
+    "PUT /api/w/{workspace}/directory/rules": { response: Done; request: NewDirectoryRule$Request };
+    "DELETE /api/w/{workspace}/directory/rules/{id}": { response: Done };
+    "POST /api/w/{workspace}/directory/tokens": { response: SCIMTokenMade };
+    "DELETE /api/w/{workspace}/directory/tokens/{id}": { response: Done };
     "POST /api/w/{workspace}/dms": { response: __app_Channel; request: NewDM$Request };
     "POST /api/w/{workspace}/emoji": { response: CustomEmoji; request: EmojiForm$Request; multipart: true };
     "DELETE /api/w/{workspace}/emoji/{name}": { response: Done };

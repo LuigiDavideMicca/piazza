@@ -13,6 +13,7 @@ import { pages } from "./pages";
 import { voice } from "./voice";
 import { bots } from "./bots";
 import { passkeys } from "./passkeys";
+import { directory } from "./directory";
 
 
-export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys };
+export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory };
