@@ -10,6 +10,7 @@ import (
 	"net/textproto"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -56,7 +57,7 @@ func init() {
 // its start
 var (
 	workOnce sync.Once
-	work     *jobs.Queue
+	work     atomic.Pointer[jobs.Queue]
 )
 
 func queue() *jobs.Queue {
@@ -75,9 +76,9 @@ func queue() *jobs.Queue {
 		for _, k := range workKinds {
 			q.Register(k)
 		}
-		work = q
+		work.Store(q)
 	})
-	return work
+	return work.Load()
 }
 
 // StartWork is called once the database is open: whatever an earlier run
@@ -96,9 +97,13 @@ func StartWork() {
 }
 
 // wakeWork is called after a transaction that wrote a job commits: it is
-// done now, not at the next look at the table
+// done now, not at the next look at the table. Before anything was written
+// there is no queue to wake, and none is made: it is made on the database,
+// once that is open
 func wakeWork() {
-	queue().Wake()
+	if q := work.Load(); q != nil {
+		q.Wake()
+	}
 }
 
 // enqueue writes a job of a kind, its key begun with the kind, carrying
