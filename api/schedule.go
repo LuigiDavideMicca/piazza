@@ -26,23 +26,15 @@ import (
 func StartSchedule() {
 	shared := cron.NewStore(db.DB, cron.Postgres)
 
-	// every hour: what is past keeping. A server that was down at the hour
-	// sweeps as soon as it is back, once for all the hours it missed
+	// what is past keeping: at start, beside the boot, as it always was -
+	// an upgraded server counts its statistics then, and a server that was
+	// down for hours sweeps what they left - and then at every hour
+	go sweepAll(context.Background())
 	hourly := borgo.Cron("@hourly", "piazza.sweeps", func(ctx context.Context) error {
-		sweepUploads(ctx)
-		sweepEmailTokens(ctx)
-		sweepOld(ctx)
-		sweepSecurityLog(ctx)
-		sweepTransfers(ctx)
-		sweepDrafts(ctx)
-		sweepTokens(ctx)
-		sweepReports(ctx)
-		sweepMessageKeys(ctx)
-		forgetLost(ctx)
-		rollUpStats(ctx)
+		sweepAll(ctx)
 		return nil
 	})
-	hourly.Store, hourly.Missed = shared, cron.RunOnce
+	hourly.Store = shared
 
 	// every quarter of a minute: scheduled messages that are due, guests
 	// whose last day has passed, reminders, and the morning's digests. A
@@ -72,4 +64,18 @@ func StartSchedule() {
 	borgo.Cron("@every 1m", "piazza.settings", func(ctx context.Context) error {
 		return loadSettings(ctx)
 	})
+}
+
+func sweepAll(ctx context.Context) {
+	sweepUploads(ctx)
+	sweepEmailTokens(ctx)
+	sweepOld(ctx)
+	sweepSecurityLog(ctx)
+	sweepTransfers(ctx)
+	sweepDrafts(ctx)
+	sweepTokens(ctx)
+	sweepReports(ctx)
+	sweepMessageKeys(ctx)
+	forgetLost(ctx)
+	rollUpStats(ctx)
 }
