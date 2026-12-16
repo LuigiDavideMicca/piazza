@@ -965,3 +965,68 @@ The stamp that makes a worker reinstall is written into the file in the
 repository, so every build leaves it modified and every commit has to put
 `const BUILD = "unbuilt";` back. The build output is the place for the
 stamped copy.
+
+---
+## On borgo 1.4.2 · piazza moves onto what borgo now does
+
+piazza dropped its own `oidc/`, `jobs/`, the stores of `storage/`, its
+migration runner, its in-memory attempt limits and its sweeping goroutines
+for borgo's packages, and its cookie-to-`Accept-Language` rewrite for
+`localePrefix: "never"` - F31 is answered by 1.4. `migrate` read piazza's
+`schema_migrations` as it was, lock number and all, on the first try. What
+did not fit, or cost a detour:
+
+### F34 — MISSING · `oidc.Flow` cannot hold a sign-in for a second step
+
+`SignIn` returns the session to set, and `Callback` sets it and redirects.
+piazza asks its own second step after the provider (`SSO_SECOND_STEP`):
+the provider's word is half a sign-in, a short cookie is set instead of the
+session, and the browser goes to `/login/code` with where it was going.
+`SignIn` is not told the `next` the trip carried, and cannot answer with
+anything but a session or an error. piazza keeps its own `Start` and
+`Callback` (with its own limit on `Start`, its log lines and a row per
+browser) and uses `Provider` alone. A `SignIn` that may return "handled" -
+or a `Then(w, r, who, next)` hook - would let an app with a second step use
+the flow.
+
+### F35 — MISSING · `Uploads` serves only the keys `Save` made, at the root of its store
+
+piazza keeps faces, emoji and the small copies of pictures in folders of
+one store (`avatars/`, `emoji/`, `thumbs/`), and a copy's key is the
+picture's with a suffix (`<key>.640`). `Uploads.Store` has no folder, and
+`Serve` refuses any key that is not 32 hex characters, so the copies cannot
+be served by it. piazza keeps its own `area` - Save, SaveReader, Serve,
+ServePreview over borgo's `storage.Store` - with the same headers `Serve`
+writes, copied. A `Prefix` on `Uploads`, and a `ServeKey` for a key the app
+made itself, would remove the copy. (`Save` also takes no context: a client
+that leaves mid-upload is not a cancelled write to a bucket.)
+
+### F36 — BUG (docs) · `cron.NewStore` in `init` captures a nil database
+
+docs/cron.md registers a job in `init` with
+`j.Store = cron.NewStore(reportDB, cron.Postgres)` and says "the `*sql.DB`
+is read when serving starts, so a pool opened in `main` before
+`borgo.Serve` is in time". It is not: `NewStore` copies the pointer, which
+is nil in `init`, and `Serve` refuses to start with "a Store with no
+database". piazza registers its jobs from `main`, after the database is
+open. Either `NewStore` takes a `func() *sql.DB`, or the docs register the
+job from `main`.
+
+### F37 — FRICTION · 200 connections per address is small for a chat behind an office's NAT
+
+1.4.1's `BORGO_MAX_CONNECTIONS_PER_CLIENT` holds one client address to 200
+sockets and streams. For a chat every open tab is a socket, and a company
+reaches its own server from one public address: past about 200 tabs the
+next one gets a 429 and no messages. The upgrade notes name proxies that
+are not trusted, not this. piazza passes the variable through and says it
+in its configuration and CHANGELOG; the default is right for a site and
+worth a line for an app of the realtime kind.
+
+### F38 — FRICTION · The bucket's request signing has no test against AWS's own example
+
+borgo's storage tests check a presigned URL against AWS's documented
+example; the `Authorization` header every Put, Get and Delete carries is
+checked only by a run against a MinIO, and nothing checks that a redirect
+from a bucket is not followed. piazza's copy had both; it keeps the
+redirect one, through its own settings, and lost the header one with the
+code it tested.

@@ -296,6 +296,15 @@ docker compose --profile backup --profile https up -d
 
 (with the profiles you use). The app runs its own migrations before it opens the port, so there is no other step - except when a release adds settings: the compose file names each variable it passes to the app, so an old `docker-compose.yml` hands a new image none of the new ones. 0.4 is such a release. Take its `docker-compose.yml`, or let the installer do it.
 
+What the database has seen, and what an image would apply, is asked of the image itself, without starting the app:
+
+```bash
+docker compose run --rm app ./dist/api migrate status
+docker compose run --rm app ./dist/api migrate up --dry-run
+```
+
+`status` lists every migration and when it ran, and exits `1` when the app would refuse the database: one a newer piazza applied, or a file changed after it ran. From 0.8 each migration is recorded with a checksum of its file - the first start of 0.8 writes them for the ones that ran before - and a database whose history no longer matches is refused by name.
+
 Running the installer again is the other way to update, and it is more careful:
 
 - **It backs up first.** The database is dumped into `backups/piazza-before-<release>-<date>.dump`, and nothing is changed if the dump fails; `PIAZZA_NO_BACKUP=1` lets the update go on without one. The files are put beside it as `backups/piazza-before-<release>-<date>.files.tar.gz` when the app container is running; when it is not, the installer says that only the database was put aside and goes on. All of this happens only while the database container is running: if it is not, the installer says nothing was put aside and updates anyway.
@@ -309,7 +318,7 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 `:latest` is the latest release; to stay on a version, set `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza:0.4` in `.env`, and to run what was merged today, `:edge`. [CHANGELOG.md](../CHANGELOG.md) says what each version changes, and when one needs something from you.
 
-**Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`.
+**Going back.** Migrations only go forward: a new version changes the database and no version changes it back. So take a backup before you update - `sh backup.sh`, a few seconds - and that backup is the way back: set `PIAZZA_IMAGE` to the version you were on, run `sh restore.sh` on the dump and the files; what was said in between is lost. An older image started on a database a newer one has migrated does not guess: it refuses to start and names the migrations it does not know, in `docker compose logs app`. A stop gives the work in flight - a letter going out, an export being written - `BORGO_SHUTDOWN_TIMEOUT` to finish, and what does not is taken up by the next start: nothing waiting is lost to an update.
 
 ## Files in a bucket
 

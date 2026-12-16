@@ -229,7 +229,7 @@ What the page may set, and nothing else:
 
 ### Attempt limits
 
-Counted in the app's memory, per address for whoever is not signed in and per account for whoever is. A restart forgives everybody.
+Counted in the database, per address for whoever is not signed in and per account for whoever is: from 0.8 they are borgo's shared limits (`limitpg`, the table `borgo_limits`), so a restart forgives nobody, and two piazzas on one database count a visitor once. A count the database cannot keep refuses the request for a second rather than let it through. The signals of a call, which come many times a second, are the one count kept in the memory of the process.
 
 | What | Limit |
 | --- | --- |
@@ -245,7 +245,9 @@ Counted in the app's memory, per address for whoever is not signed in and per ac
 
 Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step at sign-in (6 in 5 minutes per account, after a password and after the identity provider together), the requests of a bot's token (120 a minute per token), and the posts to an incoming webhook (60 a minute per webhook; the 120 a minute per address counted in front of it follow `RATE_LIMITS`).
 
-Behind a proxy the address is the last public one in `X-Forwarded-For`, believed only when the connection comes from a private address: the proxy must write that header from the peer, as the shipped `Caddyfile` does.
+The failed sign-ins of an address are also counted by borgo itself, `BORGO_LOGIN_ATTEMPTS` a minute (10 unset, `0` off), whatever `RATE_LIMITS` says, in the same table.
+
+Behind a proxy the address is the last one in `X-Forwarded-For` the proxies did not write for themselves, believed only when the connection comes from a peer `BORGO_TRUSTED_PROXIES` names - unset, loopback and the private ranges, which is where the shipped compose file's proxy is. The proxy must write that header from the peer, as the shipped `Caddyfile` does. borgo counts by the same address what one client may hold at once - 200 sockets and event streams (`BORGO_MAX_CONNECTIONS_PER_CLIENT`), 64 requests with a body in flight (`BORGO_MAX_BODIES_PER_CLIENT`) - so a proxy it does not believe makes every visitor one client. An office whose people all reach piazza from one public address, with more than about 200 tabs open together, raises the first: each open tab of piazza holds one socket.
 
 ## What a notification says
 
@@ -267,7 +269,20 @@ The language of the public pages follows the visitor's browser, and since 0.8 a 
 | `GIPHY_API_URL`, `GIPHY_MEDIA_URL` | Where the server asks GIPHY for a search and for a picture. Defaults `https://api.giphy.com` and `https://media.giphy.com/media`; nothing to change outside a test. The shipped compose file does not pass them to the app. |
 | `BACKUP_KEEP` | Compose, backup profile: how many nightly dumps, and as many tarballs of the files, are kept. Default 14. `deploy/backup.sh` reads the same name from the shell that runs it. |
 
-borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does. `SESSION_SECRET_PREVIOUS` matters twice on an instance without a `DATA_KEY`: the keys in it also open [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed).
+borgo's own variables - `PORT`, `BORGO_TRUSTED_PROXIES`, `BORGO_MAX_BODY`, `BORGO_CSP`, `BORGO_METRICS` and the timeouts - are in [its deploy guide](https://github.com/LuigiDavideMicca/borgo/blob/main/docs/deploy.md). From 0.4 the compose file also passes on `BORGO_METRICS_TOKEN`, `BORGO_ACCESS_LOG`, `BORGO_LOG_FORMAT`, `BORGO_SHUTDOWN_DELAY` and `SESSION_SECRET_PREVIOUS` when `.env` sets them; the same guide says what each does.
+
+From 0.8, on borgo 1.4, it also passes on:
+
+| Variable | What it does |
+| --- | --- |
+| `BORGO_VITALS`, `BORGO_VITALS_SAMPLE` | `1`: every page measures how fast it was for the person reading it - LCP, INP, CLS, FCP, TTFB - in their browser, and posts it once to `/_vitals`; `/metrics` writes the numbers by page and device. Nothing about who read it. Needs `BORGO_METRICS=1`. `BORGO_VITALS_SAMPLE` is the share of visits measured, above 0 and at most 1. |
+| `BORGO_OTEL_ENDPOINT`, `BORGO_OTEL_HEADERS`, `BORGO_OTEL_SERVICE`, `BORGO_OTEL_SAMPLE` | the OTLP/HTTP address of an OpenTelemetry collector, and what to send it with: every request's spans, by route, never its query, a header or a body. Unset, nothing leaves the server. Every request carries a W3C trace whether or not it is sent, and the access log writes its `trace_id`. |
+| `BORGO_SERVER_TIMING` | `1`: every answer says in `Server-Timing` how long the front, the page and the api took. |
+| `BORGO_CRON` | `0` keeps this process out of the schedule - the hourly sweeps, the clock of scheduled messages, reminders and digests, the sessions whose time is over. With several piazzas on one database each time is run by one of them already; this is for a process that must run none. One process of an instance has to run them. |
+| `BORGO_SHUTDOWN_TIMEOUT` | how long a stop waits for the requests and the work in flight, `10s` unset: a letter being sent, an export being written. What is not done then is taken up at the next start. The compose file gives the container 30 seconds to stop. |
+| `BORGO_RENDER_DOWN_EXIT` | how long the page service may stay down before the app exits, for the container to be started again; `90s` in the compose file. Docker never restarts a container that is only unhealthy. |
+| `BORGO_LOGIN_ATTEMPTS` | failed sign-ins a minute per address, counted by borgo beside piazza's own limits: 10 unset, `0` off. |
+| `BORGO_MAX_CONNECTIONS_PER_CLIENT`, `BORGO_MAX_BODIES_PER_CLIENT`, `BORGO_MAX_INFLIGHT` | what one address may hold at once - 200 sockets and streams, 64 requests with a body - and the api requests in flight together, 1024. `0` removes a limit. See [attempt limits](#attempt-limits) for an office behind one address. | `SESSION_SECRET_PREVIOUS` matters twice on an instance without a `DATA_KEY`: the keys in it also open [what the database keeps sealed](#the-key-to-what-the-database-keeps-sealed).
 
 `PIAZZA_VERSION` is not for `.env`: the Dockerfile sets it in the image - to the tag in a released image, to `dev` in one built by hand - and the app reports it on `/admin` and `/api/instance`. Unset, the app says `0.5.0-dev`.
 
