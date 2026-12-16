@@ -126,7 +126,8 @@ func throttleUser(w http.ResponseWriter, userID int64, name string, most int, pe
 // api/secondstep.go.
 //
 // Since 0.8 it also stands in front of the pages, for one thing only: a
-// page is asked for in the language its browser chose (api/tongue.go).
+// page is shown in the language its person chose in their settings, which
+// the front is told with borgo.SetLanguage (api/tongue.go, i18n.ts).
 var Matcher = []string{"/*"}
 
 func Middleware(next http.Handler) http.Handler {
@@ -136,7 +137,7 @@ func Middleware(next http.Handler) http.Handler {
 			guarded.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, inChosenLanguage(w, r))
+		next.ServeHTTP(w, inChosenLanguage(r))
 	})
 }
 

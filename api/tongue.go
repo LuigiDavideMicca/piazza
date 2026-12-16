@@ -12,17 +12,16 @@ import (
 	"piazza/db"
 )
 
-// The language of a page nobody is signed in on. It was the browser's alone
-// (Accept-Language); since 0.8 a visitor can choose one, from the header of
-// every public page, and the choice is kept in a cookie that wins over the
-// browser's.
+// The language of the pages. It was the browser's alone (Accept-Language);
+// since 0.8 a visitor can choose one, from the header of every public page,
+// and the choice is kept in a cookie that wins over the browser's.
 //
-// There is one place a page's language is decided - the root layout's
-// loader, from the person's own setting and then from Accept-Language - and
-// one more is not added: the middleware puts the cookie's language where the
-// browser's was, before anything reads it. The pages kept one shared copy for
-// each language are found by the same header, so a visitor who chose
-// Italian is handed the Italian copy, and nothing is rendered twice.
+// borgo's front decides it, once per request (i18n.ts, localePrefix
+// "never"): the language the person signed in chose, which the middleware
+// hands it with borgo.SetLanguage, then this cookie, then the browser's,
+// then English. The pages kept one shared copy for each language are found
+// by the same decision, so a visitor who chose Italian is handed the
+// Italian copy, and nothing is rendered twice.
 //
 // For somebody who has an account it is the same choice as the one in their
 // settings (users.language): choosing in a header while signed in sets it,
@@ -30,20 +29,8 @@ import (
 // new account, and signing out leaves it behind, so that the door they see
 // next is in their language.
 //
-// SEAM borgo 1.4: if the framework comes to negotiate a page's language
-// from a cookie itself (its i18n round), inChosenLanguage and the widened
-// Matcher in api/limit.go give way to it; the cookie's name, the route and
-// what they mean for an account stay.
+// The cookie's name is i18n.ts's too: the front reads it there.
 const languageCookie = "piazza_lang"
-
-// the language this browser was told to use, or "" when it was told nothing
-func chosenLanguage(r *http.Request) string {
-	c, err := r.Cookie(languageCookie)
-	if err != nil || c.Value == "" || !languages[c.Value] {
-		return ""
-	}
-	return c.Value
-}
 
 // served over https: the cookie then travels over nothing else
 func overTLS(r *http.Request) bool {
@@ -61,21 +48,14 @@ func rememberLanguage(w http.ResponseWriter, r *http.Request, code string) {
 	http.SetCookie(w, c)
 }
 
-// inChosenLanguage is a page request as the pages are to see it: asked for
-// in the language this browser chose, when it chose one. The answer says it
-// depends on the cookie, for any cache further out
-func inChosenLanguage(w http.ResponseWriter, r *http.Request) *http.Request {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodPost {
-		return r
+// inChosenLanguage is a page request in the language its person chose in
+// their settings, when they are signed in and chose one: borgo's front
+// decides the rest, from the cookie and the browser
+func inChosenLanguage(r *http.Request) *http.Request {
+	if me, ok := borgo.GetSession[Me](r); ok && me.Lang != "" && languages[me.Lang] {
+		return borgo.SetLanguage(r, me.Lang)
 	}
-	w.Header().Add("Vary", "Cookie")
-	code := chosenLanguage(r)
-	if code == "" {
-		return r
-	}
-	told := r.Clone(r.Context())
-	told.Header.Set("Accept-Language", code)
-	return told
+	return r
 }
 
 // where to go back to after choosing: the page the choice was made on, when

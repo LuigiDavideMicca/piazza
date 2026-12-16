@@ -1,19 +1,20 @@
 import { useEffect, type ReactNode } from "react";
 import type { LoaderContext } from "borgo-framework";
-import { LocaleProvider, pickLocale, provideTables, translator, type Locale } from "@/lib/i18n";
+import { LocaleProvider, isLocale, provideTables, translator, type Locale } from "@/lib/i18n";
 import { OFFLINE_WORDS, useLaunch, type Launched } from "@/lib/launch";
 
-// the language of every page under this layout: what the person chose, or
-// what their browser asks for. The loader runs on the server only, and is
-// what hands the server every language's words
-export async function loader({ request, session }: LoaderContext) {
+// the language of every page under this layout, as borgo's front decided it
+// (i18n.ts): what the person chose, what this browser was told, or what it
+// asks for. The loader runs on the server only, and is what hands the
+// server every language's words
+export async function loader({ lang, session }: LoaderContext) {
   // asked for here and not at the top of the file: an import up there stays
   // in what the browser downloads when the loader is taken out of it, and
   // with it every language there is
   provideTables((await import("@/locales")).tables);
   // and who is signed in, for what every launch does in the browser (lib/launch.ts)
   const launched: Launched = session ? { userId: session.userId, sid: session.sid ?? "" } : null;
-  return { locale: pickLocale(session?.lang, request.headers.get("accept-language")), launched };
+  return { locale: isLocale(lang) ? lang : "en", launched };
 }
 
 export default function RootLayout({ children, locale, launched }: { children: ReactNode; locale: Locale; launched?: Launched }) {
