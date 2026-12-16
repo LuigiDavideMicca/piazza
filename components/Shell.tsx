@@ -216,6 +216,11 @@ export function Shell({
         e.preventDefault();
         setKeys(true);
       }
+      // the key other chats read everything with
+      if (e.key === "Escape" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        readAllRef.current();
+      }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -245,6 +250,23 @@ export function Shell({
   // answer is counted in one of the two, never in both
   const named = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.mentions), 0) + threads.mentions + elsewhere;
   const waiting = channels.reduce((sum, c) => sum + (c.archived ? 0 : c.muted ? c.mentions : c.unread), 0) + threads.unread + threads.mentions;
+  // every room and every thread read at once: drawn read now, and the
+  // server's answer (and the other tabs) brings the counts it has
+  const anything = waiting > 0 || named > 0 || channels.some((c) => c.unread > 0);
+  const [readingAll, setReadingAll] = useState(false);
+  const readAll = async () => {
+    if (readingAll) return;
+    setReadingAll(true);
+    const res = await apiFetch(`/api/w/${slug}/read`, { method: "POST" }).catch(() => null);
+    setReadingAll(false);
+    if (!res?.ok) return;
+    setChannels((list) => list.map((c) => ({ ...c, unread: 0, mentions: 0 })));
+    setThreads({ unread: 0, mentions: 0 });
+    setElsewhere(0);
+    saidRead();
+  };
+  const readAllRef = useRef(readAll);
+  readAllRef.current = readAll;
   useEffect(() => {
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
@@ -315,8 +337,9 @@ export function Shell({
         // less waits: the number on the app's icon follows
         saidRead();
       }
-      // a thread was read, here or in another tab: what waits is asked again
-      if (event === "thread-read" && data.workspace === slug) {
+      // a thread was read, here or in another tab, or every room at once:
+      // what waits is asked again
+      if ((event === "thread-read" || event === "read-all") && data.workspace === slug) {
         refresh();
         saidRead();
       }
@@ -525,6 +548,11 @@ export function Shell({
           )}
         </div>
 
+        {anything && (
+          <button type="button" className="row read-all" onClick={readAll} disabled={readingAll}>
+            <Icon name="check" size={16} /> <span className="row-name">{t("Mark every room read")}</span> <kbd>Shift Esc</kbd>
+          </button>
+        )}
         <RoomLists slug={slug} live={live} sections={sections} setSections={setSections} active={active} online={here} away={idle} />
         {live.length === 0 && <p className="quiet pad">{t("No room is open to you yet. An admin can add you to one.")}</p>}
 
