@@ -46,7 +46,7 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           GOVULNCHECK="$(go env GOPATH)/bin/govulncheck" bun scripts/govulncheck.ts
-      - run: test -z "$(gofmt -l api db main.go access linkpreview totp secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview totp secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext backup)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the codes of a second step, who owes one, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
@@ -55,9 +55,10 @@ jobs:
       # the small copies of pictures, where the files are kept on the disk (the bucket is below), and
       # the readers of a workspace archive and of a Slack export, and what is read out of a pdf, a docx or a text file;
       # and every migration is one borgo's runner takes, and the one that made threads, on the database
-      # of this job, in a schema of its own. The queue, the schedule, the attempt limits, the stores and
+      # of this job, in a schema of its own; a file sealed where it is kept, and a backup sealed before it
+      # is written. The queue, the schedule, the attempt limits, the stores and
       # the sign-in through a provider are borgo's, and tested in borgo
-      - run: go test ./access ./linkpreview ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db
+      - run: go test ./access ./linkpreview ./totp ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db ./backup
       # the security log's own rule and its sweep, against the database; and what is a person's
       # own - the sections of their sidebar, their drafts - and the statistics that name nobody
       # and 0.8's phone: what a notification says and to whom, the bytes of a push, who is here
@@ -65,8 +66,10 @@ jobs:
       # and what 0.8 added for whoever answers for a workspace or a server: every route is decided for
       # tokens, the settings of the admin page are read by .env's own rule and stand before it, retention
       # by room and by kind takes what its preview counted, a legal hold suspends it and is carried by
-      # the export, and a report shows an admin nothing of a room they are not in
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report'
+      # the export, and a report shows an admin nothing of a room they are not in; and the files kept
+      # before a DATA_KEY are sealed behind the app, and sealed again for a new key, the words read out of
+      # them too
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -83,13 +86,30 @@ jobs:
         env:
           RATE_LIMITS: "0"
           BORGO_WS_ALLOW_NO_ORIGIN: "1"
+          # no DATA_KEY: the files are kept as they come, on the disk of the checkout
+          ATREST_EXPECT: plain
+          ATREST_DIR: uploads
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit own phone; do
+          for probe in identity attachments pictures recordings filewords realtime square faces talk rooms perms people find guard record push later voice audit own phone atrest; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
+          kill "$(cat app.pid)"; sleep 3
+          # the same server given a DATA_KEY: every file the probes left on the disk is sealed by the
+          # pass behind the app, none is left as it came, and they all read as they did
+          DATA_KEY=0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c bun run start > app.sealed.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          for i in $(seq 1 180); do grep -q "files at rest: words done" app.sealed.log && break; sleep 1; done
+          grep "files at rest:" app.sealed.log
+          ! grep -q "cannot be opened" app.sealed.log
+          plain="$(find uploads -type f -exec sh -c 'test "$(head -c 4 "$1" | od -An -tx1 | tr -d " \n")" = 89505a46 || echo "$1"' _ {} \;)"
+          test -z "$plain" || { echo "kept as they came: $plain"; exit 1; }
+          for probe in attachments pictures recordings filewords faces find; do
+            echo "::group::$probe, sealed"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
+          done
+          ATREST_EXPECT=sealed bun probes/atrest.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
       # the files in a bucket: the store's own suite against a MinIO of this job's, on this
       # machine only, then the app on it and the probes of files, faces and pictures
@@ -110,6 +130,24 @@ jobs:
           for probe in pictures attachments recordings filewords faces; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
+          # a file kept as it came lies in the bucket as it was sent: what the check below looks for is
+          # found where it is there to be found
+          ATREST_EXPECT=plain ATREST_MARK="plain-in-the-bucket-$GITHUB_RUN_ID" bun probes/atrest.ts http://localhost:3000
+          docker exec minio grep -rqa "plain-in-the-bucket-$GITHUB_RUN_ID" /bitnami/minio/data/piazza-ci
+          kill "$(cat app.pid)"; sleep 3
+          # the same bucket with a DATA_KEY: what was there is sealed behind the app, what comes is sealed
+          # as it comes, and nothing of it lies in the bucket as it was sent
+          DATA_KEY=0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c bun run start > app10b.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          for i in $(seq 1 120); do grep -q "files at rest: words done" app10b.log && break; sleep 1; done
+          grep "files at rest:" app10b.log
+          ! grep -q "cannot be opened" app10b.log
+          ATREST_EXPECT=sealed ATREST_MARK="sealed-in-the-bucket-$GITHUB_RUN_ID" bun probes/atrest.ts http://localhost:3000
+          for probe in pictures attachments filewords faces; do
+            echo "::group::$probe, sealed"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
+          done
+          ! docker exec minio grep -rqa "sealed-in-the-bucket-$GITHUB_RUN_ID" /bitnami/minio/data/piazza-ci
+          ! docker exec minio grep -rqa "plain-in-the-bucket-$GITHUB_RUN_ID" /bitnami/minio/data/piazza-ci
           kill "$(cat app.pid)"; sleep 3
           docker rm -f minio
       - name: probes, as a server that takes accounts by invite
@@ -265,12 +303,33 @@ jobs:
           PHONE_ADMIN: policyadmin
 
       # A backup nobody has restored is a hope. What the probes just wrote is dumped as
-      # deploy/backup.sh dumps it, put back into an empty database as deploy/restore.sh puts it
-      # back, and the app is started on the copy: it must have every message, and be ready.
-      - name: a backup is restored, and piazza runs on it
+      # deploy/backup.sh dumps it - sealed on its way by the app's own backup-seal, to a post-quantum
+      # key made for this run, the dump never on the disk plain - and opened by the reference age
+      # command (1.3, which reads post-quantum keys), as anybody can without piazza; a copy cut short
+      # opens in neither. It is put back into an empty database as deploy/restore.sh puts it back,
+      # and the app is started on the copy: it must have every message, and be ready. The tarball of
+      # the files goes the passphrase's way, and is opened by backup-open as restore.sh opens it.
+      - name: a backup is sealed, opened and restored, and piazza runs on it
         run: |
+          go install filippo.io/age/cmd/age@v1.3.2
+          AGE="$(go env GOPATH)/bin/age"
           db="$(docker ps -q --filter ancestor=postgres:18 | head -n 1)"
-          docker exec "$db" pg_dump -U piazza -d piazza --format=custom > piazza.dump
+          umask 077
+          ./dist/api backup-key > backup-key.txt
+          recipient="$(grep '^# public key: ' backup-key.txt | cut -d' ' -f4)"
+          case "$recipient" in age1pq1*) ;; *) echo "backup-key made no post-quantum key"; exit 1 ;; esac
+          # with nothing set backup-seal says so (3), with a recipient it says how it would seal
+          code=0; ./dist/api backup-seal --check || code=$?; test "$code" = 3
+          BACKUP_RECIPIENTS="$recipient" ./dist/api backup-seal --check
+          { docker exec "$db" pg_dump -U piazza -d piazza --format=custom; echo $? > dump.status; } | BACKUP_RECIPIENTS="$recipient" ./dist/api backup-seal > piazza.dump.age
+          test "$(cat dump.status)" = 0
+          head -n 1 piazza.dump.age | grep -qx 'age-encryption.org/v1'
+          ! grep -qa PGDMP piazza.dump.age
+          head -c "$(( $(stat -c %s piazza.dump.age) - 100 ))" piazza.dump.age > cut.age
+          ! ./dist/api backup-open -i backup-key.txt < cut.age > /dev/null
+          ! "$AGE" -d -i backup-key.txt cut.age > /dev/null
+          "$AGE" -d -i backup-key.txt piazza.dump.age > piazza.dump
+          ./dist/api backup-open -i backup-key.txt < piazza.dump.age | cmp - piazza.dump
           docker exec "$db" createdb -U piazza restored
           docker exec -i "$db" pg_restore -U piazza -d restored --no-owner < piazza.dump
           count() { docker exec "$db" psql -U piazza -d "$1" -Atc "select (select count(*) from messages) || ' messages, ' || (select count(*) from users) || ' accounts'"; }
@@ -278,6 +337,11 @@ jobs:
           echo "dumped: $before - restored: $after"
           test "$before" = "$after"
           test "$(docker exec "$db" psql -U piazza -d restored -Atc 'select count(*) from messages')" -gt 0
+          # the files, sealed with a passphrase, and opened again whole
+          openssl rand -base64 32 > backup-pass.txt
+          tar -czf - uploads | BACKUP_PASSPHRASE_FILE=backup-pass.txt ./dist/api backup-seal > files.tar.gz.age
+          ! grep -qa 'uploads/' files.tar.gz.age
+          ./dist/api backup-open -p backup-pass.txt < files.tar.gz.age | tar -tzf - | grep -q '^uploads/'
           DATABASE_URL=postgres://piazza:piazza@localhost:5433/restored?sslmode=disable bun run start > app6.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/readyz > /dev/null && break; sleep 1; done
           curl -fsS http://localhost:3000/readyz
