@@ -68,6 +68,9 @@
       "name": "push"
     },
     {
+      "name": "read"
+    },
+    {
       "name": "signup"
     },
     {
@@ -147,6 +150,9 @@
     },
     {
       "name": "workspace: presence"
+    },
+    {
+      "name": "workspace: read"
     },
     {
       "name": "workspace: reminders"
@@ -933,7 +939,7 @@
       "post": {
         "operationId": "adminOffTwoStep",
         "summary": "For whoever lost the phone and the codes with it",
-        "description": "For whoever lost the phone and the codes with it: an instance admin takes the second step off, and the password is the door again.\n\nNo token reaches it: it is for a person, in a browser.",
+        "description": "For whoever lost the phone and the codes with it: an instance admin takes the second step off - the app's code and every passkey - and the password is the door again.\n\nNo token reaches it: it is for a person, in a browser.",
         "tags": [
           "admin"
         ],
@@ -1865,6 +1871,92 @@
         }
       }
     },
+    "/api/login/passkey": {
+      "post": {
+        "operationId": "passkeySignIn",
+        "summary": "The answer of a passkey at the door",
+        "description": "The answer of a passkey at the door: a sign-in by passkey alone, or the second step after a right password. Which, the challenge it answers says.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "login"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeySignIn$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/login/passkey/begin": {
+      "post": {
+        "operationId": "beginPasskeySignIn",
+        "summary": "For a sign-in by passkey alone",
+        "description": "For a sign-in by passkey alone: what the browser is to ask any device that keeps one for this server. Nobody is named, and nothing is said of who has passkeys here.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "login"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/logout": {
       "post": {
         "operationId": "post_api_logout",
@@ -2687,6 +2779,252 @@
         }
       }
     },
+    "/api/profile/passkeys": {
+      "get": {
+        "operationId": "readPasskeys",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addPasskey",
+        "summary": "The second half",
+        "description": "The second half: what the device made, checked and kept. Where it is the account's first second step, the other browsers are signed out as when the app's code is turned on, and the codes for a lost device are made.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyMade$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyAdded"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile/passkeys/{id}": {
+      "patch": {
+        "operationId": "renamePasskey",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyName$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile/passkeys/{id}/remove": {
+      "post": {
+        "operationId": "removePasskey",
+        "summary": "Taking a passkey away takes the password, as turning the app's code off does.",
+        "description": "Taking a passkey away takes the password, as turning the app's code off does. The last second step gone, the codes for a lost device go with it.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRemove$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile/passkeys/begin": {
+      "post": {
+        "operationId": "beginPasskey",
+        "summary": "The first half of making a passkey",
+        "description": "The first half of making a passkey: the password, and what the browser is to ask the device.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyBegin$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/profile/password": {
       "post": {
         "operationId": "changePassword",
@@ -3200,6 +3538,44 @@
         }
       }
     },
+    "/api/read": {
+      "post": {
+        "operationId": "readAllWorkspaces",
+        "summary": "Every room of every workspace this person is in, read.",
+        "description": "Every room of every workspace this person is in, read.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "read"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllDone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signup": {
       "post": {
         "operationId": "post_api_signup",
@@ -3296,7 +3672,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TwoStepCode$Request"
+                "$ref": "#/components/schemas/SSOSecondStep$Request"
               }
             }
           }
@@ -3308,6 +3684,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SSOSignedIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sso/second-step/passkey": {
+      "get": {
+        "operationId": "ssoSecondStepPasskey",
+        "summary": "The challenge for a passkey of somebody the identity provider has just named, where SSO_SECOND_STEP is \"piazza\"",
+        "description": "The challenge for a passkey of somebody the identity provider has just named, where SSO_SECOND_STEP is \"piazza\": asked by the page that waits for their second step, under the cookie it holds.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "sso"
+        ],
+        "x-piazza-token": "never",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
                 }
               }
             }
@@ -9126,6 +9540,59 @@
         }
       }
     },
+    "/api/w/{workspace}/read": {
+      "post": {
+        "operationId": "readWorkspace",
+        "summary": "Every room of one workspace, read.",
+        "description": "Every room of one workspace, read.\n\nA token with `write` reaches it.",
+        "tags": [
+          "workspace: read"
+        ],
+        "x-piazza-token": "write",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllDone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/w/{workspace}/reminders": {
       "get": {
         "operationId": "listReminders",
@@ -11215,6 +11682,9 @@
           "rateLimits": {
             "type": "boolean"
           },
+          "filesAtRest": {
+            "$ref": "#/components/schemas/RestReport"
+          },
           "requireTwoStep": {
             "type": "string"
           },
@@ -11263,6 +11733,7 @@
           "signups",
           "mail",
           "rateLimits",
+          "filesAtRest",
           "requireTwoStep",
           "ssoSecondStep",
           "sso",
@@ -12702,6 +13173,9 @@
           "passwordMin": {
             "type": "number"
           },
+          "passkeys": {
+            "type": "boolean"
+          },
           "voice": {
             "type": "boolean"
           },
@@ -12743,6 +13217,9 @@
           },
           "accessibilityNotes": {
             "type": "string"
+          },
+          "filesSealed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12767,6 +13244,7 @@
           "ssoSecondStep",
           "signin",
           "passwordMin",
+          "passkeys",
           "voice",
           "voiceMax",
           "voiceRelay",
@@ -12780,7 +13258,8 @@
           "personalTokens",
           "retentionDefaultDays",
           "accessibilityStatus",
-          "accessibilityNotes"
+          "accessibilityNotes",
+          "filesSealed"
         ],
         "additionalProperties": false
       },
@@ -14189,6 +14668,314 @@
         ],
         "additionalProperties": false
       },
+      "PasskeyAdded": {
+        "type": "object",
+        "properties": {
+          "passkey": {
+            "$ref": "#/components/schemas/PasskeyEntry"
+          },
+          "codes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "passkey",
+          "codes"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyBegin$Request": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasskeyCredential$Request": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clientDataJSON": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authenticatorData": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userHandle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publicKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "algorithm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "transports": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasskeyEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastUsed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "synced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "lastUsed",
+          "synced"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyList": {
+        "type": "object",
+        "properties": {
+          "passkeys": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PasskeyEntry"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "password": {
+            "type": "boolean"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passkeys",
+          "password",
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyMade$Request": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasskeyCredential$Request"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasskeyName$Request": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasskeyOptions": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "rpId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "userDisplayName": {
+            "type": "string"
+          },
+          "credentials": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PasskeyRef"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "userVerification": {
+            "type": "string"
+          },
+          "algorithms": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeoutMs": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "challenge",
+          "rpId",
+          "credentials",
+          "userVerification",
+          "timeoutMs"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "transports": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "transports"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyRemove$Request": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PasskeySignIn$Request": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasskeyCredential$Request"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "PasswordChange$Request": {
         "type": "object",
         "properties": {
@@ -14626,6 +15413,9 @@
           "twoStep": {
             "type": "boolean"
           },
+          "passkeys": {
+            "type": "number"
+          },
           "mustTwoStep": {
             "type": "boolean"
           },
@@ -14660,6 +15450,7 @@
           "statusUntil",
           "quiet",
           "twoStep",
+          "passkeys",
           "mustTwoStep",
           "digest",
           "language",
@@ -14924,6 +15715,30 @@
         "required": [
           "id",
           "reactions"
+        ],
+        "additionalProperties": false
+      },
+      "ReadAll": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace"
+        ],
+        "additionalProperties": false
+      },
+      "ReadAllDone": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "rooms"
         ],
         "additionalProperties": false
       },
@@ -15247,6 +16062,62 @@
         "required": [
           "path",
           "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "RestReport": {
+        "type": "object",
+        "properties": {
+          "sealing": {
+            "type": "boolean"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sealed": {
+            "type": "number"
+          },
+          "resealed": {
+            "type": "number"
+          },
+          "unreadable": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sealing",
+          "keyId",
+          "done",
+          "pending",
+          "sealed",
+          "resealed",
+          "unreadable"
         ],
         "additionalProperties": false
       },
@@ -15593,6 +16464,28 @@
             "type": [
               "number",
               "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "SSOSecondStep$Request": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passkey": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasskeyCredential$Request"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
