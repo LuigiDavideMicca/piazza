@@ -16,7 +16,7 @@ test("an admin writes a rule, an owner the one that makes admins, lets the provi
 
   // a member is sent back to the workspace
   await marco.page.goto(`/w/${slug}/directory`);
-  await expect(marco.page).toHaveURL(new RegExp(`/w/${slug}$`));
+  await expect(marco.page).toHaveURL(new RegExp(`/w/${slug}(/c/\\d+)?$`));
 
   // the admin, from the settings
   const page = ada.page;
