@@ -179,6 +179,8 @@ type Instance struct {
 	Signin string `json:"signin"`
 	// the fewest characters a new password may have, for the forms to say
 	PasswordMin int `json:"passwordMin"`
+	// passkeys can be made here: PUBLIC_URL names the host they are for
+	Passkeys bool `json:"passkeys"`
 	// calls between browsers: whether they are on, how many people one
 	// holds, and whether the operator runs a relay or named a STUN server.
 	// The privacy page says what each of those means for an address
@@ -242,6 +244,7 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		SSO:               ssoName(),
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
+		Passkeys:          passkeysOn(),
 		SSOSecondStep:     string(instance.ssoSecondStep),
 		Signin:            string(instance.signin),
 		PasswordMin:       instance.passwordMin,

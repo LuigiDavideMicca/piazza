@@ -1,8 +1,11 @@
-import { ApiError, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import { ApiError, apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import { useEffect, useRef, useState } from "react";
+import type { PasskeyOptions } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { parts, refused, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
+import { passkeyRefusal, passkeysHere, signWithPasskey } from "@/lib/passkey";
 import { instanceOf, said } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Log in"));
@@ -26,7 +29,14 @@ export async function loader(context: LoaderContext) {
   const next = safeNext(url.searchParams.get("next"));
   if (session) return redirect(next);
   const instance = await instanceOf(context);
-  return { next, note: NOTES[url.searchParams.get("note") ?? ""] ?? "", sso: instance.sso, providerOnly: instance.signin === "provider", opens: instance.signups === "open" || instance.empty };
+  return {
+    next,
+    note: NOTES[url.searchParams.get("note") ?? ""] ?? "",
+    sso: instance.sso,
+    providerOnly: instance.signin === "provider",
+    opens: instance.signups === "open" || instance.empty,
+    passkeys: instance.passkeys,
+  };
 }
 
 export async function action({ request, api }: ActionContext) {
@@ -40,7 +50,7 @@ export async function action({ request, api }: ActionContext) {
     // the password was right and the account asks for a second step: the
     // form comes back with a place for the code
     if (error instanceof ApiError && error.status === 401 && said(error).field === "code") {
-      return { error: code ? said(error).error : "", username, needsCode: true };
+      return { error: code ? said(error).error : "", username, needsCode: true, passkey: code ? null : passkeyOf(error) };
     }
     // SIGNIN=provider: a password opens nothing but the way in kept for the
     // instance's admins, and a wrong one is answered in the same words
@@ -61,9 +71,35 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
-type Data = { error?: string; username?: string; needsCode?: boolean };
+// the challenge a right password earned for one of the account's passkeys
+function passkeyOf(error: ApiError): PasskeyOptions | null {
+  try {
+    const body = JSON.parse(error.body) as { passkey?: PasskeyOptions };
+    return body.passkey && typeof body.passkey.challenge === "string" ? body.passkey : null;
+  } catch {
+    return null;
+  }
+}
 
-export default function Login({ next, note, sso, providerOnly, opens, actionData }: { next: string; note: string; sso: string; providerOnly: boolean; opens: boolean; actionData?: Data }) {
+type Data = { error?: string; username?: string; needsCode?: boolean; passkey?: PasskeyOptions | null };
+
+export default function Login({
+  next,
+  note,
+  sso,
+  providerOnly,
+  opens,
+  passkeys,
+  actionData,
+}: {
+  next: string;
+  note: string;
+  sso: string;
+  providerOnly: boolean;
+  opens: boolean;
+  passkeys: boolean;
+  actionData?: Data;
+}) {
   const t = useT();
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   // a full page load on purpose: the address answers with a redirect to another site
@@ -102,6 +138,7 @@ export default function Login({ next, note, sso, providerOnly, opens, actionData
         </p>
       )}
       <PasswordForm next={next} actionData={actionData} autoFocus />
+      {passkeys && !actionData?.needsCode && <PasskeyDoor next={next} />}
       {sso && <p>{provider("button quiet")}</p>}
       <p className="quiet">
         {parts(t("New here? {link}."), { link: <a href={`/signup${carry}`}>{t("Create an account")}</a> })}
@@ -124,6 +161,7 @@ function PasswordForm({ next, actionData, autoFocus }: { next: string; actionDat
         <span>{t("Password")}</span>
         <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
       </label>
+      {actionData?.needsCode && actionData.passkey && <PasskeyStep options={actionData.passkey} next={next} />}
       {actionData?.needsCode && (
         <label className="field">
           <span>{t("The code your authenticator shows")}</span>
@@ -143,5 +181,107 @@ function PasswordForm({ next, actionData, autoFocus }: { next: string; actionDat
         <a href="/forgot">{t("Forgot your password?")}</a>
       </p>
     </form>
+  );
+}
+
+// a passkey's answer, sent from this page: the session it earns is set by
+// the api's answer, and the page goes where it was going
+// spent: the challenge went to the api, and is not good for another try
+async function signInWith(options: PasskeyOptions, next: string): Promise<{ why: string; spent: boolean }> {
+  let credential;
+  try {
+    credential = await signWithPasskey(options);
+  } catch (error) {
+    return { why: passkeyRefusal(error), spent: false };
+  }
+  const res = await apiFetch("/api/login/passkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential }) }).catch(() => null);
+  if (!res) return { why: "the connection dropped", spent: true };
+  if (!res.ok) return { why: ((await res.json().catch(() => null))?.error as string) ?? "that passkey did not sign you in", spent: true };
+  window.location.assign(safeNext(next));
+  return { why: "", spent: true };
+}
+
+// A sign-in by passkey alone. The challenge is asked for when the page is
+// shown, not when the button is pressed: a phone uses a passkey only for a
+// page somebody has just touched, and a wait for the network in between
+// is enough for Safari to say no. One that ran out is asked for again.
+function PasskeyDoor({ next }: { next: string }) {
+  const t = useT();
+  const [can, setCan] = useState(false);
+  const [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const options = useRef<{ at: number; value: PasskeyOptions } | null>(null);
+  const fetchOptions = async () => {
+    const res = await apiFetch("/api/login/passkey/begin", { method: "POST" }).catch(() => null);
+    if (res?.ok) options.current = { at: Date.now(), value: (await res.json()) as PasskeyOptions };
+    return options.current;
+  };
+  useEffect(() => {
+    if (!passkeysHere()) return;
+    setCan(true);
+    fetchOptions();
+  }, []);
+  if (!can) return null;
+  const go = async () => {
+    setBusy(true);
+    setSaid("");
+    const fresh = options.current && Date.now() - options.current.at < 4 * 60_000 ? options.current : await fetchOptions();
+    options.current = null;
+    if (!fresh) {
+      setBusy(false);
+      setSaid("could not begin");
+      return;
+    }
+    const { why, spent } = await signInWith(fresh.value, next);
+    setBusy(false);
+    if (why) {
+      setSaid(why);
+      if (spent) fetchOptions();
+      else options.current = fresh;
+    }
+  };
+  return (
+    <div className="passkey-door">
+      <button type="button" className="button quiet" onClick={go} disabled={busy}>
+        {t("Sign in with a passkey")}
+      </button>
+      {said && (
+        <p className="error" role="alert">
+          {refused(t, said)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// the second step after a right password, by one of the account's passkeys
+function PasskeyStep({ options, next }: { options: PasskeyOptions; next: string }) {
+  const t = useT();
+  const [can, setCan] = useState(false);
+  const [said, setSaid] = useState("");
+  const [used, setUsed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setCan(passkeysHere()), []);
+  if (!can) return null;
+  const go = async () => {
+    setBusy(true);
+    const { why, spent } = await signInWith(options, next);
+    setBusy(false);
+    setUsed(spent && why !== "");
+    setSaid(why);
+  };
+  return (
+    <div className="passkey-door">
+      <button type="button" className="button" onClick={go} disabled={used || busy}>
+        {t("Use your passkey")}
+      </button>
+      {said ? (
+        <p className="error" role="alert">
+          {refused(t, said)} {used && t("Log in again to try once more, or enter a code below.")}
+        </p>
+      ) : (
+        <p className="quiet">{t("Or enter a code below.")}</p>
+      )}
+    </div>
   );
 }

@@ -21,6 +21,8 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `signin.password`, `signin.provider` | a sign-in with the password or through the identity provider, and each that failed, with why |
 | `signin.second-step` | the code after the password or the provider: right, wrong, or too many tried |
 | `recovery.used` | a code kept for a lost phone signed somebody in |
+| `signin.passkey` | a sign-in with a passkey (0.8): by itself, or as the second step after the password or the provider, which the line says; and each that failed, with why - it ran out of time, a passkey the server does not keep or another account's, a signature that is not right, a copy caught by its counter going back, too many tries. Never the key, the credential's id, or the account's handle |
+| `passkey.added`, `passkey.removed` | a passkey made or taken away by its person (0.8), by the name they gave it; and each refused for a wrong password |
 | `signout`, `session.closed`, `session.revoked-all` | signing out, closing one browser, signing every other browser out |
 | `password.changed`, `password.reset`, `email.changed` | a change, and one refused for a wrong password; a new password from a reset link. The addresses are not written |
 | `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin |

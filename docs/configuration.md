@@ -44,7 +44,7 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `PUBLIC_URL` | unset | The address people reach the instance at, with scheme and no trailing slash: `https://chat.example.com`. Links in emails and the landing page's social card are built from it, and from nothing a request says. **Mail stays off without it.** |
+| `PUBLIC_URL` | unset | The address people reach the instance at, with scheme and no trailing slash: `https://chat.example.com`. Links in emails and the landing page's social card are built from it, and from nothing a request says. **Mail stays off without it.** Passkeys are made for its host name, and are off without it or where it is a bare address such as `http://10.0.0.5`: a passkey needs a name. Changing the name later leaves every passkey made for the old one unusable: people sign in with the password and make new ones. |
 | `SESSION_SECURE` | `0` | `1` behind https: the cookies get the Secure attribute. |
 | `PIAZZA_DOMAIN` | unset | Compose, https profile: the domain Caddy gets a certificate for. |
 | `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in Caddy's data volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |

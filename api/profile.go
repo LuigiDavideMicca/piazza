@@ -46,6 +46,8 @@ type Profile struct {
 	Quiet Quiet `json:"quiet"`
 	// a code from an authenticator is asked at sign-in
 	TwoStep bool `json:"twoStep"`
+	// how many passkeys the account keeps: each a second step too
+	Passkeys int `json:"passkeys"`
 	// this server asks this account for a second step and it has none: until
 	// it sets one up, the api answers it little else. Said to its owner only
 	MustTwoStep bool `json:"mustTwoStep"`
@@ -87,11 +89,12 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 	err := db.DB.QueryRowContext(r.Context(),
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
-		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local, notify_detail
+		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local, notify_detail,
+		        (select count(*) from passkeys p where p.user_id = users.id)
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys)
 	p.NotifyDetailMax = instance.notifyDetail
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone

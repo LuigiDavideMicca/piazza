@@ -12,7 +12,8 @@ import { site } from "./site";
 import { pages } from "./pages";
 import { voice } from "./voice";
 import { bots } from "./bots";
+import { passkeys } from "./passkeys";
 import { atrest } from "./atrest";
 
 
-export const zh: Record<string, string> = { ...atrest, ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };
+export const zh: Record<string, string> = { ...atrest, ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys };

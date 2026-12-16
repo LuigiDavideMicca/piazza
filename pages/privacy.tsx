@@ -95,6 +95,14 @@ export default function Privacy({ instance }: { instance: Instance }) {
           <li>
             {parts(
               t(
+                "{label}, if you add any: the public half of each and the name you gave it, when it was made and last used, whether your device syncs it, and how many times it says it has signed, which tells a copy from the original. The private half never leaves your device, and no fingerprint or face ever reaches this server: your device checks them. They are listed in your settings and in your copy of your data, and go with your account.",
+              ),
+              { label: label(t("Your passkeys")) },
+            )}
+          </li>
+          <li>
+            {parts(
+              t(
                 "{label}: what you have started writing in a room or a thread and not sent yet, so that you can finish it on another device: words only, never a file. Only you can read it. It goes when you send it, when you can no longer read the room, and after {n} days untouched. If you choose in your settings to keep drafts on your device only, it never reaches this server.",
                 { n: instance.draftDays },
               ),

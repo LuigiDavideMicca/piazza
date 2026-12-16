@@ -12,6 +12,7 @@ import { governance } from "./governance";
 import { phone } from "./phone";
 import { bots } from "./bots";
 import { everyday } from "./everyday";
+import { passkeys } from "./passkeys";
 import { atrest } from "./atrest";
 
-export const it: Record<string, string> = { ...atrest, ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday };
+export const it: Record<string, string> = { ...atrest, ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys };
