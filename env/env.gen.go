@@ -23,6 +23,15 @@ type Server struct {
 	// a string, optional: nil when unset
 	DATA_KEY_PREVIOUS *string
 
+	// a string, optional: nil when unset
+	DATA_KEY_FILE *string
+
+	// a string, optional: nil when unset
+	BACKUP_RECIPIENTS *string
+
+	// a string, optional: nil when unset
+	BACKUP_PASSPHRASE_FILE *string
+
 	// a url
 	DATABASE_URL string
 
@@ -220,6 +229,9 @@ var vars = []borgo.EnvVar{
 	{Name: "SESSION_SECRET", Type: "string", Optional: true, Validated: true},
 	{Name: "DATA_KEY", Type: "string", Optional: true},
 	{Name: "DATA_KEY_PREVIOUS", Type: "string", Optional: true},
+	{Name: "DATA_KEY_FILE", Type: "string", Optional: true},
+	{Name: "BACKUP_RECIPIENTS", Type: "string", Optional: true},
+	{Name: "BACKUP_PASSPHRASE_FILE", Type: "string", Optional: true},
 	{Name: "DATABASE_URL", Type: "url"},
 	{Name: "UPLOAD_DIR", Type: "string", Default: "uploads"},
 	{Name: "STORAGE", Type: "string", Default: "disk"},
@@ -301,6 +313,15 @@ func Load() (Server, error) {
 	}
 	if x, ok := v["DATA_KEY_PREVIOUS"].(string); ok {
 		s.DATA_KEY_PREVIOUS = &x
+	}
+	if x, ok := v["DATA_KEY_FILE"].(string); ok {
+		s.DATA_KEY_FILE = &x
+	}
+	if x, ok := v["BACKUP_RECIPIENTS"].(string); ok {
+		s.BACKUP_RECIPIENTS = &x
+	}
+	if x, ok := v["BACKUP_PASSPHRASE_FILE"].(string); ok {
+		s.BACKUP_PASSPHRASE_FILE = &x
 	}
 	s.DATABASE_URL = v["DATABASE_URL"].(string)
 	s.UPLOAD_DIR = v["UPLOAD_DIR"].(string)
