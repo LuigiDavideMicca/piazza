@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LuigiDavideMicca/borgo/migrate"
+
 	"piazza/thread"
 )
 
@@ -75,8 +77,8 @@ func TestRepliesBecomeThreads(t *testing.T) {
 			// a transaction, which several statements sent together are - a
 			// statement at a time
 			parts := []string{string(body)}
-			if strings.HasPrefix(string(body), outside) {
-				parts = Statements(string(body))
+			if strings.HasPrefix(string(body), migrate.Outside) {
+				parts = statements(string(body))
 			}
 			for _, part := range parts {
 				if _, err := conn.ExecContext(ctx, part); err != nil {
