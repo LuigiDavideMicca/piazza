@@ -12,6 +12,18 @@ describe("fold", () => {
     expect(fold("ＡＢＣ Straße\n\tｶﾞｷ　東京 ΟΔΟΣ").text).toBe("abc strasse  ガキ 東京 οδοσ");
     expect(fold("").text).toBe("");
   });
+  test("takes the accents off a Latin letter and off nothing else", () => {
+    expect(fold("Perché così? Año, AÇÃO, Müller").text).toBe("perche cosi? ano, acao, muller");
+    expect(fold("йёж ガイド 회의 øæ").text).toBe("йёж ガイド 회의 øæ");
+  });
+});
+
+describe("marks, without accents", () => {
+  test("a word typed bare is marked where it was written with its accents, whole", () => {
+    expect(marked("Perché no? Però sì.", ["perche", "pero"])).toEqual(["Perché", "Però"]);
+    expect(marked("la acción de mañana", ["accion", "manana"])).toEqual(["acción", "mañana"]);
+    expect(marked("NÃO É ASSIM", ["nao e"])).toEqual(["NÃO É"]);
+  });
 });
 
 describe("marks", () => {
@@ -43,8 +55,9 @@ describe("marks", () => {
     expect(marked("die Straße", ["strasse"])).toEqual(["Straße"]);
     expect(marked("die Straße", ["ss"])).toEqual(["ß"]);
     expect(marked("the ﬁle", ["file"])).toEqual(["ﬁle"]);
-    // an accent written after its letter is the letter with its accent
-    expect(marked("perché no", ["perché"])).toEqual(["perché"]);
+    // an accent written after its letter is the letter with its accent, and
+    // the term it is found by is the letter bare
+    expect(marked("perché no", ["perche"])).toEqual(["perché"]);
     expect(marked("😀 budget 😀", ["budget"])).toEqual(["budget"]);
   });
 });

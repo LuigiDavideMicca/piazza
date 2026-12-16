@@ -59,9 +59,9 @@ select ` + messageColumns + `, c.name, c.kind, hit.score` + messageJoins + `
 }
 
 // folds asks the database for the terms as it compares them, and for what
-// they ask of the index. The folding is the database's alone - search_fold,
-// in the migration that made the index - so that what is asked and what is
-// stored cannot come to differ.
+// they ask of the index. The folding is the database's alone - search_bare,
+// in the migration that made the index (0130) - so that what is asked and
+// what is stored cannot come to differ.
 func (a *searchAsk) folds(ctx context.Context) error {
 	if len(a.Terms) == 0 {
 		return nil
@@ -75,7 +75,7 @@ func (a *searchAsk) folds(ctx context.Context) error {
 	for i, text := range texts {
 		args = append(args, text)
 		place := "$" + strconv.Itoa(i+1) + "::text"
-		columns = append(columns, "search_fold("+place+")")
+		columns = append(columns, "search_bare("+place+")")
 		if i < len(a.Terms) {
 			asked = append(asked, place)
 		}
@@ -85,7 +85,7 @@ func (a *searchAsk) folds(ctx context.Context) error {
 	for i := range out {
 		into = append(into, &out[i])
 	}
-	err := db.DB.QueryRowContext(ctx, `select search_asks(array[`+strings.Join(asked, ", ")+`])::text, `+strings.Join(columns, ", "), args...).Scan(into...)
+	err := db.DB.QueryRowContext(ctx, `select search_bare_asks(array[`+strings.Join(asked, ", ")+`])::text, `+strings.Join(columns, ", "), args...).Scan(into...)
 	if err != nil {
 		return err
 	}
