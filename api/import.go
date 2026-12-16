@@ -16,11 +16,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/access"
 	"piazza/archive"
 	"piazza/db"
-	"piazza/jobs"
 	"piazza/slackhook"
 )
 

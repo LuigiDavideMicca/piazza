@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -36,10 +35,17 @@ func main() {
 		log.Printf("piazza: %s", note)
 	}
 	sealed.Use(ring)
-	// the schema is applied before the port is open: a server that answers
-	// requests against a half-migrated database is worse than one that
-	// refused to start
 	if err := db.Open(); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	// `piazza migrate status` and `piazza migrate up [--dry-run]`: what the
+	// database has seen, and what this build would apply. borgo migrate
+	// runs the same from a checkout
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		os.Exit(db.Command(context.Background(), os.Args[2:], os.Stdout))
+	}
+	// the schema is applied before the port is open
+	if err := db.Migrate(context.Background()); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
 	// what an earlier piazza stored plain is sealed, and what a previous key
@@ -54,10 +60,8 @@ func main() {
 	}
 	// where the files are, and whether a bucket answers
 	api.CheckStorage()
-	api.StartSweeper()
-	api.StartClock()
-	// a browser whose time is over is signed out of its open sockets too
-	api.StartSessionSweeper()
+	// the sweeps and the clock, on borgo's schedule
+	api.StartSchedule()
 	api.StartVoice()
 	// letters, pushes, webhooks and link cards: what an earlier run left
 	// undone is taken up first
@@ -67,16 +71,10 @@ func main() {
 	borgo.Ready("postgres", func(ctx context.Context) error { return db.DB.PingContext(ctx) })
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err = borgo.ServeContext(ctx)
-	// a second signal from here on is the default one: it ends a stop that
-	// takes too long
-	stop()
-	// the requests are answered: what they left to do is given ten seconds
-	// to finish, and what has not is put back for the next start
-	grace, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	api.StopWork(grace)
-	cancel()
-	if err != nil {
+	// the queue and the schedule stop with the server: what is running is
+	// given BORGO_SHUTDOWN_TIMEOUT to finish, as the requests are, and a job
+	// that has not finished is put back for the next start
+	if err := borgo.ServeContext(ctx); err != nil {
 		log.Fatal(err)
 	}
 }

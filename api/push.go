@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/db"
-	"piazza/jobs"
 	"piazza/linkpreview"
 	"piazza/sealed"
 	"piazza/webpush"
@@ -310,7 +310,7 @@ func pushAbsent(ctx context.Context, c Channel, slug string, msg Message, author
 // then is not sent at all. Written in a transaction, the caller wakes the
 // queue after the commit.
 func pushNoteTo(ctx context.Context, ex interface {
-	jobs.Execer
+	jobs.Executor
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, workspaceID, channelID int64, to []int64, event string, words func(code, detail string) pushNote, life time.Duration) {
 	if len(to) == 0 {

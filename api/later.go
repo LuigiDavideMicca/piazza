@@ -440,16 +440,3 @@ func ringDue(ctx context.Context) {
 		}
 	}
 }
-
-// StartClock is called once the database is open
-func StartClock() {
-	go func() {
-		for {
-			time.Sleep(laterTick)
-			sendDue(context.Background())
-			sweepGuests(context.Background())
-			ringDue(context.Background())
-			sendDigests(context.Background())
-		}
-	}()
-}

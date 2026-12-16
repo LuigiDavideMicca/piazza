@@ -7,9 +7,10 @@ import (
 	"log"
 	"time"
 
+	"github.com/LuigiDavideMicca/borgo/jobs"
+
 	"piazza/db"
 	"piazza/env"
-	"piazza/jobs"
 	"piazza/linkpreview"
 )
 

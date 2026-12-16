@@ -23,10 +23,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/db"
 	"piazza/env"
-	"piazza/jobs"
 	"piazza/linkpreview"
 	"piazza/sealed"
 	"piazza/slackhook"

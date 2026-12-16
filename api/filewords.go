@@ -13,9 +13,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/LuigiDavideMicca/borgo/jobs"
+
 	"piazza/db"
 	"piazza/filetext"
-	"piazza/jobs"
 	"piazza/query"
 	"piazza/storage"
 )

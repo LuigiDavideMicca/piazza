@@ -42,7 +42,7 @@ var sealedColumns = []sealedColumn{
 	{sealInstance, "instance_secrets", "name", "value"},
 	{sealPushKey, "push_subscriptions", "endpoint", "p256dh"},
 	{sealPushAuth, "push_subscriptions", "endpoint", "auth"},
-	{sealJob, "jobs", "key", "payload"},
+	{sealJob, "borgo_jobs", "key", "payload"},
 }
 
 func (c sealedColumn) Pending(ctx context.Context, marker, after string, limit int) ([]sealed.Entry, error) {

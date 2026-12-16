@@ -337,20 +337,14 @@ func loadSettings(ctx context.Context) error {
 	return nil
 }
 
-// StartSettings reads what the admin page decided, before the port opens,
-// and again every minute: a second piazza on the same database hears of a
-// change within that minute, as does a row set by hand.
+// StartSettings reads what the admin page decided, before the port opens;
+// the schedule reads it again every minute (api/schedule.go): a second
+// piazza on the same database hears of a change within that minute, as
+// does a row set by hand.
 func StartSettings() {
 	if err := loadSettings(context.Background()); err != nil {
 		log.Fatalf("piazza: the settings kept in the database could not be read: %v", err)
 	}
-	go func() {
-		for range time.Tick(time.Minute) {
-			if err := loadSettings(context.Background()); err != nil {
-				log.Printf("piazza: settings: %v", err)
-			}
-		}
-	}()
 }
 
 func listSettings(ctx context.Context) ([]Setting, error) {

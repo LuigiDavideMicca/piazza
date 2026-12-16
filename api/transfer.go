@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/jobs"
 
 	"piazza/archive"
 	"piazza/db"
 	"piazza/env"
-	"piazza/jobs"
 )
 
 // A workspace carried out whole, and one brought in: an owner's export as a
@@ -51,8 +51,8 @@ const (
 // An import that fails is not run again by itself - the archive is what it
 // is - but one a restart cut off is taken up again from the start
 var transferKinds = []jobs.Kind{
-	{Name: "export", Workers: 1, Attempts: 2, Backoff: time.Minute, MaxBackoff: time.Minute, Timeout: 6 * time.Hour, Run: runExport},
-	{Name: "import", Workers: 1, Attempts: 1, Timeout: 12 * time.Hour, Run: runImport},
+	{Name: "export", Concurrency: 1, Attempts: 2, Backoff: time.Minute, MaxBackoff: time.Minute, Timeout: 6 * time.Hour, Run: runExport},
+	{Name: "import", Concurrency: 1, Attempts: 1, Timeout: 12 * time.Hour, Run: runImport},
 }
 
 func init() { workKinds = append(workKinds, transferKinds...) }

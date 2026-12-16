@@ -95,15 +95,7 @@ func automatic(r *http.Request) bool {
 // browser has run out of time would go on hearing what is said until its tab
 // closed. Every so often, the sessions whose time is over are marked ended,
 // and their sockets are sent back to dial again: the handshake asks again,
-// and CheckSession now says nobody.
-func StartSessionSweeper() {
-	go func() {
-		for {
-			sweepSessions(context.Background())
-			time.Sleep(sweepEvery())
-		}
-	}()
-}
+// and CheckSession now says nobody. On the schedule: api/schedule.go.
 
 // often enough that a socket outlives its session by little: a quarter of a
 // minute, or a twelfth of an idle limit where that is shorter

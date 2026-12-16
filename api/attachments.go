@@ -242,25 +242,3 @@ func sweepUploads(ctx context.Context) {
 	rows.Close()
 	removeAttachments(ids)
 }
-
-// StartSweeper is called once the database is open
-func StartSweeper() {
-	go func() {
-		for {
-			sweepUploads(context.Background())
-			sweepEmailTokens(context.Background())
-			sweepOld(context.Background())
-			sweepSecurityLog(context.Background())
-			sweepTransfers(context.Background())
-			sweepDrafts(context.Background())
-			sweepTokens(context.Background())
-			sweepReports(context.Background())
-			// SEAM borgo 1.4: this loop becomes the framework's cron; the
-			// sweeps stay what they are
-			sweepMessageKeys(context.Background())
-			forgetLost(context.Background())
-			rollUpStats(context.Background())
-			time.Sleep(time.Hour)
-		}
-	}()
-}
