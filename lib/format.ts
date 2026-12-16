@@ -98,8 +98,9 @@ export function dateTime(iso: string, local: boolean) {
 export const CALLS = new Set(["channel", "here"]);
 
 export type Inline = { kind: "text" | "bold" | "italic" | "strike" | "code" | "link" | "mention" | "emoji"; text: string; me?: boolean; label?: string };
+export type Align = "left" | "center" | "right" | "";
 export type Block = {
-  kind: "p" | "quote" | "code" | "list" | "heading";
+  kind: "p" | "quote" | "code" | "list" | "heading" | "table";
   text: string;
   inline: Inline[];
   // code: the language named after the fence, "" for none
@@ -109,7 +110,54 @@ export type Block = {
   ordered?: boolean;
   // heading: 1 to 3
   level?: number;
+  // table: the first row, the others, and how each column is aligned
+  head?: Inline[][];
+  rows?: Inline[][][];
+  align?: Align[];
 };
+
+// A table is written as on GitHub: a row of cells between pipes, a row of
+// dashes under it that says where each column leans (:--, :-:, --:), then a
+// row per line. A pipe inside a cell is written \|. A row with fewer cells
+// than the first is filled with empty ones, and one with more is cut: what a
+// pasted table looks like is the first row's business.
+const MAX_COLUMNS = 20;
+const delimiterCell = /^:?-+:?$/;
+
+export function cells(line: string): string[] {
+  let row = line.trim();
+  if (row.startsWith("|")) row = row.slice(1);
+  if (row.endsWith("|") && !row.endsWith("\\|")) row = row.slice(0, -1);
+  const out: string[] = [];
+  let cell = "";
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === "\\" && row[i + 1] === "|") {
+      cell += "|";
+      i++;
+    } else if (row[i] === "|") {
+      out.push(cell.trim());
+      cell = "";
+    } else cell += row[i];
+  }
+  out.push(cell.trim());
+  return out;
+}
+
+function delimiter(line: string): Align[] | null {
+  if (!line.includes("|") && !line.includes("-")) return null;
+  const row = cells(line);
+  if (!line.includes("|") || row.some((c) => !delimiterCell.test(c))) return null;
+  return row.map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
+}
+
+// whether a table begins at this line: a row of cells, and the row of
+// dashes under it with as many
+function tableAt(lines: string[], i: number): Align[] | null {
+  if (i + 1 >= lines.length || !lines[i].includes("|")) return null;
+  const align = delimiter(lines[i + 1]);
+  if (!align || align.length !== cells(lines[i]).length || align.length > MAX_COLUMNS) return null;
+  return align;
+}
 
 const inlineToken =
   /(?<code>`[^`\n]+`)|(?<bold>\*\*[^*\n]+\*\*)|(?<strike>~~[^~\n]+~~)|(?<italic>(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_\\])_[^_\s][^_\n]*_(?![\w_]))|(?<url>https?:\/\/[^\s<>"]+)|(?<mention>(?<![a-z0-9._@-])@[a-z0-9][a-z0-9._-]{1,30})|(?<short>(?<![a-z0-9:]):[a-z0-9_+-]{2,30}:(?![a-z0-9:]))/gi;
@@ -210,6 +258,22 @@ export function rich(body: string, usernames: Set<string>, me: string, pictures?
       blocks.push({ kind: "quote", text: "", inline: inline(quoted.join("\n"), usernames, me, pictures) });
       continue;
     }
+    const align = tableAt(lines, i);
+    if (align) {
+      flush();
+      const width = align.length;
+      const row = (line: string) => {
+        const cut = cells(line).slice(0, width);
+        while (cut.length < width) cut.push("");
+        return cut.map((cell) => inline(cell, usernames, me, pictures));
+      };
+      const head = row(line);
+      const rows: Inline[][][] = [];
+      i += 1;
+      while (i + 1 < lines.length && lines[i + 1].includes("|") && lines[i + 1].trim()) rows.push(row(lines[++i]));
+      blocks.push({ kind: "table", text: "", inline: [], head, rows, align });
+      continue;
+    }
     const heading = /^(#{1,3}) +(\S.*)$/.exec(line);
     if (heading) {
       flush();
@@ -232,9 +296,26 @@ export function rich(body: string, usernames: Set<string>, me: string, pictures?
   return blocks;
 }
 
+// a table as its words: the row of dashes goes, and the cells of a row are
+// said one after the other
+function untable(body: string) {
+  const lines = body.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!tableAt(lines, i)) {
+      out.push(lines[i]);
+      continue;
+    }
+    out.push(cells(lines[i]).join(" "));
+    i += 1;
+    while (i + 1 < lines.length && lines[i + 1].includes("|") && lines[i + 1].trim()) out.push(cells(lines[++i]).join(" "));
+  }
+  return out.join("\n");
+}
+
 // the same body with its marks taken off: for a quote, a notification, a title
 export function plain(body: string) {
-  return body
+  return untable(body)
     .replace(/```/g, "")
     .replace(/(\*\*|~~|`)/g, "")
     .replace(/^(> |#{1,3} +|[-*] +)/gm, "")
