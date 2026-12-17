@@ -411,7 +411,7 @@ export function schemaOf(t: Type): Schema {
 // who a route opens to: a person signed in (and a token, where
 // api/tokenroutes.go lets one in), anybody, or the directory's SCIM token
 const SECURITY: Record<Session, (need: Need) => Record<string, string[]>[]> = {
-  session: (need) => (need === "never" ? [{ session: [] }] : [{ session: [] }, { token: [need] }]),
+  session: (need): Record<string, string[]>[] => (need === "never" ? [{ session: [] }] : [{ session: [] }, { token: [need] }]),
   none: () => [],
   scim: () => [{ scim: [] }],
 };
