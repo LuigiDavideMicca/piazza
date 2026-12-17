@@ -1037,8 +1037,8 @@ code it tested.
 
 **Doing:** letting the identity provider sign somebody out of piazza the
 moment it signs them out, or disables them - OpenID Connect Back-Channel
-Logout 1.0, which Keycloak, Okta, Authentik and Auth0 speak (Entra ID
-offers front-channel logout only).
+Logout 1.0, which Keycloak and Auth0 speak among others (Entra ID offers
+front-channel logout only).
 **Found:** the provider POSTs a `logout_token` (form-encoded) to an address
 the app registered. It is a JWT signed with the same keys as the id token,
 and it must be checked the way an id token is checked - but not by
