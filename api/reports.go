@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/lang"
 )
@@ -237,14 +237,64 @@ func tellAdmins(ctx context.Context, workspaceID int64, slug string) {
 // other admins and the owners do. ($N is the reader)
 const notAbout = ` is distinct from `
 
+// reportReach is which reports somebody handles: every report of the
+// workspace - its admins and owners, and a role that may handle reports -
+// or the reports of the rooms they moderate, or none.
+type reportReach struct {
+	all   bool
+	rooms []int64
+}
+
+func (r reportReach) none() bool { return !r.all && len(r.rooms) == 0 }
+
+// reachOf asks may, through q: inside a transaction under the lock of
+// roles, with the role read there
+func reachOf(ctx context.Context, q querier, m Membership) (reportReach, error) {
+	f, err := factsOf(ctx, q, m, nil)
+	if err != nil {
+		return reportReach{}, err
+	}
+	if access.Decide(f, access.HandleReports) {
+		return reportReach{all: true}, nil
+	}
+	if m.Role == RoleGuest {
+		return reportReach{}, nil
+	}
+	// the rooms they read and keep: named their moderator, or every one
+	// they read by a role that moderates rooms
+	var ids string
+	err = q.QueryRowContext(ctx,
+		`select coalesce(string_agg(c.id::text, ','), '') from channels c
+		   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
+		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = $2
+		  where c.workspace_id = $1 and c.kind <> 'dm' and `+access.ReadableSQL+`
+		    and ($3 or exists (select 1 from channel_moderators x where x.channel_id = c.id and x.user_id = $2))`,
+		m.WorkspaceID, m.UserID, access.Decide(f, access.ModerateRooms)).Scan(&ids)
+	return reportReach{rooms: idsOf(ids)}, err
+}
+
+// reached is the clause that keeps the reports of reach ($all, $rooms)
+func reached(all, rooms string) string {
+	return ` and (` + all + ` or p.channel_id = any(` + rooms + `))`
+}
+
+func (r reportReach) roomList() []int64 {
+	if r.rooms == nil {
+		return []int64{}
+	}
+	return r.rooms
+}
+
 // reportsWaiting is how many reports wait in a workspace, for the frame of
-// an admin; 0 for anybody else
+// whoever handles them; 0 for anybody else
 func reportsWaiting(ctx context.Context, m Membership) int {
-	if !m.Role.atLeast(RoleAdmin) {
+	reach, err := reachOf(ctx, db.DB, m)
+	if err != nil || reach.none() {
 		return 0
 	}
 	var n int
-	db.DB.QueryRowContext(ctx, `select count(*) from message_reports where workspace_id = $1 and status = 'open' and author_id`+notAbout+`$2`, m.WorkspaceID, m.UserID).Scan(&n)
+	db.DB.QueryRowContext(ctx, `select count(*) from message_reports p where p.workspace_id = $1 and p.status = 'open' and p.author_id`+notAbout+`$2`+reached("$3", "$4"),
+		m.WorkspaceID, m.UserID, reach.all, reach.roomList()).Scan(&n)
 	return n
 }
 
@@ -253,8 +303,17 @@ func reportsWaiting(ctx context.Context, m Membership) int {
 //
 //borgo:route GET /api/w/{workspace}/reports
 func listReports(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := require(w, r, RoleGuest)
 	if !ok {
+		return
+	}
+	reach, err := reachOf(r.Context(), db.DB, m)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the reports")
+		return
+	}
+	if reach.none() {
+		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
 		return
 	}
 	handled := r.URL.Query().Get("status") == "handled"
@@ -274,10 +333,10 @@ func listReports(w http.ResponseWriter, r *http.Request) {
 		   from message_reports p
 		   left join channels c on c.id = p.channel_id
 		   left join messages msg on msg.id = p.message_id
-		  where p.workspace_id = $1 and (p.status = 'open') <> $2 and ($3 = 0 or `+cursor+`) and p.author_id`+notAbout+`$5
-		  order by `+order+` limit $4`, m.WorkspaceID, handled, before, reportsPage+1, m.UserID)
+		  where p.workspace_id = $1 and (p.status = 'open') <> $2 and ($3 = 0 or `+cursor+`) and p.author_id`+notAbout+`$5`+reached("$6", "$7")+`
+		  order by `+order+` limit $4`, m.WorkspaceID, handled, before, reportsPage+1, m.UserID, reach.all, reach.roomList())
 	if err != nil {
-		log.Printf("reports: %v", err)
+		borgo.Log(r).Error("reports", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the reports")
 		return
 	}
@@ -388,7 +447,7 @@ func ownReports(w http.ResponseWriter, r *http.Request) {
 //
 //borgo:route POST /api/w/{workspace}/reports/{id}
 func decideReport(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := require(w, r, RoleGuest)
 	if !ok {
 		return
 	}
@@ -423,16 +482,21 @@ func decideReport(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, me.UserID)
 	}
-	if err != nil || !role.atLeast(RoleAdmin) {
+	var reach reportReach
+	if err == nil {
+		m.Role = role
+		reach, err = reachOf(r.Context(), tx, m)
+	}
+	if err != nil || reach.none() {
 		fail(w, http.StatusForbidden, "your role in this workspace does not allow that")
 		return
 	}
 	var channelID, messageID, reporter, author sql.NullInt64
 	err = tx.QueryRowContext(r.Context(),
-		`update message_reports set status = $3, removed = $4, handled_by = $5, handled_by_name = $6, handled_at = now(), note = $7
-		  where id = $1 and workspace_id = $2 and status = 'open' and author_id`+notAbout+`$5
-		returning channel_id, message_id, reporter_id, author_id`,
-		id, m.WorkspaceID, in.Status, remove, me.UserID, "@"+me.Username, note).Scan(&channelID, &messageID, &reporter, &author)
+		`update message_reports p set status = $3, removed = $4, handled_by = $5, handled_by_name = $6, handled_at = now(), note = $7
+		  where p.id = $1 and p.workspace_id = $2 and p.status = 'open' and p.author_id`+notAbout+`$5`+reached("$8", "$9")+`
+		returning p.channel_id, p.message_id, p.reporter_id, p.author_id`,
+		id, m.WorkspaceID, in.Status, remove, me.UserID, "@"+me.Username, note, reach.all, reach.roomList()).Scan(&channelID, &messageID, &reporter, &author)
 	if err != nil {
 		fail(w, http.StatusNotFound, "no such report, or somebody decided it already")
 		return
@@ -447,6 +511,11 @@ func decideReport(w http.ResponseWriter, r *http.Request) {
 			// named in the log only as far as this admin may know of it
 			if _, err := readableChannel(r.Context(), c.ID, m); err == nil {
 				label = "a message in " + roomLabel(c)
+			} else if remove && !role.atLeast(RoleAdmin) {
+				// a role of the workspace's own takes nothing out of a room its
+				// holder does not read: the report is left as it was
+				fail(w, http.StatusForbidden, "a message is taken away only from a room you read: dismiss the report, or leave it to an admin")
+				return
 			} else if c.Kind == "dm" {
 				label = "a message in a conversation"
 			} else {
@@ -537,7 +606,7 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 	if verified {
 		l := reportLetter(code, detailFor(ctx, workspaceID, reporter), name, workspace, status, removed, instance.publicURL+path)
 		if err := sendMail(ctx, db.DB, event, email, l.Subject, l.Body); err != nil {
-			log.Printf("report: the letter was not written: %v", err)
+			borgo.LogContext(ctx).Error("report: the letter was not written", "err", err)
 		}
 	}
 	wakeWork()
@@ -547,6 +616,6 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 func sweepReports(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from message_reports where status <> 'open' and handled_at < now() - make_interval(days => $1)`, reportDays); err != nil {
-		log.Printf("reports: sweep: %v", err)
+		borgo.LogContext(ctx).Error("reports: sweep", "err", err)
 	}
 }

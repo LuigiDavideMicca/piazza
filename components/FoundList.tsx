@@ -1,4 +1,5 @@
 import type { Found } from "@/.borgo/api-types";
+import { href } from "borgo-framework";
 import { Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
@@ -15,7 +16,7 @@ export function FoundList({ items }: { items: Found[] }) {
     <ul className="hits">
       {items.map(({ message, channelName, channelKind }) => (
         <li key={message.id}>
-          <a href={`/w/${slug}/c/${message.channelId}#m-${message.id}`}>
+          <a href={href("/w/[slug]/c/[channel]", { slug, channel: message.channelId }, { hash: `m-${message.id}` })}>
             <Tile id={message.userId} name={message.displayName} src={message.avatar} size="sm" />
             <div>
               <p className="hit-meta">

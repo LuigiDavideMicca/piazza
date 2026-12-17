@@ -78,8 +78,10 @@ export function totp(secret: string, at = Date.now()): string {
 // seconds before this one, which the server still takes when a second step
 // begins: the digits of now, and of the thirty seconds after, are then left
 // for two sign-ins without waiting for the clock.
-export async function enrol(c: Client) {
-  const begun = await call(c, "POST", "/api/profile/two-step/begin");
+// Setting it up asks for the password - or, of an account the provider
+// made, a sign-in of the last ten minutes.
+export async function enrol(c: Client, password = "correct horse battery staple") {
+  const begun = await call(c, "POST", "/api/profile/two-step/begin", { password });
   if (begun.status !== 200) throw new Error(`two-step begin: ${begun.status} ${JSON.stringify(begun.body)}`);
   const secret = begun.body.secret as string;
   const confirmed = await call(c, "POST", "/api/profile/two-step/confirm", { code: totp(secret, Date.now() - 30_000) });
@@ -113,7 +115,13 @@ export function socket(c: Client, topic: string) {
   });
   // the code it was closed with: 4403 is the api refusing the topic
   const closed = new Promise<number>((resolve) => ws.addEventListener("close", (e) => resolve(e.code)));
-  ws.addEventListener("message", (e) => events.push(JSON.parse(String(e.data))));
+  // a busy room's messages come a few at a time ("messages", api/fanout.go):
+  // heard one by one, as a page takes them
+  ws.addEventListener("message", (e) => {
+    const f = JSON.parse(String(e.data));
+    if (f.event === "messages") for (const m of f.data.messages) events.push({ topic: f.topic, event: "message", data: m });
+    else events.push(f);
+  });
   const heard = (event: string) => events.filter((e) => e.event === event);
   return { ws, events, opened, closed, heard };
 }

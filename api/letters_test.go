@@ -69,7 +69,7 @@ func TestLettersInEveryLanguage(t *testing.T) {
 		t.Fatal("no tables: run bun scripts/locales.ts first")
 	}
 	defer func() { lang.Unheard = nil }()
-	for _, code := range []string{"it", "es", "pt", "ru", "zh", "ja", "ko", "af"} {
+	for _, code := range []string{"de", "fr", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"} {
 		lang.Unheard = func(c, text string) { t.Errorf("%s: no words for %q", c, text) }
 		for name, l := range everyLetter(code) {
 			whole := l.Subject + "\n" + l.Body
@@ -108,7 +108,7 @@ func TestLetterInItalian(t *testing.T) {
 // A language piazza has no words in, or a sentence a language has not
 // translated yet, is written in English: never a key, never empty.
 func TestLetterFallsBackToEnglish(t *testing.T) {
-	en, unknown := everyLetter("en"), everyLetter("fr")
+	en, unknown := everyLetter("en"), everyLetter("sv")
 	for name := range en {
 		if en[name] != unknown[name] {
 			t.Errorf("%s: a language piazza does not speak is not English:\n%v\n%v", name, en[name], unknown[name])

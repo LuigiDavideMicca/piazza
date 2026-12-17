@@ -1,4 +1,4 @@
-// The language of the pages anybody reads, chosen in their header: nine
+// The language of the pages anybody reads, chosen in their header: eleven
 // links, each in its own language, remembered in a cookie that wins over
 // what the browser asks for, carried into a new account, and the same
 // choice as the one in a person's settings. On the narrowest phone, with a
@@ -10,7 +10,7 @@ import { IPHONE, PASSWORD, fingerSized, launchPhone, sidewaysEverywhere } from "
 const NARROW = { width: 360, height: IPHONE.viewport.height };
 // every page somebody who is not signed in can be shown
 const PUBLIC = ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms", "/reset/not-a-token", "/invite/not-a-token", "/verify/not-a-token", "/a-page-that-is-not-there"];
-const NAMES = ["English", "Italiano", "Español", "Português", "Русский", "中文", "日本語", "한국어", "Afrikaans"];
+const NAMES = ["English", "Deutsch", "Français", "Italiano", "Español", "Português", "Русский", "中文", "日本語", "한국어", "Afrikaans"];
 
 let browser: Browser;
 test.beforeAll(async () => {
@@ -28,7 +28,7 @@ test("a visitor chooses the language of the public pages, and it stays chosen", 
   const context = await visitor();
   const page = await context.newPage();
 
-  // the browser asks for English: every page is English, and offers the nine
+  // the browser asks for English: every page is English, and offers the eleven
   for (const path of PUBLIC) {
     await page.goto(path);
     expect(await spoken(page), `${path} follows the browser`).toBe("en");
@@ -45,7 +45,7 @@ test("a visitor chooses the language of the public pages, and it stays chosen", 
   await picker.locator("summary").tap();
   const links = picker.locator("ul a");
   await expect(links).toHaveText(NAMES);
-  expect(await links.evaluateAll((all) => all.map((a) => [a.getAttribute("lang"), a.getAttribute("hreflang")]))).toEqual(["en", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"].map((c) => [c, c]));
+  expect(await links.evaluateAll((all) => all.map((a) => [a.getAttribute("lang"), a.getAttribute("hreflang")]))).toEqual(["en", "de", "fr", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"].map((c) => [c, c]));
   await expect(picker.locator('a[aria-current="true"]')).toHaveText("English");
   await expect(picker.locator("ul")).toHaveAttribute("aria-label", "Language");
   // open, it is on the screen and takes a finger; the header keeps its width

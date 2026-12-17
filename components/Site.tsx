@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SkipLink } from "@/components/bits";
 import { Sky, Skyline, type Villager } from "@/components/Skyline";
 import { LOCALES, parts, useLocale, useT, type Locale } from "@/lib/i18n";
 import { AUTHOR, AUTHOR_URL, BORGO, REPO, SPONSOR_URL } from "@/lib/links";
@@ -10,7 +11,7 @@ export const TOWNSFOLK: Villager[] = Array.from({ length: 22 }, (_, i) => ({
   online: [0, 1, 3, 4, 7, 8, 12, 15, 18].includes(i),
 }));
 
-// The language of the pages, chosen where anybody can: nine links, each in
+// The language of the pages, chosen where anybody can: eleven links, each in
 // its own language, behind the name of the one in use. Links and nothing
 // else - they work with no script, by keyboard, and read aloud - to an
 // address that keeps the choice in a cookie and comes back (api/tongue.go).
@@ -19,10 +20,11 @@ export function LanguagePicker() {
   const locale = useLocale();
   return (
     <details className="lang-pick">
+      {/* the two letters a narrow header shows are drawn, not written: the
+          button's one name is the language's, and the letters are not read
+          as a second, different one (WCAG 2.5.3) */}
       <summary aria-label={`${t("Language")}: ${LOCALES[locale]}`}>
-        <span className="lang-code" aria-hidden="true">
-          {locale.toUpperCase()}
-        </span>
+        <span className="lang-code" aria-hidden="true" data-code={locale.toUpperCase()} />
         <span className="lang-name" aria-hidden="true">
           {LOCALES[locale]}
         </span>
@@ -93,12 +95,13 @@ export function SiteFooter() {
 export function Plaza({ children, nav, wide = false, lang }: { children: ReactNode; nav?: ReactNode; wide?: boolean | "full"; lang?: string }) {
   return (
     <div className="plaza">
+      <SkipLink />
       <div className="plaza-sky">
         <Sky />
         <Skyline people={TOWNSFOLK} />
       </div>
       <SiteHeader>{nav}</SiteHeader>
-      <main className={wide === "full" ? "card wide full" : wide ? "card wide" : "card"} lang={lang}>
+      <main id="content" tabIndex={-1} className={wide === "full" ? "card wide full" : wide ? "card wide" : "card"} lang={lang}>
         {children}
       </main>
       <SiteFooter />

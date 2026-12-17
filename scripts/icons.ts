@@ -7,9 +7,14 @@
 //   each screen size, or the phone shows a white page: the crest on the
 //   paper of the square. index.html names each with the screen it is for.
 //
+// - public/shortcuts/<name>.png: 96 px, the glyph of each shortcut on the
+//   installed app's icon on a desk (the manifest's shortcuts), drawn as the
+//   app draws it (components/bits.tsx), on a tile of the square's sky.
+//
 // The results are committed: a build does not need sharp.
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
+import { PATHS } from "../components/bits";
 
 // width and height in CSS pixels, and how many device pixels each is
 export const SCREENS: Array<[number, number, number]> = [
@@ -42,4 +47,15 @@ for (const [w, h, ratio] of SCREENS) {
     .png({ compressionLevel: 9, palette: true })
     .toFile(`public/splash/${width}x${height}.png`);
 }
-console.log(`icons: apple-touch-icon.png and ${SCREENS.length} splash screens`);
+// the shortcuts: a glyph of the app's, in the ink of the sky, on its blue
+const SHORTCUTS: Record<string, string> = { search: "search", mentions: "bell", threads: "reply", workspaces: "door" };
+mkdirSync("public/shortcuts", { recursive: true });
+for (const [name, glyph] of Object.entries(SHORTCUTS)) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+    <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb9d6"/><stop offset="1" stop-color="#d9ecee"/></linearGradient></defs>
+    <rect width="96" height="96" rx="22" fill="url(#s)"/>
+    <g transform="translate(18 18) scale(2.5)" fill="none" stroke="#2b2118" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[glyph]}"/></g>
+  </svg>`;
+  await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true }).toFile(`public/shortcuts/${name}.png`);
+}
+console.log(`icons: apple-touch-icon.png, ${SCREENS.length} splash screens and ${Object.keys(SHORTCUTS).length} shortcuts`);

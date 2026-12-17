@@ -168,7 +168,7 @@ test("in Italian every page renders, hydrates cleanly, and leaves no {mark} unfi
   expect(privacy.html).toContain("locales/it.js");
   expect(privacy.html).toContain("<title>Privacy · piazza</title>");
   // a browser that asks for a language piazza does not speak gets English
-  const other = await cachedIn("/privacy", "de-DE,de;q=0.9");
+  const other = await cachedIn("/privacy", "sv-SE,sv;q=0.9");
   expect(other.spoken).toBe("en");
   expect(other.html.slice(0, 200)).toMatch(/<html[^>]* lang="en"/);
   expect(other.html).not.toContain("locales/");
@@ -232,7 +232,7 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
   });
   const base = BASE;
   const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
-  for (const code of ["es", "pt", "ru", "zh", "ja", "ko", "af"]) {
+  for (const code of ["de", "fr", "es", "pt", "ru", "zh", "ja", "ko", "af"]) {
     const csrf = (await olga.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";
     const put = await olga.context.request.put(`${base}/api/profile/language`, { data: { language: code }, headers: { origin: base, "x-csrf-token": csrf } });
     expect(put.ok(), code).toBe(true);
@@ -248,7 +248,8 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
     await page.goto(`${room}#t-${asked.id}`);
     await expect(page.locator("nav.portico"), code).not.toContainText("Waiting for you");
     await expect(page.locator("nav.portico"), code).not.toContainText("Kept for later");
-    await expect(page.locator("nav.portico"), code).not.toContainText("Threads");
+    // German says "Threads" too: the word is the same in both languages, so it proves nothing there
+    if (code !== "de") await expect(page.locator("nav.portico"), code).not.toContainText("Threads");
     const thread = page.locator(".thread-place");
     await expect(thread, code).toContainText("here");
     await expect(thread, code).not.toContainText("also say it in the room");

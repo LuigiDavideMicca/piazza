@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,7 +16,6 @@ import (
 	"unicode"
 
 	"github.com/LuigiDavideMicca/borgo"
-	"github.com/LuigiDavideMicca/borgo/oidc"
 
 	"piazza/db"
 	"piazza/directory"
@@ -74,8 +75,11 @@ var directoryConf = func() directoryConfig {
 
 func init() {
 	// read after the provider was: package variables are set before any init
-	if sso == nil && (directoryConf.groupsClaim != "" || directoryConf.recheck > 0) {
-		log.Fatalf("piazza: OIDC_GROUPS_CLAIM or OIDC_RECHECK is set and no identity provider is: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET")
+	if sso == nil && directoryConf.groupsClaim != "" {
+		log.Fatalf("piazza: OIDC_GROUPS_CLAIM is set and no OIDC provider is: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET")
+	}
+	if !anyProvider() && directoryConf.recheck > 0 {
+		log.Fatalf("piazza: OIDC_RECHECK is set and no identity provider is: OIDC, SAML (SAML_IDP_METADATA_URL or _FILE) or LDAP (LDAP_URL)")
 	}
 }
 
@@ -141,15 +145,18 @@ func groupsOf(raw map[string]json.RawMessage, claim string) ([]string, bool) {
 // the groups it said they are in, and applies the workspaces' rules to
 // them. What it changes is the workspaces' business: the sign-in goes on
 // whatever it found.
-func directoryAtSignIn(ctx context.Context, userID int64, claims oidc.Claims) {
-	groups, known := groupsOf(claims.Raw, directoryConf.groupsClaim)
-	if directoryConf.groupsClaim != "" && !known {
-		log.Printf("directory: a token of the provider had no %q claim: the groups it said before are kept", directoryConf.groupsClaim)
+func directoryAtSignIn(ctx context.Context, userID int64, p providerPerson) {
+	groups, known := p.Groups, p.GroupsKnown
+	if groups == nil {
+		groups = []string{}
+	}
+	if p.Issuer == directoryIssuer() && directoryConf.groupsClaim != "" && !known {
+		borgo.LogContext(ctx).Warn(fmt.Sprintf("directory: a token of the provider had no %q claim: the groups it said before are kept", directoryConf.groupsClaim))
 	}
 	if _, err := db.DB.ExecContext(ctx,
 		`update user_identities set vouched_at = now(), groups = case when $4 then $3::text[] else groups end
-		  where issuer = $1 and subject = $2`, sso.Issuer, claims.Subject, groups, known); err != nil {
-		log.Printf("directory: %v", err)
+		  where issuer = $1 and subject = $2`, p.Issuer, p.Subject, groups, known); err != nil {
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	settlePerson(ctx, userID)
@@ -165,7 +172,7 @@ func settlePerson(ctx context.Context, userID int64) {
 		     or exists (select 1 from scim_users s where s.workspace_id = w.id and s.user_id = $1)
 		  order by w.id`, userID)
 	if err != nil {
-		log.Printf("directory: %v", err)
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	var spaces []int64
@@ -178,7 +185,7 @@ func settlePerson(ctx context.Context, userID int64) {
 	rows.Close()
 	for _, ws := range spaces {
 		if _, err := settle(ctx, ws, userID, false); err != nil {
-			log.Printf("directory: workspace %d: %v", ws, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", ws), "err", err)
 		}
 	}
 }
@@ -186,7 +193,7 @@ func settlePerson(ctx context.Context, userID int64) {
 // ---------------------------------------------------------------------------
 // one person, one workspace
 
-// the issuer whose identities count: none where no provider is set
+// the OIDC provider's issuer: none where it is not set
 func directoryIssuer() string {
 	if sso == nil {
 		return ""
@@ -207,8 +214,9 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 		`select w.slug, w.directory_decides,
 		        coalesce((select role from memberships where workspace_id = w.id and user_id = $2), ''),
 		        coalesce((select why from memberships_away where workspace_id = w.id and user_id = $2), ''),
-		        exists (select 1 from user_identities where user_id = $2 and issuer = $3),
-		        coalesce((select array_to_json(groups)::text from user_identities where user_id = $2 and issuer = $3 and groups is not null), ''),
+		        exists (select 1 from user_identities where user_id = $2 and issuer = any($3)),
+		        coalesce((select array_to_json(groups)::text from user_identities
+		                   where user_id = $2 and issuer = any($4) and groups is not null order by vouched_at desc limit 1), ''),
 		        (select active from scim_users where workspace_id = w.id and user_id = $2),
 		        (select coalesce(json_agg(n), '[]')::text from (
 		            select g.display_name as n from scim_groups g join user_group_members m on m.group_id = g.group_id
@@ -217,14 +225,19 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 		            select g.external_id from scim_groups g join user_group_members m on m.group_id = g.group_id
 		             where g.workspace_id = w.id and m.user_id = $2 and g.external_id <> '') names),
 		        (select count(*) from memberships where workspace_id = w.id and role = 'owner' and user_id <> $2),
-		        coalesce((select role from directory_roles where workspace_id = w.id and user_id = $2), '')
-		   from workspaces w where w.id = $1`, workspaceID, userID, directoryIssuer()).Scan(
-		&slug, &f.Decides, &f.Role, &f.Away, &f.Linked, &providerGroups, &scimActive, &scimGroups, &f.OtherOwners, &f.Granted)
+		        coalesce((select role from directory_roles where workspace_id = w.id and user_id = $2), ''),
+		        coalesce((select role from memberships_away where workspace_id = w.id and user_id = $2), ''),
+		        exists (select 1 from invites i join users u on u.id = $2
+		                 where i.workspace_id = w.id and lower(i.email) = u.email and u.email_verified_at is not null and `+inviteAlive+`)
+		   from workspaces w where w.id = $1`, workspaceID, userID, directoryIssuers(), groupIssuers()).Scan(
+		&slug, &f.Decides, &f.Role, &f.Away, &f.Linked, &providerGroups, &scimActive, &scimGroups, &f.OtherOwners, &f.Granted, &f.AwayRole, &f.Invited)
 	if err != nil {
 		return f, "", err
 	}
 	hasProviderGroups = providerGroups != ""
-	if hasProviderGroups && directoryConf.groupsClaim != "" {
+	// the groups count only from a provider whose groups are read now: the
+	// last of them to vouch for the person said them
+	if hasProviderGroups {
 		f.ProviderKnown = json.Unmarshal([]byte(providerGroups), &f.ProviderGroups) == nil
 	}
 	f.SCIM, f.SCIMActive = scimActive.Valid, scimActive.Bool
@@ -235,9 +248,29 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 	return f, slug, err
 }
 
+// ruleRoomsOpen is the rooms of a rule (r) that it still opens when it is
+// applied, as a list of ids. The rooms were checked when the rule was saved,
+// by the hand that wrote it, as an invite's are (checkInviteRooms); here
+// they are checked again for what may have changed since. A room deleted
+// is gone from channels, and one archived opens nothing. A public room
+// opens as it did. A private room opens only while the rule's writer is
+// still an admin here and still in it: a room made private since, or one
+// its writer has left or may no longer open to others, is skipped, and so
+// is every private room of a rule whose writer's account is gone.
+const ruleRoomsOpen = `
+	coalesce((select array_to_string(array_agg(c.id order by c.id), ',') from channels c
+	  where c.workspace_id = r.workspace_id and c.id = any(r.rooms) and c.kind in ('public', 'private') and c.archived_at is null
+	    and (c.kind = 'public' or exists (
+	         select 1 from memberships o join channel_members cm on cm.user_id = o.user_id and cm.channel_id = c.id
+	          where o.workspace_id = c.workspace_id and o.user_id = r.created_by and o.role in ('admin', 'owner')))), '')`
+
+// rulesOf is a workspace's rules as they apply now: each with the rooms it
+// still opens, and apart from them the rooms it names and no longer opens,
+// which are said once in the server's log and skipped
 func rulesOf(ctx context.Context, q querier, workspaceID int64) ([]directory.Rule, error) {
 	rows, err := q.QueryContext(ctx,
-		`select group_name, coalesce(role, ''), array_to_string(rooms, ',') from directory_rules where workspace_id = $1 order by id`, workspaceID)
+		`select r.id, r.group_name, coalesce(r.role, ''), array_to_string(r.rooms, ','), `+ruleRoomsOpen+`
+		   from directory_rules r where r.workspace_id = $1 order by r.id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,14 +278,37 @@ func rulesOf(ctx context.Context, q querier, workspaceID int64) ([]directory.Rul
 	var out []directory.Rule
 	for rows.Next() {
 		var r directory.Rule
-		var rooms string
-		if err := rows.Scan(&r.Group, &r.Role, &rooms); err != nil {
+		var id int64
+		var named, open string
+		if err := rows.Scan(&id, &r.Group, &r.Role, &named, &open); err != nil {
 			return nil, err
 		}
-		r.Rooms = idsOf(rooms)
+		r.Rooms = idsOf(open)
+		for _, room := range idsOf(named) {
+			if !slices.Contains(r.Rooms, room) {
+				r.Stale = append(r.Stale, room)
+			}
+		}
+		if len(r.Stale) > 0 {
+			saySkipped(workspaceID, id, r.Group, r.Stale)
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// what was said of the rooms a rule skips, and when: once a day for each
+// rule and its rooms, not once for every person it is applied to
+var skippedSaid sync.Map
+
+func saySkipped(workspaceID, ruleID int64, group string, rooms []int64) {
+	key := fmt.Sprint(ruleID, rooms)
+	if at, ok := skippedSaid.Load(key); ok && time.Since(at.(time.Time)) < 24*time.Hour {
+		return
+	}
+	skippedSaid.Store(key, time.Now())
+	log.Printf("piazza: directory: workspace %d: the rule for the group %q names rooms %v it no longer opens - deleted, archived, made private, or out of reach of whoever wrote it - and nobody new is let into them. Save the rule again with the rooms it should open",
+		workspaceID, group, rooms)
 }
 
 // Settled is what applying the word changed, for whoever asked.
@@ -360,7 +416,19 @@ func settle(ctx context.Context, workspaceID, userID int64, dry bool) (Settled, 
 		}
 	}
 	if d.SettleRooms && d.Move != directory.Leave {
-		if out.Joined, out.Left, err = settleRooms(ctx, tx, workspaceID, userID, d.Rooms); err != nil {
+		if out.Joined, out.Left, err = settleRooms(ctx, tx, workspaceID, userID, d.Rooms, d.Kept); err != nil {
+			return out, err
+		}
+	}
+	// the roles of the workspace's own an owner's rule gives
+	var granted, revoked []string
+	if d.Move != directory.Leave {
+		if out.To == RoleGuest && out.From != RoleGuest {
+			if err := dropRolesOf(ctx, tx, workspaceID, userID); err != nil {
+				return out, err
+			}
+		}
+		if granted, revoked, err = settleRoles(ctx, tx, workspaceID, userID, f, out.To); err != nil {
 			return out, err
 		}
 	}
@@ -368,16 +436,21 @@ func settle(ctx context.Context, workspaceID, userID int64, dry bool) (Settled, 
 		return out, err
 	}
 	settled(ctx, workspaceID, userID, slug, out, d.Why)
+	rolesMoved(ctx, workspaceID, slug, userID, granted, revoked, nil)
 	return out, nil
 }
 
 // settleRooms lets the person into the rooms the rules name that still
 // stand, and out of the ones the rules once let them into and name no
 // more. A room they were already in by themselves is not written down as
-// the directory's, and so is never taken from them.
-func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, rooms []int64) (int, int, error) {
+// the directory's, and so is never taken from them; one a rule still names
+// and no longer opens (kept) lets nobody new in and takes nobody out.
+func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, rooms, kept []int64) (int, int, error) {
 	if rooms == nil {
 		rooms = []int64{}
+	}
+	if kept == nil {
+		kept = []int64{}
 	}
 	var joined, left int
 	err := tx.QueryRowContext(ctx,
@@ -393,12 +466,12 @@ func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, roo
 		     delete from channel_left where user_id = $2 and channel_id in (select id from standing)),
 		  stale as (
 		     delete from directory_rooms d using channels c
-		      where d.user_id = $2 and c.id = d.channel_id and c.workspace_id = $1 and not (d.channel_id = any($3))
+		      where d.user_id = $2 and c.id = d.channel_id and c.workspace_id = $1 and not (d.channel_id = any($3)) and not (d.channel_id = any($4))
 		      returning d.channel_id),
 		  gone as (
 		     delete from channel_members cm where cm.user_id = $2 and cm.channel_id in (select channel_id from stale)
 		      returning cm.channel_id)
-		 select (select count(*) from joined), (select count(*) from gone)`, workspaceID, userID, rooms).Scan(&joined, &left)
+		 select (select count(*) from joined), (select count(*) from gone)`, workspaceID, userID, rooms, kept).Scan(&joined, &left)
 	return joined, left, err
 }
 
@@ -445,7 +518,7 @@ func recordFrom(ctx context.Context, workspaceID int64, action, target string) {
 	if _, err := db.DB.ExecContext(ctx,
 		`insert into workspace_actions (workspace_id, actor_id, actor_name, action, target) values ($1, null, '', $2, $3)`,
 		workspaceID, action, cutTo(target, 300)); err != nil {
-		log.Printf("workspace record: %s was not written: %v", action, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("workspace record: %s was not written", action), "err", err)
 	}
 }
 
@@ -458,6 +531,7 @@ func dropTokensFrom(ctx context.Context, workspaceID, userID int64) {
 	if n, _ := res.RowsAffected(); n > 0 {
 		auditFrom(ctx, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
+	stopOrphanHooks(ctx, db.DB, workspaceID, 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -472,10 +546,10 @@ func concerned(ctx context.Context, workspaceID int64) ([]int64, error) {
 		 union select user_id from memberships_away where workspace_id = $1 and why = 'directory'
 		 union select user_id from scim_users where workspace_id = $1
 		 union select i.user_id from user_identities i
-		        where $3 and i.issuer = $2 and i.groups is not null
+		        where i.issuer = any($2) and i.groups is not null
 		          and exists (select 1 from directory_rules r, unnest(i.groups) g
 		                       where r.workspace_id = $1 and r.role is not null and lower(r.group_name) = lower(g))
-		 order by 1 limit 100000`, workspaceID, directoryIssuer(), directoryConf.groupsClaim != "")
+		 order by 1 limit 100000`, workspaceID, groupIssuers())
 	if err != nil {
 		return nil, err
 	}
@@ -495,7 +569,7 @@ func concerned(ctx context.Context, workspaceID int64) ([]int64, error) {
 func settleWorkspace(ctx context.Context, workspaceID int64) {
 	people, err := concerned(ctx, workspaceID)
 	if err != nil {
-		log.Printf("directory: workspace %d: %v", workspaceID, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", workspaceID), "err", err)
 		return
 	}
 	for _, id := range people {
@@ -503,7 +577,7 @@ func settleWorkspace(ctx context.Context, workspaceID int64) {
 			return
 		}
 		if _, err := settle(ctx, workspaceID, id, false); err != nil && !errors.Is(err, errFull) {
-			log.Printf("directory: workspace %d: %v", workspaceID, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", workspaceID), "err", err)
 		}
 	}
 }
@@ -548,14 +622,21 @@ func settleSoon(workspaceID int64) {
 // ---------------------------------------------------------------------------
 // OIDC_RECHECK
 
-// lapsed is a clause true of an account, read as alias, whose provider has
-// not vouched for it within OIDC_RECHECK; "false" where there is no limit
+// lapsed is a clause true of an account, read as alias, that came through
+// an identity provider - OIDC, SAML or LDAP - and that none of them has
+// vouched for within OIDC_RECHECK; "false" where there is no limit
 func lapsed(alias string) string {
-	if directoryConf.recheck == 0 || sso == nil {
+	if directoryConf.recheck == 0 || !anyProvider() {
 		return "false"
 	}
-	return `exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer = ` + sqlString(sso.Issuer) +
-		` and li.vouched_at < now() - interval '` + strconv.FormatInt(int64(directoryConf.recheck/time.Second), 10) + ` seconds')`
+	quoted := []string{}
+	for _, issuer := range directoryIssuers() {
+		quoted = append(quoted, sqlString(issuer))
+	}
+	in := strings.Join(quoted, ", ")
+	return `(exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer in (` + in + `))
+	   and not exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer in (` + in + `)
+	                    and li.vouched_at >= now() - interval '` + strconv.FormatInt(int64(directoryConf.recheck/time.Second), 10) + ` seconds'))`
 }
 
 // a string as a SQL literal: the issuer is the operator's, read once at
@@ -566,7 +647,7 @@ func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") 
 // provider has not vouched for within OIDC_RECHECK. Every request already
 // finds them nobody's (api/security.go); this ends what lingers.
 func sweepUnvouched(ctx context.Context) {
-	if directoryConf.recheck == 0 || sso == nil {
+	if directoryConf.recheck == 0 || !anyProvider() {
 		return
 	}
 	rows, err := db.DB.QueryContext(ctx,
@@ -574,7 +655,7 @@ func sweepUnvouched(ctx context.Context) {
 		  where u.id = s.user_id and s.revoked_at is null and `+lapsed("u")+`
 		 returning s.id, s.user_id`)
 	if err != nil {
-		log.Printf("directory: %v", err)
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	ended := map[string]bool{}
@@ -603,6 +684,10 @@ type DirectoryRoom struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// the rule still opens it. False for a room archived, made private or
+	// out of reach of whoever wrote the rule since it was saved: the page
+	// says so, and nobody new is let in
+	Opens bool `json:"opens"`
 }
 
 type DirectoryRule struct {
@@ -611,6 +696,8 @@ type DirectoryRule struct {
 	// the role its people hold, "" for a rule that only opens rooms
 	Role  string          `json:"role"`
 	Rooms []DirectoryRoom `json:"rooms"`
+	// the roles of the workspace's own it gives, by their ids
+	Roles []int64 `json:"roles"`
 }
 
 type SCIMToken struct {
@@ -624,8 +711,9 @@ type DirectoryView struct {
 	// the server signs people in through an identity provider, and its name
 	Provider     bool   `json:"provider"`
 	ProviderName string `json:"providerName"`
-	// the claim the groups are read from, "" for none: rules then act
-	// through SCIM alone
+	// where the groups are read from - the OIDC claim, the LDAP attribute
+	// or search, the SAML attribute - "" for none: rules then act through
+	// SCIM alone
 	GroupsClaim string `json:"groupsClaim"`
 	// hours a sign-in through the provider vouches for an account, 0 for no limit
 	RecheckHours int             `json:"recheckHours"`
@@ -648,12 +736,10 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DirectoryView{
-		Provider: sso != nil, GroupsClaim: directoryConf.groupsClaim, RecheckHours: int(directoryConf.recheck / time.Hour),
+		Provider: anyProvider(), GroupsClaim: groupsSource(), RecheckHours: int(directoryConf.recheck / time.Hour),
 		SCIM: directoryConf.scim, SCIMURL: link("/api/scim/v2"), Rules: []DirectoryRule{}, Tokens: []SCIMToken{},
 	}
-	if sso != nil {
-		out.ProviderName = env.Must().OIDC_NAME
-	}
+	out.ProviderName = providerNames()
 	const broke = "could not read the directory"
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select w.directory_decides, (select count(*) from scim_users where workspace_id = w.id), (select count(*) from scim_groups where workspace_id = w.id)
@@ -662,9 +748,10 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select r.id, r.group_name, coalesce(r.role, ''),
-		        coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'kind', c.kind) order by c.name)
-		                    from channels c where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.archived_at is null), '[]')::text
+		`select r.id, r.group_name, coalesce(r.role, ''), array_to_string(r.custom_roles, ','),
+		        coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'kind', c.kind,
+		                                                    'opens', c.id::text = any(string_to_array(`+ruleRoomsOpen+`, ','))) order by c.name)
+		                    from channels c where c.id = any(r.rooms) and c.workspace_id = r.workspace_id), '[]')::text
 		   from directory_rules r where r.workspace_id = $1 order by lower(r.group_name)`, m.WorkspaceID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -673,10 +760,13 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	for rows.Next() {
 		var rule DirectoryRule
-		var rooms string
-		if err := rows.Scan(&rule.ID, &rule.Group, &rule.Role, &rooms); err != nil || json.Unmarshal([]byte(rooms), &rule.Rooms) != nil {
+		var rooms, roles string
+		if err := rows.Scan(&rule.ID, &rule.Group, &rule.Role, &roles, &rooms); err != nil || json.Unmarshal([]byte(rooms), &rule.Rooms) != nil {
 			fail(w, http.StatusInternalServerError, broke)
 			return
+		}
+		if rule.Roles = idsOf(roles); rule.Roles == nil {
+			rule.Roles = []int64{}
 		}
 		out.Rules = append(out.Rules, rule)
 	}
@@ -706,6 +796,8 @@ type NewDirectoryRule struct {
 	// "admin", "member", "guest", or "" for a rule that only opens rooms
 	Role  string  `json:"role"`
 	Rooms []int64 `json:"rooms"`
+	// roles of the workspace's own it gives: an owner's rule only
+	Roles []int64 `json:"roles"`
 }
 
 // A rule is written by the admins, as an invite is: a rule for admins only
@@ -751,6 +843,10 @@ func saveDirectoryRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	roles, ok := checkRuleRoles(w, r, m, in.Roles)
+	if !ok {
+		return
+	}
 	if !throttleUser(w, me.UserID, "directory-rule", 60, time.Hour, "that is a lot of rules for one hour") {
 		return
 	}
@@ -765,18 +861,21 @@ func saveDirectoryRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, lang.Say("a workspace keeps {n} rules at most", "n", maxRules))
 		return
 	}
-	// an admin does not replace an owner's rule for admins
+	// an admin does not replace an owner's rule for admins, nor one that
+	// gives roles of the workspace's own
 	var was string
+	var gave bool
 	err = db.DB.QueryRowContext(r.Context(),
-		`select coalesce(role, '') from directory_rules where workspace_id = $1 and lower(group_name) = lower($2)`, m.WorkspaceID, group).Scan(&was)
-	if err == nil && Role(was) == RoleAdmin && m.Role != RoleOwner {
+		`select coalesce(role, ''), cardinality(custom_roles) > 0 from directory_rules where workspace_id = $1 and lower(group_name) = lower($2)`, m.WorkspaceID, group).Scan(&was, &gave)
+	if err == nil && (Role(was) == RoleAdmin || gave) && m.Role != RoleOwner {
 		failField(w, http.StatusForbidden, "role", "only an owner can change a rule that makes admins")
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, $2, nullif($3, ''), $4, $5)
-		 on conflict (workspace_id, lower(group_name)) do update set group_name = excluded.group_name, role = excluded.role, rooms = excluded.rooms`,
-		m.WorkspaceID, group, string(role), rooms, me.UserID); err != nil {
+		`insert into directory_rules (workspace_id, group_name, role, rooms, created_by, custom_roles) values ($1, $2, nullif($3, ''), $4, $5, $6)
+		 on conflict (workspace_id, lower(group_name)) do update set group_name = excluded.group_name, role = excluded.role, rooms = excluded.rooms,
+		    created_by = excluded.created_by, custom_roles = excluded.custom_roles`,
+		m.WorkspaceID, group, string(role), rooms, me.UserID, roles); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -802,12 +901,13 @@ func removeDirectoryRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var group, role string
+	var gave bool
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select group_name, coalesce(role, '') from directory_rules where id = $1 and workspace_id = $2`, id, m.WorkspaceID).Scan(&group, &role); err != nil {
+		`select group_name, coalesce(role, ''), cardinality(custom_roles) > 0 from directory_rules where id = $1 and workspace_id = $2`, id, m.WorkspaceID).Scan(&group, &role, &gave); err != nil {
 		fail(w, http.StatusNotFound, "no such rule")
 		return
 	}
-	if Role(role) == RoleAdmin && m.Role != RoleOwner {
+	if (Role(role) == RoleAdmin || gave) && m.Role != RoleOwner {
 		fail(w, http.StatusForbidden, "only an owner can change a rule that makes admins")
 		return
 	}

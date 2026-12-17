@@ -1,6 +1,22 @@
 // la piazza: a village square that keeps the hour of whoever looks at it.
-// Every colour is a custom property, and the four hours of the day - alba,
-// giorno, tramonto, notte - are four sets of them on <html data-phase>.
+// Every colour is a custom property. Two things choose them, and each
+// chooses its own:
+//
+// - the hour of the day - alba, giorno, tramonto, notte - on <html
+//   data-phase> (public/phase.js): the sky, the sun or the moon, the
+//   houses and their lamps, and a tint of the paper by day;
+// - the person's theme - light, dark, or what their system says - on <html
+//   data-theme>, as borgo paints it from the borgo_theme cookie before the
+//   first byte (theme.ts): the paper, the ink and everything read on them.
+//   Or the hour's, everybody's until they choose: no cookie, borgo's
+//   "system" painted, and <html data-paper> - night or day - written over it
+//   by public/phase.js before the first paint, from the hour it keeps.
+//
+// More contrast, when the person asks for it in their settings or their
+// system does, makes what is read stronger in either theme: the tokens in
+// "more contrast" at the end of this block. lib/look.test.ts reads these
+// blocks and checks every pair that carries words against WCAG AA, in both
+// themes, at every hour, with more contrast and without.
 
 @property --sky-top {
   syntax: "<color>";
@@ -11,6 +27,46 @@
   syntax: "<color>";
   inherits: true;
   initial-value: #d9ecee;
+}
+
+// the dark theme: the paper of the night, whatever the hour of the sky
+@mixin dark-paper {
+  --paper: #1b1a22;
+  --paper-2: #24232d;
+  --stone: #15151c;
+  --ink: #efe6d6;
+  --ink-soft: #b5ab9b;
+  --line: rgba(239, 230, 214, 0.13);
+  --accent: #f0a07a;
+  --accent-strong: #b4572f;
+  --on-accent: #fff8ee;
+  --accent-high: #ffc4a6;
+  --sage: #a3c296;
+  --danger: #ff9580;
+  --danger-high: #ffbdb0;
+  --on-danger: #1b1a22;
+  // at night the sun is laid thinner: the ink is light, and must stay
+  // 4.5:1 on it
+  --mark: rgba(234, 193, 94, 0.28);
+  --hover: rgba(240, 160, 122, 0.1);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+}
+
+// dark when the person chose it; when they follow the hour and it is
+// night; or when they chose their system's and it is dark. data-paper is
+// read in :where(), so that each is as strong as [data-theme] alone and
+// more contrast, after them, still wins over the dark paper
+@mixin when-dark {
+  &[data-theme="dark"],
+  &[data-theme="system"]:where([data-paper="night"]) {
+    @content;
+  }
+  @media (prefers-color-scheme: dark) {
+    &[data-theme="system"]:not(:where([data-paper])) {
+      @content;
+    }
+  }
 }
 
 :root {
@@ -34,6 +90,9 @@
   --orb-y: 24%;
   --stars: 0;
   --cloud: rgba(255, 255, 255, 0.82);
+  // words written straight on the sky, on the pages outside a workspace
+  --sky-ink: #3a2d23;
+  --sky-accent: #a44f2b;
 
   --paper: #f6efe1;
   --paper-2: #fffcf5;
@@ -41,12 +100,19 @@
   --ink: #3a2d23;
   --ink-soft: #6b5a4c;
   --line: rgba(58, 45, 35, 0.14);
-  --accent: #a44f2b;
+  // a shade deeper than the buttons' for words: 4.5:1 on the stone of every hour
+  --accent: #954422;
   --accent-strong: #a44f2b;
   --on-accent: #fff8ee;
+  // the accent, and the danger, with more contrast asked for
+  --accent-high: #7a3519;
   --sage: #4f6f45;
   --sun: #eac15e;
+  // the sun laid under a word found, or your own name in a message
+  --mark: rgba(234, 193, 94, 0.6);
   --danger: #a3341f;
+  --danger-high: #7e2413;
+  --on-danger: #fff8ee;
   --hover: rgba(164, 79, 43, 0.09);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 34px -18px rgba(58, 45, 35, 0.45);
 
@@ -90,6 +156,8 @@
   --orb-glow: rgba(255, 138, 74, 0.65);
   --stars: 0.25;
   --cloud: rgba(255, 214, 170, 0.6);
+  --sky-ink: #fff8ee;
+  --sky-accent: #ffc59e;
   --paper: #f5ead8;
   --paper-2: #fff9ee;
   --stone: #ecdcc4;
@@ -104,6 +172,9 @@
   --window-lit: #ffd98a;
 }
 
+// the night is the sky's and the houses': the paper is the theme's - dark
+// at night for whoever follows the hour, and a light theme chosen stays
+// light at midnight under the stars
 [data-phase="notte"] {
   --sky-top: #0f1430;
   --sky-bottom: #2a3157;
@@ -111,19 +182,8 @@
   --orb-glow: rgba(244, 236, 216, 0.35);
   --stars: 1;
   --cloud: rgba(150, 160, 200, 0.16);
-  --paper: #1b1a22;
-  --paper-2: #24232d;
-  --stone: #15151c;
-  --ink: #efe6d6;
-  --ink-soft: #b5ab9b;
-  --line: rgba(239, 230, 214, 0.13);
-  --accent: #f0a07a;
-  --accent-strong: #b4572f;
-  --on-accent: #fff8ee;
-  --sage: #a3c296;
-  --danger: #ff9580;
-  --hover: rgba(240, 160, 122, 0.1);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
+  --sky-ink: #fff8ee;
+  --sky-accent: #ffc59e;
   --wall-0: #3d3a4d;
   --wall-1: #454158;
   --wall-2: #363345;
@@ -136,7 +196,35 @@
   --window-empty: #2c2a38;
   --window-lit: #ffd67a;
   --cypress: #16261f;
-  color-scheme: dark;
+}
+
+:root {
+  @include when-dark {
+    @include dark-paper;
+  }
+}
+
+// more contrast: the soft words nearly as strong as the rest, the lines
+// drawn, the accent deeper. Asked for in the settings (data-contrast on the
+// frame, from the account) or by the system (prefers-contrast). After the
+// themes, so that it wins over either of them
+@mixin more-contrast {
+  --ink-soft: color-mix(in srgb, var(--ink) 86%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 58%, transparent);
+  --accent: var(--accent-high);
+  --danger: var(--danger-high);
+  --hover: color-mix(in srgb, var(--accent-high) 16%, transparent);
+}
+
+:root:has(.piazza[data-contrast="more"]) {
+  @include more-contrast;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    @include more-contrast;
+  }
 }
 
 *,
@@ -208,6 +296,32 @@ img {
   border-radius: 6px;
 }
 
+// where the skip link and the frame send the keyboard: focused to be read
+// from, not to be pressed, so no ring is drawn around the whole page
+#content:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 25%, transparent);
+  transform: translateY(-200%);
+
+  &:focus,
+  &:focus-visible {
+    transform: none;
+  }
+}
+
 ::selection {
   background: color-mix(in srgb, var(--sun) 55%, transparent);
 }
@@ -228,7 +342,7 @@ kbd {
 }
 
 mark {
-  background: color-mix(in srgb, var(--sun) 60%, transparent);
+  background: var(--mark);
   color: inherit;
   border-radius: 3px;
   padding: 0 0.1em;
@@ -480,6 +594,21 @@ select {
   &.role-guest {
     border-style: dashed;
   }
+
+  // a role of the workspace's own: its name as the owner wrote it
+  &.role-custom {
+    text-transform: none;
+    letter-spacing: 0.02em;
+    border-color: var(--accent-strong);
+    color: var(--accent-strong);
+  }
+}
+
+.custom-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0;
 }
 
 .badge {
@@ -593,6 +722,10 @@ select {
 
 .tile-letters {
   position: relative;
+
+  &::before {
+    content: attr(data-letters);
+  }
 }
 
 .lamp {
@@ -861,7 +994,7 @@ select {
     font-size: 1.35rem;
     font-weight: 700;
     letter-spacing: 0.01em;
-    color: var(--ink);
+    color: var(--sky-ink);
     text-decoration: none;
 
     img {
@@ -876,7 +1009,7 @@ select {
     gap: clamp(0.6rem, 2vw, 1.3rem);
 
     a:not(.button) {
-      color: var(--ink);
+      color: var(--sky-ink);
       font-weight: 600;
       text-decoration: none;
 
@@ -886,13 +1019,9 @@ select {
     }
   }
 
-  [data-phase="notte"] &,
-  [data-phase="tramonto"] & {
-    .brand,
-    nav a:not(.button),
-    .ghost {
-      color: #fff8ee;
-    }
+  .ghost,
+  .lang-pick summary {
+    color: var(--sky-ink);
   }
 }
 
@@ -1800,6 +1929,14 @@ span.row {
   margin: 0 auto 1rem;
 }
 
+// the later button closes the list, and the way back to the latest stands
+// over the foot of the list whenever it is there: room under it, so the
+// pill never covers it
+.messages > .earlier:last-child {
+  margin: 1rem auto 3.4rem;
+  scroll-margin-bottom: 3.4rem;
+}
+
 .beginning {
   padding: 2.4rem clamp(1rem, 3vw, 2.2rem) 1.8rem;
   margin-bottom: 1rem;
@@ -1890,7 +2027,7 @@ span.row {
   font-weight: 650;
 
   &.me {
-    background: color-mix(in srgb, var(--sun) 60%, transparent);
+    background: var(--mark);
     color: var(--ink);
   }
 }
@@ -2721,8 +2858,8 @@ a.me {
     color: var(--ink-soft);
 
     code {
+      // full colour: a faded code fell under 4.5:1 on the paper (WCAG 1.4.3)
       font-size: 0.95em;
-      opacity: 0.85;
     }
   }
 
@@ -3111,12 +3248,8 @@ a.me {
 
 .danger-button {
   background: var(--danger);
-  color: #fff8ee;
+  color: var(--on-danger);
   box-shadow: 0 6px 14px -8px var(--danger);
-
-  [data-phase="notte"] & {
-    color: #1b1a22;
-  }
 }
 
 .danger-panel {
@@ -3483,13 +3616,20 @@ a.me {
     z-index: 20;
     width: min(88vw, 320px);
     translate: -102% 0;
-    transition: translate 0.25s ease;
+    // put away, it is out of the keyboard's way too: nothing in it takes the
+    // focus where nobody can see it (once it has slid out)
+    visibility: hidden;
+    transition:
+      translate 0.25s ease,
+      visibility 0s linear 0.25s;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
   }
 
   .nav-open {
     .portico {
       translate: 0 0;
+      visibility: visible;
+      transition: translate 0.25s ease;
     }
 
     .scrim {
@@ -4917,9 +5057,35 @@ html {
     margin: 0.1rem 2.6rem 0 -0.35rem;
   }
 
+  // what a finger presses is 44 points each way. The pinned messages'
+  // button is that size itself, its pin in the middle: its left edge where
+  // the layer 0.9 first gave it ended, short of the people in a call beside
+  // it, and its right edge at the screen's, so that the pin is drawn where
+  // it was (a layer that reached past one side only left the other side's
+  // edge on whatever was under it). A name in a message (a line of text
+  // tall, as wide as the name) is given the rest of its 44 by a layer of
+  // its own that draws nothing, over the first line of what was said, which
+  // opens nothing
   .room-tools {
-    top: 2.95rem;
-    right: 0.6rem;
+    top: calc(2.95rem - 2px);
+    right: calc(0.6rem - 9px);
+  }
+
+  .room-tools .ghost {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .byline .name {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -10px -14px;
+    }
   }
 
   .keyboard-open .room-rings {
@@ -5279,6 +5445,56 @@ html {
   &.live {
     color: var(--sage);
     box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+}
+
+// a visitor of the demo is told what it is, above every page of it
+.demo-banner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  padding: 0.45rem clamp(1rem, 3vw, 2.2rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper-2));
+  color: var(--ink);
+  font-size: 0.92rem;
+
+  span {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  // a finger's height, taken from the banner's own padding so it grows no taller
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -0.45rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.demo-rules {
+  list-style: none;
+  margin: 0 0 1.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+
+  li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+  }
+
+  svg {
+    flex: none;
+    position: relative;
+    top: 0.15em;
   }
 }
 
@@ -5958,47 +6174,21 @@ html {
     color: var(--ink);
   }
 
-  .badges {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem 0.6rem;
-    margin-top: 2rem;
-
-    li {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45em;
-      padding: 0.38em 0.9em;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--paper-2) 62%, transparent);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
-      backdrop-filter: blur(6px);
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--ink);
-
-      .icon {
-        color: var(--accent);
-      }
-    }
-  }
-
-  [data-phase="notte"] & .hero-words,
-  [data-phase="tramonto"] & .hero-words {
+  // written on the sky: in the sky's ink, whatever the theme of the paper
+  .hero-words {
     h1,
     .lead,
     .hero-note {
-      color: #fff8ee;
+      color: var(--sky-ink);
     }
 
     h1 em,
     .eyebrow {
-      color: #ffc59e;
+      color: var(--sky-accent);
     }
 
     .quiet-button {
-      color: #fff8ee;
+      color: var(--sky-ink);
     }
   }
 
@@ -6037,13 +6227,16 @@ html {
     display: none;
   }
 
-  [data-phase="notte"] & .window {
-    img.by-day {
-      display: none;
-    }
+  // the app as it looks in the visitor's theme
+  @at-root :root {
+    @include when-dark {
+      .window img.by-day {
+        display: none;
+      }
 
-    img.by-night {
-      display: block;
+      .window img.by-night {
+        display: block;
+      }
     }
   }
 
@@ -6761,6 +6954,808 @@ html {
   }
 }
 
+// ---- 0.9: the landing's new parts ---------------------------------------------
+// What is new since 0.6, each with a small picture of the app drawn in the
+// page's own paper and ink (pages/index.tsx: PasskeyMock and the rest), so
+// it follows the theme and the hour and costs no image; the app on a desk
+// beside the phone; and what piazza does not do yet, said plainly.
+
+.landing {
+  // the line that says what is new, above the eyebrow: a link to it
+  .hero-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    max-width: 100%;
+    min-height: 44px;
+    margin-bottom: 1.1rem;
+    padding: 0.3em 0.9em 0.3em 0.35em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--paper-2) 70%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+    backdrop-filter: blur(6px);
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: start;
+
+    b {
+      flex: none;
+      padding: 0.2em 0.7em;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      color: var(--on-accent);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .icon {
+      flex: none;
+      color: var(--accent);
+      transition: translate 0.2s ease;
+    }
+
+    &:hover .icon {
+      translate: 3px 0;
+    }
+  }
+
+  // four figures under the buttons: what there is one of, and none of
+  .proof {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 0.6rem;
+    margin-top: 2rem;
+
+    li {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.4em;
+      padding: 0.42em 1em;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--paper-2) 62%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+      backdrop-filter: blur(6px);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    b {
+      font-family: var(--serif);
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+    }
+  }
+
+  // ---- what is new: a grid of eight, two of them wide
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: dense;
+    gap: 1.1rem;
+    margin-top: clamp(2.2rem, 5vw, 3.2rem);
+
+    > li {
+      display: flex;
+      flex-direction: column;
+      padding: 1.1rem 1.25rem 1.35rem;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--sky-top) 22%, transparent), transparent 65%),
+        var(--paper-2);
+      transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease,
+        opacity 0.7s ease;
+    }
+
+    > li:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow);
+    }
+
+    // four of them wide, so that three rows are full
+    .bento-passkeys,
+    .bento-move-in,
+    .bento-calls,
+    .bento-links {
+      grid-column: span 2;
+    }
+
+    h3 {
+      margin: 1rem 0 0.35rem;
+      font-size: 1.16rem;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+  }
+
+  // a small picture of the app
+  .mock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 118px;
+    margin: 0;
+    padding: 0.9rem;
+    border-radius: 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    font-size: 0.82rem;
+    color: var(--ink);
+    // a picture: nothing in it is pressed, chosen or read on its own
+    user-select: none;
+  }
+
+  .mock-passkey {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+
+    .mock-field {
+      padding: 0.45rem 0.7rem;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--paper-2);
+      color: var(--ink-soft);
+    }
+
+    .mock-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45em;
+      padding: 0.5rem 0.7rem;
+      border-radius: 9px;
+      background: var(--accent-strong);
+      color: var(--on-accent);
+      font-weight: 650;
+    }
+
+    .mock-file {
+      display: flex;
+      align-items: center;
+      gap: 0.45em;
+      padding-top: 0.2rem;
+      color: var(--ink-soft);
+
+      b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+    }
+
+    .mock-seal {
+      margin-inline-start: auto;
+      padding: 0.1em 0.6em;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--sage) 16%, transparent);
+      // the sage alone is 3.9:1 on its own tint over the stone of the
+      // evening: a third of the ink makes it 5:1 at every hour
+      color: color-mix(in srgb, var(--sage) 70%, var(--ink));
+      font-style: normal;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+  }
+
+  .mock-chips {
+    align-content: center;
+
+    span {
+      padding: 0.28em 0.75em;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--paper-2);
+      font-weight: 600;
+    }
+
+    span:nth-child(-n + 5) {
+      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+      color: var(--accent);
+    }
+  }
+
+  .mock-move {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+
+    .mock-sources,
+    .mock-dest {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .mock-sources span {
+      padding: 0.3em 0.8em;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--paper-2);
+      font-weight: 650;
+    }
+
+    .mock-arrow {
+      color: var(--accent);
+    }
+
+    .mock-dest {
+      justify-items: start;
+
+      img {
+        border-radius: 50%;
+      }
+
+      span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4em;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-soft);
+      }
+
+      b {
+        color: var(--ink);
+      }
+
+      .icon {
+        color: var(--sage);
+      }
+    }
+  }
+
+  .mock-roles {
+    display: grid;
+    gap: 0.45rem;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    b {
+      font-weight: 650;
+      margin-inline-end: 0.2rem;
+    }
+  }
+
+  .mock-pill {
+    padding: 0.08em 0.6em;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--paper-2));
+    color: var(--accent);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .mock-links {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+
+    .mock-room {
+      padding: 0.65rem 0.9rem;
+      font-family: var(--serif);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .mock-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      padding: 0.55rem 0.9rem 0.8rem;
+      border-top: 1px solid var(--line);
+      background: var(--paper-2);
+
+      span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
+        padding: 0.25em 0.65em;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        font-weight: 600;
+      }
+
+      i {
+        font-style: normal;
+        font-weight: 500;
+        color: var(--ink-soft);
+        font-size: 0.74rem;
+      }
+    }
+  }
+
+  .mock-themes {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+
+    .swatch {
+      position: relative;
+      display: grid;
+      place-items: center;
+      flex: 1;
+      height: 72px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+
+    .swatch-hour {
+      background: linear-gradient(135deg, #1d2347 50%, #d9ecee 50%);
+    }
+
+    .swatch-light {
+      background: #fffcf5;
+      color: #a44f2b;
+    }
+
+    .swatch-dark {
+      background: #24232d;
+    }
+
+    .swatch-compact {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: stretch;
+      gap: 4px;
+      padding: 0 10px;
+      background: var(--paper-2);
+
+      i {
+        display: block;
+        height: 5px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--ink) 22%, transparent);
+      }
+    }
+
+    .mini-moon,
+    .mini-sun {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+    }
+
+    .mini-moon {
+      background: #f4ecd8;
+      box-shadow: inset -5px -2px 0 0 #1a2042;
+    }
+
+    .swatch-hour .mini-moon {
+      top: 14px;
+      left: 14px;
+    }
+
+    .mini-sun {
+      right: 14px;
+      bottom: 14px;
+      background: #f3c85c;
+      box-shadow: 0 0 12px 3px rgba(243, 200, 92, 0.6);
+    }
+  }
+
+  .mock-call {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 1fr auto;
+    gap: 0.5rem;
+    background: #1d1b22;
+    border-color: transparent;
+
+    .mock-screen {
+      display: grid;
+      align-content: end;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: end;
+      gap: 6px;
+      height: 70px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #2c2a33;
+      box-shadow: inset 0 0 0 2px #6fa0c0;
+
+      i {
+        border-radius: 3px 3px 0 0;
+        background: #7fb9d6;
+      }
+
+      i:nth-child(1) {
+        height: 18px;
+      }
+
+      i:nth-child(2) {
+        height: 32px;
+      }
+
+      i:nth-child(3) {
+        height: 25px;
+        background: #f0a07a;
+      }
+
+      i:nth-child(4) {
+        height: 42px;
+      }
+    }
+
+    .mock-people {
+      display: flex;
+      align-items: center;
+    }
+
+    .mock-faces {
+      display: grid;
+      gap: 6px;
+    }
+
+    .mock-controls {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: center;
+      gap: 0.45rem;
+      color: #efe6d6;
+
+      .icon {
+        box-sizing: content-box;
+        padding: 6px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      b .icon {
+        background: #b4432c;
+      }
+    }
+  }
+
+  .mock-voice {
+    flex-wrap: nowrap;
+
+    .mock-play {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--accent-strong);
+      color: var(--on-accent);
+    }
+
+    .mock-wave {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex: 1;
+      height: 36px;
+
+      i {
+        flex: 1;
+        min-height: 3px;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--accent) 70%, var(--paper));
+      }
+
+      i:nth-child(n + 9) {
+        background: color-mix(in srgb, var(--ink) 25%, transparent);
+      }
+    }
+
+    b {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+  }
+
+  // ---- a phone and a desk
+  .pocket .split {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .devices {
+    position: relative;
+    padding-bottom: 2.5rem;
+
+    .phone {
+      position: absolute;
+      right: -1rem;
+      bottom: 0;
+      width: min(170px, 30%);
+      padding: 6px;
+      border-radius: 30px;
+
+      img {
+        border-radius: 25px;
+      }
+    }
+  }
+
+  .desk {
+    width: 88%;
+  }
+
+  .desk-window {
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--paper-2);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent),
+      0 34px 70px -30px rgba(40, 28, 20, 0.55);
+  }
+
+  // the title bar the app draws itself: the sky, with the window's buttons on it
+  .desk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    padding-inline-start: 10px;
+    background: linear-gradient(var(--sky-top), var(--sky-bottom));
+
+    img {
+      border-radius: 50%;
+    }
+  }
+
+  .desk-buttons {
+    display: flex;
+    height: 100%;
+
+    i {
+      position: relative;
+      width: 38px;
+      height: 100%;
+    }
+
+    // minimise, maximise, close, drawn as Windows draws them
+    i::before {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 9px;
+      translate: -50% -50%;
+      border-top: 1.5px solid var(--sky-ink);
+    }
+
+    i:nth-child(2)::before {
+      height: 9px;
+      border: 1.5px solid var(--sky-ink);
+    }
+
+    i:nth-child(3)::before,
+    i:nth-child(3)::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 11px;
+      border-top: 1.5px solid var(--sky-ink);
+      translate: -50% -50%;
+      rotate: 45deg;
+    }
+
+    i:nth-child(3)::after {
+      rotate: -45deg;
+    }
+  }
+
+  .desk-body {
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    min-height: 190px;
+  }
+
+  .desk-side {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+    padding: 0.8rem 0.7rem;
+    background: var(--stone);
+    border-right: 1px solid var(--line);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+
+    b {
+      padding: 0.15em 0.5em;
+      border-radius: 6px;
+      background: var(--hover);
+      color: var(--ink);
+    }
+
+    .desk-unread {
+      color: var(--ink);
+      font-weight: 700;
+    }
+  }
+
+  .desk-talk {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+    padding: 0.9rem;
+  }
+
+  .desk-line {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+
+    i {
+      height: 9px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--ink) 14%, transparent);
+    }
+  }
+
+  // the taskbar, with the app's icon and the number of what waits on it
+  .desk-dock {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.6rem;
+    width: fit-content;
+    margin: 0.9rem auto 0;
+    padding: 0.4rem 0.8rem;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--paper-2) 80%, transparent);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 10px 24px -14px rgba(40, 28, 20, 0.5);
+
+    > i {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--ink) 12%, transparent);
+    }
+  }
+
+  .desk-icon {
+    position: relative;
+
+    img {
+      display: block;
+      border-radius: 50%;
+    }
+
+    b {
+      position: absolute;
+      top: -6px;
+      right: -8px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 9px;
+      background: #c0392b;
+      color: #fff;
+      font-size: 0.7rem;
+      line-height: 18px;
+      text-align: center;
+    }
+  }
+
+  .pocket .ticks {
+    margin: 1.4rem 0 0.8rem;
+  }
+
+  .tongues-words {
+    margin-top: 1.8rem;
+    font-size: 1rem;
+  }
+
+  .tongues-words + .tongues {
+    margin-top: 0.8rem;
+  }
+
+  // ---- what piazza does not do yet
+  .limits {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.8rem 2.5rem;
+    margin: clamp(2rem, 4vw, 2.8rem) 0 1.4rem;
+
+    li {
+      position: relative;
+      padding-inline-start: 1.6rem;
+      line-height: 1.55;
+      color: var(--ink);
+
+      // a short dash, not a tick: these are what is missing
+      &::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 0.1rem;
+        top: 0.72em;
+        width: 0.8rem;
+        border-top: 2.5px solid var(--accent);
+      }
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .landing .bento {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .landing {
+    .pocket .split {
+      grid-template-columns: 1fr;
+    }
+
+    .devices {
+      order: 2;
+    }
+
+    .limits {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+@media (max-width: 620px) {
+  .landing {
+    .bento {
+      grid-template-columns: 1fr;
+
+      .bento-passkeys,
+      .bento-move-in,
+      .bento-calls,
+      .bento-links {
+        grid-column: auto;
+      }
+    }
+
+    .hero-new {
+      font-size: 0.84rem;
+    }
+
+    .proof li {
+      font-size: 0.84rem;
+    }
+
+    .desk {
+      width: 100%;
+    }
+
+    .devices .phone {
+      width: 36%;
+      right: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .bento > li,
+  .landing .hero-new .icon {
+    transition: none;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -7326,6 +8321,10 @@ html {
 
     .lang-code {
       display: inline;
+
+      &::before {
+        content: attr(data-code);
+      }
     }
   }
 }
@@ -7899,4 +8898,550 @@ html {
   .copy-field {
     max-width: 100%;
   }
+}
+
+// ---- the links at the top of a room -----------------------------------------------
+// A bar under the room's head (components/RoomLinks.tsx): each link a name
+// and the domain it goes to, a message of the room a name alone. On a desk
+// it is one line that scrolls sideways when it is full; on a phone it is
+// folded into one button, and opens as a list.
+
+.room-links {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem clamp(1rem, 3vw, 2.2rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+  transition: background-color 0.8s ease;
+
+  > ul {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  li {
+    flex: none;
+  }
+}
+
+// nothing kept yet: only the editor, opened from the pinned messages
+.room-links.empty {
+  padding: 0;
+  border: 0;
+}
+
+.room-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 18rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  .icon {
+    color: var(--accent);
+  }
+
+  &:hover {
+    background: var(--hover);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .link-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .link-host {
+    flex: none;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+}
+
+.room-links-fold {
+  display: none;
+}
+
+.room-links-editor {
+  top: calc(100% + 0.4rem);
+  left: clamp(1rem, 3vw, 2.2rem);
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 1.2rem 1.3rem;
+
+  h2 {
+    font-size: 1.05rem;
+    margin-bottom: 0.3rem;
+  }
+
+  > p {
+    margin: 0 0 0.6rem;
+    font-size: 0.88rem;
+  }
+
+  ol {
+    margin: 0;
+  }
+
+  .link-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.6rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .link-fields {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .link-host {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
+  .link-message {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding-bottom: 0.55rem;
+    font-size: 0.88rem;
+  }
+
+  .link-moves {
+    display: flex;
+    gap: 0.1rem;
+    padding-bottom: 0.15rem;
+  }
+
+  .add-link {
+    margin-top: 0.3rem;
+  }
+
+  .error {
+    margin: 0.6rem 0 0;
+  }
+
+  .link-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+}
+
+.pins-links {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+
+@media (max-width: 820px) {
+  // folded: one button, a finger's height, that says how many
+  .room-links {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0 0.6rem;
+
+    > ul {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.3rem;
+      padding: 0 0 0.5rem;
+      overflow: visible;
+    }
+
+    &.open > ul {
+      display: flex;
+    }
+
+    .room-link {
+      width: 100%;
+      max-width: none;
+      min-height: 44px;
+      padding: 0.4rem 0.85rem;
+      border-radius: 12px;
+    }
+
+    .room-links-edit {
+      align-self: flex-end;
+
+      .ghost {
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+      }
+    }
+  }
+
+  .room-links-fold {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 0 0.5rem;
+
+    .icon:last-child {
+      transition: rotate 0.15s ease;
+    }
+
+    .open > & .icon:last-child {
+      rotate: 90deg;
+    }
+  }
+
+  .keyboard-open .room-links {
+    display: none;
+  }
+
+  .room-links-editor {
+    .link-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .link-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .link-moves {
+      justify-content: flex-end;
+    }
+
+    input,
+    .button,
+    .ghost {
+      min-height: 44px;
+    }
+
+    .link-moves .ghost {
+      justify-content: center;
+      min-width: 44px;
+    }
+  }
+
+  .pins-links {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-links-fold .icon:last-child {
+    transition: none;
+  }
+}
+
+// ---- how piazza looks: the settings -----------------------------------------------
+
+.look-form {
+  margin: 0;
+
+  + .switch-row {
+    border-top: 1px solid var(--line);
+  }
+}
+
+// ---- compact: more messages on a screen ---------------------------------------------
+// Smaller faces, tighter lines, less air between what was said. What a
+// finger presses keeps its 44 points on a phone: a face drawn smaller is
+// still that big to the touch.
+
+.piazza[data-density="compact"] {
+  .message {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 0 0.7rem;
+    padding-top: 0.34rem;
+    padding-bottom: 0.06rem;
+    line-height: 1.45;
+
+    &.compact {
+      padding-top: 0;
+    }
+
+    .gutter time {
+      font-size: 0.6rem;
+    }
+
+    .face {
+      position: relative;
+      border-radius: 8px;
+
+      .tile {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        font-size: 0.62rem;
+      }
+
+      // a finger's 44 points around a face drawn at 30
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+      }
+    }
+  }
+
+  .byline {
+    gap: 0.55rem;
+    margin: 0;
+
+    .name {
+      font-size: 0.95rem;
+    }
+
+    time {
+      font-size: 0.72rem;
+    }
+  }
+
+  .day {
+    margin-top: 0.9rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .beginning {
+    padding-top: 1.4rem;
+    padding-bottom: 1.1rem;
+  }
+}
+
+@media (max-width: 820px) {
+  // a face's 44 points and a name's, side by side and not over each other:
+  // the face reaches 7px past its edge, the name 6px before its own, and
+  // the gap between them is wider than both, with room to spare
+  .piazza[data-density="compact"] {
+    .message {
+      gap: 0 0.9rem;
+    }
+
+    .byline .name::after {
+      left: -6px;
+    }
+  }
+}
+
+// ---- forced colours: Windows' high contrast, and its like ------------------------------
+// The system paints every colour. What only a colour said is given a line
+// to say it with; the village, the faces and the lamps keep their own
+// colours, which are pictures and say nothing that is not said in words.
+
+@media (forced-colors: active) {
+  .sky,
+  .skyline,
+  .tile,
+  .lamp {
+    forced-color-adjust: none;
+  }
+
+  .switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 2px solid ButtonText;
+
+    &::after {
+      top: 2px;
+      left: 2px;
+      background: ButtonText;
+      box-shadow: none;
+    }
+
+    &.on {
+      background: Highlight;
+      border-color: Highlight;
+
+      &::after {
+        background: HighlightText;
+      }
+    }
+  }
+
+  .button,
+  .room-link,
+  .to-latest,
+  .badge,
+  .mention,
+  .popover {
+    border: 1px solid ButtonText;
+  }
+
+  .message:hover,
+  .message:focus-within,
+  .ghost:hover {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  // what only a tint said - the page you are on, the reaction that is
+  // yours, the room the arrows are on - is said by an edge
+  .row.current,
+  [aria-current="page"],
+  .reaction.mine,
+  [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  // the layers over a page: an edge where a shadow was all that set them apart
+  .sheet-frame,
+  .lightbox .panel,
+  .profile-card,
+  .switcher,
+  .thread-place,
+  .skip-link {
+    border: 1px solid CanvasText;
+  }
+}
+
+// ---- on a desk: the installed app draws its own title bar ----------------------
+// With window-controls-overlay (the manifest's display_override), Chrome and
+// Edge give the whole window to the page, keep the window's buttons in a
+// corner over it, and say where the rest of the bar is (env(titlebar-area-*)).
+// public/phase.js writes <html data-titlebar> while they do. The sky of
+// every page goes up under it: .titlebar, a strip of it, moves the window,
+// and whatever is pressed starts below it, never under the buttons.
+// --titlebar is nothing anywhere else - a tab, a phone, a window with the
+// browser's own bar - so nothing moves there.
+:root {
+  --titlebar: 0px;
+}
+
+.titlebar {
+  display: none;
+}
+
+:root[data-titlebar] {
+  --titlebar: env(titlebar-area-height, 33px);
+
+  .titlebar {
+    display: block;
+    position: fixed;
+    z-index: 60;
+    top: env(titlebar-area-y, 0px);
+    left: env(titlebar-area-x, 0px);
+    width: env(titlebar-area-width, 100%);
+    height: var(--titlebar);
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+
+  .shell {
+    grid-template-rows: calc(clamp(112px, 19vh, 176px) + var(--titlebar)) minmax(0, 1fr);
+  }
+
+  .horizon-title {
+    top: calc(var(--titlebar) + 0.6rem);
+  }
+
+  .site-head {
+    padding-top: calc(var(--titlebar) + 0.5rem);
+  }
+
+  // the way to the content, when a key brings it out, comes out below the bar
+  .skip-link {
+    top: calc(var(--titlebar) + 8px);
+  }
+}
+
+@media (max-width: 820px) {
+  :root[data-titlebar] {
+    .shell {
+      grid-template-rows: calc(96px + var(--titlebar)) minmax(0, 1fr);
+    }
+
+    // the rooms, drawn over the window from its edge, start under the bar
+    .portico {
+      padding-top: calc(var(--titlebar) + 1.2rem);
+    }
+  }
+}
+
+// the browser's offer to install piazza on a desk: Safari's two steps
+.desk-steps {
+  margin: 0.2rem 0 0.4rem;
+  padding-inline-start: 1.4rem;
+
+  li + li {
+    margin-top: 0.2rem;
+  }
+}
+
+// what another app shared to piazza, and the rooms it may go to (pages/share.tsx)
+.shared-words {
+  margin: 0 0 1rem;
+  padding: 0.7rem 1rem;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.share-place h2 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.share-rooms {
+  display: grid;
+  gap: 0.3rem;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper-2);
+    color: var(--ink);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--accent);
+    }
+  }
+}
+
+// the way to an account, under the buttons, written on the sky
+.landing .hero-words .hero-note a {
+  color: var(--sky-ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }

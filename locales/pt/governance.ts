@@ -103,8 +103,8 @@ export const governance: Record<string, string> = {
   "Set the room's rule": "Definir a regra da sala",
 
   // legal holds
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
-    "Enquanto uma retenção está em vigor, os prazos de guarda não apagam nada do que ela cobre, uma mensagem que alguém apaga sai da sala e fica guardada à parte para a exportação, e a sala não pode ser apagada nem o espaço de trabalho fechado. Uma retenção guarda: não mostra a ninguém nada que a pessoa já não pudesse ler antes. Só os proprietários veem esta lista, e cada aplicação ou liberação de uma retenção fica escrita no registro de segurança.",
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+    "Enquanto uma retenção está em vigor, os prazos de guarda não apagam nada do que ela cobre, uma mensagem que alguém apaga sai da sala e fica guardada à parte para a exportação, e a sala não pode ser apagada nem o espaço de trabalho fechado. Uma retenção só preserva: não mostra a ninguém nada que a pessoa já não pudesse ler antes. Só os proprietários veem esta lista, e cada aplicação ou liberação de uma retenção fica escrita no registro de segurança.",
   "No hold stands.": "Nenhuma retenção em vigor.",
   "everything said in {name}": "tudo o que foi dito em {name}",
   "everything {name} wrote": "tudo o que {name} escreveu",
@@ -153,7 +153,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "Abrir na sala dela",
   "A word for whoever reported it {aside}": "Um recado para quem denunciou {aside}",
   "Remove the message": "Remover a mensagem",
-  Resolved: "Resolvida",
+  Resolve: "Resolver",
   Dismiss: "Descartar",
   "waiting for an admin": "aguardando um administrador",
   resolved: "resolvida",
@@ -173,7 +173,7 @@ export const governance: Record<string, string> = {
   Tokens: "Tokens",
   "Your tokens": "Seus tokens",
   "A token lets a script of yours read and write in this workspace as you, by sending {header} to the same api this page uses. It opens the rooms you can read and nothing else: no settings, no people, no other workspace. Give it the least it needs and the shortest life that will do.":
-    "Um token permite que um script seu leia e escreva neste espaço de trabalho como você, enviando {header} à mesma API que esta página usa. Ele abre as salas que você pode ler e nada mais: nem configurações, nem pessoas, nem outro espaço de trabalho. Dê a ele o mínimo de que precisa e a vida mais curta que servir.",
+    "Um token permite que um script seu leia e escreva neste espaço de trabalho como você, enviando {header} à mesma API que esta página usa. Ele abre as salas que você pode ler e nada mais: nem configurações, nem pessoas, nem outro espaço de trabalho. Dê a ele só as permissões de que precisa e a validade mais curta possível.",
   "Personal tokens are switched off on this server: the ones listed open nothing.": "Os tokens pessoais estão desativados neste servidor: os que aparecem na lista não abrem nada.",
   "{name} is made. It is shown now and never again: only a fingerprint of it is kept.": "{name} está pronto. Ele aparece agora e nunca mais: dele só fica guardada uma impressão digital.",
   "You have no token here.": "Você não tem nenhum token aqui.",
@@ -197,7 +197,7 @@ export const governance: Record<string, string> = {
   // the server's settings
   "Server settings": "Configurações do servidor",
   "What is decided here holds at once, with no restart, and stands before the same variable in {env}; taken back, {env} holds again. Secrets, the addresses of other services and what guards the door - how people sign in, the second step, how long a browser stays signed in, who the admins are - are not here on purpose: they stay in {env}. Every change is written in the security log.":
-    "O que é decidido aqui vale na hora, sem reiniciar, e prevalece sobre a mesma variável no {env}; desfeita a decisão, o {env} volta a valer. Os segredos, os endereços de outros serviços e o que guarda a porta - como as pessoas entram, a segunda etapa, por quanto tempo um navegador fica conectado, quem são os administradores - não estão aqui de propósito: ficam no {env}. Toda mudança fica escrita no registro de segurança.",
+    "O que é decidido aqui vale na hora, sem reiniciar, e prevalece sobre a mesma variável no {env}; desfeita a decisão, o {env} volta a valer. Os segredos, os endereços de outros serviços e o que protege a entrada - como as pessoas entram, a segunda etapa, por quanto tempo um navegador fica conectado, quem são os administradores - não estão aqui de propósito: ficam no {env}. Toda mudança fica escrita no registro de segurança.",
   "Who comes in": "Quem entra",
   Limits: "Limites",
   "What is switched on": "O que está ativado",
@@ -245,7 +245,7 @@ export const governance: Record<string, string> = {
   "What this server aims for, where it stands, and whom to tell when something is in your way.": "Qual é a meta deste servidor, em que ponto ele está, e a quem avisar quando algo atrapalhar você.",
   "What it aims for": "Qual é a meta",
   "This server runs piazza {version}. piazza is built to be used with a keyboard alone, with a screen reader, at any zoom and with motion reduced, and aims at the Web Content Accessibility Guidelines (WCAG) 2.1, level AA, which is what the European standard EN 301 549 asks of a web application.":
-    "Este servidor roda piazza {version}. piazza é feito para ser usado só com o teclado, com um leitor de tela, em qualquer nível de zoom e com movimento reduzido, e tem como meta as Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.1, nível AA, que é o que a norma europeia EN 301 549 pede de uma aplicação web.",
+    "Este servidor roda o piazza {version}. O piazza é feito para ser usado só com o teclado, com um leitor de tela, em qualquer nível de zoom e com movimento reduzido, e tem como meta as Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.1, nível AA, que é o que a norma europeia EN 301 549 pede de uma aplicação web.",
   "Where it stands": "Em que ponto está",
   "{operator} has not yet published an assessment of this server against WCAG 2.1. Until there is one, this page claims no level of conformance.":
     "{operator} ainda não publicou uma avaliação deste servidor em relação às WCAG 2.1. Até que haja uma, esta página não declara nenhum nível de conformidade.",
@@ -269,9 +269,9 @@ export const governance: Record<string, string> = {
     "O proprietário de um espaço de trabalho pode definir por quanto tempo as coisas ficam guardadas: um prazo para as salas, outro para uma sala específica, outro para as conversas a dois, e prazos mais curtos para os arquivos e para as mensagens de voz. Passado o prazo, a mensagem é apagada para todos, com seus arquivos; uma mensagem fixada fica. Pergunte aos proprietários do seu espaço de trabalho o que eles definiram.",
   "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "Neste servidor, um espaço de trabalho novo guarda as mensagens por {n} dias, até que o proprietário decida outra coisa.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
-    "Um proprietário também pode aplicar uma retenção legal a uma sala, ou ao que uma pessoa escreveu, quando a lei exige que isso seja preservado - uma disputa, uma auditoria, um pedido de uma autoridade. Enquanto a retenção estiver em vigor, nada do que ela cobre é apagado por esses prazos, e uma mensagem apagada à mão sai da sala mas fica guardada à parte, sem que ninguém possa lê-la no app e incluída na exportação dos proprietários, até a retenção ser liberada; então ela é destruída. Só os proprietários veem quais retenções estão em vigor, e cada aplicação ou liberação fica escrita no registro de segurança.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "Um proprietário de um espaço de trabalho pode exportar as salas dele, públicas e privadas, inclusive as salas privadas de que não faz parte: cada exportação fica escrita no registro de segurança, onde todos os proprietários do espaço de trabalho a leem. Nenhuma exportação contém uma conversa a dois: só as duas pessoas que estão nela a leem.",
+    "Um proprietário também pode aplicar uma retenção legal a uma sala, ou ao que uma pessoa escreveu, quando a lei exige que isso seja preservado - uma disputa, uma auditoria, um pedido de uma autoridade. Enquanto a retenção estiver em vigor, nada do que ela cobre é apagado por esses prazos, e uma mensagem apagada à mão sai da sala mas fica guardada à parte, sem que ninguém possa lê-la no app, mas incluída na exportação dos proprietários, até a retenção ser liberada; então ela é destruída. Só os proprietários veem quais retenções estão em vigor, e cada aplicação ou liberação fica escrita no registro de segurança.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "Um proprietário de um espaço de trabalho pode exportar as salas dele, públicas e privadas, inclusive as salas privadas de que não faz parte: cada exportação fica escrita no registro de segurança, onde todos os proprietários do espaço de trabalho a leem. Nenhuma exportação contém uma conversa: só as pessoas que estão nela a leem.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "Uma mensagem que alguém denuncia é lida pelos administradores e proprietários do espaço de trabalho dela, como estava no momento da denúncia, mesmo que tenha sido dita numa sala privada ou numa conversa a dois. Eles veem essa mensagem e nada mais de um lugar em que não estão.",
   "A message you report": "Uma mensagem que você denuncia",
@@ -286,5 +286,5 @@ export const governance: Record<string, string> = {
     "Uma mensagem que desrespeita estas regras pode ser denunciada aos administradores do espaço de trabalho dela pelos três pontinhos ao lado da mensagem: eles a examinam, decidem, e você fica sabendo o que decidiram.",
   "A message that breaks these rules is reported to the admins of its workspace, by writing to them.": "Uma mensagem que desrespeita estas regras é denunciada aos administradores do espaço de trabalho dela, escrevendo para eles.",
   "For something on this server that is against the law, anybody - with an account here or without - can write to {contact}. Say where it is (the workspace and the room, or an address), why you believe it is illegal, and how to reach you. A notice is read by a person, answered, and acted on without undue delay; whoever posted what is removed is told why, where that is possible.":
-    "Sobre algo neste servidor que seja contra a lei, qualquer pessoa - com ou sem conta aqui - pode escrever para {contact}. Diga onde está (o espaço de trabalho e a sala, ou um endereço), por que você acredita que é ilegal e como entrar em contato com você. Uma notificação é lida por uma pessoa, respondida, e recebe providências sem demora injustificada; quem publicou o que for removido é informado do motivo, quando isso for possível.",
+    "Para denunciar algo ilegal neste servidor, qualquer pessoa - com ou sem conta aqui - pode escrever para {contact}. Diga onde está (o espaço de trabalho e a sala, ou um endereço), por que você acredita que é ilegal e como entrar em contato com você. Cada denúncia é lida por uma pessoa, respondida e tratada sem demora injustificada; quem publicou o que for removido é informado do motivo, quando isso for possível.",
 };

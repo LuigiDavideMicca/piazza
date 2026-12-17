@@ -3,7 +3,6 @@ package api
 import (
 	"database/sql"
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 const maxAvatarBytes = 4 << 20
@@ -62,6 +62,8 @@ type Profile struct {
 	// most the instance lets any say: api/telling.go
 	NotifyDetail    string `json:"notifyDetail"`
 	NotifyDetailMax string `json:"notifyDetailMax"`
+	// how piazza looks to this person, on every device: api/look.go
+	Look Look `json:"look"`
 }
 
 type ProfilePatch struct {
@@ -90,11 +92,12 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
 		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local, notify_detail,
-		        (select count(*) from passkeys p where p.user_id = users.id)
+		        (select count(*) from passkeys p where p.user_id = users.id), theme, density, contrast
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys,
+		&p.Look.Theme, &p.Look.Density, &p.Look.Contrast)
 	p.NotifyDetailMax = instance.notifyDetail
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
@@ -181,7 +184,7 @@ func patchProfile(w http.ResponseWriter, r *http.Request) {
 	// the name rides in the signed cookie: a new name needs a new cookie
 	me.DisplayName = in.DisplayName
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
-		log.Printf("reissue session: %v", err)
+		borgo.Log(r).Error("reissue session", "err", err)
 	}
 	profileChanged(r, me.UserID)
 	p, _, err := loadProfile(r, me.UserID)
@@ -215,7 +218,14 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	stored, err := avatars.Save(r.Context(), form.File)
+	if tooManyPixels(form.File, maxFaceSide) {
+		failField(w, http.StatusBadRequest, "file", lang.Say("a face is at most {n} pixels on a side", "n", maxFaceSide))
+		return
+	}
+	if filesOnDisk() && diskShort(w, form.File.Size) {
+		return
+	}
+	stored, err := avatars.SaveContext(r.Context(), form.File)
 	switch {
 	case errors.Is(err, borgo.ErrNoUpload):
 		failField(w, http.StatusBadRequest, "file", "no picture in the request")
@@ -304,7 +314,7 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	// the rows of the browsers left behind say so too
 	if _, err := db.DB.ExecContext(r.Context(),
 		`update sessions set revoked_at = now() where user_id = $1 and id <> $2 and revoked_at is null`, me.UserID, me.SID); err != nil {
-		log.Printf("revoke: session rows: %v", err)
+		borgo.Log(r).Error("revoke: session rows", "err", err)
 	}
 	if wait := time.Until(line); wait > 0 {
 		time.Sleep(wait)
@@ -314,7 +324,7 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	// then - which is why the list of browsers asks when a row was seen too
 	if _, err := db.DB.ExecContext(r.Context(),
 		`update sessions set last_seen_at = greatest(now(), $2) where id = $1 and user_id = $3 and revoked_at is null`, me.SID, line, me.UserID); err != nil {
-		log.Printf("revoke: this browser's row: %v", err)
+		borgo.Log(r).Error("revoke: this browser's row", "err", err)
 	}
 	return borgo.SetSession(w, me, auth.MaxAge)
 }
@@ -404,7 +414,7 @@ type LanguageChoice struct {
 }
 
 // the languages the interface is written in: lib/i18n.tsx has the same list
-var languages = map[string]bool{"": true, "en": true, "it": true, "es": true, "pt": true, "ru": true, "zh": true, "ja": true, "ko": true, "af": true}
+var languages = map[string]bool{"": true, "en": true, "de": true, "fr": true, "it": true, "es": true, "pt": true, "ru": true, "zh": true, "ja": true, "ko": true, "af": true}
 
 //borgo:route PUT /api/profile/language
 func setLanguage(w http.ResponseWriter, r *http.Request) {
@@ -434,7 +444,7 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 	// the pages read it from the signed cookie: a new choice needs a new cookie
 	me.Lang = in.Language
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
-		log.Printf("reissue session: %v", err)
+		borgo.Log(r).Error("reissue session", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, in)
 }

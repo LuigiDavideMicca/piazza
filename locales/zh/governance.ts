@@ -38,7 +38,7 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "法律保留",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "法律保留生效期间，保留期限不会删除它涵盖的任何内容；有人删除的消息会从频道中消失，并另行保存以供导出；频道不能删除，工作区也不能关闭。法律保留只负责保存：它不会让任何人看到原本读不到的内容。只有所有者能看到此列表，设置或解除法律保留都会记入安全日志。",
   "No hold stands.": "目前没有生效的法律保留。",
   "Released holds: {n}": "已解除的法律保留：{n}",
@@ -113,7 +113,7 @@ export const governance: Record<string, string> = {
   "a conversation you are not in": "你未参与的私信",
   "A word for whoever reported it {aside}": "给举报者的一句话 {aside}",
   "Remove the message": "移除消息",
-  Resolved: "标为已解决",
+  Resolve: "标为已解决",
   Dismiss: "驳回",
   "waiting for an admin": "等待管理员处理",
   resolved: "已解决",
@@ -137,7 +137,7 @@ export const governance: Record<string, string> = {
   "Tokens of a member's own": "成员的个人令牌",
   "Everybody's tokens": "所有人的令牌",
   "A token lets a script of yours read and write in this workspace as you, by sending {header} to the same api this page uses. It opens the rooms you can read and nothing else: no settings, no people, no other workspace. Give it the least it needs and the shortest life that will do.":
-    "令牌可以让你的脚本以你的身份在此工作区中读取和写入，方法是向此页面所用的同一个 api 发送 {header}。它能打开你可以阅读的频道，仅此而已：不能访问设置、成员或其他工作区。请只给它必需的权限，并选择够用的最短有效期。",
+    "令牌可以让你的脚本以你的身份在此工作区中读取和写入，方法是向此页面所用的同一套 API 发送 {header}。它只能打开你可以阅读的频道，仅此而已：不能访问设置、成员或其他工作区。请只给它必需的权限，并选择够用的最短有效期。",
   "As an owner you see the tokens people made here, never the tokens themselves, and can withdraw any of them. Making, withdrawing and each day's first use are in the security log.":
     "作为所有者，你能看到成员在这里创建的令牌，但看不到令牌本身，并且可以撤销其中任何一个。创建、撤销和每天的首次使用都会记入安全日志。",
   "Personal tokens are switched off on this server: the ones listed open nothing.": "此服务器已关闭个人令牌：列出的令牌打不开任何东西。",
@@ -241,8 +241,8 @@ export const governance: Record<string, string> = {
     "工作区的所有者可以设定内容保留多久：频道一个期限，单个频道可以另设一个，私信一个，文件和语音消息还可以设更短的期限。到期后，消息连同其文件会对所有人删除；已固定的消息会保留。具体设定请询问你所在工作区的所有者。",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "当法律要求保留内容时（纠纷、审计、有关机关的要求），所有者还可以对某个频道或某个人写下的内容设置法律保留。在法律保留生效期间，它涵盖的内容不会因上述期限而删除；被手动删除的消息会从频道中消失，但会另行保存，在应用中任何人都无法阅读，并包含在所有者的导出中，直到法律保留解除；届时它会被销毁。只有所有者能看到有哪些法律保留在生效，设置或解除法律保留都会记入安全日志。",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "工作区的所有者可以导出其中的频道，包括公开频道和私密频道，连自己不在其中的私密频道也在内：每次导出都会记入安全日志，工作区的每位所有者都能看到。任何导出都不包含私信：只有对话双方能阅读。",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "工作区的所有者可以导出其中的频道，包括公开频道和私密频道，连自己不在其中的私密频道也在内：每次导出都会记入安全日志，工作区的每位所有者都能看到。任何导出都不包含私信：只有对话中的人能阅读。",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "被举报的消息，会由其所在工作区的管理员和所有者阅读，内容为举报时的原样，即使它是在私密频道或私信中说的。他们只会看到这一条消息；对于自己不在其中的地方，别的什么也看不到。",
   "A message you report": "你举报的消息",

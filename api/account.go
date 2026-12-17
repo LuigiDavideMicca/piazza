@@ -60,7 +60,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 				l := resetLetter(code, name, link("/reset/"+token))
 				return l.Subject, l.Body
 			}); err != nil {
-				log.Printf("reset letter: %v", err)
+				borgo.Log(r).Error("reset letter", "err", err)
 			}
 		}
 	}
@@ -70,6 +70,24 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 type ResetInfo struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
+	// the link came in the letter that said a second step was turned on:
+	// setting the password here also takes that step, and every passkey,
+	// away (rescueLetter)
+	Rescue bool `json:"rescue"`
+}
+
+// the links that set a new password: one asked for at /forgot, or written
+// by an instance admin, and one sent when a second step was turned on, for
+// whoever did not turn it on (rescueLetter)
+func resetToken(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, token string, lock bool) (emailToken, bool, error) {
+	t, err := liveToken(ctx, q, token, "reset", lock)
+	if err == nil {
+		return t, false, nil
+	}
+	t, err = liveToken(ctx, q, token, "rescue", lock)
+	return t, err == nil, err
 }
 
 type emailToken struct {
@@ -97,12 +115,12 @@ func readReset(w http.ResponseWriter, r *http.Request) {
 	if !throttleIP(w, r, "token", 30, time.Minute, "too many attempts") {
 		return
 	}
-	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	t, rescue, err := resetToken(r.Context(), db.DB, r.PathValue("token"), false)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
-	var info ResetInfo
+	info := ResetInfo{Rescue: rescue}
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select username, display_name from users where id = $1 and suspended_at is null`, t.UserID,
 	).Scan(&info.Username, &info.DisplayName); err != nil {
@@ -133,14 +151,15 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// the link is checked before the hash is paid for, and the password
 	// against the account it is for
-	live, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	live, _, err := resetToken(r.Context(), db.DB, r.PathValue("token"), false)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
 	var username, email string
+	var confirmed bool
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select username, email from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email); err != nil {
+		`select username, email, email_verified_at is not null from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email, &confirmed); err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
@@ -169,11 +188,21 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	// read again under a lock: two tabs with one link, and the second loses
-	t, err := liveToken(r.Context(), tx, r.PathValue("token"), "reset", true)
+	t, rescue, err := resetToken(r.Context(), tx, r.PathValue("token"), true)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
+	// The second step stays as it is through a reset: a reset needs only
+	// the inbox, and the step is there for the day the inbox is not only
+	// its owner's. Two links take it away with the password. The rescue
+	// link, sent when the step was turned on, is for whoever did not turn
+	// it on. And a link to an address the account never confirmed is the
+	// first proof of whose the account is: whatever was set up in it before
+	// - a second step, passkeys - was set up by somebody nobody knows
+	// (attack round A1, A3).
+	firstProof := !confirmed && t.Email != "" && t.Email == email
+	strip := rescue || firstProof
 	// every browser signed in with the old password is signed out; and
 	// whoever opened a link sent to an address has shown the address is theirs
 	_, err = tx.ExecContext(r.Context(),
@@ -181,7 +210,12 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		        email_verified_at = case when email = $3 then coalesce(email_verified_at, now()) else email_verified_at end
 		  where id = $2`, hash, t.UserID, t.Email)
 	if err == nil {
-		_, err = tx.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'reset'`, t.UserID)
+		_, err = tx.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind in ('reset', 'rescue')`, t.UserID)
+	}
+	// and the wrong codes counted against the account start again: the
+	// guesses were made with the old password (api/codes.go)
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(), `update users set code_misses = 0, code_locked_until = null where id = $1`, t.UserID)
 	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -189,6 +223,18 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// whoever opened the link is nobody yet: the account is the subject
 	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
+	if strip {
+		if err := clearTwoStep(r.Context(), t.UserID, true); err != nil {
+			borgo.Log(r).Error("reset: the second step was not taken away", "err", err)
+		} else {
+			why := "rescue link"
+			if !rescue {
+				why = "first confirmed address"
+			}
+			audit(r, Event{Kind: "twostep.off", Nobody: true, Subject: t.UserID, Reason: why})
+		}
+	}
+	recheckSockets(t.UserID)
 	// and the tokens cut under the old password with them
 	dropEveryPersonalToken(r, t.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -231,6 +277,11 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "verify", false)
 	if err != nil {
+		// or the link that moves an account to the address it was sent to
+		if t, err = liveToken(r.Context(), db.DB, r.PathValue("token"), "change", false); err == nil {
+			moveAddress(w, r, t)
+			return
+		}
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
@@ -246,8 +297,30 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'verify'`, t.UserID); err != nil {
-		log.Printf("spend verify token: %v", err)
+		borgo.Log(r).Error("spend verify token", "err", err)
 	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// moveAddress moves an account to the address that opened the link: it is
+// confirmed by the opening. A link to an address somebody else has taken
+// since is spent. Every link written for the old address goes with it
+func moveAddress(w http.ResponseWriter, r *http.Request, t emailToken) {
+	_, err := db.DB.ExecContext(r.Context(),
+		`update users set email = $1, email_verified_at = now() where id = $2`, t.Email, t.UserID)
+	if isUnique(err, "users_email_key") {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not confirm the address")
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1`, t.UserID); err != nil {
+		borgo.Log(r).Error("spend change token", "err", err)
+	}
+	// whoever opened the link is nobody yet: the account is the subject
+	audit(r, Event{Kind: "email.changed", Nobody: true, Subject: t.UserID})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -293,6 +366,39 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
+	// With mail, the account moves to the new address once the address
+	// has opened the link sent to it, and not before: the account keeps
+	// the address it had, confirmed, until then. And the answer is the same
+	// whether or not the new address has an account already - that one's
+	// owner is the one told - so that the form is no way to ask who is
+	// registered here (attack round A14), nor to move an account to an
+	// address nobody here has proved is theirs (attack round A1)
+	if email != p.Email && mailEnabled() {
+		var taken bool
+		if err := db.DB.QueryRowContext(r.Context(), `select exists (select 1 from users where email = $1)`, email).Scan(&taken); err != nil {
+			fail(w, http.StatusInternalServerError, "could not change the address")
+			return
+		}
+		code := tongueOfUser(r.Context(), me.UserID)
+		if taken {
+			l := addressTakenLetter(code, link("/forgot"))
+			if err := sendMail(r.Context(), db.DB, "email-taken:"+tokenHash(email)[:16]+":"+time.Now().UTC().Format("2006-01-02"), email, l.Subject, l.Body); err != nil {
+				borgo.Log(r).Error("email change: the letter was not written", "err", err)
+			}
+			wakeWork()
+		} else if _, err := newEmailToken(r.Context(), me.UserID, "change", email, verifyLife, func(token string) (string, string) {
+			l := changeLetter(code, p.DisplayName, link("/verify/"+token))
+			return l.Subject, l.Body
+		}); err != nil {
+			fail(w, http.StatusInternalServerError, "could not change the address")
+			return
+		}
+		audit(r, Event{Kind: "email.change-asked"})
+		borgo.JSON(w, http.StatusOK, p)
+		return
+	}
+	// without mail there is no link to send: the address changes now, not
+	// confirmed, as it always did there
 	if email != p.Email {
 		_, err = db.DB.ExecContext(r.Context(),
 			`update users set email = $1, email_verified_at = null where id = $2`, email, me.UserID)
@@ -306,7 +412,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		}
 		// a reset link written to the old address must not outlive it
 		if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1`, me.UserID); err != nil {
-			log.Printf("withdraw tokens: %v", err)
+			borgo.Log(r).Error("withdraw tokens", "err", err)
 		}
 		sendVerification(r.Context(), me.UserID, email, p.DisplayName)
 		// the addresses are not written: the log says it changed, the
@@ -456,7 +562,7 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	}
 	if avatar != "" {
 		if err := avatars.Remove(avatar); err != nil {
-			log.Printf("remove avatar: %v", err)
+			borgo.LogContext(ctx).Error("remove avatar", "err", err)
 		}
 	}
 	for _, p := range places {
@@ -511,7 +617,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("delete account: %v", err)
+		borgo.Log(r).Error("delete account", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
@@ -694,7 +800,7 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		var m exportedMessage
 		var files string
 		if err := said.Scan(&m.Workspace, &m.Room, &m.Kind, &m.Body, &m.CreatedAt, &m.EditedAt, &files); err != nil {
-			log.Printf("export account: %v", err)
+			borgo.Log(r).Error("export account", "err", err)
 			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
@@ -707,22 +813,22 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		out.Messages = append(out.Messages, m)
 	}
 	if err := exportOwnSidebar(r.Context(), me.UserID, &out); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if out.Passkeys, err = exportPasskeys(r.Context(), me.UserID); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if err := exportOwnKeeping(r.Context(), me.UserID, &out); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if out.Directory, err = exportOwnDirectory(r.Context(), me.UserID); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}

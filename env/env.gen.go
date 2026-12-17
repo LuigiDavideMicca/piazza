@@ -123,6 +123,93 @@ type Server struct {
 	SCIM string
 
 	// a string, optional: nil when unset
+	LDAP_URL *string
+
+	// a boolean, default false
+	LDAP_STARTTLS bool
+
+	// a boolean, default false
+	LDAP_INSECURE bool
+
+	// a string, optional: nil when unset
+	LDAP_CA_FILE *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_DN *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_PASSWORD *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_PASSWORD_FILE *string
+
+	// a string, optional: nil when unset
+	LDAP_USER_BASE *string
+
+	// a string, default "(uid={username})"
+	LDAP_USER_FILTER string
+
+	// a string, default "uid"
+	LDAP_USERNAME_ATTRIBUTE string
+
+	// a string, default "mail"
+	LDAP_EMAIL_ATTRIBUTE string
+
+	// a string, default "cn"
+	LDAP_NAME_ATTRIBUTE string
+
+	// a string, optional: nil when unset
+	LDAP_ID_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_BASE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_FILTER *string
+
+	// a boolean, default false
+	LDAP_NESTED_GROUPS bool
+
+	// a string, default "cn"
+	LDAP_GROUP_NAME string
+
+	// a string, default "directory account"
+	LDAP_NAME string
+
+	// a string, optional: nil when unset
+	SAML_IDP_METADATA_URL *string
+
+	// a string, optional: nil when unset
+	SAML_IDP_METADATA_FILE *string
+
+	// a boolean, default false
+	SAML_METADATA_INSECURE bool
+
+	// a string, optional: nil when unset
+	SAML_SP_KEY_FILE *string
+
+	// a string, optional: nil when unset
+	SAML_SP_CERT_FILE *string
+
+	// a string, default "SAML single sign-on"
+	SAML_NAME string
+
+	// a string, optional: nil when unset
+	SAML_EMAIL_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	SAML_NAME_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	SAML_GROUPS_ATTRIBUTE *string
+
+	// a boolean, default false
+	SAML_IDP_INITIATED bool
+
+	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
 
 	// a string, default "off"
@@ -133,6 +220,9 @@ type Server struct {
 
 	// a string, default "password"
 	SIGNIN string
+
+	// a string, default "sign-in"
+	PASSKEYS string
 
 	// a string, default "14d"
 	SESSION_LIFETIME string
@@ -194,6 +284,12 @@ type Server struct {
 	// a number, default 0
 	MAX_STORAGE_MB float64
 
+	// a number, default 2048
+	MAX_UPLOAD_DAY_MB float64
+
+	// a number, default 1024
+	DISK_FREE_MIN_MB float64
+
 	// a number, default 0
 	MAX_WORKSPACES_PER_USER float64
 
@@ -235,6 +331,15 @@ type Server struct {
 
 	// a string, optional: nil when unset
 	ACCESSIBILITY_NOTES *string
+
+	// a string, default "off"
+	DEMO string
+
+	// a number, default 100
+	DEMO_VISITORS float64
+
+	// a number, default 512
+	DEMO_UPLOAD_KB float64
 }
 
 var vars = []borgo.EnvVar{
@@ -274,10 +379,40 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_GROUPS_CLAIM", Type: "string", Optional: true},
 	{Name: "OIDC_RECHECK", Type: "string", Default: "off"},
 	{Name: "SCIM", Type: "string", Default: "off"},
+	{Name: "LDAP_URL", Type: "string", Optional: true},
+	{Name: "LDAP_STARTTLS", Type: "boolean", Default: false},
+	{Name: "LDAP_INSECURE", Type: "boolean", Default: false},
+	{Name: "LDAP_CA_FILE", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_DN", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_PASSWORD", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_PASSWORD_FILE", Type: "string", Optional: true},
+	{Name: "LDAP_USER_BASE", Type: "string", Optional: true},
+	{Name: "LDAP_USER_FILTER", Type: "string", Default: "(uid={username})"},
+	{Name: "LDAP_USERNAME_ATTRIBUTE", Type: "string", Default: "uid"},
+	{Name: "LDAP_EMAIL_ATTRIBUTE", Type: "string", Default: "mail"},
+	{Name: "LDAP_NAME_ATTRIBUTE", Type: "string", Default: "cn"},
+	{Name: "LDAP_ID_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_BASE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_FILTER", Type: "string", Optional: true},
+	{Name: "LDAP_NESTED_GROUPS", Type: "boolean", Default: false},
+	{Name: "LDAP_GROUP_NAME", Type: "string", Default: "cn"},
+	{Name: "LDAP_NAME", Type: "string", Default: "directory account"},
+	{Name: "SAML_IDP_METADATA_URL", Type: "string", Optional: true},
+	{Name: "SAML_IDP_METADATA_FILE", Type: "string", Optional: true},
+	{Name: "SAML_METADATA_INSECURE", Type: "boolean", Default: false},
+	{Name: "SAML_SP_KEY_FILE", Type: "string", Optional: true},
+	{Name: "SAML_SP_CERT_FILE", Type: "string", Optional: true},
+	{Name: "SAML_NAME", Type: "string", Default: "SAML single sign-on"},
+	{Name: "SAML_EMAIL_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_NAME_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_GROUPS_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_IDP_INITIATED", Type: "boolean", Default: false},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
 	{Name: "SIGNIN", Type: "string", Default: "password"},
+	{Name: "PASSKEYS", Type: "string", Default: "sign-in"},
 	{Name: "SESSION_LIFETIME", Type: "string", Default: "14d"},
 	{Name: "SESSION_IDLE", Type: "string", Default: "off"},
 	{Name: "PASSWORD_MIN_LENGTH", Type: "number", Default: float64(10)},
@@ -298,6 +433,8 @@ var vars = []borgo.EnvVar{
 	{Name: "MAIL_FROM", Type: "string", Optional: true},
 	{Name: "MAX_UPLOAD_MB", Type: "number", Default: float64(25)},
 	{Name: "MAX_STORAGE_MB", Type: "number", Default: float64(0)},
+	{Name: "MAX_UPLOAD_DAY_MB", Type: "number", Default: float64(2048)},
+	{Name: "DISK_FREE_MIN_MB", Type: "number", Default: float64(1024)},
 	{Name: "MAX_WORKSPACES_PER_USER", Type: "number", Default: float64(0)},
 	{Name: "MAX_MEMBERS", Type: "number", Default: float64(0)},
 	{Name: "IMPORT_MAX_MB", Type: "number", Default: float64(1024)},
@@ -312,6 +449,9 @@ var vars = []borgo.EnvVar{
 	{Name: "REPORT_CONTACT", Type: "string", Optional: true},
 	{Name: "ACCESSIBILITY_STATUS", Type: "string", Default: "unassessed"},
 	{Name: "ACCESSIBILITY_NOTES", Type: "string", Optional: true},
+	{Name: "DEMO", Type: "string", Default: "off"},
+	{Name: "DEMO_VISITORS", Type: "number", Default: float64(100)},
+	{Name: "DEMO_UPLOAD_KB", Type: "number", Default: float64(512)},
 }
 
 // Load reads the variables, every refusal named.
@@ -401,12 +541,76 @@ func Load() (Server, error) {
 	}
 	s.OIDC_RECHECK = v["OIDC_RECHECK"].(string)
 	s.SCIM = v["SCIM"].(string)
+	if x, ok := v["LDAP_URL"].(string); ok {
+		s.LDAP_URL = &x
+	}
+	s.LDAP_STARTTLS = v["LDAP_STARTTLS"].(bool)
+	s.LDAP_INSECURE = v["LDAP_INSECURE"].(bool)
+	if x, ok := v["LDAP_CA_FILE"].(string); ok {
+		s.LDAP_CA_FILE = &x
+	}
+	if x, ok := v["LDAP_BIND_DN"].(string); ok {
+		s.LDAP_BIND_DN = &x
+	}
+	if x, ok := v["LDAP_BIND_PASSWORD"].(string); ok {
+		s.LDAP_BIND_PASSWORD = &x
+	}
+	if x, ok := v["LDAP_BIND_PASSWORD_FILE"].(string); ok {
+		s.LDAP_BIND_PASSWORD_FILE = &x
+	}
+	if x, ok := v["LDAP_USER_BASE"].(string); ok {
+		s.LDAP_USER_BASE = &x
+	}
+	s.LDAP_USER_FILTER = v["LDAP_USER_FILTER"].(string)
+	s.LDAP_USERNAME_ATTRIBUTE = v["LDAP_USERNAME_ATTRIBUTE"].(string)
+	s.LDAP_EMAIL_ATTRIBUTE = v["LDAP_EMAIL_ATTRIBUTE"].(string)
+	s.LDAP_NAME_ATTRIBUTE = v["LDAP_NAME_ATTRIBUTE"].(string)
+	if x, ok := v["LDAP_ID_ATTRIBUTE"].(string); ok {
+		s.LDAP_ID_ATTRIBUTE = &x
+	}
+	if x, ok := v["LDAP_GROUP_ATTRIBUTE"].(string); ok {
+		s.LDAP_GROUP_ATTRIBUTE = &x
+	}
+	if x, ok := v["LDAP_GROUP_BASE"].(string); ok {
+		s.LDAP_GROUP_BASE = &x
+	}
+	if x, ok := v["LDAP_GROUP_FILTER"].(string); ok {
+		s.LDAP_GROUP_FILTER = &x
+	}
+	s.LDAP_NESTED_GROUPS = v["LDAP_NESTED_GROUPS"].(bool)
+	s.LDAP_GROUP_NAME = v["LDAP_GROUP_NAME"].(string)
+	s.LDAP_NAME = v["LDAP_NAME"].(string)
+	if x, ok := v["SAML_IDP_METADATA_URL"].(string); ok {
+		s.SAML_IDP_METADATA_URL = &x
+	}
+	if x, ok := v["SAML_IDP_METADATA_FILE"].(string); ok {
+		s.SAML_IDP_METADATA_FILE = &x
+	}
+	s.SAML_METADATA_INSECURE = v["SAML_METADATA_INSECURE"].(bool)
+	if x, ok := v["SAML_SP_KEY_FILE"].(string); ok {
+		s.SAML_SP_KEY_FILE = &x
+	}
+	if x, ok := v["SAML_SP_CERT_FILE"].(string); ok {
+		s.SAML_SP_CERT_FILE = &x
+	}
+	s.SAML_NAME = v["SAML_NAME"].(string)
+	if x, ok := v["SAML_EMAIL_ATTRIBUTE"].(string); ok {
+		s.SAML_EMAIL_ATTRIBUTE = &x
+	}
+	if x, ok := v["SAML_NAME_ATTRIBUTE"].(string); ok {
+		s.SAML_NAME_ATTRIBUTE = &x
+	}
+	if x, ok := v["SAML_GROUPS_ATTRIBUTE"].(string); ok {
+		s.SAML_GROUPS_ATTRIBUTE = &x
+	}
+	s.SAML_IDP_INITIATED = v["SAML_IDP_INITIATED"].(bool)
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}
 	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
 	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
 	s.SIGNIN = v["SIGNIN"].(string)
+	s.PASSKEYS = v["PASSKEYS"].(string)
 	s.SESSION_LIFETIME = v["SESSION_LIFETIME"].(string)
 	s.SESSION_IDLE = v["SESSION_IDLE"].(string)
 	s.PASSWORD_MIN_LENGTH = v["PASSWORD_MIN_LENGTH"].(float64)
@@ -441,6 +645,8 @@ func Load() (Server, error) {
 	}
 	s.MAX_UPLOAD_MB = v["MAX_UPLOAD_MB"].(float64)
 	s.MAX_STORAGE_MB = v["MAX_STORAGE_MB"].(float64)
+	s.MAX_UPLOAD_DAY_MB = v["MAX_UPLOAD_DAY_MB"].(float64)
+	s.DISK_FREE_MIN_MB = v["DISK_FREE_MIN_MB"].(float64)
 	s.MAX_WORKSPACES_PER_USER = v["MAX_WORKSPACES_PER_USER"].(float64)
 	s.MAX_MEMBERS = v["MAX_MEMBERS"].(float64)
 	s.IMPORT_MAX_MB = v["IMPORT_MAX_MB"].(float64)
@@ -459,6 +665,9 @@ func Load() (Server, error) {
 	if x, ok := v["ACCESSIBILITY_NOTES"].(string); ok {
 		s.ACCESSIBILITY_NOTES = &x
 	}
+	s.DEMO = v["DEMO"].(string)
+	s.DEMO_VISITORS = v["DEMO_VISITORS"].(float64)
+	s.DEMO_UPLOAD_KB = v["DEMO_UPLOAD_KB"].(float64)
 	return s, nil
 }
 

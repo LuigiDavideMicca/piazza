@@ -319,19 +319,21 @@ test("a voice message recorded and sent on a phone (Chromium with an iPhone's pr
     for (const p of [owner, other, third]) await p.context.close();
   });
 
-  test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide on the pages anybody reads, in three languages`, async () => {
-    test.setTimeout(600_000);
-    const outside = await browser.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
-    const door = await outside.newPage();
-    for (const path of ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms", "/accessibility", "/a-page-that-is-not-there"]) {
-      for (const lang of ["en-GB", "ru", "ja"]) {
+  // one test a page and a language: the front page alone, with all its
+  // sections, is a few minutes at four widths on a slow machine
+  for (const path of ["/", "/login", "/signup", "/forgot", "/about", "/privacy", "/terms", "/accessibility", "/a-page-that-is-not-there"]) {
+    for (const lang of ["en-GB", "ru", "ja"]) {
+      test(`nothing scrolls sideways at ${WIDTHS.join(", ")} wide on ${path}, in ${lang}`, async () => {
+        test.setTimeout(600_000);
+        const outside = await browser.newContext({ ...IPHONE, viewport: { width, height: IPHONE.viewport.height }, baseURL: BASE, locale: "en-GB" });
+        const door = await outside.newPage();
         await door.setExtraHTTPHeaders({ "accept-language": lang });
         await door.goto(path);
         await door.waitForLoadState("load");
         await door.waitForTimeout(200);
         await everyWidth(door, `${path} (${lang})`);
-      }
+        await outside.close();
+      });
     }
-    await outside.close();
-  });
+  }
 }

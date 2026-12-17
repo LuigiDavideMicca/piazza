@@ -23,8 +23,9 @@ func TestRulesMatchByGroupWithoutCase(t *testing.T) {
 }
 
 func TestWhatTheProviderDecides(t *testing.T) {
+	// somebody the workspace invited, signed in through the provider
 	signedIn := func(groups ...string) Facts {
-		return Facts{Linked: true, ProviderKnown: true, ProviderGroups: groups, Rules: rules}
+		return Facts{Linked: true, ProviderKnown: true, ProviderGroups: groups, Rules: rules, Invited: true}
 	}
 	for _, c := range []struct {
 		what  string
@@ -39,8 +40,18 @@ func TestWhatTheProviderDecides(t *testing.T) {
 			signedIn("engineering", "eng-leads"), Join, Admin, []int64{7}},
 		{"a member whom a rule makes an admin stays, as an admin",
 			with(signedIn("eng-leads"), func(f *Facts) { f.Role = Member }), Stay, Admin, []int64{}},
-		{"an admin a rule makes a member is one",
-			with(signedIn("engineering"), func(f *Facts) { f.Role = Admin }), Stay, Member, []int64{7}},
+		{"an admin a rule made, whom a lower rule now names, is lowered",
+			with(signedIn("engineering"), func(f *Facts) { f.Role = Admin; f.Granted = Admin }), Stay, Member, []int64{7}},
+		{"an admin an owner named by hand is not lowered by a rule",
+			with(signedIn("engineering"), func(f *Facts) { f.Role = Admin }), Stay, "", []int64{7}},
+		{"nor made a guest by one",
+			with(signedIn("contractors"), func(f *Facts) { f.Role = Admin }), Stay, "", []int64{9}},
+		{"a stranger to the workspace is not let in by its rules",
+			with(signedIn("Engineering"), func(f *Facts) { f.Invited = false }), Stay, "", nil},
+		{"an owner put away by the directory comes back an owner",
+			with(signedIn("engineering"), func(f *Facts) { f.Away = "directory"; f.AwayRole = Owner }), Back, "", []int64{7}},
+		{"an admin named by hand, put away and back, comes back an admin",
+			with(signedIn("engineering"), func(f *Facts) { f.Away = "directory"; f.AwayRole = Admin }), Back, "", []int64{7}},
 		{"an owner's role is not the directory's",
 			with(signedIn("contractors"), func(f *Facts) { f.Role = Owner }), Stay, "", []int64{9}},
 		{"in no group, and nobody said the provider decides: nothing moves",
@@ -93,4 +104,20 @@ func TestWhatTheProviderDecides(t *testing.T) {
 func with(f Facts, change func(*Facts)) Facts {
 	change(&f)
 	return f
+}
+
+// A room a rule names and no longer opens - deleted, archived, made private
+// since - lets nobody new in, and what the rule let in before is kept: the
+// decision carries it apart from the rooms to open.
+func TestARoomARuleNoLongerOpensIsKeptNotOpened(t *testing.T) {
+	stale := []Rule{{Group: "Engineering", Role: Member, Rooms: []int64{7}, Stale: []int64{13}}, {Group: "Design", Stale: []int64{13, 21}}}
+	d := Decide(Facts{Linked: true, ProviderKnown: true, ProviderGroups: []string{"engineering", "design"}, Rules: stale, Invited: true})
+	if d.Move != Join || !slices.Equal(d.Rooms, []int64{7}) || !slices.Equal(d.Kept, []int64{13, 21}) {
+		t.Errorf("%+v", d)
+	}
+	// in no group of those rules, nothing is kept for them
+	d = Decide(Facts{Role: Member, Linked: true, ProviderKnown: true, ProviderGroups: []string{"sales"}, Rules: stale})
+	if len(d.Kept) != 0 || !d.SettleRooms {
+		t.Errorf("%+v", d)
+	}
 }

@@ -11,9 +11,10 @@ import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { LOCALES, pickLocale, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
-import { InstallSteps } from "@/components/Install";
+import { DesktopInstall, InstallSteps } from "@/components/Install";
 import { iosBrowser, notifyWay, type IosBrowser } from "@/lib/device";
 import { chime, setSound, wantsSound } from "@/lib/sound";
+import { lookOf, showLook } from "@/lib/look";
 import { fields, instanceOf, refusal } from "@/lib/server";
 
 export const head = titled(({ t }) => t("You"));
@@ -54,6 +55,11 @@ export async function action(context: ActionContext) {
         await api("PUT /api/profile/language", { body: { language: field("language"), browser: pickLocale(null, context.request.headers.get("accept-language")) } });
         // a whole new page: every word on it changes
         return redirect("/settings");
+      case "look": {
+        const look = lookOf({ theme: field("theme"), density: field("density"), contrast: field("contrast") });
+        await api("PUT /api/profile/look", { body: look });
+        return { done: "look" };
+      }
       case "drafts":
         await api("PUT /api/profile/drafts", { body: { local: field("local") === "on" } });
         return { done: "drafts" };
@@ -353,7 +359,7 @@ export default function Settings({
             </button>
           </form>
         </details>
-        <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
+        <Saved when={actionData?.done === "email"}>{instance.mail ? t("A letter went to the new address: the account moves there when the link in it is opened.") : t("Changed.")}</Saved>
       </section>
 
       <section className="settings-block" id="password">
@@ -392,6 +398,71 @@ export default function Settings({
         )}
       </section>
 
+      <section className="settings-block" id="look">
+        <h2>{t("How piazza looks")}</h2>
+        <p className="quiet">{t("Chosen once for your account: every device you sign in on looks the same.")}</p>
+        {/* one form, sent whole whenever one of its choices changes: the
+            page takes the new look at once, before the server has answered */}
+        <form
+          method="post"
+          className="look-form"
+          onChange={(e) => {
+            const data = new FormData(e.currentTarget);
+            showLook(lookOf({ theme: data.get("theme"), density: data.get("density"), contrast: data.get("contrast") }));
+            e.currentTarget.requestSubmit();
+          }}
+        >
+          <CsrfField />
+          <input type="hidden" name="intent" value="look" />
+          <div className="switch-row">
+            <div>
+              <strong>{t("Light or dark")}</strong>
+              <p className="quiet">{t("By the hour, the paper is dark at night and light by day, on your own clock; or always dark, always light, or as your system says. The sky above keeps your hour whatever you choose.")}</p>
+            </div>
+            <select name="theme" defaultValue={profile.look.theme} aria-label={t("Light or dark")}>
+              <option value="hour">{t("by the hour: dark at night")}</option>
+              <option value="system">{t("as your system says")}</option>
+              <option value="light">{t("light")}</option>
+              <option value="dark">{t("dark")}</option>
+            </select>
+          </div>
+          <div className="switch-row">
+            <div>
+              <strong>{t("Room between messages")}</strong>
+              <p className="quiet">{t("Compact draws smaller faces and tighter lines, and more messages fit on a screen. On a phone everything you touch stays as big as a finger.")}</p>
+            </div>
+            <select name="density" defaultValue={profile.look.density} aria-label={t("Room between messages")}>
+              <option value="comfortable">{t("comfortable")}</option>
+              <option value="compact">{t("compact")}</option>
+            </select>
+          </div>
+          <div className="switch-row">
+            <div>
+              <strong>{t("More contrast")}</strong>
+              <p className="quiet">{t("Every word and every line stronger, in the light and in the dark.")}</p>
+            </div>
+            <select name="contrast" defaultValue={profile.look.contrast} aria-label={t("More contrast")}>
+              <option value="system">{t("when your system asks for it")}</option>
+              <option value="more">{t("always")}</option>
+            </select>
+          </div>
+          <Saved when={actionData?.done === "look"}>{t("Saved.")}</Saved>
+          {wrong("look") && <p className="error">{refused(t, actionData!.error!)}</p>}
+          <noscript>
+            <button type="submit" className="button small">
+              {t("Save")}
+            </button>
+          </noscript>
+        </form>
+        <div className="switch-row">
+          <div>
+            <strong>{t("The hour of the square")}</strong>
+            <p className="quiet">{t("It follows the clock on your wall, unless you would rather it always be one hour.")}</p>
+          </div>
+          <PhaseSwitch />
+        </div>
+      </section>
+
       <section className="settings-block">
         <h2>{t("This browser, and the others")}</h2>
         <div className="switch-row">
@@ -412,6 +483,7 @@ export default function Settings({
                 <InstallSteps browser={install} />
               </div>
             )}
+            <DesktopInstall />
           </div>
           {!install && <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label={t("Notifications")} />}
         </div>
@@ -555,19 +627,13 @@ export default function Settings({
             ))}
           </select>
         </form>
-        <div className="switch-row">
-          <div>
-            <strong>{t("The hour of the square")}</strong>
-            <p className="quiet">{t("It follows the clock on your wall, unless you would rather it always be one hour.")}</p>
-          </div>
-          <PhaseSwitch />
-        </div>
         <TwoStep
           on={profile.twoStep}
           asked={profile.passkeys === 0 && (instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin))}
           passkeys={profile.passkeys}
+          password={passkeys.password}
         />
-        <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} />
+        <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} alone={instance.passkeySignIn} />
         <Browsers initial={sessions} />
         <RecentActivity events={activity} />
         <div className="switch-row" id="others">

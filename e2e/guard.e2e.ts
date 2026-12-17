@@ -22,6 +22,8 @@ test("a second step is turned on, asked at the next sign-in, and a lost phone ha
   await expect(page.locator(".browsers li")).toHaveCount(1);
   await expect(page.locator(".browsers")).toContainText("this one");
 
+  // the password first: a browser left open sets no step of its own
+  await page.locator(".two-step").getByLabel("Your password").fill("correct horse battery staple");
   await page.getByRole("button", { name: "Set it up" }).click();
   const key = (await page.locator(".two-step .secret").textContent())!;
   await page.getByLabel("The six digits it shows now").fill(digits(key));

@@ -65,7 +65,7 @@ export const workspace: Record<string, string> = {
   "pick at least two people: with one, write to them from their row": "请至少选择两个人：只找一个人时，从对方所在的那一行发消息即可",
   "Write to several people at once": "同时给多人发消息",
   "A conversation between you and up to eight others. The same people always find the same one.":
-    "你与最多八个人之间的多人私信。同一组人始终共用同一个会话。",
+    "你与最多八个人之间的多人私信。同样的一组人总是进入同一个私信。",
   "Open the conversation": "打开私信",
   "(you)": "（你）",
   "Role of {name}": "{name} 的角色",
@@ -233,7 +233,7 @@ export const workspace: Record<string, string> = {
   "never used": "从未使用",
   Bots: "机器人",
   "An account nobody signs in to. A script speaks as it by sending {header} and its token to the same api this page uses; it reads and writes where a member may, and keeps nothing of the workspace.":
-    "一个没有人登录的账号。脚本向本页面所用的同一套 api 发送 {header} 及其令牌，即可以它的名义发言；成员能读写的地方它都能读写，但它不保存工作区的任何内容。",
+    "一个没有人登录的账号。脚本向本页面所用的同一套 API 发送 {header} 及其令牌，即可以它的名义发言；成员能读写的地方它都能读写，但它不保存工作区的任何内容。",
   "yes: the token in use stops working": "是：正在使用的令牌将失效",
   "new token": "新令牌",
   "A bot called": "机器人名称",
@@ -316,7 +316,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "你能阅读的所有频道",
   Show: "显示",
   "Nothing earlier.": "没有更早的内容了。",
-  "No file has been said here yet.": "这里还没有人发送过文件。",
+  "No file has been sent here yet.": "这里还没有人发送过文件。",
   "Earlier files": "更早的文件",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -461,7 +461,7 @@ export const workspace: Record<string, string> = {
   "What it comes from": "来源",
   "Whoever has no account here yet keeps what they wrote under their name. On the people page an admin invites each of them to claim it: accepting the invite makes it theirs.": "在这里还没有账号的人，所写的内容会以他们的名字保留。管理员可以在成员页面邀请他们认领：接受邀请后，这些内容就归他们所有。",
   "answers to a message that is not in the archive: they stand in the room by themselves": "项：回复的原消息不在压缩包中，这些回复单独留在频道里",
-  "brought in by an import, not claimed yet - {email}": "由导入创建，尚未认领 - {email}",
+  "brought in by an import, not claimed yet - {email}": "由导入创建，尚未认领（{email}）",
   "brought in by an import, not claimed yet": "由导入创建，尚未认领",
   "channels whose folder name is not a plain name": "项：文件夹名称不是普通名称的频道",
   "earlier versions past the fifty a message keeps": "项：超出每条消息保留的五十个历史版本的部分",
@@ -474,7 +474,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "项：标识已被占用或无效的用户组",
   "invite to claim": "邀请认领",
   "messages the archive names twice, or by no number": "项：在压缩包中出现两次或没有编号的消息",
-  "messages with no time Slack could be read for": "项：Slack 中读不出时间的消息",
+  "messages whose time could not be read from Slack's export": "项：从 Slack 导出中读不出时间的消息",
   "messages with nothing in them": "项：没有内容的消息",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "项：Slack 自动生成的通知（加入、离开、重命名），并非有人写的消息",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "项：超出本服务器工作区人数上限的成员，他们已被停用，有空位时可以恢复",

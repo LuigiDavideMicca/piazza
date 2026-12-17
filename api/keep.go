@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"time"
 	"unicode/utf8"
@@ -31,7 +30,7 @@ func savedAmong(ctx context.Context, userID int64, messages []Message) []int64 {
 	}
 	rows, err := db.DB.QueryContext(ctx, `select message_id from saved where user_id = $1 and message_id = any($2)`, userID, ids)
 	if err != nil {
-		log.Printf("saved among: %v", err)
+		borgo.LogContext(ctx).Error("saved among", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -140,7 +139,7 @@ func listSaved(w http.ResponseWriter, r *http.Request) {
 		   join saved s on s.message_id = m.id and s.user_id = $2
 		  where`+readableWhere+` order by s.created_at desc limit 200`, m.WorkspaceID, me.UserID)
 	if err != nil {
-		log.Printf("list saved: %v", err)
+		borgo.Log(r).Error("list saved", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read what you kept")
 		return
 	}
@@ -169,7 +168,7 @@ func inbox(w http.ResponseWriter, r *http.Request) {
 		    and (m.thread_root is null or m.also_in_room or m.id > coalesce(tf.read_upto, 0))
 		  order by m.id desc limit 200`, m.WorkspaceID, me.UserID)
 	if err != nil {
-		log.Printf("inbox: %v", err)
+		borgo.Log(r).Error("inbox", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read what is waiting")
 		return
 	}

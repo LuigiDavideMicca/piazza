@@ -52,7 +52,7 @@ export const chat: Record<string, string> = {
     "Niks is nog hier vasgepen nie. Pen 'n boodskap vas om dit vir almal byderhand te hou.",
   Thread: "Draad",
   "This conversation is no longer here.": "Hierdie draad is nie meer hier nie.",
-  "You hear of new answers here.": "Jy hoor wanneer hier nuwe antwoorde is.",
+  "You hear of new answers here.": "Jy hoor van nuwe antwoorde hier.",
   "New answers here do not reach you.": "Nuwe antwoorde hier bereik jou nie.",
   "stop following": "hou op volg",
   "follow it": "volg dit",

@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "その番号のリマインダーはありません",
   "no such attachment": "その添付ファイルはありません",
   "no such bot": "そのボットはありません",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "このボットは、あなたが入っていない非公開ルームか会話にいます。そのすべてを読める人だけが新しいキーを渡せます",
   "no such browser of yours is signed in": "そのブラウザーはログインしていません",
   "no such channel": "そのルームはありません",
   "no such emoji": "その絵文字はありません",
@@ -285,7 +286,7 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "その名前の絵文字はすでにあります。先に削除してください",
   "these do not look like email addresses: {addresses}": "メールアドレスの形式ではないようです：{addresses}",
   "they are not in this call": "相手はこの通話に参加していません",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "このユーザーは {workspaces} の唯一のオーナーです。先にそれらのワークスペースを削除するか、本人にオーナーを譲ってもらってください",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "このユーザーは {workspaces} の唯一のオーナーです。先にそれらのワークスペースを削除するか、本人にオーナーを譲ってもらってください",
   "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "この通話は満員です。ここでは1つの通話に参加できるのは{n}人までです。それより多い人数の通話にはメディアサーバーが必要ですが、この piazza にはありません",
   "this channel is archived": "このルームはアーカイブされています",
   "this invite was used, revoked, or has expired": "この招待は、使用済みか、取り消されたか、期限が切れています",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "アーカイブ内のファイルが正しい形式ではありません",
   "this is not a workspace exported from piazza": "piazza からエクスポートしたワークスペースではありません",
   "this archive was written by a newer piazza: update this server first": "このアーカイブは新しいバージョンの piazza で作成されています。先にこのサーバーを更新してください",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "Slack からエクスポートしたワークスペースではありません。users.json と channels.json がありません",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "Slack からエクスポートしたワークスペースではありません。users.json と channels.json がありません",
   "the account that began this import is no longer here": "このインポートを開始したアカウントはもう存在しません",
   "you may no longer bring a workspace in on this server": "このサーバーではもうワークスペースを取り込めません",
   "the archive holds more rooms or people than one workspace here does": "アーカイブのルーム数またはメンバー数が、ここでの1つのワークスペースの上限を超えています",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "ルームのコマンドを読み込めませんでした",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "ディレクトリに接続できませんでした。しばらくしてからもう一度お試しください",
+  "too many tries for that name: wait a few minutes": "その名前での試行が多すぎます。数分待ってください",
+  "the directory holds no email address for you: ask whoever runs it to add one": "ディレクトリにあなたのメールアドレスが登録されていません。ディレクトリの管理者に追加を依頼してください",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "サーバーが混み合っています。しばらくしてからもう一度お試しください",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "ログアウトが多すぎます",
 };

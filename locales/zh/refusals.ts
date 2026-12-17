@@ -99,7 +99,7 @@ export const refusals: Record<string, string> = {
   "could not list where you are signed in": "无法列出你已登录的设备",
   "could not make the bot": "无法创建机器人",
   "could not make the group": "无法创建用户组",
-  "could not make the webhook": "无法创建 webhook",
+  "could not make the webhook": "无法创建 Webhook",
   "could not mark it unread": "无法标为未读",
   "could not mark the channel read": "无法将频道标为已读",
   "could not mark the thread read": "无法将话题标为已读",
@@ -151,7 +151,7 @@ export const refusals: Record<string, string> = {
   "could not search": "无法搜索",
   "could not search for gifs": "无法搜索动图",
   "could not sign that browser out": "无法让该浏览器退出登录",
-  "could not sign the other sessions out": "无法让其他会话退出登录",
+  "could not sign the other sessions out": "无法让其他浏览器退出登录",
   "could not sign you in": "无法让你登录",
   "could not start the call": "无法发起通话",
   "could not store the picture": "无法存储图片",
@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "你没有该编号的提醒",
   "no such attachment": "没有这个附件",
   "no such bot": "没有这个机器人",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "这个机器人在你不在的私密房间或对话中：只有能读到所有这些地方的人才能给它新的密钥",
   "no such browser of yours is signed in": "你没有这样一个已登录的浏览器",
   "no such channel": "没有这个频道",
   "no such emoji": "没有这个表情",
@@ -199,7 +200,7 @@ export const refusals: Record<string, string> = {
   "no such permission": "没有这项权限",
   "no such picture": "没有这张图片",
   "no such room": "没有这个频道",
-  "no such webhook": "没有这个 webhook",
+  "no such webhook": "没有这个 Webhook",
   "no such workspace": "没有这个工作区",
   "not found": "未找到",
   "nothing of yours waits under that number": "你没有该编号的待发消息",
@@ -285,7 +286,7 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "已有同名表情：请先删除它",
   "these do not look like email addresses: {addresses}": "这些看起来不像邮箱地址：{addresses}",
   "they are not in this call": "对方不在此通话中",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "对方是 {workspaces} 唯一的所有者：请先删除这些工作区，或让对方把它们转交出去",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "对方是 {workspaces} 唯一的所有者：请先删除这些工作区，或让对方把它们转交给其他所有者",
   "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "此通话已满：这里一个通话最多容纳 {n} 人。更大的通话需要媒体服务器，而这个 piazza 没有",
   "this channel is archived": "此频道已归档",
   "this invite was used, revoked, or has expired": "此邀请已被使用、已撤销或已过期",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "压缩包中有文件不符合要求",
   "this is not a workspace exported from piazza": "这不是从 piazza 导出的工作区",
   "this archive was written by a newer piazza: update this server first": "这个压缩包由更新版本的 piazza 生成：请先升级本服务器",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "这不是从 Slack 导出的工作区：其中没有 users.json 和 channels.json",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "这不是从 Slack 导出的工作区：其中没有 users.json 和 channels.json",
   "the account that began this import is no longer here": "发起这次导入的账号已不在这里",
   "you may no longer bring a workspace in on this server": "你已不能在本服务器上导入工作区",
   "the archive holds more rooms or people than one workspace here does": "压缩包中的频道或成员数超过了这里一个工作区的上限",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "无法读取频道的命令",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "无法连接目录服务：请稍后再试",
+  "too many tries for that name: wait a few minutes": "该名称尝试次数过多：请等几分钟",
+  "the directory holds no email address for you: ask whoever runs it to add one": "目录中没有你的邮箱地址：请联系目录的管理者添加",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "服务器正忙：请稍后再试",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "登出次数过多",
 };

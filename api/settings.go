@@ -45,9 +45,11 @@ type liveSettings struct {
 	workspaceImport string
 	maxUploadBytes  int64
 	maxStorageBytes int64
-	maxWorkspaces   int
-	maxMembers      int
-	importMaxBytes  int64
+	// what one account may upload in a day, across workspaces; 0 for no limit
+	maxUploadDayBytes int64
+	maxWorkspaces     int
+	maxMembers        int
+	importMaxBytes    int64
 	// a message said into the microphone: whether one may be sent, and the
 	// longest one may be, in seconds
 	voiceMessages       bool
@@ -206,6 +208,7 @@ var settingRules = []settingRule{
 	// a file and an archive need a limit: 0 is refused, here as in .env
 	megs("MAX_UPLOAD_MB", 0.001, maxMegabytes, func(l *liveSettings, b int64) { l.maxUploadBytes = b }),
 	megs("MAX_STORAGE_MB", 0, maxMegabytes, func(l *liveSettings, b int64) { l.maxStorageBytes = b }),
+	megs("MAX_UPLOAD_DAY_MB", 0, maxMegabytes, func(l *liveSettings, b int64) { l.maxUploadDayBytes = b }),
 	whole("MAX_WORKSPACES_PER_USER", "limits", "", 0, 100000, func(l *liveSettings, n int) { l.maxWorkspaces = n }),
 	whole("MAX_MEMBERS", "limits", "", 0, 1000000, func(l *liveSettings, n int) { l.maxMembers = n }),
 	megs("IMPORT_MAX_MB", 0.001, maxMegabytes, func(l *liveSettings, b int64) { l.importMaxBytes = b }),
@@ -464,14 +467,14 @@ func adminResetSetting(w http.ResponseWriter, r *http.Request) {
 
 func settingChanged(w http.ResponseWriter, r *http.Request, rule settingRule, words string) {
 	if err := loadSettings(context.WithoutCancel(r.Context())); err != nil {
-		log.Printf("piazza: settings: %v", err)
+		borgo.Log(r).Error("piazza: settings", "err", err)
 	}
 	record(r, "setting", words)
 	audit(r, Event{Kind: "instance.setting", Nobody: false, Target: words})
 	// the public pages say some of these: who may sign up, the limits, whom to write to
 	for _, tag := range []string{"stats", "instance"} {
 		if err := borgo.RevalidateTag(tag); err != nil {
-			log.Printf("revalidate %s: %v", tag, err)
+			borgo.Log(r).Error(fmt.Sprintf("revalidate %s", tag), "err", err)
 		}
 	}
 	settingAnswer(w, r, rule)

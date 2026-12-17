@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, parseDeclarations, parseStreamable, parseTokenRoutes, parseType, schemaOf, summaryOf } from "./openapi";
+import { build, parseDeclarations, parseRoutes, parseStreamable, parseTokenRoutes, parseType, schemaOf, sessionOf, statusOf, summaryOf, type RouteRecord } from "./openapi";
 import { sources, written } from "../scripts/openapi";
 
 const root = join(import.meta.dir, "..");
@@ -32,7 +32,7 @@ describe("reading what borgogen writes", () => {
     expect(schemaOf(parseType("unknown"))).toEqual({});
   });
 
-  test("interfaces, routes and events", () => {
+  test("interfaces, aliases and events", () => {
     const dts = [
       "export interface Done {",
       "  ok: boolean;",
@@ -49,7 +49,7 @@ describe("reading what borgogen writes", () => {
       "  }",
       "}",
     ].join("\n");
-    const { types, routes, wsEvents } = parseDeclarations(dts);
+    const { types, aliases, wsEvents } = parseDeclarations(dts);
     expect(types.get("Done")).toEqual({
       kind: "object",
       fields: [
@@ -57,10 +57,7 @@ describe("reading what borgogen writes", () => {
         { name: "why", optional: true, type: { kind: "union", of: [{ kind: "prim", name: "string" }, { kind: "prim", name: "null" }] } },
       ],
     });
-    expect(routes).toEqual([
-      { method: "POST", path: "/api/w/{workspace}/channels", response: "Channel", request: "NewChannel$Request", multipart: false },
-      { method: "POST", path: "/api/profile/avatar", response: "Profile", request: "AvatarForm$Request", multipart: true },
-    ]);
+    expect(aliases.get("__app_Channel")).toBe("Channel");
     expect(wsEvents.get("channel/message")).toBe("Message");
   });
 
@@ -68,6 +65,39 @@ describe("reading what borgogen writes", () => {
     expect(summaryOf("Mine, or with ?all=1 and as an owner, everybody's.")).toBe("Mine, or with ?all=1 and as an owner, everybody's.");
     expect(summaryOf("one thing: and another")).toBe("one thing");
     expect(summaryOf("a ".repeat(200)).length).toBeLessThanOrEqual(161);
+  });
+});
+
+describe("reading what borgogen recorded of each route", () => {
+  const record = (r: Partial<RouteRecord>): RouteRecord => ({
+    method: "GET",
+    path: "/api/things",
+    pattern: "GET /api/things",
+    handler: "things",
+    response: "Things",
+    query: [],
+    status: [],
+    session: "none",
+    auth: [],
+    ...r,
+  });
+
+  test("refuses a record of a version it does not know", () => {
+    expect(parseRoutes('{"version":1,"routes":[]}')).toEqual([]);
+    expect(() => parseRoutes('{"version":2,"routes":[]}')).toThrow();
+  });
+
+  test("who a route opens to: a session, anybody, or SCIM's token", () => {
+    expect(sessionOf(record({ session: "required", auth: ["session"] }))).toBe("session");
+    expect(sessionOf(record({ session: "optional", auth: ["session"] }))).toBe("none");
+    expect(sessionOf(record({ session: "none" }))).toBe("none");
+    expect(sessionOf(record({ session: "optional", auth: ["session", "authorization"] }))).toBe("scim");
+  });
+
+  test("its statuses: 200 where the code names none, and logout's as borgo answers it", () => {
+    expect(statusOf(record({ status: [201] }))).toEqual([201]);
+    expect(statusOf(record({ status: [] }))).toEqual([200]);
+    expect(statusOf(record({ pattern: "POST /api/logout", status: [] }))).toEqual([204]);
   });
 });
 
@@ -98,6 +128,29 @@ describe("the reference of this api", () => {
     expect((doc.paths["/api/w/{workspace}/events"] as any).get["x-piazza-token"]).toBe("read");
     expect((doc.paths["/api/w/{workspace}/tokens"] as any).post["x-piazza-token"]).toBe("never");
     expect((doc.paths["/api/admin/users"] as any).get.security).toEqual([{ session: [] }]);
+  });
+
+  test.skipIf(!built)("gives each route its query, its own statuses, and who it opens to", () => {
+    const doc = build(sources(root)) as any;
+    const op = (path: string, method: string) => doc.paths[path][method];
+    const query = (o: any) => (o.parameters ?? []).filter((p: any) => p.in === "query").map((p: any) => p.name);
+    expect(query(op("/api/w/{workspace}/channels/{channel}/messages", "get"))).toEqual(["after", "around", "before", "limit"]);
+    expect(query(op("/api/w/{workspace}/search", "get"))).toContain("q");
+    expect(query(op("/api/w/{workspace}/events", "get"))).toEqual(["events"]);
+    expect(Object.keys(op("/api/w/{workspace}/channels", "post").responses)).toEqual(["201", "default"]);
+    expect(Object.keys(op("/api/scim/v2/Users/{id}", "delete").responses)).toEqual(["204", "default"]);
+    expect(Object.keys(op("/api/sso/start", "get").responses)).toEqual(["303", "default"]);
+    // borgo's own handlers behind piazza's, which borgogen does not follow (FRICTION.md F45)
+    expect(query(op("/api/sso/start", "get"))).toEqual(["next"]);
+    expect(Object.keys(op("/api/logout", "post").responses)).toEqual(["204", "default"]);
+    // no route is left with a range where its status should be
+    expect(JSON.stringify(doc.paths)).not.toContain('"2XX"');
+    for (const [path, method] of [["/api/instance", "get"], ["/api/login", "post"], ["/api/hooks/{token}", "post"], ["/api/openapi.json", "get"]]) {
+      expect([path, op(path, method)["x-piazza-session"], op(path, method).security]).toEqual([path, "none", []]);
+    }
+    expect(op("/api/admin/users", "get")["x-piazza-session"]).toBe("session");
+    expect(op("/api/w/{workspace}/channels", "get")["x-piazza-session"]).toBe("session");
+    expect(op("/api/scim/v2/Users", "get").security).toEqual([{ scim: [] }]);
   });
 
   test.skipIf(!built)("names a shape for every event a stream carries, and none of a call or a draft", () => {

@@ -1,4 +1,4 @@
-import { apiFetch } from "borgo-framework";
+import { apiFetch, href } from "borgo-framework";
 import { useEffect, useState } from "react";
 import type { EditHistory, Message } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
@@ -19,6 +19,7 @@ export function MessageMore({
   saved,
   local,
   onSaved,
+  onTopLink,
   onClose,
 }: {
   base: string;
@@ -26,6 +27,8 @@ export function MessageMore({
   saved: boolean;
   local: boolean;
   onSaved: (id: number, saved: boolean) => void;
+  // set for whoever may keep links at the top of the room (components/RoomLinks.tsx)
+  onTopLink?: () => Promise<string>;
   onClose: () => void;
 }) {
   const t = useT();
@@ -130,6 +133,13 @@ export function MessageMore({
               <Icon name="link" size={16} /> {t("Copy its address")}
             </button>
           </li>
+          {onTopLink && (
+            <li role="none">
+              <button type="button" role="menuitem" onClick={async () => setSaid(await onTopLink())}>
+                <Icon name="pin" size={16} /> {t("Keep it at the top of the room")}
+              </button>
+            </li>
+          )}
           <li role="none">
             <button type="button" role="menuitem" onClick={() => setPanel("carry")}>
               <Icon name="arrow" size={16} /> {t("Carry to another room")}
@@ -193,7 +203,7 @@ export function MessageMore({
         <div className="past" role="status">
           <p>{t("Reported. An admin will look at it, and you will be told what was decided.")}</p>
           <p>
-            <a href={`/w/${view.workspace.slug}/reports`}>{t("What you reported")}</a>
+            <a href={href("/w/[slug]/reports", { slug: view.workspace.slug })}>{t("What you reported")}</a>
           </p>
           <button type="button" className="ghost" onClick={onClose}>
             {t("close")}

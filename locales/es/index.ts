@@ -15,5 +15,15 @@ import { everyday } from "./everyday";
 import { passkeys } from "./passkeys";
 import { directory } from "./directory";
 import { atrest } from "./atrest";
+import { trust } from "./trust";
+import { authz } from "./authz";
+import { limits } from "./limits";
+import { moving } from "./moving";
+import { look } from "./look";
+import { roles } from "./roles";
+import { demo } from "./demo";
+import { desktop } from "./desktop";
+import { front } from "./front";
+import { a11y } from "./a11y";
 
-export const es: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest };
+export const es: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...demo, ...desktop, ...front, ...a11y };

@@ -1,4 +1,4 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, href } from "borgo-framework";
 import type { Message, ThreadEntry } from "@/.borgo/api-types";
 import { Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
@@ -69,7 +69,7 @@ export default function Threads({ threads, actionData }: { threads: ThreadEntry[
       <ul className="hits thread-list">
         {threads.map(({ root, last, unread, channelName, channelKind }) => (
           <li key={root.id} className={unread > 0 ? "unread" : undefined}>
-            <a href={`/w/${slug}/c/${root.channelId}#t-${root.id}`}>
+            <a href={href("/w/[slug]/c/[channel]", { slug, channel: root.channelId }, { hash: `t-${root.id}` })}>
               <Tile id={root.userId} name={root.deleted ? "×" : root.displayName} src={root.avatar} size="sm" />
               <div>
                 <p className="hit-meta">

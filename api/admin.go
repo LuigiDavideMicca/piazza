@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,12 +36,15 @@ type AdminOverview struct {
 	// how far the pass that seals what was kept before is (atrest.go)
 	FilesAtRest RestReport `json:"filesAtRest"`
 	// REQUIRE_TWO_STEP and SSO_SECOND_STEP as this server read them, and the
-	// provider's name, "" where nobody signs in through one
+	// providers' names (OIDC, SAML, LDAP), "" where nobody signs in through one
 	RequireTwoStep string `json:"requireTwoStep"`
 	SSOSecondStep  string `json:"ssoSecondStep"`
 	SSO            string `json:"sso"`
 	// accounts of people, not suspended, that have no second step
 	WithoutTwoStep int `json:"withoutTwoStep"`
+	// PASSKEYS as this server read it, "sign-in" or "second-step", or "off"
+	// where it makes none: PUBLIC_URL names no host
+	Passkeys string `json:"passkeys"`
 	// SECURITY_LOG_DAYS: how long a line of the security log is kept, 0 for good
 	SecurityLogDays int `json:"securityLogDays"`
 	// SIGNIN as this server read it, and how many accounts INSTANCE_ADMINS
@@ -56,6 +59,12 @@ type AdminOverview struct {
 	// PASSWORD_MIN_LENGTH, and how many common passwords are refused
 	PasswordMin   int `json:"passwordMin"`
 	CommonRefused int `json:"commonRefused"`
+	// until when what this browser showed lets it act on other accounts
+	// (api/adminconfirm.go), null where it has to show it again; and what
+	// showing it asks of this admin: the password, and the app's code
+	ConfirmedUntil  *time.Time `json:"confirmedUntil"`
+	ConfirmPassword bool       `json:"confirmPassword"`
+	ConfirmCode     bool       `json:"confirmCode"`
 }
 
 type AdminUser struct {
@@ -101,22 +110,30 @@ const adminPage = 100
 
 //borgo:route GET /api/admin/overview
 func adminOverview(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireAdmin(w, r); !ok {
+	me, ok := requireAdmin(w, r)
+	if !ok {
 		return
 	}
 	o := AdminOverview{
 		Version: Version, Signups: live().signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
-		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: providerNames(),
 		SecurityLogDays: live().securityLogDays,
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
 		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
+		Passkeys: string(instance.passkeys),
+	}
+	if !passkeysOn() {
+		o.Passkeys = "off"
 	}
 	err := db.DB.QueryRowContext(r.Context(),
-		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
-		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
-		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null
+		// the demo is no part of the instance's numbers (api/demo.go)
+		`select (select count(*) from users where demo = ''), (select count(*) from users where suspended_at is not null and demo = ''),
+		        (select count(*) from workspaces where not demo),
+		        (select count(*) from messages m join channels c on c.id = m.channel_id where m.deleted_at is null and `+outsideDemo("c")+`),
+		        (select count(*) from attachments a join channels c on c.id = a.channel_id where `+outsideDemo("c")+`),
+		        (select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id where `+outsideDemo("c")+`),
+		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null and u.demo = ''
 		           and not exists (select 1 from passkeys p where p.user_id = u.id)),
 		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
 	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
@@ -125,6 +142,14 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if o.FilesAtRest, err = restReport(r.Context()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the instance")
+		return
+	}
+	if until := adminConfirmedUntil(r.Context(), me); !until.IsZero() {
+		o.ConfirmedUntil = &until
+	}
+	if err := db.DB.QueryRowContext(r.Context(),
+		`select hash <> '!' and hash <> '', totp_enabled_at is not null from users where id = $1`, me.UserID).Scan(&o.ConfirmPassword, &o.ConfirmCode); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the instance")
 		return
 	}
@@ -151,7 +176,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := AdminUsers{Users: []AdminUser{}}
-	const where = ` where (lower(u.username) like $1 escape '!' or lower(u.email) like $1 escape '!' or lower(u.display_name) like $1 escape '!')`
+	const where = ` where (lower(u.username) like $1 escape '!' or lower(u.email) like $1 escape '!' or lower(u.display_name) like $1 escape '!') and u.demo = ''`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from users u`+where, q).Scan(&out.Total); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")
 		return
@@ -193,7 +218,7 @@ func adminWorkspaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := AdminWorkspaces{Workspaces: []AdminWorkspace{}}
-	const where = ` where (lower(w.slug) like $1 escape '!' or lower(w.name) like $1 escape '!')`
+	const where = ` where (lower(w.slug) like $1 escape '!' or lower(w.name) like $1 escape '!') and not w.demo`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from workspaces w`+where, q).Scan(&out.Total); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the workspaces")
 		return
@@ -294,7 +319,7 @@ func record(r *http.Request, action, target string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 		`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, $4)`,
 		me.UserID, "@"+me.Username, action, target); err != nil {
-		log.Printf("admin log: %s %s by @%s was not recorded: %v", action, target, me.Username, err)
+		borgo.Log(r).Error(fmt.Sprintf("admin log: %s %s by @%s was not recorded", action, target, me.Username), "err", err)
 	}
 }
 
@@ -332,7 +357,7 @@ type Suspension struct {
 //borgo:route POST /api/admin/users/{user}/suspend
 func adminSuspend(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	in, err := borgo.Bind[Suspension](r)
@@ -349,9 +374,11 @@ func adminSuspend(w http.ResponseWriter, r *http.Request) {
 		recheckSockets(id)
 		record(r, "suspended", nameOf(r.Context(), id))
 		audit(r, Event{Kind: "admin.suspended", Subject: id})
+		tellAccount(r, id, "suspended your account: it signs in nowhere until it is let back in")
 	} else {
 		record(r, "let back in", nameOf(r.Context(), id))
 		audit(r, Event{Kind: "admin.let-back-in", Subject: id})
+		tellAccount(r, id, "let your account back in")
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -363,7 +390,7 @@ type AdminGrant struct {
 //borgo:route POST /api/admin/users/{user}/admin
 func adminGrant(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	in, err := borgo.Bind[AdminGrant](r)
@@ -406,9 +433,11 @@ func adminGrant(w http.ResponseWriter, r *http.Request) {
 	if in.Admin {
 		record(r, "made an instance admin of", nameOf(r.Context(), id))
 		audit(r, Event{Kind: "admin.granted", Subject: id})
+		tellAccount(r, id, "made your account an instance admin")
 	} else {
 		record(r, "took the admin flag from", nameOf(r.Context(), id))
 		audit(r, Event{Kind: "admin.revoked", Subject: id})
+		tellAccount(r, id, "took the instance admin flag from your account")
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -426,7 +455,7 @@ type ResetLink struct {
 //borgo:route POST /api/admin/users/{user}/reset-link
 func adminResetLink(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	var email, username string
@@ -447,27 +476,40 @@ func adminResetLink(w http.ResponseWriter, r *http.Request) {
 	}
 	record(r, "wrote a password reset link for", nameOf(r.Context(), id))
 	audit(r, Event{Kind: "admin.reset-link", Subject: id})
+	tellAccount(r, id, "wrote a link that sets a new password for your account, to hand to you")
 	borgo.JSON(w, http.StatusCreated, ResetLink{Path: "/reset/" + token, ExpiresAt: time.Now().Add(24 * time.Hour)})
 }
 
 //borgo:route DELETE /api/admin/users/{user}
 func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	who := nameOf(r.Context(), id)
+	// the letter is written while there is an account to write it to: it
+	// goes out whether or not the deletion is refused below
+	var email, name, code string
+	db.DB.QueryRowContext(r.Context(), `select email, display_name, `+tongueOf("users")+` from users where id = $1`, id).Scan(&email, &name, &code)
 	held, err := deleteAccount(r.Context(), id)
 	if errors.Is(err, errHoldsWorkspaces) {
-		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over", "workspaces", strings.Join(held, ", ")))
+		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner", "workspaces", strings.Join(held, ", ")))
 		return
 	}
 	if err != nil {
-		log.Printf("admin delete account: %v", err)
+		borgo.Log(r).Error("admin delete account", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
 	recheckSockets(id)
+	if me, _ := borgo.GetSession[Me](r); mailEnabled() && email != "" {
+		l := adminDidLetter(code, name, "@"+me.Username, lang.T(code, "deleted your account, and what was only yours"))
+		if err := sendMail(context.WithoutCancel(r.Context()), db.DB, "admin-did:"+itoa(id)+":deleted", email, l.Subject, l.Body); err != nil {
+			borgo.Log(r).Error("admin delete account: the letter was not written", "err", err)
+		} else {
+			wakeWork()
+		}
+	}
 	record(r, "deleted the account of", who)
 	audit(r, Event{Kind: "admin.account-deleted", Subject: id, SubjectName: who})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -493,7 +535,7 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := deleteWorkspace(r.Context(), id); err != nil {
-		log.Printf("admin delete workspace: %v", err)
+		borgo.Log(r).Error("admin delete workspace", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the workspace")
 		return
 	}

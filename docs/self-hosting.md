@@ -4,7 +4,7 @@ What you need, the one command, and what comes after it: a domain, mail, who may
 
 ## What it takes
 
-- A machine that runs Docker: a small VPS, a mini pc under a desk, a Raspberry Pi 4 or 5 (the image is built for amd64 and arm64). 1 GB of memory is enough for a team; the disk is whatever your files will weigh.
+- A machine that runs Docker: a small VPS, a mini pc under a desk, a Raspberry Pi 4 or 5 (the image is built for amd64 and arm64). [How big a server](sizing.md) has what was measured: 2,200 people connected at once and about 35 messages a second, on 2 cores, with the app under 200 MiB. The disk is whatever your files will weigh.
 - For https: a domain whose DNS points at the machine, and ports 80 and 443 reachable from the internet.
 
 piazza is three containers: the app (one Go binary answering the port, one Bun process rendering pages behind it), Postgres 18, and - when you ask for https - Caddy in front. The backup profile, which the installer starts, adds a fourth that writes the nightly backups.
@@ -17,7 +17,9 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 It creates `./piazza/` with `docker-compose.yml`, `Caddyfile` and a `.env` whose `SESSION_SECRET` and `POSTGRES_PASSWORD` it generated, pulls the image and starts everything. Read the script before piping it into a shell if you would rather: it is short.
 
-Open `http://<the machine>:3000` and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says.
+What it fetches is checked: each file against the `SHA256SUMS` of the release it belongs to, and the image is written in `.env` as `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza@sha256:...`, the digest it pulled, so that what runs is what was checked. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) installed it checks `SHA256SUMS` and the image against the signature of piazza's release workflow too ([verifying-a-release.md](verifying-a-release.md)), and changes nothing when either does not match.
+
+Without a domain the app listens on `127.0.0.1:3000`, this machine only: open `http://localhost:3000` there (or through an ssh tunnel, `ssh -L 3000:localhost:3000 the-machine`) and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says. To reach it from other machines, give it a domain (below); `PIAZZA_BIND=0.0.0.0` in `.env` opens the port to every address, as plain http, which is for a network of your own and not for the internet - a port docker publishes goes around the machine's firewall.
 
 By hand, the same thing:
 
@@ -111,6 +113,7 @@ piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Wor
 
    The issuer is written exactly as the provider writes it in its tokens; piazza reads the rest from `/.well-known/openid-configuration` under it. It has to be `https`. `OIDC_NAME` is what the button says after "Continue with"; without it the button says "Continue with single sign-on".
 4. `docker compose up -d`. The sign-in and sign-up pages now have the button.
+5. Optional, for a provider that speaks back-channel logout (Keycloak, Auth0, Okta, Authentik; not Entra ID): give it `PUBLIC_URL/api/sso/backchannel` as the client's back-channel logout address, and somebody who signs out there, or is disabled there, is signed out of piazza at once. [How it works](directory.md#signed-out-at-the-provider-back-channel-logout).
 
 If the three `OIDC_` values are set and `PUBLIC_URL` is not, the app refuses to start and says so in the log.
 
@@ -207,9 +210,12 @@ VOICE_TURN_URLS=turn:chat.example.com:3478,turn:chat.example.com:3478?transport=
 VOICE_STUN_URLS=stun:chat.example.com:3478
 # only where the machine sits behind NAT and does not know its own public address:
 # VOICE_TURN_EXTERNAL_IP=203.0.113.7
+# the machine's own public addresses: the relay listens and relays on these alone,
+# and never relays to them (ip -brief address shows them)
+VOICE_TURN_LISTEN_IPS=203.0.113.7,2001:db8:1234::1
 ```
 
-then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after six hours, and a browser that has to reconnect later asks for a new one.
+then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after an hour; a call that goes on is handed a fresh one every 45 minutes, and a browser that has to reconnect asks for a new one.
 
 **Ports to open** on the machine's firewall, and at your provider's:
 
@@ -218,13 +224,31 @@ then `docker compose --profile voice up -d` (with the other profiles you use: `-
 | `3478` udp and tcp | STUN, and the way onto the relay |
 | `49160`-`49200` udp | the relayed calls themselves: two ports for each pair of people relayed. Forty-one ports are about twenty pairs at once; widen the range in `docker-compose.yml` for more |
 
-The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It refuses to relay to private addresses, so nobody uses it to reach your own network, and it starts only when `VOICE_TURN_SECRET` is set.
+The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It starts only when `VOICE_TURN_SECRET` is set.
+
+A relay is a way out from your machine for whoever holds a credential, and anybody who can sit in a call can get one. So, as shipped, it relays UDP only - what browsers use - and never to a private, loopback, link-local, shared, documentation or reserved address, to a multicast one, to an IPv6 address that stands for an IPv4 one (`::ffff:a.b.c.d`, NAT64, 6to4, Teredo), nor to the addresses in `VOICE_TURN_LISTEN_IPS`; `VOICE_TURN_DENY_IPS` adds your own. It does not say its version, and does not offer the NAT discovery of RFC 5780. The image is coturn 4.19.2, named by digest; versions before 4.13 let an IPv4 address written the IPv6 way past the list of refused peers. **After changing the relay, make a real call through it** - from a phone on a mobile network to a computer on another - before you count on it.
 
 Caddy is not in the path: the relay speaks its own protocol on its own port. A `turns:` address (TURN over TLS, port 5349, for networks that pass only TLS) needs a certificate given to coturn, which the profile does not set up; `turn:...?transport=tcp` on 3478 already passes most firewalls that block UDP.
 
 **Without the relay, and with nothing configured, calls work on the same network and between machines whose addresses reach each other, and fail across ordinary NAT.** Say so to the people you run it for, or run the relay.
 
 To have no calls at all: `VOICE=off`.
+
+## The containers
+
+Each service of the compose file is held to what it needs, and a bug in one of them gets no further than that:
+
+| Service | Capabilities | Writes | Memory (`.env`) | Processes |
+| --- | --- | --- | --- | --- |
+| app | none | its volumes (`/data/uploads`, `/data/tmp`), `/tmp` and the cache of pages in memory | 1 GB (`PIAZZA_MEMORY`), Go told to give back from 640 MiB (`GOMEMLIMIT`) | 512 |
+| db | what its entrypoint takes to become postgres | its volume | 768 MB (`PIAZZA_DB_MEMORY`) | 256 |
+| caddy | binding 80 and 443 | its volumes | 256 MB (`PIAZZA_CADDY_MEMORY`) | 128 |
+| turn | none | nothing | 256 MB (`PIAZZA_TURN_MEMORY`) | 128 |
+| backup | reading the app's files | `./backups`, `/tmp` | 512 MB (`PIAZZA_BACKUP_MEMORY`) | 64 |
+
+None of them may gain a privilege (`no-new-privileges`). Every log is rotated by docker, five files of 50 MB per service. The app's code in the image is root's, so the app reads it and cannot change it. caddy still runs as root inside its container, with one capability and no other: its volumes from before 0.9 are root's, and a caddy of another user would not read the certificates it already has.
+
+caddy and the app share a network of their own, `edge` (`10.213.77.0/29`, caddy at `.6`); the app believes `X-Forwarded-For` from caddy's address and from itself, and from no one else (`BORGO_TRUSTED_PROXIES`). Where that network is taken on the machine, `PIAZZA_EDGE_SUBNET`, `PIAZZA_EDGE_RANGE` (the part docker hands out by itself, `10.213.77.0/30`) and `PIAZZA_EDGE_CADDY` (outside that part) move it. The app's port is published on `127.0.0.1` as shipped (`PIAZZA_BIND`): a port docker publishes goes around the machine's firewall.
 
 ## Backups
 
@@ -258,7 +282,7 @@ It prints the public half, a long line beginning `age1pq1`: put it in `.env` as 
 
 **Without either**, `backup.sh` writes the backup plain, says so, and **does not copy it anywhere**: `BACKUP_ALLOW_PLAIN=1 sh backup.sh remote:...` copies it anyway, for a destination that seals what it is given itself, an [rclone crypt](https://rclone.org/crypt/) remote. A nightly cron line from before 0.8 that copies off the machine stops copying until one of the two is set: the line in `backups/backup.log` says why.
 
-The nightly profile does not seal: its copies stay on the machine, beside the database they copy, and the files in its tarball are as sealed as they are on the volume ([files at rest](files-at-rest.md#what-the-server-still-sees)). What leaves the machine goes through `backup.sh`.
+**The nightly profile seals too, from 0.9.** Its container runs piazza's own image, which carries `pg_dump` for Postgres 18 beside `backup-seal`, so that with `BACKUP_RECIPIENTS` or `BACKUP_PASSPHRASE_FILE` set it writes `piazza-<stamp>.dump.age` and `piazza-<stamp>.files.tar.gz.age` every night, as `backup.sh` does, and nothing plain on the way. Without either it writes them plain, as before, and says so in `docker compose logs backup` every night. A setting it cannot seal with - a recipient mistyped, a passphrase file it cannot read - writes nothing that night rather than a plain copy, and the log says why. With a passphrase, mount the file into the `backup` container too, at the same path as into the app's: the `services: backup:` of the override beside `services: app:`. Before 0.9 the profile ran in the Postgres image, which had no way to seal, and the copies it left are still in `./backups`: the log counts them each night, and they are deleted by hand once a sealed backup has been opened - piazza deletes no backup it did not write sealed. Either way its copies stay on the machine; what leaves it goes through `backup.sh`. An update that keeps `PIAZZA_IMAGE` pinned to a version before 0.9 leaves the profile without `pg_dump`, and it writes nothing and says so.
 
 **Restore** with `deploy/restore.sh`. It replaces what the database holds and asks before it does. A sealed backup is opened first, with the key file (`-i`) or the passphrase file (`-p`), and nothing is stopped or replaced until both have opened whole:
 
@@ -291,7 +315,7 @@ A backup is the whole server. To move **one workspace** - to another piazza, or 
 
 **The export.** *Workspace settings → Take it with you → Prepare the export*. The server writes it in the background, as a job on the same queue as letters and webhooks (one at a time, up to six hours), and the page offers *Download the export* when it is ready. The link is the owner's alone, works once and for a day, and the file is deleted from the server once it has gone out whole; a download cut off may be started again within the day. `GET /api/w/{workspace}/export` still answers at once for a workspace of up to 20,000 messages and 64 MB of files, for scripts.
 
-It is a zip: `workspace.json` (the rooms - public, private, archived - with who is in each, the people with their role, guests with their last day and whoever is deactivated, the groups, the workspace's own emoji, who may do what, how long things are kept), `rooms/<room>.jsonl` (each room's messages, one a line: threads and *also in the room*, reactions, earlier versions, polls with their votes, pins, what was carried in from another room), and `files/` and `emoji/`, the bytes themselves. It holds each person's address, which the pages of a workspace never show its owner: that is how an import finds them again, and it is why the file is to be kept as carefully as the addresses would be. Asking for it is written in the security log.
+It is a zip: `workspace.json` (the rooms - public, private, archived - with who is in each, the people with their role, guests with their last day and whoever is deactivated, the groups, the workspace's own emoji, who may do what, how long things are kept, and from 0.9 what the [identity provider](directory.md) decided: the rules, the owner's word, and the people and groups it holds over SCIM under the ids it knows them by - never a SCIM token, nor its hash, which an owner makes again where the workspace lands), `rooms/<room>.jsonl` (each room's messages, one a line: threads and *also in the room*, reactions, earlier versions, polls with their votes, pins, what was carried in from another room), and `files/` and `emoji/`, the bytes themselves. It holds each person's address, which the pages of a workspace never show its owner: that is how an import finds them again, and it is why the file is to be kept as carefully as the addresses would be. Asking for it is written in the security log.
 
 **What it does not hold: conversations face to face, and between a few people.** They belong to the people in them, as they did in 0.5 - each takes their own from *You → Take your data*. Not an instance admin either: there is no setting that puts them in, because a workspace's export is something its owner takes and carries elsewhere, and the people in a conversation never agreed to that. Moving a whole server, conversations included, is a backup and a restore.
 
@@ -310,7 +334,11 @@ A private room the owner is not in **is** in it: the export is the workspace, fo
 
 Slack's export of a workspace (*Workspace settings → Import/Export data → Export* in Slack, a zip with `users.json`, `channels.json` and a folder per channel) comes in the same way: choose *Slack's export of a workspace*. Public channels become rooms, `groups.json` private rooms, and `dms.json` and `mpims.json` conversations between the same people when the export holds them; archived channels are archived rooms. Messages keep their time, their threads (answers sent to the channel too stay in the room as well), their reactions - those with a standard emoji; Slack's own and custom ones are counted and left out - their pins and their *edited* mark. Slack's formatting becomes piazza's, `<@U…>` becomes the person's `@name` here and `<#C…>` the room's `#address`. Slack's owners and admins become admins, its guests guests, and deleted accounts deactivated placeholders; people are found or given placeholders as above, and a bot that posted under a name is a placeholder of that name.
 
-**Files are not carried over.** In an export they are links to Slack's servers that open with a Slack token: piazza fetches nothing from anywhere and asks for no token. Each message that carried a file says so, with its name, and the report counts them. Joins, leaves and topic changes Slack wrote by itself are left out and counted.
+**Files** come when the zip holds them beside the export (`__uploads/<id>/<name>` or `<channel>/attachments/<id>-<name>`, as slackdump writes them), or when the one importing gives a Slack token with `files:read` on the page: the files are then fetched from `https://files.slack.com` only, before the import's transaction begins, each held to `MAX_UPLOAD_MB` and all to `MAX_STORAGE_MB` and the disk's floor, and the token is held in memory until the job takes it and then forgotten - never in the database, the queue or the log. The app's container then needs to reach `files.slack.com` on 443. Otherwise each message that carried a file says so, with its name, and the report counts them. Joins, leaves and topic changes Slack wrote by itself are left out and counted.
+
+### From Mattermost and Discord
+
+Mattermost's bulk export (`mmctl export create`, a zip with `import.jsonl` and `data/`) and a Discord server exported by DiscordChatExporter as JSON (zipped as written, with `--media` for the files) come in the same way, choosing their source on the page; one team or one server per import, named on the page or chosen by the reader. A Mattermost export is spooled once beside the archive in `transfers/` while it is read: it needs about as much free disk again as its `import.jsonl` weighs. [docs/moving-in.md](moving-in.md) says what comes across from each, and what does not.
 
 ## Updates
 
@@ -400,7 +428,8 @@ A picture of more than 50 megapixels is never decoded, by the server or by the b
 - `/admin` shows who is here and what each workspace weighs, and which version is running. The version is the tag the image was built from, so the page and the image cannot disagree; an `:edge` image says `edge-` and its commit, an image built by hand says `dev`, and the app run from a checkout without Docker says `0.5.0-dev`.
 - **Work done after a request** - letters, notifications to closed browsers, posts to outgoing webhooks, the cards under links - is written to the database first, in the `jobs` table, and done from there. A relay that is down, a push service that answers `503`, an address that times out: each is tried again, later each time (a letter for up to two hours, a webhook for up to three quarters of an hour, a push for a few minutes), and a restart or an update loses none of it - what was running when the app was stopped is put back and done after the start. What fails every time, or is refused for good, is *given up*: `/admin`, under *Work*, counts each kind by what it is doing and lists what was given up with the reason, with addresses and anything that looks like a token cut out; *retry* gives one all its tries again, *throw away* removes it. Nothing a job carries is shown there. Done jobs are kept a week (so that the same event is never done twice), given up ones thirty days; a letter's text is kept sealed, like every secret in the database, and gone once it is sent. Nothing to set. Letters are not tried again after the relay refuses an address for good (a `5xx`), and a letter may arrive twice if the relay took it and the answer was lost: the two then carry the same `Message-ID`.
 - Somebody who lost both the phone and the ten codes of their second step cannot sign in. An instance admin can take the step off their account - the app's code and every passkey with it - and the password is the door again. On `/admin`, an account with a second step has the button *second step off*. It is written in the admin page's record.
-- `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the app's port. With `BORGO_METRICS_TOKEN` set it answers only a request that carries the token as `Authorization: Bearer`. Without one it answers a request that reached the port itself and 404s one that came through a proxy such as the shipped Caddy: on a port published to the internet (`PIAZZA_BIND=0.0.0.0`) that is everybody, so set the token there.
+- From 0.9, what an instance admin does to somebody else's account on `/admin` - the second step off, a reset link, a suspension, a deletion, the admin flag given or taken - first asks the admin to show again that it is them: their password, and their code where their second step is an authenticator app. It holds for ten minutes on that browser; a sign-in of the last ten minutes counts (the way for an admin whose second step is a passkey, or who signs in through the provider). The account is sent a letter saying what was done and by whom. Another instance admin's account is reached only by an admin `INSTANCE_ADMINS` names, and an account named there by nobody from the page. A stolen admin cookie is no longer every account on the server.
+- `BORGO_METRICS=1` exposes `/metrics` in Prometheus format on the app's port. With `BORGO_METRICS_TOKEN` set it answers only a request that carries the token as `Authorization: Bearer`. Without one it answers a request that reached the port itself and 404s one that came through a proxy such as the shipped Caddy: on a port published to the internet (`PIAZZA_BIND=0.0.0.0`) that is everybody, so set the token there. From 0.9 piazza adds its own counters beside borgo's: `piazza_messages_total` (messages a second is its rate), `piazza_room_deliveries_total` and `piazza_room_delivery_microseconds_total` (the rate of the second over the rate of the first is the mean time from a message stored to its room's delivery, in microseconds; a busy room's batch then waits up to 100 ms more), `piazza_room_messages_batched_total`, and per kind of job (`mail`, `push`, `webhook`, `preview`, `thumb`, `words`, `seal_files`, `import`, `export`) `piazza_job_<kind>_enqueued_total`, `_runs_total`, `_failed_total` and `_run_milliseconds_total` - an import's or an export's duration is the run's. A kind whose enqueued count runs ahead of its runs is falling behind.
 - One instance of the app. Presence, the realtime relay, the attempt limits and the page cache live in the process: a second container behind a balancer would see none of the first one's sockets. (The work in the `jobs` table is the exception: two processes on one database never take the same job.)
 
 ## Without Docker

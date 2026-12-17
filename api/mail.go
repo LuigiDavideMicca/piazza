@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"log"
 	"mime"
 	"mime/quotedprintable"
@@ -153,6 +154,11 @@ func sendMail(ctx context.Context, ex jobs.Executor, key, to, subject, body stri
 	if !mailEnabled() {
 		return nil
 	}
+	// .invalid is a name no letter reaches (RFC 2606): the addresses of the
+	// demo's people, of bots and of placeholders. Not even tried
+	if undeliverable(to) {
+		return nil
+	}
 	body += "\n\n--\n" + instance.publicURL + "\n"
 	return enqueue(ctx, ex, "mail", key, letterJob{To: to, Subject: subject, Body: body})
 }
@@ -214,13 +220,42 @@ func sendVerification(ctx context.Context, userID int64, email, displayName stri
 		return l.Subject, l.Body
 	})
 	if err != nil {
-		log.Printf("verification letter: %v", err)
+		borgo.LogContext(ctx).Error("verification letter", "err", err)
+	}
+}
+
+// rescueLife is how long the link sent with a new second step works: long
+// enough for an owner who reads their mail on Mondays
+const rescueLife = 3 * 24 * time.Hour
+
+// sendRescue writes the letter of a second step turned on, to the account's
+// address, with the link for whoever did not turn it on
+func sendRescue(ctx context.Context, userID int64) {
+	if !mailEnabled() {
+		return
+	}
+	var email, name string
+	if err := db.DB.QueryRowContext(ctx, `select email, display_name from users where id = $1`, userID).Scan(&email, &name); err != nil {
+		borgo.LogContext(ctx).Error("rescue letter", "err", err)
+		return
+	}
+	code := tongueOfUser(ctx, userID)
+	if _, err := newEmailToken(ctx, userID, "rescue", email, rescueLife, func(token string) (string, string) {
+		l := rescueLetter(code, name, link("/reset/"+token))
+		return l.Subject, l.Body
+	}); err != nil {
+		borgo.LogContext(ctx).Error("rescue letter", "err", err)
 	}
 }
 
 func sweepEmailTokens(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from email_tokens where expires_at < now() - interval '1 day' or used_at < now() - interval '1 day'`); err != nil {
-		log.Printf("sweep email tokens: %v", err)
+		borgo.LogContext(ctx).Error("sweep email tokens", "err", err)
 	}
+}
+
+// undeliverable says whether an address is one no letter can reach
+func undeliverable(to string) bool {
+	return strings.HasSuffix(strings.ToLower(strings.TrimSpace(to)), ".invalid")
 }

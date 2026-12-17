@@ -25,7 +25,7 @@ var Version = func() string {
 	if v := strings.TrimPrefix(strings.TrimSpace(os.Getenv("PIAZZA_VERSION")), "v"); v != "" {
 		return v
 	}
-	return "0.8.0-dev"
+	return "0.9.0-dev"
 }()
 
 // What whoever runs this instance decided, read once. The same image serves
@@ -44,8 +44,11 @@ type instanceConfig struct {
 	ssoSecondStep  secondstep.AfterProvider
 	// what opens the door, how long a browser stays signed in, and the
 	// fewest characters of a new password: api/policy.go
-	signin      policy.Signin
-	sessions    policy.Sessions
+	signin   policy.Signin
+	sessions policy.Sessions
+	// PASSKEYS: whether a passkey signs somebody in by itself, or is only
+	// ever the second step after a password (api/passkeys.go)
+	passkeys    policy.Passkeys
 	passwordMin int
 	// the most a notification may say, on this instance: api/telling.go.
 	// Decided in .env alone, not from the admin page: it is the least
@@ -93,6 +96,7 @@ func readInstance(e env.Server) instanceConfig {
 		"WORKSPACE_IMPORT":        e.WORKSPACE_IMPORT,
 		"MAX_UPLOAD_MB":           number(e.MAX_UPLOAD_MB),
 		"MAX_STORAGE_MB":          number(e.MAX_STORAGE_MB),
+		"MAX_UPLOAD_DAY_MB":       number(e.MAX_UPLOAD_DAY_MB),
 		"MAX_WORKSPACES_PER_USER": number(e.MAX_WORKSPACES_PER_USER),
 		"MAX_MEMBERS":             number(e.MAX_MEMBERS),
 		"IMPORT_MAX_MB":           number(e.IMPORT_MAX_MB),
@@ -121,6 +125,9 @@ func readInstance(e env.Server) instanceConfig {
 	// and so are these: a lifetime misread as the default would keep people
 	// signed in for longer than whoever runs the server said
 	if c.signin, err = policy.ParseSignin(e.SIGNIN); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
+	if c.passkeys, err = policy.ParsePasskeys(e.PASSKEYS); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
 	if c.sessions.Lifetime, err = policy.ParseLength("SESSION_LIFETIME", e.SESSION_LIFETIME, false); err != nil {
@@ -166,8 +173,14 @@ type Instance struct {
 	Gifs            bool   `json:"gifs"`
 	// the name of the identity provider people may sign in through, "" for none
 	SSO string `json:"sso"`
-	// the provider says which of its groups somebody is in (OIDC_GROUPS_CLAIM),
-	// and a workspace may hear of its people over SCIM: the privacy page says so
+	// the name of the SAML identity provider people may sign in through,
+	// and of the directory whose accounts sign in here (LDAP), "" for none:
+	// the sign-in page offers each
+	SAML string `json:"saml"`
+	LDAP string `json:"ldap"`
+	// a provider says which of its groups somebody is in (OIDC_GROUPS_CLAIM,
+	// LDAP_GROUP_*, SAML_GROUPS_ATTRIBUTE), and a workspace may hear of its
+	// people over SCIM: the privacy page says so
 	SSOGroups bool `json:"ssoGroups"`
 	SCIM      bool `json:"scim"`
 	// where an address must be for a new account, empty for anywhere
@@ -185,6 +198,10 @@ type Instance struct {
 	PasswordMin int `json:"passwordMin"`
 	// passkeys can be made here: PUBLIC_URL names the host they are for
 	Passkeys bool `json:"passkeys"`
+	// and one signs its person in by itself (PASSKEYS=sign-in), rather than
+	// only after the password: the sign-in page offers it, and fills it in
+	// as the name is typed, only where this says so
+	PasskeySignIn bool `json:"passkeySignIn"`
 	// calls between browsers: whether they are on, how many people one
 	// holds, and whether the operator runs a relay or named a STUN server.
 	// The privacy page says what each of those means for an address
@@ -217,11 +234,13 @@ type Instance struct {
 	// files are sealed where they are kept: the privacy page says so, and
 	// says what that does not hide
 	FilesSealed bool `json:"filesSealed"`
+	// DEMO=on: the landing offers "Try the demo" (api/demo.go)
+	Demo bool `json:"demo"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
 	var any bool
-	if err := db.DB.QueryRowContext(ctx, `select exists (select 1 from users)`).Scan(&any); err != nil {
+	if err := db.DB.QueryRowContext(ctx, `select exists (select 1 from users where demo = '')`).Scan(&any); err != nil {
 		return false
 	}
 	return !any
@@ -246,11 +265,14 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		MaxMembers:        live().maxMembers,
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
-		SSOGroups:         sso != nil && directoryConf.groupsClaim != "",
+		SSOGroups:         len(groupIssuers()) > 0,
+		SAML:              samlName(),
+		LDAP:              ldapName(),
 		SCIM:              directoryConf.scim,
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		Passkeys:          passkeysOn(),
+		PasskeySignIn:     passkeysAlone(),
 		SSOSecondStep:     string(instance.ssoSecondStep),
 		Signin:            string(instance.signin),
 		PasswordMin:       instance.passwordMin,
@@ -271,6 +293,7 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		AccessibilityStatus:  live().accessibilityStatus,
 		AccessibilityNotes:   live().accessibilityNotes,
 		FilesSealed:          sealed.Ring().Files().Seals(),
+		Demo:                 demoOn(),
 	})
 }
 
@@ -312,6 +335,20 @@ func ssoName() string {
 		return ""
 	}
 	return strings.TrimSpace(env.Must().OIDC_NAME)
+}
+
+func samlName() string {
+	if samlConf == nil {
+		return ""
+	}
+	return samlConf.name
+}
+
+func ldapName() string {
+	if ldapConf == nil {
+		return ""
+	}
+	return ldapConf.name
 }
 
 func domainList() []string {

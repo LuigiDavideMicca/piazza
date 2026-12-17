@@ -11,12 +11,14 @@ declare module "borgo-framework" {
     sso?: boolean;
     // which of its person's sign-ins this browser is
     sid?: string;
+    // a visitor of the demo (api/demo.go): the pages say so on every screen
+    demo?: boolean;
   }
 }
 
 declare global {
   interface Window {
-    piazzaPhase?: { modes: string[]; get(): string; set(mode: string): void };
+    piazzaPhase?: { modes: string[]; get(): string; set(mode: string): void; paint(): void };
   }
 }
 

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -114,11 +113,11 @@ func chooseLanguage(w http.ResponseWriter, r *http.Request) {
 	// somebody else's page changes the language of nobody's account
 	if me, ok := borgo.GetSession[Me](r); ok && !me.Script && fromHere(r) {
 		if _, err := db.DB.ExecContext(r.Context(), `update users set language = $1 where id = $2`, code, me.UserID); err != nil {
-			log.Printf("language: %v", err)
+			borgo.Log(r).Error("language", "err", err)
 		} else {
 			me.Lang = code
 			if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
-				log.Printf("reissue session: %v", err)
+				borgo.Log(r).Error("reissue session", "err", err)
 			}
 		}
 	}

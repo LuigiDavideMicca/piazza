@@ -6,6 +6,6 @@ export const site: Record<string, string> = {
   Privacy: "Privacy",
   Terms: "Termini",
   Source: "Codice sorgente",
-  "Support it": "Sostienilo",
+  "Support it": "Sostienila",
   "piazza is free software, built on {borgo} by {author}.": "piazza è software libero, costruito su {borgo} da {author}.",
 };

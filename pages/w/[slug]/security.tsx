@@ -1,4 +1,4 @@
-import { redirect, type LoaderContext } from "borgo-framework";
+import { redirect, type LoaderContext, href } from "borgo-framework";
 import type { SecurityEvent } from "@/.borgo/api-types";
 import { SecurityLog, WORKSPACE_GROUPS, filtersOf, type LogFilters } from "@/components/SecurityLog";
 import { useFrame } from "@/components/Shell";
@@ -35,7 +35,7 @@ export default function Security({ events, hasMore, filters }: { events: Securit
         {t("Bot tokens made, used and taken away, webhooks, roles changed, people shown the door, settings and exports, newest first: who did it, from which network and with which browser. Read by the owners. Sign-ins are each person's own, and are not here.")}
       </p>
       <p>
-        <a href={`/w/${slug}/settings`}>{t("Back to the workspace settings")}</a>
+        <a href={href("/w/[slug]/settings", { slug })}>{t("Back to the workspace settings")}</a>
       </p>
       <SecurityLog events={events} hasMore={hasMore} filters={filters} page={`/w/${slug}/security`} api={`/api/w/${slug}/security/export`} groups={WORKSPACE_GROUPS} />
     </main>

@@ -46,7 +46,7 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           GOVULNCHECK="$(go env GOPATH)/bin/govulncheck" bun scripts/govulncheck.ts
-      - run: test -z "$(gofmt -l api db main.go access linkpreview totp passkey secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext backup directory scim)"
+      - run: test -z "$(gofmt -l api db main.go access linkpreview totp passkey secondstep sealed query slackhook voice thread webpush audit policy lang storage picture archive filetext backup directory scim saml ldap probes/samlidp)"
       # what does not need a running app: who may do what and who is in a room, the address checks
       # of link previews, the codes of a second step, who owes one, what seals the database's
       # secrets, the search grammar and the statement it writes, who may join a call, the rules of a
@@ -59,7 +59,7 @@ jobs:
       # is written. The queue, the schedule, the attempt limits, the stores and
       # the sign-in through a provider are borgo's, and tested in borgo
       # and what a passkey must be before it is kept or opens anything
-      - run: go test ./access ./linkpreview ./totp ./passkey ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db ./backup ./directory ./scim
+      - run: go test ./access ./linkpreview ./totp ./passkey ./secondstep ./sealed ./query ./slackhook ./voice ./thread ./webpush ./audit ./policy ./picture ./storage ./archive ./filetext ./db ./backup ./directory ./scim ./saml/... ./ldap
       # the security log's own rule and its sweep, against the database; and what is a person's
       # own - the sections of their sidebar, their drafts - and the statistics that name nobody
       # and 0.8's phone: what a notification says and to whom, the bytes of a push, who is here
@@ -70,7 +70,9 @@ jobs:
       # the export, and a report shows an admin nothing of a room they are not in; and the files kept
       # before a DATA_KEY are sealed behind the app, and sealed again for a new key, the words read out of
       # them too
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey|Everyday|Directory|SCIM|ProviderThatSaysNothing|TheGroupsAToken|AnAccountTheProvider'
+      # and 0.9's demo: every route is decided for its visitors, what a visitor may call, the demo made,
+      # visited under its caps and made again at night, and counted nowhere on the instance
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey|Everyday|Directory|SCIM|ProviderThatSaysNothing|TheGroupsAToken|AnAccountTheProvider|SAML|Roles|BackChannel|Uploads|Demo|WhatAVisitor'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is
@@ -95,7 +97,7 @@ jobs:
         run: |
           bun run start > app.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
-          for probe in identity attachments pictures recordings filewords realtime stream square faces talk rooms perms people find guard record push later voice audit own phone atrest everyday; do
+          for probe in identity attachments pictures recordings filewords realtime stream square faces talk rooms perms roles people find guard record push later voice audit own phone atrest everyday; do
             echo "::group::$probe"; bun probes/$probe.ts http://localhost:3000; echo "::endgroup::"
           done
           bun probes/door.ts http://localhost:3000 prepare
@@ -125,6 +127,9 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null && break; sleep 1; done
           # ready is not the bucket made: the image makes it a moment after it answers
           for i in $(seq 1 60); do docker exec minio test -d /bitnami/minio/data/piazza-ci && break; sleep 1; done
+          # and the image restarts the server once it has made the bucket: ready three times in a
+          # row, a second apart, is the server that stays
+          ok=0; for i in $(seq 1 60); do if curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null; then ok=$((ok+1)); else ok=0; fi; test "$ok" -ge 3 && break; sleep 1; done
           STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-ci STORAGE_TEST_S3_ACCESS_KEY=piazzaci STORAGE_TEST_S3_SECRET_KEY=piazzaci-not-a-secret go test ./storage -run S3 -v
           export STORAGE=s3 S3_ENDPOINT=http://127.0.0.1:9100 S3_BUCKET=piazza-ci S3_PREFIX=app S3_PATH_STYLE=true S3_ACCESS_KEY_ID=piazzaci S3_SECRET_ACCESS_KEY=piazzaci-not-a-secret
           bun run start > app10.log 2>&1 & echo $! > app.pid
@@ -180,6 +185,20 @@ jobs:
           bun probes/letters.ts http://localhost:3000
           bun probes/calls.ts http://localhost:3000
           kill "$(cat app.pid)"; sleep 3
+      # DEMO=on: a visitor walks in with one click and tries each thing the demo keeps from them,
+      # then the cap of visitors holds; the demo is made at the start, the probe waits for it
+      - name: probes, as a server with the demo on
+        env:
+          RATE_LIMITS: "0"
+          DEMO: "on"
+          DEMO_VISITORS: "4"
+          DEMO_UPLOAD_KB: "64"
+        run: |
+          bun run start > app13.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/demo.ts http://localhost:3000
+          grep "demo: made again" app13.log
+          kill "$(cat app.pid)"; sleep 3
       - name: probes, as a server with a provider to sign in through and webhooks that may call this machine
         env:
           RATE_LIMITS: "0"
@@ -191,7 +210,7 @@ jobs:
           OIDC_GROUPS_CLAIM: groups
           SCIM: "on"
           OUTGOING_HOOKS: any
-          INSTANCE_ADMINS: jobsadmin,dataadmin,govadmin
+          INSTANCE_ADMINS: jobsadmin,dataadmin,govadmin,moveadmin
         run: |
           bun run start > app5.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
@@ -200,6 +219,8 @@ jobs:
           bun probes/directory.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
           bun probes/data.ts http://localhost:3000
+          # Mattermost, Discord and Slack with its files, brought in from the fixtures
+          bun probes/movein.ts http://localhost:3000
           bun probes/jobs.ts http://localhost:3000
           # an admin's deletion written down, what a token may call, retention by room and its preview,
           # legal holds, reports that open no room, and the settings of the admin page
@@ -262,6 +283,38 @@ jobs:
           done
       # every boot above turns the limits off, or the probes' own accounts
       # would trip them: this one leaves them on and asks for the 429s
+      # LDAP and SAML side by side: an OpenLDAP pinned by digest with a CA made for it
+      # (probes/ldap/up.sh), and a SAML provider in Go that signs whatever the probe asks of it,
+      # attacks included (probes/samlidp). piazza has a key of its own, so encrypted assertions
+      # and signed requests are taken through as well
+      - name: probes, as a server that signs in through LDAP and SAML
+        env:
+          RATE_LIMITS: "0"
+          PUBLIC_URL: http://localhost:3000
+          SIGNUP_DOMAINS: example.test
+          LDAP_URL: ldaps://127.0.0.1:6636
+          LDAP_BIND_DN: cn=admin,dc=example,dc=test
+          LDAP_BIND_PASSWORD: admin-secret-1
+          LDAP_USER_BASE: ou=people,dc=example,dc=test
+          LDAP_GROUP_ATTRIBUTE: memberOf
+          SAML_GROUPS_ATTRIBUTE: groups
+        run: |
+          LDAP_CA_FILE="$(probes/ldap/up.sh piazza-ldap)"; export LDAP_CA_FILE
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=piazza ci" -keyout saml-sp.key -out saml-sp.crt 2> /dev/null
+          go build -o samlidp ./probes/samlidp
+          ./samlidp -sp http://localhost:3000 -metadata "$PWD/saml-idp.xml" > samlidp.log 2>&1 & echo $! > idp.pid
+          for i in $(seq 1 30); do test -s saml-idp.xml && break; sleep 1; done
+          SAML_IDP_METADATA_FILE="$PWD/saml-idp.xml" SAML_SP_KEY_FILE="$PWD/saml-sp.key" SAML_SP_CERT_FILE="$PWD/saml-sp.crt" \
+            bun run start > app12.log 2>&1 & echo $! > app.pid
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
+          bun probes/saml.ts http://localhost:3000
+          bun probes/ldap.ts http://localhost:3000
+          kill "$(cat app.pid)" "$(cat idp.pid)"; sleep 3
+          # the Go side against the same directory: the package itself, and the api's sign-in
+          # without SAML's group attribute, which this step sets for the app and which, with no
+          # provider's metadata beside it, stops piazza at its start - as it should
+          env -u SAML_GROUPS_ATTRIBUTE PIAZZA_LDAP_CA="$LDAP_CA_FILE" go test ./ldap ./api -run 'OpenLDAP|LDAPSignsIn'
+          docker rm -f piazza-ldap > /dev/null
       - name: probes, with the attempt limits on
         run: |
           bun run start > app4.log 2>&1 & echo $! > app.pid
@@ -290,8 +343,13 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bunx borgo check http://localhost:3000 --browser
           kill "$(cat app.pid)"; sleep 3
+      # WCAG 2.1 AA, as axe-core reads it (e2e/axe.ts): every page, and every layer
+      # over one, on a desk and on the phone, in light and in dark, and nothing wider
+      # than 320 pixels. Zero violations; a rule switched off says why, in e2e/axe.ts
+      - name: the interface, against WCAG 2.1 AA
+        run: bunx playwright test --grep @axe
       - name: the interface, on a desk and on the phone
-        run: bunx playwright test
+        run: bunx playwright test --grep-invert @axe
       # the same phone, driven the way a finger drives it: every layer opened and
       # put away by what is on the screen, with a notch and a home bar. Anything a
       # finger cannot reach or close fails the run
@@ -369,7 +427,11 @@ jobs:
       - name: the image serves its pages
         run: |
           docker build -t piazza:ci --build-arg VERSION=ci .
-          docker run -d --name piazza-ci --network host -e PORT=3900 -e API_PORT=3901 -e DATABASE_URL -e SESSION_SECRET piazza:ci
+          # as the compose file runs it: nothing of the image writable but the cache of pages
+          docker run -d --name piazza-ci --network host --read-only --tmpfs /tmp \
+            --tmpfs /app/.borgo/cache:uid=1000,gid=1000,mode=0700 --tmpfs /data/tmp:uid=1000,gid=1000 \
+            --tmpfs /data/uploads:uid=1000,gid=1000 --cap-drop ALL --security-opt no-new-privileges:true \
+            -e PORT=3900 -e API_PORT=3901 -e DATABASE_URL -e SESSION_SECRET piazza:ci
           for i in $(seq 1 60); do curl -fs http://localhost:3900/readyz > /dev/null && break; sleep 1; done
           curl -fsS http://localhost:3900/readyz
           for page in / /login /about /privacy /terms; do curl -fsS -o /dev/null "http://localhost:3900$page"; done
@@ -380,7 +442,7 @@ jobs:
           grep -q '<title>Accedi · piazza</title>' login.it.html
           # a cached public page is kept in each language: the document says the reader's
           curl -fsS -H 'Accept-Language: it' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="it"'
-          curl -fsS -H 'Accept-Language: de' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
+          curl -fsS -H 'Accept-Language: sv' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
       # The same image, read by a scanner: the packages of its system, the Go binary and what
       # node_modules holds, against the published vulnerabilities. First everything HIGH and
       # CRITICAL is printed, to be read. Then the check: one that has a fix to take fails the
@@ -399,7 +461,32 @@ jobs:
           }
           echo "::group::every HIGH and CRITICAL, with a fix or without"; scan --exit-code 0; echo "::endgroup::"
           scan --ignore-unfixed --exit-code 1
+      # And the images that run beside it, as docker-compose.yml names them, by digest: the
+      # relay, caddy and postgres. A digest that stays while its image's tag moves on keeps
+      # what the newer build fixed out of every install - coturn's 4.6 was two years of fixes
+      # behind before anybody looked. The same rule as above, with an allowlist of their own.
+      # It does not stop a release yet: on the day it was added (17/12/2026) the newest build
+      # of each of the three carried HIGH findings its base had fixed and its maker had not
+      # rebuilt with (coturn 4.19.2: 100, OpenSSL and libc among them; caddy 2: 20; postgres
+      # 18: 33, most in gosu). This piazza cannot rebuild them; the step is red on every run
+      # until they are, or until piazza builds the relay's image itself.
+      - name: the images beside it have no known HIGH or CRITICAL vulnerability with a fix
+        continue-on-error: true
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          images="$(grep -Eo '(postgres|caddy|coturn/coturn):[^"[:space:]@]+@sha256:[0-9a-f]{64}' docker-compose.yml | sort -u)"
+          echo "$images"
+          test "$(echo "$images" | wc -l)" -eq 3
+          failed=0
+          for image in $images; do
+            echo "::group::$image"
+            docker run --rm -v trivy-cache:/root/.cache -v "$PWD/.github/vuln-allowlist:/allowlist:ro" "$TRIVY" image --quiet \
+              --scanners vuln --severity HIGH,CRITICAL --ignorefile /allowlist/trivy-side.yaml --ignore-unfixed --exit-code 1 "$image" || failed=1
+            echo "::endgroup::"
+          done
+          test "$failed" = 0
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()
-        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log app10.log app11.log || true
+        run: tail -n 200 app.log app2.log app3.log app4.log app5.log app6.log app7.log app8.log app9.log app10.log app11.log app12.log samlidp.log || true

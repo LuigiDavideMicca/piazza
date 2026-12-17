@@ -2,19 +2,21 @@ import { Shortcuts } from "@/components/Shortcuts";
 import { parts, useT } from "@/lib/i18n";
 import { setNotifications, wantsNotifications } from "@/lib/push";
 import { keep, kept, type KeptView } from "@/lib/kept";
-import { leave, saidRead } from "@/lib/launch";
+import { leave, rememberWorkspace, saidRead } from "@/lib/launch";
 import { chime } from "@/lib/sound";
 import { reading } from "@/lib/threads";
 import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { apiFetch, navigate, subscribe, type Session } from "borgo-framework";
+import { apiFetch, navigate, subscribe, type Session, href } from "borgo-framework";
 import type { Channel, Presence, SidebarSection, WorkspaceView } from "@/.borgo/api-types";
-import { ChannelMark, Icon, Tile } from "@/components/bits";
+import { ChannelMark, Icon, SkipLink, Tile } from "@/components/bits";
+import { useHeldFocus } from "@/components/EmojiPicker";
 import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
 import { heardDraft } from "@/lib/drafts";
 import { Sky, Skyline } from "@/components/Skyline";
+import { lookOf, showLook } from "@/lib/look";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
 
@@ -56,12 +58,23 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
     onClose();
     navigate(`/w/${slug}/c/${c.id}`);
   };
+  // the keyboard stays inside while it is open, and goes back where it was
+  const box = useRef<HTMLDivElement>(null);
+  useHeldFocus(box);
+  // the room the arrows are on is the one a screen reader is told of: the
+  // field is a combobox, the list its listbox
+  const option = (id: number) => `switch-${id}`;
   return (
     <div className="profile-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="switcher" role="dialog" aria-label={t("Go to a room or a person")}>
+      <div className="switcher" role="dialog" aria-modal="true" aria-label={t("Go to a room or a person")} ref={box}>
         <input
           value={query}
           autoFocus
+          role="combobox"
+          aria-expanded={found.length > 0}
+          aria-controls="switch-list"
+          aria-autocomplete="list"
+          aria-activedescendant={found[pick] ? option(found[pick].id) : undefined}
           placeholder={t("Go to a room or a person…")}
           aria-label={t("Go to")}
           onChange={(e) => {
@@ -75,18 +88,29 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
             if (e.key === "Enter") go(found[pick]);
           }}
         />
-        <ul>
+        <ul id="switch-list" role="listbox" aria-label={t("Rooms and people")}>
           {found.map((c, i) => (
-            <li key={c.id}>
-              <a href={`/w/${slug}/c/${c.id}`} className={i === pick ? "row current" : "row"} onClick={onClose}>
+            <li key={c.id} role="presentation">
+              <a
+                id={option(c.id)}
+                role="option"
+                aria-selected={i === pick}
+                href={href("/w/[slug]/c/[channel]", { slug, channel: c.id })}
+                className={i === pick ? "row current" : "row"}
+                onClick={onClose}
+              >
                 {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" /> : <ChannelMark kind={c.kind} />}
                 <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
-                {c.unread > 0 && <span className="badge">{c.unread}</span>}
+                {c.unread > 0 && <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>}
               </a>
             </li>
           ))}
-          {found.length === 0 && <li className="quiet pad">{t("Nothing by that name.")}</li>}
         </ul>
+        {found.length === 0 && (
+          <p className="quiet pad" role="status">
+            {t("Nothing by that name.")}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -204,6 +228,23 @@ export function Shell({
     setSwitching(false);
   }, [active]);
 
+  // the drawer of a narrow screen: opened, the keyboard is taken into it and
+  // Escape puts it away; closed, the keyboard is handed back to its button
+  const drawer = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      drawer.current?.querySelector<HTMLElement>(".portico-close")?.focus();
+      const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setOpen(false);
+      document.addEventListener("keydown", key);
+      return () => document.removeEventListener("keydown", key);
+    }
+    if (wasOpen.current && drawer.current?.contains(document.activeElement)) toggle.current?.focus();
+    wasOpen.current = false;
+  }, [open]);
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -271,6 +312,17 @@ export function Shell({
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
   }, [waiting, active]);
+  // the number on the app's icon follows what rings, as it arrives: on a
+  // desk the app's window stays in sight behind others, and no push comes
+  // to set it while a page is open (lib/launch.ts asks the server)
+  const ringsHere = named + channels.reduce((sum, c) => sum + (c.kind === "dm" && !c.muted && !c.archived ? c.unread : 0), 0);
+  const rangBefore = useRef(ringsHere);
+  useEffect(() => {
+    if (rangBefore.current !== ringsHere) saidRead();
+    rangBefore.current = ringsHere;
+  }, [ringsHere]);
+  // the workspace the shortcuts on the app's icon open (pages/open.tsx)
+  useEffect(() => rememberWorkspace(slug), [slug]);
 
   useEffect(() => {
     let gone = false;
@@ -314,10 +366,18 @@ export function Shell({
       } catch {}
     };
     const mine = subscribe(`user:${me.userId}`, (event, data) => {
+      // the room open beside the sidebar hears what concerns its threads from
+      // here, on this socket: a second socket on the same topic would carry
+      // every word said to this person twice
+      if (event === "thread-activity" || event === "thread-read" || event === "read-all") {
+        window.dispatchEvent(new CustomEvent("piazza:own", { detail: { event, data } }));
+      }
       if (event === "changed" && data.workspace === slug) refresh();
       // a draft changed on another device or tab, or where drafts are kept:
       // the composers on this page hear it from here, on this socket
       if (event === "draft" || event === "drafts") heardDraft(event, data);
+      // how piazza looks was chosen in another tab or on another device: here too, now
+      if (event === "look") showLook(lookOf(data));
       if (event === "reminder" && data.workspace === slug) {
         ring();
         setRung((n) => n + 1);
@@ -462,14 +522,15 @@ export function Shell({
     <ProfileContext.Provider value={setCard}>
     <SectionsContext.Provider value={sections}>
     <div className={open ? "shell nav-open" : "shell"}>
+      <SkipLink />
       <header className="horizon">
         <Sky />
         <Skyline people={villagers} ringing={ringing} />
         <div className="horizon-title">
-          <button type="button" className="ghost nav-toggle" onClick={() => setOpen(!open)} aria-label={t("Rooms and people")} aria-expanded={open}>
+          <button type="button" ref={toggle} className="ghost nav-toggle" onClick={() => setOpen(!open)} aria-label={t("Rooms and people")} aria-expanded={open}>
             <Icon name={open ? "close" : "menu"} />
           </button>
-          <a href={`/w/${slug}`} className="inscription">
+          <a href={href("/w/[slug]", { slug })} className="inscription">
             {view.workspace.name}
           </a>
           <span className="headcount">
@@ -478,7 +539,7 @@ export function Shell({
         </div>
       </header>
 
-      <nav className="portico" aria-label={t("Workspace")}>
+      <nav className="portico" aria-label={t("Workspace")} ref={drawer}>
         <button type="button" className="ghost portico-close" onClick={() => setOpen(false)} aria-label={t("Close")} title={t("Close")}>
           <Icon name="close" />
         </button>
@@ -494,57 +555,65 @@ export function Shell({
         </button>
 
         <div className="portico-links">
-          <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/rooms", { slug })} className={active === "rooms" ? "row current" : "row"} aria-current={active === "rooms" ? "page" : undefined}>
             <Icon name="door" size={16} /> {t("All rooms")}
           </a>
-          <a href={`/w/${slug}/inbox`} className={active === "inbox" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/inbox", { slug })} className={active === "inbox" ? "row current" : "row"} aria-current={active === "inbox" ? "page" : undefined}>
             <Icon name="bell" size={16} /> {t("Waiting for you")}
             {named > 0 && <span className="badge mention">{named}</span>}
           </a>
-          <a href={`/w/${slug}/threads`} className={active === "threads" ? "row current" : threads.unread > 0 ? "row unread" : "row"}>
+          <a href={href("/w/[slug]/threads", { slug })} className={active === "threads" ? "row current" : threads.unread > 0 ? "row unread" : "row"} aria-current={active === "threads" ? "page" : undefined}>
             <Icon name="reply" size={16} /> {t("Threads")}
             {threads.unread > 0 && <span className="badge">{threads.unread > 99 ? "99+" : threads.unread}</span>}
           </a>
-          <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/saved", { slug })} className={active === "saved" ? "row current" : "row"} aria-current={active === "saved" ? "page" : undefined}>
             <Icon name="bookmark" size={16} /> {t("Kept for later")}
           </a>
-          <a href={`/w/${slug}/later`} className={active === "later" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/later", { slug })} className={active === "later" ? "row current" : "row"} aria-current={active === "later" ? "page" : undefined}>
             <Icon name="clock" size={16} /> {t("Later")}
             {rung > 0 && <span className="badge mention">{rung}</span>}
           </a>
-          <a href={`/w/${slug}/files`} className={active === "files" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/files", { slug })} className={active === "files" ? "row current" : "row"} aria-current={active === "files" ? "page" : undefined}>
             <Icon name="file" size={16} /> {t("Files")}
           </a>
-          <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/people", { slug })} className={active === "people" ? "row current" : "row"} aria-current={active === "people" ? "page" : undefined}>
             <Icon name="people" size={16} /> {t("People")}
           </a>
-          {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
-            <a href={`/w/${slug}/statistics`} className={active === "statistics" ? "row current" : "row"}>
+          {view.can.seeStatistics && (
+            <a href={href("/w/[slug]/statistics", { slug })} className={active === "statistics" ? "row current" : "row"} aria-current={active === "statistics" ? "page" : undefined}>
               <Icon name="poll" size={16} /> {t("Statistics")}
             </a>
           )}
-          {(view.workspace.role === "owner" || view.workspace.role === "admin") && view.reports && (
-            <a href={`/w/${slug}/reports`} className={active === "reports" ? "row current" : "row"}>
+          {/* the admins', a role's that handles them, and a room's moderators' */}
+          {(view.can.handleReports || (view.moderates ?? []).length > 0 || view.can.moderateRooms) && view.reports && (
+            <a href={href("/w/[slug]/reports", { slug })} className={active === "reports" ? "row current" : "row"} aria-current={active === "reports" ? "page" : undefined}>
               <Icon name="warn" size={16} /> {t("Reports")}
               {view.reportsOpen > 0 && <span className="badge mention">{view.reportsOpen}</span>}
             </a>
           )}
-          {view.personalTokens && view.workspace.role !== "guest" && (
-            <a href={`/w/${slug}/tokens`} className={active === "tokens" ? "row current" : "row"}>
+          {view.personalTokens && view.workspace.role !== "guest" && !me.demo && (
+            <a href={href("/w/[slug]/tokens", { slug })} className={active === "tokens" ? "row current" : "row"} aria-current={active === "tokens" ? "page" : undefined}>
               <Icon name="lock" size={16} /> {t("Your tokens")}
             </a>
           )}
           {view.workspace.role === "owner" || view.workspace.role === "admin" ? (
-            <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
+            <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"} aria-current={active === "settings" ? "page" : undefined}>
               <Icon name="gear" size={16} /> {t("Workspace settings")}
             </a>
           ) : (
-            // the one thing on that page a member may be let do
-            view.can.addEmoji && (
-              <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
-                <Icon name="smile" size={16} /> {t("Workspace emoji")}
+            // what of that page a member may be let do: the emoji, and what a
+            // role of the workspace's own adds
+            (view.can.manageIntegrations || view.can.readRecord ? (
+              <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"} aria-current={active === "settings" ? "page" : undefined}>
+                <Icon name="gear" size={16} /> {t("Workspace settings")}
               </a>
-            )
+            ) : (
+              view.can.addEmoji && (
+                <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"} aria-current={active === "settings" ? "page" : undefined}>
+                  <Icon name="smile" size={16} /> {t("Workspace emoji")}
+                </a>
+              )
+            ))
           )}
         </div>
 
@@ -577,13 +646,13 @@ export function Shell({
           </ul>
           {members.length < 2 && (
             <p className="quiet pad">
-              {parts(t("Nobody else yet. {link}."), { link: <a href={`/w/${slug}/people`}>{t("Invite someone")}</a> })}
+              {parts(t("Nobody else yet. {link}."), { link: <a href={href("/w/[slug]/people", { slug })}>{t("Invite someone")}</a> })}
             </p>
           )}
         </section>
 
         <footer className="portico-foot">
-          <a className="me" href="/settings" title={t("Your profile and settings")}>
+          <a className="me" href={me.demo ? undefined : "/settings"} title={me.demo ? undefined : t("Your profile and settings")}>
             <Tile id={me.userId} name={self?.displayName ?? me.displayName} src={self?.avatar} online />
             <span className="row-name">
               {self?.displayName ?? me.displayName}
@@ -595,10 +664,13 @@ export function Shell({
           </a>
           <div className="foot-actions">
             <PhaseSwitch />
-            <a href="/app" className="ghost" title={t("All your workspaces")}>
-              <Icon name="arrow" size={16} />
-              <span>{t("workspaces")}</span>
-            </a>
+            {/* a visitor of the demo has no other workspace, and no account to keep */}
+            {!me.demo && (
+              <a href="/app" className="ghost" title={t("All your workspaces")}>
+                <Icon name="arrow" size={16} />
+                <span>{t("workspaces")}</span>
+              </a>
+            )}
             <button type="button" className="ghost" onClick={logout}>
               {t("log out")}
             </button>
@@ -607,7 +679,15 @@ export function Shell({
       </nav>
 
       <div className="scrim" onClick={() => setOpen(false)} />
-      <div className="stage">
+      <div className="stage" id="content" tabIndex={-1}>
+        {me.demo && (
+          // a visitor of the demo is told, on every page, what it is (api/demo.go)
+          <p className="demo-banner" role="note">
+            <Icon name="clock" size={16} />
+            <span>{t("This is a demo: it is wiped every night. Do not write anything private.")}</span>
+            <a href="/#host">{t("Host your own")}</a>
+          </p>
+        )}
         {view.voice && <VoiceBar members={members} meId={me.userId} />}
         {children}
       </div>

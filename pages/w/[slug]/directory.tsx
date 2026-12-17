@@ -1,4 +1,4 @@
-import { redirect, type LoaderContext } from "borgo-framework";
+import { redirect, type LoaderContext, href } from "borgo-framework";
 import type { DirectoryView } from "@/.borgo/api-types";
 import { Directory } from "@/components/Directory";
 import { useFrame } from "@/components/Shell";
@@ -25,7 +25,7 @@ export default function DirectoryPage({ dir }: { dir: DirectoryView }) {
     <main className="page">
       <h1>{t("Identity provider")}</h1>
       <p>
-        <a href={`/w/${view.workspace.slug}/settings`}>{t("Back to the workspace settings")}</a>
+        <a href={href("/w/[slug]/settings", { slug: view.workspace.slug })}>{t("Back to the workspace settings")}</a>
       </p>
       <Directory dir={dir} />
     </main>

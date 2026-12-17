@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -170,7 +170,7 @@ func sendDue(ctx context.Context) {
 		if err != nil {
 			tx.Rollback()
 			if err != sql.ErrNoRows {
-				log.Printf("scheduled: %v", err)
+				borgo.LogContext(ctx).Error("scheduled", "err", err)
 			}
 			return
 		}
@@ -182,7 +182,7 @@ func sendDue(ctx context.Context) {
 		}
 		if err != nil || tx.Commit() != nil {
 			tx.Rollback()
-			log.Printf("scheduled %d: said, and not marked: %v", id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("scheduled %d: said, and not marked", id), "err", err)
 			return
 		}
 	}
@@ -330,7 +330,7 @@ func listReminders(w http.ResponseWriter, r *http.Request) {
 		  where rm.user_id = $2 and rm.workspace_id = $1
 		  order by rm.rang_at is null, rm.remind_at`, m.WorkspaceID, me.UserID)
 	if err != nil {
-		log.Printf("reminders: %v", err)
+		borgo.Log(r).Error("reminders", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the reminders")
 		return
 	}
@@ -376,7 +376,7 @@ func removeReminder(w http.ResponseWriter, r *http.Request) {
 func ringDue(ctx context.Context) {
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
-		log.Printf("reminders due: %v", err)
+		borgo.LogContext(ctx).Error("reminders due", "err", err)
 		return
 	}
 	defer tx.Rollback()
@@ -386,7 +386,7 @@ func ringDue(ctx context.Context) {
 		  where w.id = rm.workspace_id and rm.rang_at is null and rm.remind_at <= now()
 		 returning rm.id, rm.user_id, rm.note, w.slug, w.id`)
 	if err != nil {
-		log.Printf("reminders due: %v", err)
+		borgo.LogContext(ctx).Error("reminders due", "err", err)
 		return
 	}
 	type due struct {
@@ -398,7 +398,7 @@ func ringDue(ctx context.Context) {
 		var d due
 		if err := rows.Scan(&d.ID, &d.userID, &d.Note, &d.Workspace, &d.workspaceID); err != nil {
 			rows.Close()
-			log.Printf("reminders due: %v", err)
+			borgo.LogContext(ctx).Error("reminders due", "err", err)
 			return
 		}
 		rang = append(rang, d)
@@ -429,14 +429,14 @@ func ringDue(ctx context.Context) {
 		}, 12*time.Hour)
 	}
 	if err := tx.Commit(); err != nil {
-		log.Printf("reminders due: %v", err)
+		borgo.LogContext(ctx).Error("reminders due", "err", err)
 		return
 	}
 	wakeWork()
 	for _, d := range rang {
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", d.userID), "reminder", d.Rang); err != nil {
-			log.Printf("push reminder: %v", err)
+			borgo.LogContext(ctx).Error("push reminder", "err", err)
 		}
 	}
 }

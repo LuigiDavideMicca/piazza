@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -359,7 +358,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 	if hasAround {
 		out, err := messagesAround(r.Context(), c.ID, around, limit)
 		if err != nil {
-			log.Printf("messages around: %v", err)
+			borgo.Log(r).Error("messages around", "err", err)
 			fail(w, http.StatusInternalServerError, "could not read the messages")
 			return
 		}
@@ -414,7 +413,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := decorate(r.Context(), out.Messages); err != nil {
-		log.Printf("decorate messages: %v", err)
+		borgo.Log(r).Error("decorate messages", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the messages")
 		return
 	}
@@ -537,11 +536,7 @@ type heard struct {
 // may like any other.
 func hearers(ctx context.Context, c Channel, author Membership, body string, apart bool) (heard, error) {
 	var h heard
-	reads, err := readers(ctx, c)
-	if err != nil {
-		return h, err
-	}
-	in, err := inside(ctx, c)
+	reads, in, err := readersAndInside(ctx, c)
 	if err != nil {
 		return h, err
 	}
@@ -598,17 +593,23 @@ func mentioned(body string, readers map[int64]string) map[int64]bool {
 	return out
 }
 
+// saveMentions writes who a message counts as a mention for, in one
+// statement however many it calls: an @channel in a room of thousands was a
+// round trip to the database for each of them, inside the transaction
 func saveMentions(ctx context.Context, tx *sql.Tx, messageID int64, who map[int64]bool) error {
 	if _, err := tx.ExecContext(ctx, `delete from mentions where message_id = $1`, messageID); err != nil {
 		return err
 	}
-	for id := range who {
-		if _, err := tx.ExecContext(ctx,
-			`insert into mentions (message_id, user_id) values ($1, $2) on conflict do nothing`, messageID, id); err != nil {
-			return err
-		}
+	if len(who) == 0 {
+		return nil
 	}
-	return nil
+	ids := make([]int64, 0, len(who))
+	for id := range who {
+		ids = append(ids, id)
+	}
+	_, err := tx.ExecContext(ctx,
+		`insert into mentions (message_id, user_id) select $1, unnest($2::bigint[]) on conflict do nothing`, messageID, ids)
+	return err
 }
 
 func touchRead(ctx context.Context, channelID, userID int64) error {
@@ -650,7 +651,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		state, said, err := takeMessageKey(r.Context(), me.UserID, c.ID, in.Key)
 		if err != nil {
-			log.Printf("outbox: %v", err)
+			borgo.Log(r).Error("outbox", "err", err)
 			fail(w, http.StatusInternalServerError, "could not send that")
 			return
 		}
@@ -816,19 +817,21 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// both or neither
 	if !in.FromBot {
 		if err := queueHooks(ctx, tx, c, slug, id, body); err != nil {
-			log.Printf("outgoing hooks: %v", err)
+			borgo.LogContext(ctx).Error("outgoing hooks", "err", err)
 			return no(http.StatusInternalServerError, "", broke)
 		}
 	}
 	if tx.Commit() != nil {
 		return no(http.StatusInternalServerError, "", broke)
 	}
+	stored := time.Now()
+	messagesSaid.Inc()
 	wakeWork()
 	// whoever writes in a room has read it; whoever writes in a thread has
 	// read the thread, which joinThread has noted, and maybe not the room
 	if !apart {
 		if err := touchRead(ctx, c.ID, me.UserID); err != nil {
-			log.Printf("touch read: %v", err)
+			borgo.LogContext(ctx).Error("touch read", "err", err)
 		}
 	}
 	msg, err := loadMessage(ctx, c.ID, id)
@@ -867,8 +870,10 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// is api/realtime.go's answer
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
-		log.Printf("push message: %v", err)
+		borgo.LogContext(ctx).Error("push message", "err", err)
 	}
+	roomDeliveries.Inc()
+	roomDeliveryMicros.Add(time.Since(stored).Microseconds())
 	// whoever is in the room, and whoever it names: nobody else is told
 	ids := make([]int64, 0, len(hear))
 	for reader := range hear {
@@ -881,7 +886,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Mention: who[reader], Quiet: quiet[reader]}); err != nil {
-			log.Printf("push activity: %v", err)
+			borgo.LogContext(ctx).Error("push activity", "err", err)
 		}
 	}
 	// no letter to whoever asked for quiet: it would ring a phone at night
@@ -998,8 +1003,8 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// where there is no room to keep
 	// and never by a token: a key cut for a script takes away what its own
 	// account said, not what an admin may
-	if msg.UserID != me.UserID && (me.Script || !canManage(m, c)) {
-		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+	if msg.UserID != me.UserID && (me.Script || !moderates(r.Context(), m, c)) {
+		fail(w, http.StatusForbidden, "only its author, an admin or a moderator of the room can delete a message")
 		return
 	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -1011,12 +1016,12 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// somebody else's words go only by a role that still stands: read again
 	// where a demotion on its way cannot slip in between
 	if msg.UserID != me.UserID {
-		role, err := Role(""), lockRoles(r.Context(), tx, m.WorkspaceID)
+		ok, err := false, lockRoles(r.Context(), tx, m.WorkspaceID)
 		if err == nil {
-			role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, me.UserID)
+			ok, err = mayUnderLock(r.Context(), tx, m, access.Moderate, &c)
 		}
-		if err != nil || !role.atLeast(RoleAdmin) {
-			fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+		if err != nil || !ok {
+			fail(w, http.StatusForbidden, "only its author, an admin or a moderator of the room can delete a message")
 			return
 		}
 	}
@@ -1027,7 +1032,7 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// somebody else's words taken away is written down: who, whose, in which
 	// room and when - never what they were
 	if msg.UserID != me.UserID {
-		noted(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c))
+		notedIn(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c), "of "+nameOf(r.Context(), msg.UserID)+" in "+unnamedRoom, c)
 		audit(r, Event{Kind: "message.deleted", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -1229,7 +1234,7 @@ func typing(w http.ResponseWriter, r *http.Request) {
 	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "typing", Typing{UserID: me.UserID, DisplayName: me.DisplayName}); err != nil {
-		log.Printf("push typing: %v", err)
+		borgo.Log(r).Error("push typing", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -1250,7 +1255,7 @@ func markRead(w http.ResponseWriter, r *http.Request) {
 	// the same person's other tabs drop the badge too
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "read", ReadMark{ChannelID: c.ID}); err != nil {
-		log.Printf("push read: %v", err)
+		borgo.Log(r).Error("push read", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

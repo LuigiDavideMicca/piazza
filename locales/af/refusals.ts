@@ -164,7 +164,7 @@ export const refusals: Record<string, string> = {
   "csv or json": "csv of json",
   "each is 3 to 40 characters": "elkeen is 3 tot 40 karakters",
   "edited, but could not be read back": "gewysig, maar kon nie teruggelees word nie",
-  "enter the code your authenticator shows": "tik die kode in wat jou verifikasietoep wys",
+  "enter the code your authenticator shows": "tik die kode in wat jou waarmerktoep wys",
   "fifty integrations is the most a workspace keeps: remove one first": "vyftig bots en webhooks is die meeste wat 'n werkruimte hou: verwyder eers een",
   "fifty messages are waiting for their time already: let one go first": "vyftig boodskappe wag reeds vir hulle tyd: laat eers een vaar",
   "from must be the next of a page of this search": "from moet die volgende waarde van 'n bladsy van hierdie soektog wees",
@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "geen herinnering van jou onder daardie nommer nie",
   "no such attachment": "so 'n aanhegsel bestaan nie",
   "no such bot": "so 'n bot bestaan nie",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "hierdie bot is in 'n private kamer of 'n gesprek waarin jy nie is nie: net iemand wat almal lees, mag dit 'n nuwe sleutel gee",
   "no such browser of yours is signed in": "daardie blaaier van jou is nie ingeteken nie",
   "no such channel": "so 'n kamer bestaan nie",
   "no such emoji": "so 'n emoji bestaan nie",
@@ -285,7 +286,7 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "daar is reeds een met daardie naam: verwyder dit eers",
   "these do not look like email addresses: {addresses}": "hierdie lyk nie soos e-posadresse nie: {addresses}",
   "they are not in this call": "die persoon is nie in hierdie oproep nie",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "hierdie persoon is die enigste eienaar van {workspaces}: skrap eers daardie werkruimtes, of laat die persoon dit aan iemand anders oorhandig",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "hierdie persoon is die enigste eienaar van {workspaces}: skrap eers daardie werkruimtes, of laat die persoon dit aan 'n ander eienaar oorhandig",
   "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "hierdie oproep is vol: {n} mense is die meeste waarvoor 'n oproep hier plek het. 'n Groter een het 'n mediabediener nodig, wat hierdie piazza nie het nie",
   "this channel is archived": "hierdie kamer is geargiveer",
   "this invite was used, revoked, or has expired": "hierdie uitnodiging is reeds gebruik, is teruggetrek of het verval",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "'n lêer in die argief is nie wat dit moet wees nie",
   "this is not a workspace exported from piazza": "dit is nie 'n werkruimte wat uit piazza uitgevoer is nie",
   "this archive was written by a newer piazza: update this server first": "hierdie argief is deur 'n nuwer piazza geskryf: werk eers hierdie bediener by",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "dit is nie 'n werkruimte wat uit Slack uitgevoer is nie: dit het nie users.json en channels.json nie",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "dit is nie 'n werkruimte wat uit Slack uitgevoer is nie: dit het nie users.json en channels.json nie",
   "the account that began this import is no longer here": "die rekening wat hierdie invoer begin het, is nie meer hier nie",
   "you may no longer bring a workspace in on this server": "jy mag nie meer 'n werkruimte na hierdie bediener inbring nie",
   "the archive holds more rooms or people than one workspace here does": "die argief hou meer kamers of mense as wat een werkruimte hier kan hou",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "kon nie die kamer se opdragte lees nie",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "die gids kon nie bereik word nie: probeer oor 'n oomblik weer",
+  "too many tries for that name: wait a few minutes": "te veel pogings vir daardie naam: wag 'n paar minute",
+  "the directory holds no email address for you: ask whoever runs it to add one": "die gids hou geen e-posadres vir jou nie: vra wie dit bestuur om een by te voeg",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "die bediener is besig: probeer oor 'n oomblik weer",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "te veel uittekeninge",
 };

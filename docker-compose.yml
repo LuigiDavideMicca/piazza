@@ -14,9 +14,39 @@
 #
 # the image is pulled from the registry; `docker compose up -d --build`
 # builds it from this checkout instead.
+#
+# From 0.9 every service is held to what it needs (docs/self-hosting.md,
+# "The containers"): no capability it does not use, no way to gain one, a
+# ceiling on memory and on processes, a file system it cannot write outside
+# its volumes where the program allows it, and a log that is rotated. The
+# images beside piazza's own are named by digest: a tag can be moved, and
+# a tag nobody updates any more - coturn's 4.6 was two years of fixes
+# behind - looks the same as one that is kept. CI scans each of them.
+
+# what every service writes to docker's log: five files of 50 MB at most,
+# the oldest dropped. Docker's own default keeps everything, and one client
+# could make the app write gigabytes of it in an hour
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
 services:
   db:
-    image: postgres:18
+    # postgres 18, the image of the day this release was cut. Updated with
+    # each release; a minor update of postgres keeps the data as it is
+    image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+    logging: *logging
+    # the entrypoint starts as root to set the data directory up, then
+    # becomes postgres: those five are what it takes to, and nothing more
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: "${PIAZZA_DB_MEMORY:-768m}"
+    # postgres's shared memory, which docker gives 64 MB of unless asked
+    shm_size: 128m
     environment:
       POSTGRES_USER: piazza
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set one in .env}"
@@ -33,12 +63,34 @@ services:
   app:
     image: "${PIAZZA_IMAGE:-ghcr.io/luigidavidemicca/piazza:latest}"
     build: .
+    logging: *logging
     ports:
-      # only this machine reaches the port directly once a proxy is in front:
-      # set PIAZZA_BIND=127.0.0.1 with the https profile
-      - "${PIAZZA_BIND:-0.0.0.0}:${PIAZZA_PORT:-3000}:3000"
+      # this machine only, as shipped: a proxy in front (the https profile)
+      # reaches the app on the compose network, and a port docker publishes
+      # goes around the firewall. PIAZZA_BIND=0.0.0.0 opens it to every
+      # address, as plain http - for a network of your own, not the internet
+      - "${PIAZZA_BIND:-127.0.0.1}:${PIAZZA_PORT:-3000}:3000"
+    networks:
+      - default
+      - edge
+    # nothing in the image is written while it runs but these: the files
+    # are in the volume, a large upload is spilled to /data/tmp while it
+    # arrives (TMPDIR, set by the image), and the rendered pages are kept in
+    # a cache in memory
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.borgo/cache:size=128m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    # the app and the page service together. GOMEMLIMIT is where the Go
+    # side starts to give memory back hard, under the ceiling, so that it is
+    # slowed down before the kernel stops it
+    mem_limit: "${PIAZZA_MEMORY:-1g}"
     environment:
       PORT: "3000"
+      GOMEMLIMIT: "${GOMEMLIMIT:-640MiB}"
       SESSION_SECRET: "${SESSION_SECRET:?missing - openssl rand -base64 48}"
       DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       # outside the app directory on purpose: a volume is where user data belongs
@@ -73,6 +125,10 @@ services:
       MAIL_FROM: "${MAIL_FROM:-}"
       MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-25}"
       MAX_STORAGE_MB: "${MAX_STORAGE_MB:-0}"
+      # 0.9: what one person may upload in a day, in every workspace
+      # together, and the free disk below which no file is taken
+      MAX_UPLOAD_DAY_MB:
+      DISK_FREE_MIN_MB:
       MAX_WORKSPACES_PER_USER: "${MAX_WORKSPACES_PER_USER:-0}"
       MAX_MEMBERS: "${MAX_MEMBERS:-0}"
       IMPORT_MAX_MB: "${IMPORT_MAX_MB:-1024}"
@@ -112,6 +168,10 @@ services:
       REPORT_CONTACT:
       ACCESSIBILITY_STATUS:
       ACCESSIBILITY_NOTES:
+      # 0.9: the demo, off as shipped (docs/demo.md)
+      DEMO:
+      DEMO_VISITORS:
+      DEMO_UPLOAD_KB:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"
@@ -127,11 +187,17 @@ services:
       REQUIRE_TWO_STEP:
       SSO_SECOND_STEP:
       SIGNIN:
+      PASSKEYS:
       SESSION_LIFETIME:
       SESSION_IDLE:
       PASSWORD_MIN_LENGTH:
       BORGO_MAX_BODY:
-      BORGO_TRUSTED_PROXIES:
+      # whose X-Forwarded-For is believed: the app itself and caddy, at the
+      # address the edge network below gives it - nobody else. Left unset,
+      # borgo believes every private address, and behind docker desktop,
+      # rootless docker or podman every client is one (I5 of the attack
+      # round). Set it in .env for a proxy of your own
+      BORGO_TRUSTED_PROXIES: "${BORGO_TRUSTED_PROXIES:-127.0.0.1,::1,${PIAZZA_EDGE_CADDY:-10.213.77.6}}"
       BORGO_CSP:
       BORGO_METRICS:
       BORGO_METRICS_TOKEN:
@@ -154,9 +220,13 @@ services:
       BORGO_SHUTDOWN_TIMEOUT:
       BORGO_LOGIN_ATTEMPTS:
       BORGO_MAX_INFLIGHT:
-      # a chat holds one socket for each open tab, and an office reaches it
-      # from one address: borgo's 200 is too few for that
-      BORGO_MAX_CONNECTIONS_PER_CLIENT: "${BORGO_MAX_CONNECTIONS_PER_CLIENT:-1000}"
+      # a chat holds a socket or two for each open tab, and an office reaches
+      # it from one address: borgo holds one address to 1000 since 1.5.0, as
+      # piazza had set it here. Raise the handshakes with it: after a restart
+      # every socket of the address dials again within the minute
+      BORGO_MAX_CONNECTIONS_PER_CLIENT:
+      BORGO_WS_HANDSHAKES_PER_CLIENT:
+      BORGO_WS_HANDSHAKES_PER_SESSION:
       BORGO_MAX_BODIES_PER_CLIENT:
       # the page service down this long and the app exits, for the restart
       # policy to start it again: docker never restarts a container that is
@@ -174,6 +244,7 @@ services:
       BACKUP_PASSPHRASE_FILE:
     volumes:
       - attachments:/data/uploads
+      - uploads_tmp:/data/tmp
     depends_on:
       db:
         condition: service_healthy
@@ -194,7 +265,24 @@ services:
   # the domain's dns must already point here
   caddy:
     profiles: ["https"]
-    image: caddy:2
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    logging: *logging
+    # root inside its container, as its volumes from before 0.9 are root's,
+    # with no capability but the one that binds 80 and 443: root without
+    # capabilities reads and writes only what root owns. Nothing to write
+    # outside /data and /config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    pids_limit: 128
+    mem_limit: "${PIAZZA_CADDY_MEMORY:-256m}"
+    networks:
+      edge:
+        # the one address the app believes X-Forwarded-For from
+        ipv4_address: "${PIAZZA_EDGE_CADDY:-10.213.77.6}"
     ports:
       - "80:80"
       - "443:443"
@@ -218,14 +306,39 @@ services:
   # a relay of your own for calls (TURN, and STUN on the same port): two
   # browsers that cannot reach each other send what they say through here,
   # still encrypted between the two of them. It is let onto by a credential
-  # the app makes for each person from VOICE_TURN_SECRET, good for six hours.
+  # the app makes for each person from VOICE_TURN_SECRET, good for an hour
+  # and renewed while the call goes on.
   # On the host's network: a relay hands out ports of this machine, and must
   # see the addresses it talks to. Open 3478 udp+tcp and 49160-49200 udp.
   # docs/self-hosting.md#calls
+  #
+  # A relay is a way out from this machine for whoever holds a credential,
+  # and anybody who can sit in a call can get one: it relays UDP only (what
+  # browsers use), never to this machine's own addresses, to a private or
+  # reserved range, nor to an address written the IPv6 way of an IPv4 one,
+  # which coturn before 4.13 let past its own list (O1, O2 of the attack
+  # round). VOICE_TURN_LISTEN_IPS names the addresses it listens and relays
+  # on, which are this machine's own and are refused as peers too
   turn:
     profiles: ["voice"]
-    image: coturn/coturn:4.6
+    image: coturn/coturn:4.19.2@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+    logging: *logging
     network_mode: host
+    # it runs as nobody, binds ports above 1024, and writes nothing but its
+    # pid and a database of its own it does not use here. Its binary is
+    # marked to bind low ports, and a binary marked for a capability the
+    # container may not have is not run at all: that one stays in the set,
+    # and no-new-privileges keeps it from being given
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /var/run:size=1m
+      - /var/tmp:size=1m
+      - /var/lib/coturn:size=8m,uid=65534,gid=65534
+    pids_limit: 128
+    mem_limit: "${PIAZZA_TURN_MEMORY:-256m}"
     environment:
       # compose reads these lines even when the profile is off, so neither
       # can be a required one: the relay itself refuses to start without a secret
@@ -233,6 +346,14 @@ services:
       VOICE_TURN_REALM: "${PIAZZA_DOMAIN:-piazza}"
       # set where this machine is behind NAT and does not know its public address
       VOICE_TURN_EXTERNAL_IP: "${VOICE_TURN_EXTERNAL_IP:-}"
+      # this machine's own public addresses, comma separated: the relay
+      # listens and relays on these alone, and never relays to them. Unset,
+      # it listens on every address, and only the ranges below are refused
+      VOICE_TURN_LISTEN_IPS: "${VOICE_TURN_LISTEN_IPS:-}"
+      # more addresses or ranges it must never relay to, comma separated,
+      # as a-b ranges or single addresses: a network of yours that is not
+      # in the private ranges
+      VOICE_TURN_DENY_IPS: "${VOICE_TURN_DENY_IPS:-}"
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -240,63 +361,155 @@ services:
           echo "turn: VOICE_TURN_SECRET is not set, or shorter than 16 characters: openssl rand -hex 24" >&2
           exit 1
         fi
-        exec turnserver -n --log-file=stdout --no-cli \
+        set --
+        for ip in $$(echo "$$VOICE_TURN_LISTEN_IPS" | tr ',' ' '); do
+          set -- "$$@" --listening-ip="$$ip" --relay-ip="$$ip" --denied-peer-ip="$$ip"
+        done
+        for ip in $$(echo "$$VOICE_TURN_DENY_IPS" | tr ',' ' '); do
+          set -- "$$@" --denied-peer-ip="$$ip"
+        done
+        # 4.19 starts no admin console and no DTLS unless asked, and refuses
+        # --no-dtls, which 4.6 took: neither flag is given
+        exec turnserver -n --log-file=stdout \
           --listening-port=3478 --min-port=49160 --max-port=49200 \
           --fingerprint --use-auth-secret --static-auth-secret="$$VOICE_TURN_SECRET" \
           --realm="$$VOICE_TURN_REALM" \
           $${VOICE_TURN_EXTERNAL_IP:+--external-ip="$$VOICE_TURN_EXTERNAL_IP"} \
-          --no-tls --no-dtls --no-multicast-peers \
-          --user-quota=24 --total-quota=240 \
+          --no-tls --no-multicast-peers --no-tcp-relay \
+          --no-rfc5780 --no-software-attribute \
+          --user-quota=24 --total-quota=240 --max-allocate-lifetime=3600 \
           --denied-peer-ip=0.0.0.0-0.255.255.255 \
           --denied-peer-ip=10.0.0.0-10.255.255.255 \
           --denied-peer-ip=100.64.0.0-100.127.255.255 \
           --denied-peer-ip=127.0.0.0-127.255.255.255 \
           --denied-peer-ip=169.254.0.0-169.254.255.255 \
           --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.0.0.0-192.0.0.255 \
+          --denied-peer-ip=192.0.2.0-192.0.2.255 \
+          --denied-peer-ip=192.88.99.0-192.88.99.255 \
           --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=198.18.0.0-198.19.255.255 \
+          --denied-peer-ip=198.51.100.0-198.51.100.255 \
+          --denied-peer-ip=203.0.113.0-203.0.113.255 \
+          --denied-peer-ip=224.0.0.0-255.255.255.255 \
           --denied-peer-ip=::1 \
+          --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff \
+          --denied-peer-ip=64:ff9b::-64:ff9b::ffff:ffff \
+          --denied-peer-ip=64:ff9b:1::-64:ff9b:1:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=100::-100::ffff:ffff:ffff:ffff \
+          --denied-peer-ip=2001::-2001:0:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=2001:db8::-2001:db8:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=2002::-2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
-          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=ff00::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          "$$@"
     restart: unless-stopped
 
-  # every night into ./backups: a compressed dump of the database and a
-  # tarball of the files, the last fourteen of each kept, under the names
-  # deploy/backup.sh writes and deploy/restore.sh reads. On this machine
-  # only: docs/self-hosting.md says how to copy them off it. With
+  # every night into ./backups: a dump of the database and a tarball of the
+  # files, the last fourteen of each kept, under the names deploy/backup.sh
+  # writes and deploy/restore.sh reads. Sealed before they are written, as
+  # backup.sh seals them, where .env says how (BACKUP_RECIPIENTS, or
+  # BACKUP_PASSPHRASE_FILE): piazza-<stamp>.dump.age and .files.tar.gz.age,
+  # and nothing plain on the way. Without either they are written plain, as
+  # before 0.9, and the log says so every night. On this machine only:
+  # docs/self-hosting.md#backups says how to copy them off it. With
   # STORAGE=s3 the files are in the bucket, not in the volume: there is no
   # tarball, and the bucket is backed up the bucket's way
   backup:
     profiles: ["backup"]
-    image: postgres:18
+    # piazza's own image, from 0.9: it carries pg_dump for Postgres 18 beside
+    # the app's backup-seal, so that the dump goes from one into the other
+    # and is never kept plain. Before 0.9 this ran in postgres:18, which had
+    # no way to seal, and left fourteen plain copies on the machine
+    image: "${PIAZZA_IMAGE:-ghcr.io/luigidavidemicca/piazza:latest}"
+    logging: *logging
+    # as root, as postgres:18 ran it: ./backups was made by it and is root's,
+    # and what is written there is readable by root alone. A root with one
+    # capability: to read the app's files, which are the app's user's
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    pids_limit: 64
+    mem_limit: "${PIAZZA_BACKUP_MEMORY:-512m}"
     environment:
       PGPASSWORD: "${POSTGRES_PASSWORD}"
+      # what the app's binary reads at its start, whatever it is asked to do,
+      # and where pg_dump finds the database
+      DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+      # the image's own is the app's volume, which this container has not
+      TMPDIR: /tmp
       STORAGE: "${STORAGE:-disk}"
+      # how a backup is sealed, as the app is told: a passphrase file must be
+      # mounted here too (docs/self-hosting.md#backups)
+      BACKUP_RECIPIENTS:
+      BACKUP_PASSPHRASE_FILE:
     volumes:
       - ./backups:/backups
       - attachments:/data/uploads:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        umask 077
+        # keep FILE COMMAND...: what the command prints, into FILE.age sealed or
+        # into FILE plain, moved onto its name only when whole: a dump that
+        # stopped half way is not sealed into a file that looks like a backup
+        keep() {
+          out="$$1"
+          shift
+          if [ "$$seal" = 1 ]; then
+            if { if "$$@"; then s=0; else s=$$?; fi; echo "$$s" > /tmp/backup.status; } | /app/dist/api backup-seal > "$$out.age.part" \
+               && [ "$$(cat /tmp/backup.status)" = 0 ]; then
+              mv "$$out.age.part" "$$out.age"
+              echo "backup: wrote $${out#/backups/}.age"
+            else
+              rm -f "$$out.age.part"
+              echo "backup: $${out#/backups/} failed, and nothing of it is kept" >&2
+            fi
+          elif "$$@" > "$$out.part"; then
+            mv "$$out.part" "$$out"
+            echo "backup: wrote $${out#/backups/}"
+          else
+            rm -f "$$out.part"
+            echo "backup: $${out#/backups/} failed, and nothing of it is kept" >&2
+          fi
+        }
         while true; do
           stamp=$$(date +%Y%m%d-%H%M%S)
-          if pg_dump -h db -U piazza -d piazza --format=custom --file=/backups/piazza-$$stamp.dump.part; then
-            mv /backups/piazza-$$stamp.dump.part /backups/piazza-$$stamp.dump
-            echo "backup: wrote piazza-$$stamp.dump"
-            ls -1t /backups/piazza-*.dump | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+          # 0: it seals; 3: no way to seal is set; anything else: .env says
+          # how and it cannot, and nothing is written rather than a plain copy
+          /app/dist/api backup-seal --check
+          case $$? in
+            0) seal=1 ;;
+            3) seal=0; echo "backup: WARNING: no BACKUP_RECIPIENTS or BACKUP_PASSPHRASE_FILE in .env: tonight's backup is written plain (docs/self-hosting.md#backups)" >&2 ;;
+            *) seal=none ;;
+          esac
+          if ! command -v pg_dump > /dev/null; then
+            echo "backup: this image has no pg_dump: PIAZZA_IMAGE names a piazza from before 0.9, which the backup profile cannot run. Nothing is written" >&2
+          elif [ "$$seal" = none ]; then
+            echo "backup: the backup cannot be sealed as .env says (above), and none is written tonight" >&2
           else
-            rm -f /backups/piazza-$$stamp.dump.part
-            echo "backup: pg_dump failed" >&2
-          fi
-          if [ "$$STORAGE" = "s3" ]; then
-            echo "backup: STORAGE=s3, the files are in the bucket: no tarball (docs/self-hosting.md#files-in-a-bucket)"
-          elif tar -czf /backups/piazza-$$stamp.files.tar.gz.part -C /data uploads; then
-            mv /backups/piazza-$$stamp.files.tar.gz.part /backups/piazza-$$stamp.files.tar.gz
-            echo "backup: wrote piazza-$$stamp.files.tar.gz"
-            ls -1t /backups/piazza-*.files.tar.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
-          else
-            rm -f /backups/piazza-$$stamp.files.tar.gz.part
-            echo "backup: tar of the files failed" >&2
+            keep /backups/piazza-$$stamp.dump pg_dump --dbname="$$DATABASE_URL" --format=custom
+            if [ "$$STORAGE" = "s3" ]; then
+              echo "backup: STORAGE=s3, the files are in the bucket: no tarball (docs/self-hosting.md#files-in-a-bucket)"
+            else
+              keep /backups/piazza-$$stamp.files.tar.gz tar -czf - -C /data uploads
+            fi
+            for kind in dump dump.age files.tar.gz files.tar.gz.age; do
+              ls -1t /backups/piazza-*.$$kind 2>/dev/null | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+            done
+            # the plain copies of the nights before the backups were sealed are
+            # left where they are, and said: they go by hand, once a sealed one
+            # has been opened (docs/self-hosting.md#backups)
+            if [ "$$seal" = 1 ]; then
+              plain=$$(ls -1 /backups/piazza-*.dump /backups/piazza-*.files.tar.gz 2>/dev/null | wc -l)
+              [ "$$plain" -eq 0 ] || echo "backup: $$plain plain backups from before they were sealed are still in ./backups: delete them once a sealed one has been opened" >&2
+            fi
           fi
           sleep 86400
         done
@@ -305,8 +518,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+# the app and caddy, on a network of their own at addresses that are
+# known: the app believes X-Forwarded-For from caddy's and nobody else's.
+# A machine where 10.213.77.0/29 is taken moves the three in .env
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: "${PIAZZA_EDGE_SUBNET:-10.213.77.0/29}"
+          # what docker hands out by itself, the app's address among it;
+          # caddy's is outside it, so that nothing else can be given it
+          ip_range: "${PIAZZA_EDGE_RANGE:-10.213.77.0/30}"
+
 volumes:
   pgdata18:
   attachments:
+  # where an upload waits while it arrives
+  uploads_tmp:
   caddy_data:
   caddy_config:

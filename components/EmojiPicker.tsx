@@ -44,8 +44,11 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 // where it was - not at the top of the document, where a screen reader
 // starts the page again.
 export function useHeldFocus(ref: { current: HTMLElement | null }) {
+  // what had the focus, read as the layer is first drawn: by the time an
+  // effect runs, a field inside with autoFocus has already taken it
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = opener;
     const box = ref.current;
     // something inside may have asked for the focus itself. Under a finger
     // a field is not given it unasked: the focus brings the keyboard up, over

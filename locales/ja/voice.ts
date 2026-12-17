@@ -70,7 +70,7 @@ export const voice: Record<string, string> = {
   "Somebody is already sharing a screen: one at a time.": "すでに誰かが画面を共有しています。共有できるのは一度に1人です。",
   "The screen was not shared.": "画面は共有されませんでした。",
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
-    "{label}：誰が開始したか、どのルームか、いつ始まりいつ終わったか、最大で何人が参加していたか。これらは、通話がルームに残す1行とともに保存され、その行とともに削除されます。ほかに誰が参加したかは、通話が続いている間だけメモリ上に保持され、どこにも書き込まれません。",
+    "{label}：誰が開始したか、どのルームか、いつ始まりいつ終わったか、最大で何人が参加していたか。これらは、通話がルームに残す1行とともに保存され、その行とともに削除されます。ほかに誰が参加したかは、通話が続いている間だけメモリー上に保持され、どこにも書き込まれません。",
   "That a call took place": "通話があったという事実",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
     "{label}は、このサーバーには一切届きません。音声、映像、共有された画面は、ブラウザーからブラウザーへ、その間で暗号化されて（DTLS-SRTP）送られます。何も録音・録画されません。",

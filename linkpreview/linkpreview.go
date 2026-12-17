@@ -216,6 +216,7 @@ var (
 	attrPair = regexp.MustCompile(`(?is)([a-z:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
 	titleTag = regexp.MustCompile(`(?is)<title\b[^>]*>(.*?)</title>`)
 	spaces   = regexp.MustCompile(`\s+`)
+	headEnd  = regexp.MustCompile(`(?i)</head>`)
 )
 
 // Parse reads the title, description and site name a page declares: its
@@ -223,8 +224,11 @@ var (
 // are not kept, entities are decoded once, and it is cut to a card's length.
 func Parse(page string) Preview {
 	// a page's head is where this lives; a body full of markup is not read
-	if at := strings.Index(strings.ToLower(page), "</head>"); at > 0 {
-		page = page[:at]
+	// found without changing a byte: strings.ToLower turns each byte that
+	// is not UTF-8 into three, and an index in the lowered copy is then
+	// past the end of the page (I9 of the attack round)
+	if at := headEnd.FindStringIndex(page); at != nil && at[0] > 0 {
+		page = page[:at[0]]
 	}
 	found := map[string]string{}
 	for _, m := range metaTag.FindAllStringSubmatch(page, 200) {

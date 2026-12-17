@@ -7,8 +7,8 @@ export const governance: Record<string, string> = {
   "Conversations between people are kept {n} days.": "Le conversazioni tra persone si conservano {n} giorni.",
   "as long as the rooms": "quanto le stanze",
   "as long as the message": "quanto il messaggio",
-  "Files stay on their messages": "I file restano sui loro messaggi",
-  "Files leave their messages after {n} days.": "I file vengono tolti dai loro messaggi dopo {n} giorni.",
+  "Files stay on their messages": "I file restano allegati ai messaggi",
+  "Files leave their messages after {n} days.": "I file vengono rimossi dai messaggi dopo {n} giorni.",
   "Voice messages stay": "I messaggi vocali restano",
   "Voice messages leave after {n} days.": "I messaggi vocali spariscono dopo {n} giorni.",
   "Save: what is older goes now and does not come back": "Salva: ciò che è più vecchio sparisce adesso e non torna più",
@@ -18,10 +18,10 @@ export const governance: Record<string, string> = {
   "Saved now, these rules would delete:": "Salvate adesso, queste regole eliminerebbero:",
   "messages in rooms: {n}": "messaggi nelle stanze: {n}",
   "messages between people: {n}": "messaggi tra persone: {n}",
-  "files taken off messages that stay: {n}": "file tolti da messaggi che restano: {n}",
+  "files taken off messages that stay: {n}": "file rimossi da messaggi che restano: {n}",
   "voice messages: {n}": "messaggi vocali: {n}",
-  "The oldest of them is from {when}.": "Il più vecchio è del {when}.",
-  "Past their day and kept because they are pinned: {n}.": "Oltre il loro giorno, ma conservati perché fissati: {n}.",
+  "The oldest of them is from {when}.": "Il più vecchio: {when}.",
+  "Past their day and kept because they are pinned: {n}.": "Scaduti, ma conservati perché fissati: {n}.",
   "Kept by a legal hold: {n}.": "Trattenuti da un vincolo di conservazione: {n}.",
   "Past its time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to matter past its day. A legal hold suspends all of this for the rooms and the people it names.":
     "Passato il suo tempo un messaggio viene eliminato con i suoi file, per tutti e per sempre. Un messaggio fissato resta: fissarlo è il modo per dire che conta oltre il suo giorno. Un vincolo di conservazione sospende tutto questo per le stanze e le persone che indica.",
@@ -37,12 +37,12 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "Vincoli di conservazione",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "Finché un vincolo è in vigore, i tempi di conservazione non eliminano nulla di ciò che copre, un messaggio eliminato da qualcuno esce dalla stanza e viene messo da parte per l'esportazione, e non si può eliminare la stanza né chiudere l'area di lavoro. Un vincolo conserva: non mostra a nessuno nulla che non potesse già leggere. Solo i proprietari vedono questo elenco, e ogni vincolo posto o sciolto viene scritto nel registro di sicurezza.",
   "No hold stands.": "Nessun vincolo in vigore.",
   "everything said in {name}": "tutto ciò che è stato detto in {name}",
   "everything {name} wrote": "tutto ciò che ha scritto {name}",
-  "set by {who} on {when}": "posto da {who} il {when}",
+  "set by {who} on {when}": "posto da {who}, {when}",
   "released by {who}": "sciolto da {who}",
   "deleted since and kept aside: {n}": "eliminati da allora e messi da parte: {n}",
   "yes: what it kept aside is destroyed, and retention runs again": "sì: ciò che aveva messo da parte viene distrutto, e i tempi di conservazione tornano a valere",
@@ -70,7 +70,7 @@ export const governance: Record<string, string> = {
     "Se è contro la legge, puoi scrivere anche a chi gestisce questo server: {contact}.",
   "Send the report": "Invia la segnalazione",
   "Reported. An admin will look at it, and you will be told what was decided.":
-    "Segnalato. Un amministratore lo guarderà, e ti verrà comunicato che cosa è stato deciso.",
+    "Segnalazione inviata. Un amministratore la esaminerà, e ti verrà comunicato che cosa è stato deciso.",
   "What you reported": "Cosa hai segnalato",
   "You have reported nothing here. To report a message, open its three dots.":
     "Qui non hai segnalato nulla. Per segnalare un messaggio, apri i suoi tre puntini.",
@@ -83,7 +83,7 @@ export const governance: Record<string, string> = {
     "Una segnalazione ti mostra il messaggio segnalato, così com'era allora. Ciò che è stato detto intorno si vede solo dove puoi già leggere la stanza: una segnalazione non apre nessuna stanza a nessuno.",
   "No report is waiting.": "Nessuna segnalazione in attesa.",
   "No report has been decided yet.": "Nessuna segnalazione è ancora stata decisa.",
-  "reported by {who} on {when}": "segnalato da {who} il {when}",
+  "reported by {who} on {when}": "segnalato da {who}, {when}",
   "a conversation you are in": "una conversazione di cui fai parte",
   "a conversation you are not in": "una conversazione di cui non fai parte",
   "a private room you are not in": "una stanza privata di cui non fai parte",
@@ -93,7 +93,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "Aprilo nella sua stanza",
   "A word for whoever reported it {aside}": "Una parola per chi l'ha segnalato {aside}",
   "Remove the message": "Rimuovi il messaggio",
-  "Resolved": "Risolta",
+  "Resolve": "Risolvi",
   "Dismiss": "Respingi",
   "waiting for an admin": "in attesa di un amministratore",
   "resolved": "risolta",
@@ -103,14 +103,14 @@ export const governance: Record<string, string> = {
   // the letter to whoever reported
   "Your report in {workspace} was looked at": "La tua segnalazione in {workspace} è stata esaminata",
   "The message you reported was removed.": "Il messaggio che hai segnalato è stato rimosso.",
-  "An admin looked at the message you reported and dealt with it.": "Un amministratore ha guardato il messaggio che hai segnalato e se n'è occupato.",
-  "An admin looked at the message you reported and left it as it is.": "Un amministratore ha guardato il messaggio che hai segnalato e l'ha lasciato com'è.",
+  "An admin looked at the message you reported and dealt with it.": "Un amministratore ha esaminato il messaggio che hai segnalato e se n'è occupato.",
+  "An admin looked at the message you reported and left it as it is.": "Un amministratore ha esaminato il messaggio che hai segnalato e l'ha lasciato com'è.",
   "What you reported and what was answered: {link}": "Cosa hai segnalato e cosa ti è stato risposto: {link}",
 
   // tokens of one's own
   "Your tokens": "I tuoi token",
   "A token lets a script of yours read and write in this workspace as you, by sending {header} to the same api this page uses. It opens the rooms you can read and nothing else: no settings, no people, no other workspace. Give it the least it needs and the shortest life that will do.":
-    "Un token permette a un tuo script di leggere e scrivere in quest'area di lavoro a nome tuo, inviando {header} alla stessa api che usa questa pagina. Apre le stanze che puoi leggere e nient'altro: niente impostazioni, niente persone, nessun'altra area di lavoro. Dagli il minimo che gli serve e la durata più breve che basta.",
+    "Un token permette a un tuo script di leggere e scrivere in quest'area di lavoro a nome tuo, inviando {header} alla stessa api che usa questa pagina. Apre le stanze che puoi leggere e nient'altro: niente impostazioni, niente persone, nessun'altra area di lavoro. Dagli solo i permessi che gli servono e la durata più breve possibile.",
   "Personal tokens are switched off on this server: the ones listed open nothing.":
     "Su questo server i token personali sono disattivati: quelli in elenco non aprono nulla.",
   "{name} is made. It is shown now and never again: only a fingerprint of it is kept.":
@@ -124,8 +124,8 @@ export const governance: Record<string, string> = {
   "writes": "scrive",
   "It lasts": "Dura",
   "Make a token": "Crea un token",
-  "runs out on {when}": "scade il {when}",
-  "ran out on {when}": "scaduto il {when}",
+  "runs out on {when}": "scade: {when}",
+  "ran out on {when}": "scaduto: {when}",
   "Withdraw": "Ritira",
   "yes: it opens nothing from now": "sì: da adesso non apre più nulla",
   "Everybody's tokens": "I token di tutti",
@@ -154,7 +154,7 @@ export const governance: Record<string, string> = {
   "Tokens of a member's own": "Token personali dei membri",
   "Reporting a message to the admins": "Segnalazione dei messaggi agli amministratori",
   "The security log is kept (0: for good)": "Il registro di sicurezza si conserva (0: per sempre)",
-  "A draft left untouched is kept": "Una bozza non più toccata si conserva",
+  "A draft left untouched is kept": "Una bozza non più modificata si conserva",
   "The smallest count the statistics show as it is": "Il conteggio più piccolo che le statistiche mostrano così com'è",
   "A new workspace keeps its messages (0: for good)": "Una nuova area di lavoro conserva i suoi messaggi (0: per sempre)",
   "Where to write about something against the law: an email address or an https page":
@@ -177,7 +177,7 @@ export const governance: Record<string, string> = {
   "nothing": "niente",
   "somebody": "qualcuno",
   "back to .env": "torna a .env",
-  "Decided here by {who} on {when}. In .env: {value}.": "Deciso qui da {who} il {when}. In .env: {value}.",
+  "Decided here by {who} on {when}. In .env: {value}.": "Deciso qui da {who}, {when}. In .env: {value}.",
   "As .env says.": "Come dice .env.",
 
   // the accessibility page
@@ -186,7 +186,7 @@ export const governance: Record<string, string> = {
     "A cosa punta questo server, a che punto è, e a chi dirlo quando qualcosa ti è d'ostacolo.",
   "What it aims for": "A cosa punta",
   "This server runs piazza {version}. piazza is built to be used with a keyboard alone, with a screen reader, at any zoom and with motion reduced, and aims at the Web Content Accessibility Guidelines (WCAG) 2.1, level AA, which is what the European standard EN 301 549 asks of a web application.":
-    "Questo server esegue piazza {version}. piazza è costruita per essere usata con la sola tastiera, con uno screen reader, a qualsiasi livello di zoom e con le animazioni ridotte, e punta alle Linee guida per l'accessibilità dei contenuti web (WCAG) 2.1, livello AA, cioè a quanto la norma europea EN 301 549 chiede a un'applicazione web.",
+    "Questo server esegue piazza {version}. piazza è costruita per essere usata con la sola tastiera, con un lettore di schermo, a qualsiasi livello di zoom e con le animazioni ridotte, e punta alle Linee guida per l'accessibilità dei contenuti web (WCAG) 2.1, livello AA, cioè a quanto la norma europea EN 301 549 chiede a un'applicazione web.",
   "Where it stands": "A che punto è",
   "{operator} states that this server fully conforms to WCAG 2.1, level AA.":
     "{operator} dichiara che questo server è pienamente conforme alle WCAG 2.1, livello AA.",
@@ -213,8 +213,8 @@ export const governance: Record<string, string> = {
     "Il proprietario di un'area di lavoro può stabilire per quanto si conservano le cose: un tempo per le stanze, un altro per una singola stanza, un altro per le conversazioni a tu per tu, e tempi più brevi per i file e per i messaggi vocali. Passato il suo tempo un messaggio viene eliminato per tutti, con i suoi file; un messaggio fissato resta. Chiedi ai proprietari della tua area di lavoro che cosa hanno stabilito.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "Un proprietario può anche porre un vincolo di conservazione su una stanza, o su ciò che una persona ha scritto, quando la legge impone di conservarlo: una controversia, una verifica, la richiesta di un'autorità. Finché il vincolo è in vigore, quei tempi non eliminano nulla di ciò che copre, e un messaggio eliminato a mano esce dalla stanza ma viene messo da parte, non leggibile da nessuno nell'app e incluso nell'esportazione dei proprietari, finché il vincolo non viene sciolto; a quel punto viene distrutto. Solo i proprietari vedono quali vincoli sono in vigore, e ogni vincolo posto o sciolto viene scritto nel registro di sicurezza.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "Chi è proprietario di un'area di lavoro può esportarne le stanze, pubbliche e private, comprese le stanze private di cui non fa parte: ogni esportazione viene scritta nel registro di sicurezza, dove la legge ogni proprietario dell'area di lavoro. Nessuna esportazione contiene una conversazione a tu per tu: la leggono solo le due persone che vi partecipano.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "Chi è proprietario di un'area di lavoro può esportarne le stanze, pubbliche e private, comprese le stanze private di cui non fa parte: ogni esportazione viene scritta nel registro di sicurezza, dove la legge ogni proprietario dell'area di lavoro. Nessuna esportazione contiene una conversazione a tu per tu: la leggono solo le persone che vi partecipano.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "Un messaggio segnalato viene letto dagli amministratori e dai proprietari della sua area di lavoro, così com'era al momento della segnalazione, anche se è stato scritto in una stanza privata o in una conversazione a tu per tu. Vedono quel messaggio e nient'altro di un luogo di cui non fanno parte.",
   "Tokens of your own": "Token personali",
@@ -225,7 +225,7 @@ export const governance: Record<string, string> = {
     "{label}: il fatto che l'hai segnalato, che cosa hai indicato che non va e che cosa hai scritto in proposito, e una copia del messaggio com'era allora. Li leggono gli amministratori e i proprietari dell'area di lavoro; a chi ha scritto il messaggio non viene detto chi l'ha segnalato. Una segnalazione viene eliminata, con quella copia, 180 giorni dopo la decisione di un amministratore.",
   "Reporting something": "Segnalare qualcosa",
   "A message that breaks these rules can be reported to the admins of its workspace from the three dots beside it: they look at it, decide, and you are told what they decided.":
-    "Un messaggio che viola queste regole si può segnalare agli amministratori della sua area di lavoro dai tre puntini accanto: lo guardano, decidono, e ti viene comunicato che cosa hanno deciso.",
+    "Un messaggio che viola queste regole si può segnalare agli amministratori della sua area di lavoro dai tre puntini accanto: lo esaminano, decidono, e ti viene comunicato che cosa hanno deciso.",
   "A message that breaks these rules is reported to the admins of its workspace, by writing to them.":
     "Un messaggio che viola queste regole si segnala agli amministratori della sua area di lavoro, scrivendo a loro.",
   "For something on this server that is against the law, anybody - with an account here or without - can write to {contact}. Say where it is (the workspace and the room, or an address), why you believe it is illegal, and how to reach you. A notice is read by a person, answered, and acted on without undue delay; whoever posted what is removed is told why, where that is possible.":

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -59,8 +58,8 @@ select ` + messageColumns + `, c.name, c.kind, hit.score` + messageJoins + `
 }
 
 // folds asks the database for the terms as it compares them, and for what
-// they ask of the index. The folding is the database's alone - search_bare,
-// in the migration that made the index (0130) - so that what is asked and
+// they ask of the index. The folding is the database's alone - search_plain,
+// in the migration that made the index (0134) - so that what is asked and
 // what is stored cannot come to differ.
 func (a *searchAsk) folds(ctx context.Context) error {
 	if len(a.Terms) == 0 {
@@ -75,7 +74,7 @@ func (a *searchAsk) folds(ctx context.Context) error {
 	for i, text := range texts {
 		args = append(args, text)
 		place := "$" + strconv.Itoa(i+1) + "::text"
-		columns = append(columns, "search_bare("+place+")")
+		columns = append(columns, "search_plain("+place+")")
 		if i < len(a.Terms) {
 			asked = append(asked, place)
 		}
@@ -85,7 +84,7 @@ func (a *searchAsk) folds(ctx context.Context) error {
 	for i := range out {
 		into = append(into, &out[i])
 	}
-	err := db.DB.QueryRowContext(ctx, `select search_bare_asks(array[`+strings.Join(asked, ", ")+`])::text, `+strings.Join(columns, ", "), args...).Scan(into...)
+	err := db.DB.QueryRowContext(ctx, `select search_plain_asks(array[`+strings.Join(asked, ", ")+`])::text, `+strings.Join(columns, ", "), args...).Scan(into...)
 	if err != nil {
 		return err
 	}
@@ -144,7 +143,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := ask.folds(r.Context()); err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -161,7 +160,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 	statement, args := ask.statement()
 	rows, err := db.DB.QueryContext(r.Context(), statement, args...)
 	if err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -180,7 +179,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		scores = append(scores, score)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -221,7 +220,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		// by it, each once
 		inside, err := filesByWords(r.Context(), &ask)
 		if err != nil {
-			log.Printf("search: files: %v", err)
+			borgo.Log(r).Error("search: files", "err", err)
 		}
 		for _, f := range inside {
 			if !slices.ContainsFunc(out.Files, func(o FileEntry) bool { return o.File.ID == f.File.ID }) {

@@ -15,9 +15,32 @@ const DEVICE = devices[process.env.PHONE_DEVICE ?? "iPhone 13"];
 const SAFE = process.env.PHONE_SAFE === "0" ? { top: 0, bottom: 0 } : { top: 59, bottom: 34 };
 const BARS = `(() => { const set = () => { const r = document.documentElement; if (!r) return false; r.style.setProperty("--safe-top", "${SAFE.top}px"); r.style.setProperty("--safe-bottom", "${SAFE.bottom}px"); return true; }; if (!set()) document.addEventListener("readystatechange", set); })()`;
 
+// No step waits for ever. The test may take its twenty-five minutes, and
+// once, on a machine busy with other work, it spent twenty of them on one
+// step after its sixtieth picture: nothing in Playwright's defaults bounds a
+// navigation, a load, a screenshot or an evaluate but the test's own limit.
+// Every context is given a limit for each action and each navigation, and
+// what the test asks of a page by itself is raced against a clock: a step
+// that hangs fails in seconds, saying which, and a picture that cannot be
+// taken is a line of the report.
+const STEP = 20_000;
+const NAVIGATION = 45_000;
+function bounded(context: BrowserContext): BrowserContext {
+  context.setDefaultTimeout(STEP);
+  context.setDefaultNavigationTimeout(NAVIGATION);
+  return context;
+}
+function within<T>(work: Promise<T>, what: string, ms = STEP): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what}: no answer in ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 async function someone(browser: Browser, name: string): Promise<Person> {
   const { defaultBrowserType: _, ...device } = DEVICE;
-  const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+  const context = bounded(await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" }));
   await context.addInitScript(BARS);
   const page = await context.newPage();
   await page.goto("/login");
@@ -79,6 +102,16 @@ const LEAVES = () => {
       return box.width > 0 && box.height > 0 && parseFloat(getComputedStyle(el).fontSize) < 16 && !["checkbox", "radio", "file", "hidden", "range", "color"].includes((el as HTMLInputElement).type);
     })
     .map((el) => `ZOOMS ${name(el)} font ${getComputedStyle(el).fontSize}`);
+  // what a finger may press of it: its box, and the layer that draws
+  // nothing around it where the stylesheet gives it one (style.scss gives
+  // the pinned messages' button and a name in a message theirs)
+  const pressed = (el: Element): [number, number] => {
+    const box = el.getBoundingClientRect();
+    const after = getComputedStyle(el, "::after");
+    if (after.content === "none" || after.position !== "absolute") return [box.width, box.height];
+    const px = (v: string) => (v.endsWith("px") ? -parseFloat(v) : 0);
+    return [box.width + px(after.left) + px(after.right), box.height + px(after.top) + px(after.bottom)];
+  };
   // something to press that a finger cannot
   const tiny = Array.from(document.querySelectorAll("button, a, [role=menuitem], [role=tab], summary"))
     .filter((el) => {
@@ -89,9 +122,10 @@ const LEAVES = () => {
       if (el.closest(".portico") && !document.querySelector(".nav-open")) return false;
       // a link inside a sentence is a word, not a button
       if (el.tagName === "A" && style.display === "inline") return false;
-      return box.width < 32 || box.height < 32;
+      const [w, h] = pressed(el);
+      return w < 32 || h < 32;
     })
-    .map((el) => `SMALL ${name(el)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 24)}"`);
+    .map((el) => `SMALL ${name(el)} ${pressed(el).map(Math.round).join("x")} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 24)}"`);
   return [...page, ...out, ...small, ...Array.from(new Set(tiny)).slice(0, 14)];
 };
 
@@ -133,7 +167,7 @@ test("piazza in a hand", async ({ request }) => {
   // changed, and a password that was wrong, from another browser
   await api(ada, "POST", `${W}/bots`, { name: "The nightly deploys of the whole shop" }).catch(() => {});
   await api(ada, "POST", `${W}/members/role`, { username: piero.username, role: "admin" }).catch(() => {});
-  const guesser = await browser.newContext({ baseURL: BASE, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0" });
+  const guesser = bounded(await browser.newContext({ baseURL: BASE, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0" }));
   await (await guesser.newPage()).goto("/login");
   await api({ context: guesser }, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }).catch(() => {});
   await guesser.close();
@@ -149,8 +183,8 @@ test("piazza in a hand", async ({ request }) => {
   const look = async (name: string, on: Page = page) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
-    await on.screenshot({ path: `${OUT}/${file}.png` }).catch(() => {});
-    const found = await on.evaluate(LEAVES).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
+    await on.screenshot({ path: `${OUT}/${file}.png`, timeout: STEP }).catch((error) => report.push(`!! ${file}: no picture: ${String(error).split("\n")[0].slice(0, 120)}`));
+    const found = await within(on.evaluate(LEAVES), `looking at ${file}`).catch((error) => [`could not look: ${String(error).slice(0, 80)}`]);
     report.push(`## ${file}`, ...found.map((line: string) => `- ${line}`), "");
   };
   const tap = async (locator: ReturnType<Page["locator"]>, what: string) => {
@@ -464,7 +498,7 @@ test("piazza in a hand", async ({ request }) => {
   // to an address this server may not post to
   {
     const { defaultBrowserType: _, ...device } = DEVICE;
-    const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+    const context = bounded(await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" }));
     await context.addInitScript(BARS);
     const boss = await context.newPage();
     await boss.goto("/login");
@@ -594,7 +628,7 @@ test("piazza in a hand", async ({ request }) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
     await root.page.screenshot({ path: `${OUT}/${file}.png` });
-    report.push(`## ${file}`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+    report.push(`## ${file}`, ...(await within(root.page.evaluate(LEAVES), "looking at the page")).map((line: string) => `- ${line}`), "");
   }
   if (!root.page.url().includes("tab=security")) report.push("!! the instance admin was not let into the security log");
 
@@ -605,13 +639,13 @@ test("piazza in a hand", async ({ request }) => {
   await root.page.waitForTimeout(500);
   n += 1;
   await root.page.screenshot({ path: `${OUT}/${String(n).padStart(2, "0")}-import.png`, fullPage: true });
-  report.push(`## ${String(n).padStart(2, "0")}-import`, ...(await root.page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+  report.push(`## ${String(n).padStart(2, "0")}-import`, ...(await within(root.page.evaluate(LEAVES), "looking at the page")).map((line: string) => `- ${line}`), "");
   const bring = root.page.getByRole("button", { name: "Bring it in" });
   await bring.scrollIntoViewIfNeeded().catch(() => {});
   await reachable(bring, "the import's Bring it in button");
 
   // signed out
-  const outside = await browser.newContext({ ...(({ defaultBrowserType: _, ...d }) => d)(DEVICE), baseURL: BASE, locale: "en-GB" });
+  const outside = bounded(await browser.newContext({ ...(({ defaultBrowserType: _, ...d }) => d)(DEVICE), baseURL: BASE, locale: "en-GB" }));
   const door = await outside.newPage();
   for (const [path, name] of [["/", "landing"], ["/login", "login"], ["/signup", "signup"], ["/forgot", "forgot"], ["/about", "about"], ["/privacy", "privacy"]] as const) {
     await door.goto(path);
@@ -620,7 +654,7 @@ test("piazza in a hand", async ({ request }) => {
     n += 1;
     const file = `${String(n).padStart(2, "0")}-${name}`;
     await door.screenshot({ path: `${OUT}/${file}.png` });
-    report.push(`## ${file}`, ...(await door.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+    report.push(`## ${file}`, ...(await within(door.evaluate(LEAVES), "looking at the door")).map((line: string) => `- ${line}`), "");
   }
 
   writeFileSync(`${OUT}/report.md`, `engine ${ENGINE}, ${process.env.PHONE_DEVICE ?? "iPhone 13"}, ${DEVICE.viewport.width}x${DEVICE.viewport.height}\n\n${report.join("\n")}\n`);
@@ -644,7 +678,7 @@ test("the doors of a server that signs in through a provider only", async ({ req
   mkdirSync(OUT, { recursive: true });
   const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
   const { defaultBrowserType: _, ...device } = DEVICE;
-  const context = await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" });
+  const context = bounded(await browser.newContext({ ...device, baseURL: BASE, locale: "en-GB" }));
   await context.addInitScript(BARS);
   const page = await context.newPage();
   const report: string[] = [];
@@ -652,7 +686,7 @@ test("the doors of a server that signs in through a provider only", async ({ req
     await page.waitForLoadState("load");
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/provider-${file}.png` });
-    report.push(`## provider-${file}`, ...(await page.evaluate(LEAVES)).map((line: string) => `- ${line}`), "");
+    report.push(`## provider-${file}`, ...(await within(page.evaluate(LEAVES), "looking at the provider's page")).map((line: string) => `- ${line}`), "");
   };
   for (const [path, name] of [["/login", "login"], ["/signup", "signup"], ["/forgot", "forgot"], ["/reset/" + "0".repeat(64), "reset"]] as const) {
     await page.goto(path);

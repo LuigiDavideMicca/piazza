@@ -60,7 +60,7 @@ func (k *keptWorld) file(message, room int64, daysAgo int, voice bool) string {
 	}
 	k.exec(`insert into attachments (id, message_id, channel_id, filename, mime, bytes, created_at, voice_ms)
 	        values ($1, $2, $3, 'f.bin', 'application/octet-stream', 3, now() - make_interval(days => $4), $5)`, key, message, room, daysAgo, ms)
-	if err := uploads.Put(k.ctx, key, []byte("abc")); err != nil {
+	if err := putFile(k.ctx, uploads, key, []byte("abc")); err != nil {
 		k.t.Fatal(err)
 	}
 	return key
@@ -79,7 +79,7 @@ func (k *keptWorld) fileThere(key string) bool {
 }
 
 func (k *keptWorld) stored(key string) bool {
-	f, err := uploads.Open(k.ctx, key)
+	f, err := openFile(k.ctx, uploads, key)
 	if err != nil {
 		return false
 	}

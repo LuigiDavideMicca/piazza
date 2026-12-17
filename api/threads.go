@@ -202,7 +202,7 @@ func unreadAmong(ctx context.Context, c Channel, userID int64, messages []Messag
 		  where tf.user_id = $1 and tf.following and tf.root_id = any($2)
 		  group by tf.root_id`, userID, roots)
 	if err != nil {
-		log.Printf("unread among: %v", err)
+		borgo.LogContext(ctx).Error("unread among", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -364,12 +364,12 @@ func pushDeleted(c Channel, msg Message) {
 func pushThreadMark(ctx context.Context, c Channel, root int64) (ThreadMark, bool) {
 	mark, err := threadMark(ctx, root)
 	if err != nil {
-		log.Printf("thread mark: %v", err)
+		borgo.LogContext(ctx).Error("thread mark", "err", err)
 		return ThreadMark{}, false
 	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "thread", mark); err != nil {
-		log.Printf("push thread: %v", err)
+		borgo.LogContext(ctx).Error("push thread", "err", err)
 	}
 	return mark, true
 }
@@ -397,7 +397,7 @@ func toldDeleted(ctx context.Context, c Channel, msg Message) {
 	if err := db.DB.QueryRowContext(ctx, `select deleted_at is not null from messages where id = $1`, msg.ThreadRoot).Scan(&gone); err == nil && gone {
 		//borgo:topic channel:{id}
 		if err := borgo.Push(topicOf("channel:", c.ID), "message-deleted", MessageRef{ID: msg.ThreadRoot}); err != nil {
-			log.Printf("push delete: %v", err)
+			borgo.LogContext(ctx).Error("push delete", "err", err)
 		}
 	}
 }
@@ -408,7 +408,7 @@ func roomLevels(ctx context.Context, channelID int64, ids []int64) map[int64]str
 	rows, err := db.DB.QueryContext(ctx,
 		`select user_id, notify, muted from channel_members where channel_id = $1 and user_id = any($2)`, channelID, ids)
 	if err != nil {
-		log.Printf("room levels: %v", err)
+		borgo.LogContext(ctx).Error("room levels", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -441,7 +441,7 @@ func roomLevels(ctx context.Context, channelID int64, ids []int64) map[int64]str
 func tellThread(ctx context.Context, c Channel, slug string, msg Message, author Me, readers map[int64]string, followers, named map[int64]bool, apart bool, rung map[int64]bool) {
 	//borgo:topic thread:{id}
 	if err := borgo.Push(topicOf("thread:", msg.ThreadRoot), "message", msg); err != nil {
-		log.Printf("push answer: %v", err)
+		borgo.LogContext(ctx).Error("push answer", "err", err)
 	}
 	pushThreadMark(ctx, c, msg.ThreadRoot)
 
@@ -465,7 +465,7 @@ func tellThread(ctx context.Context, c Channel, slug string, msg Message, author
 		}
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", id), "thread-activity", ThreadActivity{Workspace: slug, ChannelID: c.ID, RootID: msg.ThreadRoot, Mention: apart && told.Mention, Quiet: quiet[id]}); err != nil {
-			log.Printf("push thread activity: %v", err)
+			borgo.LogContext(ctx).Error("push thread activity", "err", err)
 		}
 		if told.Reaches && !rung[id] {
 			away = append(away, id)
@@ -611,7 +611,7 @@ func viewThread(w http.ResponseWriter, r *http.Request) {
 	// the root and the page are decorated together, and told apart again
 	all := append([]Message{out.Root}, out.Answers...)
 	if err := decorate(r.Context(), all); err != nil {
-		log.Printf("decorate thread: %v", err)
+		borgo.Log(r).Error("decorate thread", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -652,7 +652,7 @@ func readThread(w http.ResponseWriter, r *http.Request) {
 	// the same person's other tabs drop the mark too
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "thread-read", ThreadRead{Workspace: r.PathValue("workspace"), RootID: ref.root}); err != nil {
-		log.Printf("push thread read: %v", err)
+		borgo.Log(r).Error("push thread read", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -701,7 +701,7 @@ func listThreads(w http.ResponseWriter, r *http.Request) {
 		            (select count(*) from messages a where `+unreadAnswers+`) as unread`+followedThreads+` and tf.following and `+access.InSQL+`) t
 		  order by (t.unread > 0) desc, t.last desc limit 100`, m.WorkspaceID, me.UserID)
 	if err != nil {
-		log.Printf("threads: %v", err)
+		borgo.Log(r).Error("threads", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -736,7 +736,7 @@ func listThreads(w http.ResponseWriter, r *http.Request) {
 		                           order by x.id desc limit 2) a)
 		  order by m.id`, roots)
 	if err != nil {
-		log.Printf("threads: %v", err)
+		borgo.Log(r).Error("threads", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -751,7 +751,7 @@ func listThreads(w http.ResponseWriter, r *http.Request) {
 		all = append(all, msg)
 	}
 	if err := decorate(r.Context(), all); err != nil {
-		log.Printf("threads: %v", err)
+		borgo.Log(r).Error("threads", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -785,13 +785,13 @@ func readThreads(w http.ResponseWriter, r *http.Request) {
 		`update thread_follows f set read_upto = greatest(f.read_upto, t.last)
 		   from (select tf.root_id, m.id as last`+followedThreads+`) t
 		  where f.root_id = t.root_id and f.user_id = $2`, m.WorkspaceID, me.UserID); err != nil {
-		log.Printf("read threads: %v", err)
+		borgo.Log(r).Error("read threads", "err", err)
 		fail(w, http.StatusInternalServerError, "could not mark the threads read")
 		return
 	}
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "thread-read", ThreadRead{Workspace: r.PathValue("workspace")}); err != nil {
-		log.Printf("push thread read: %v", err)
+		borgo.Log(r).Error("push thread read", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

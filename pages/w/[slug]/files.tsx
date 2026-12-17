@@ -49,7 +49,7 @@ export default function Files({ files, hasMore, room, older }: { files: FileEntr
           </button>
         </noscript>
       </form>
-      {files.length === 0 ? <p className="quiet">{older ? t("Nothing earlier.") : t("No file has been said here yet.")}</p> : <FileRows files={files} slug={slug} local={local} />}
+      {files.length === 0 ? <p className="quiet">{older ? t("Nothing earlier.") : t("No file has been sent here yet.")}</p> : <FileRows files={files} slug={slug} local={local} />}
       {hasMore && (
         <p>
           <a className="button quiet" href={`${here}${room ? "&" : "?"}before=${encodeURIComponent(files[files.length - 1].at)}`}>

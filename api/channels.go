@@ -120,6 +120,10 @@ type WorkspaceView struct {
 	Emoji []CustomEmoji `json:"emoji"`
 	// what the workspace lets this person do
 	Can Can `json:"can"`
+	// the workspace's own roles, each with whoever of the people above holds it
+	Roles []CustomRole `json:"roles"`
+	// the rooms this person was named a moderator of
+	Moderates []int64 `json:"moderates"`
 	// where this person was named and has not read yet, in public rooms
 	// they left: those are in no list, and their names still reach them
 	NamedElsewhere int `json:"namedElsewhere"`
@@ -160,6 +164,14 @@ type ChannelDetail struct {
 	// whether this person may call the room with @channel and @here, and pin
 	CanCall bool `json:"canCall"`
 	CanPin  bool `json:"canPin"`
+	// the links kept at the top of the room, in their order (api/roomlinks.go)
+	Links []RoomLink `json:"links"`
+	// keeps the room in order: somebody else's message, its topic, who is in it
+	CanModerate bool `json:"canModerate"`
+	// names and removes its moderators: its admins and owners
+	CanNameModerators bool `json:"canNameModerators"`
+	// who was named its moderators
+	Moderators []int64 `json:"moderators"`
 }
 
 type Changed struct {
@@ -194,13 +206,16 @@ func channelChanged(ctx context.Context, c Channel, slug string) {
 	}
 	people, err := readers(ctx, c)
 	if err != nil {
-		log.Printf("channel readers: %v", err)
+		borgo.LogContext(ctx).Error("channel readers", "err", err)
 		return
 	}
 	for id := range people {
 		userChanged(id, slug)
 	}
 }
+
+// what an unread count counts to: shown as 99+
+const unreadCap = 100
 
 func revalidateStats() {
 	// the about page counts these: the copy everyone shares stops being
@@ -355,19 +370,25 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 // the channels one member is in, each with what they have not read. A row in
 // channel_members holds the last read; without one, a public channel counts
 // from the day they joined the workspace. A public room they left is not
-// here, and so counts nothing: roomsLeft lists those
+// here, and so counts nothing: roomsLeft lists those.
+//
+// Each count stops at unreadCap: the pages say 99+ past 99, and a room
+// nobody opened in a year would otherwise be counted whole on every load of
+// the sidebar, for every room of it. The index of 0220 holds exactly the
+// messages a room shows, newest last, so the count reads at most the cap's
+// worth of it
 func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	rows, err := db.DB.QueryContext(ctx,
 		`select `+channelColumns+`,
-		        (select count(*) from messages msg
+		        (select count(*) from (select 1 from messages msg
 		          where msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.user_id is distinct from $2
 		            and (msg.thread_root is null or msg.also_in_room)
-		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
-		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at) limit $3) unread),
+		        (select count(*) from (select 1 from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
 		            and (msg.thread_root is null or msg.also_in_room)
-		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at) limit $3) named),
 		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
 		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
 		        coalesce(cm.muted, false), coalesce(peer.n, 0), coalesce(cm.starred, false), coalesce(cm.notify, 'all')
@@ -382,7 +403,7 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		   ) peer on true
 		  where c.workspace_id = $1 and `+access.InSQL+`
 		  order by c.archived_at is not null, c.name`,
-		m.WorkspaceID, m.UserID)
+		m.WorkspaceID, m.UserID, unreadCap)
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +461,7 @@ func peopleFor(ctx context.Context, m Membership) ([]Person, error) {
 
 //borgo:route GET /api/w/{workspace}
 func viewWorkspace(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleGuest)
+	me, m, ok := require(w, r, RoleGuest)
 	if !ok {
 		return
 	}
@@ -448,6 +469,10 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
 		VoiceMessages: live().voiceMessages, VoiceMessageSeconds: live().voiceMessageSeconds, FileSearch: live().fileSearch,
 		Reports: live().reports, ReportsOpen: reportsWaiting(r.Context(), m), ReportContact: reportContact(), PersonalTokens: live().personalTokens}
+	// a visitor of the demo is offered no call and no token: api/demoroutes.go closes both
+	if me.Demo {
+		view.Voice, view.PersonalTokens = false, false
+	}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)
@@ -461,11 +486,20 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		view.Groups, err = groupsFor(r.Context(), m.WorkspaceID)
 	}
+	// a guest knows only the people they share a room with: of the groups,
+	// only those people, and only the groups that have any (attack round
+	// A12). The rest of the workspace's directory is not theirs to read
+	if err == nil && m.Role == RoleGuest {
+		view.Groups = groupsSeenBy(view.Groups, view.Members)
+	}
 	if err == nil {
-		var levels access.Levels
-		if levels, err = levelsOf(r.Context(), m.WorkspaceID); err == nil {
-			view.Can = canOf(m, levels)
+		var f access.Facts
+		if f, err = factsOf(r.Context(), db.DB, m, nil); err == nil {
+			view.Can = canOf(f)
 		}
+	}
+	if err == nil {
+		view.Roles, view.Moderates, err = rolesFor(r.Context(), m, view.Members)
 	}
 	if err == nil {
 		err = db.DB.QueryRowContext(r.Context(),
@@ -487,7 +521,7 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		view.DraftsLocal, err = draftsLocal(r.Context(), m.UserID)
 	}
 	if err != nil {
-		log.Printf("workspace view: %v", err)
+		borgo.Log(r).Error("workspace view", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the workspace")
 		return
 	}
@@ -629,7 +663,7 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	revalidateStats()
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-opened", "#"+c.Name+" ("+c.Kind+")")
+	notedIn(r, m.WorkspaceID, "room-opened", "#"+c.Name+" ("+c.Kind+")", unnamedRoom+" ("+c.Kind+")", c)
 	borgo.JSON(w, http.StatusCreated, c)
 }
 
@@ -787,8 +821,18 @@ func roomLabel(c Channel) string {
 	return "#" + c.Name
 }
 
+// canManage is everything about a room: its name, whether it is public,
+// archived or deleted, where newcomers start. Its admins and owners'.
+// Keeping it in order - moderating - is asked of may (access.Moderate).
 func canManage(m Membership, c Channel) bool {
 	return c.Kind != "dm" && m.Role.atLeast(RoleAdmin)
+}
+
+// moderates is may(Moderate) for a handler that only needs the answer:
+// what could not be read is no.
+func moderates(ctx context.Context, m Membership, c Channel) bool {
+	ok, err := may(ctx, m, access.Moderate, &c)
+	return err == nil && ok
 }
 
 //borgo:route GET /api/w/{workspace}/channels/{channel}
@@ -802,7 +846,12 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the channel")
 		return
 	}
-	levels, err := levelsOf(r.Context(), m.WorkspaceID)
+	f, err := factsOf(r.Context(), db.DB, m, &c)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channel")
+		return
+	}
+	moderators, err := moderatorsOf(r.Context(), c.ID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the channel")
 		return
@@ -817,10 +866,18 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the channel")
 		return
 	}
-	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c),
+	links, err := roomLinks(r.Context(), db.DB, c.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channel")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c), Links: links,
 		// from outside a room nothing is added to it, whatever the role
-		CanCall: !c.Left && access.Allowed(string(m.Role), access.CallRoom, levels, c.Calling),
-		CanPin:  !c.Left && !c.Archived && access.Allowed(string(m.Role), access.Pin, levels, "")})
+		CanCall:           !c.Left && access.Decide(f, access.CallRoom),
+		CanPin:            !c.Left && !c.Archived && access.Decide(f, access.Pin),
+		CanModerate:       access.Decide(f, access.Moderate),
+		CanNameModerators: c.Kind != "dm" && access.MayName(string(m.Role)),
+		Moderators:        moderators})
 }
 
 type ChannelPatch struct {
@@ -845,13 +902,20 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !canManage(m, c) {
+	keeper := canManage(m, c)
+	if !keeper && !moderates(r.Context(), m, c) {
 		fail(w, http.StatusForbidden, "only an admin can change a channel")
 		return
 	}
 	in, err := borgo.Bind[ChannelPatch](r)
 	if err != nil {
 		borgo.BindError(w, err)
+		return
+	}
+	// a moderator keeps the room's topic and who writes and calls in it;
+	// what it is called, who reads it and whether it goes on are its admins'
+	if !keeper && (in.Name != nil || in.Archived != nil || in.Kind != nil || in.Default != nil) {
+		fail(w, http.StatusForbidden, "a moderator changes a room's topic, who may write in it and who may use @channel and @here in it: the rest is for the workspace's admins")
 		return
 	}
 	if in.Name != nil {
@@ -946,7 +1010,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		// probes/record.ts)
 		if me, ok := borgo.GetSession[Me](r); ok {
 			if err := joinChannel(r.Context(), c.ID, me.UserID); err != nil {
-				log.Printf("close room: its closer was not let in: %v", err)
+				borgo.Log(r).Error("close room: its closer was not let in", "err", err)
 			}
 		}
 	}
@@ -962,7 +1026,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, wasDefault, c))
+	notedIn(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, wasDefault, c), unnamedRoom, c)
 	// what changes who reads a room, or whether anything more is said in it,
 	// is the security log's too: a private room opened to everybody shows
 	// them all that was said in it
@@ -1036,7 +1100,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	// whoever had it open is holding the topic of a room that is gone
 	recheckTopic(topicOf("channel:", c.ID))
-	noted(r, m.WorkspaceID, "room-deleted", "#"+c.Name)
+	notedIn(r, m.WorkspaceID, "room-deleted", "#"+c.Name, unnamedRoom, c)
 	audit(r, Event{Kind: "room.deleted", Workspace: m.WorkspaceID, Target: "#" + c.Name})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -1053,8 +1117,8 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !canManage(m, c) {
-		fail(w, http.StatusForbidden, "only an admin can add people to a channel")
+	if !moderates(r.Context(), m, c) {
+		fail(w, http.StatusForbidden, "only an admin or a moderator of the room can add people to it")
 		return
 	}
 	in, err := borgo.Bind[ChannelInvite](r)
@@ -1078,8 +1142,8 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not add them")
 		return
 	}
-	if role, err := roleUnderLock(r.Context(), tx, m.WorkspaceID, m.UserID); err != nil || !role.atLeast(RoleAdmin) {
-		fail(w, http.StatusForbidden, "only an admin can add people to a channel")
+	if ok, err := mayUnderLock(r.Context(), tx, m, access.Moderate, &c); err != nil || !ok {
+		fail(w, http.StatusForbidden, "only an admin or a moderator of the room can add people to it")
 		return
 	}
 	_, err = tx.ExecContext(r.Context(),
@@ -1096,7 +1160,7 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(person.ID, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name)
+	notedIn(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name, "@"+person.Username+" into "+unnamedRoom, c)
 	// let into a private room, somebody reads everything said in it so far
 	if c.Kind != "public" {
 		audit(r, Event{Kind: "room.member-added", Workspace: m.WorkspaceID, Subject: person.ID, Target: "#" + c.Name})
@@ -1120,9 +1184,10 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "user id must be a number")
 		return
 	}
-	// anyone may walk out of a room; putting someone else out is an admin's
-	if c.Kind == "dm" || (target != me.UserID && !canManage(m, c)) {
-		fail(w, http.StatusForbidden, "only an admin can remove people from a channel")
+	// anyone may walk out of a room; putting someone else out is for its
+	// admins and its moderators
+	if c.Kind == "dm" || (target != me.UserID && !moderates(r.Context(), m, c)) {
+		fail(w, http.StatusForbidden, "only an admin or a moderator of the room can remove people from it")
 		return
 	}
 	// what leaving means is decided by the role of whoever leaves, read now;
@@ -1132,6 +1197,15 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 		if err := db.DB.QueryRowContext(r.Context(),
 			`select role from memberships where workspace_id = $1 and user_id = $2`, m.WorkspaceID, target).Scan(&role); err != nil {
 			role = RoleGuest
+		}
+		// a moderator shows out neither an admin, who keeps every room, nor
+		// another moderator: only an admin undoes what an admin named
+		if !canManage(m, c) {
+			named, err := isModerator(r.Context(), c.ID, target)
+			if err != nil || named || !access.MayModerate(string(m.Role), string(role)) {
+				fail(w, http.StatusForbidden, "a moderator does not show out an admin or another moderator")
+				return
+			}
 		}
 	}
 	if c.Kind == "public" && role != RoleGuest {
@@ -1152,8 +1226,10 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(target, r.PathValue("workspace"))
 	recheckSockets(target)
+	// and a hook they made there acts no more (api/integrations.go)
+	stopOrphanHooks(r.Context(), db.DB, m.WorkspaceID, c.ID)
 	if target != me.UserID {
-		noted(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name)
+		notedIn(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name, nameOf(r.Context(), target)+" from "+unnamedRoom, c)
 		audit(r, Event{Kind: "room.member-removed", Workspace: m.WorkspaceID, Subject: target, Target: "#" + c.Name})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
@@ -1180,7 +1256,7 @@ func joinRoom(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {
-			log.Printf("join room: %v", err)
+			borgo.Log(r).Error("join room", "err", err)
 		}
 		c.Left = false
 		userChanged(me.UserID, r.PathValue("workspace"))

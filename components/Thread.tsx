@@ -8,6 +8,8 @@ import { CALLS } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { reading } from "@/lib/threads";
 import { draftKey } from "@/lib/drafts";
+import { glide } from "@/lib/viewport";
+import { fit, held, place as placeOf, restore, WINDOW, type End, type Place } from "@/lib/window";
 
 const GROUP_WITHIN = 5 * 60_000;
 
@@ -56,8 +58,23 @@ export function ThreadPlace({
   const [edit, setEdit] = useState({ id: 0, tick: 0 });
   const [touched, setTouched] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
+  // closed, the thread hands the keyboard back to whatever opened it - the
+  // "answers" under a message, or its menu - and not to the top of the page
+  const place = useRef<HTMLElement>(null);
+  // read as the thread is first drawn, before its field can take the focus
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  useEffect(() => {
+    const before = opener;
+    const box = place.current;
+    return () => {
+      const now = document.activeElement;
+      if (before && document.contains(before) && (!now || now === document.body || box?.contains(now))) before.focus();
+    };
+  }, []);
   const pinned = useRef(true);
-  const keep = useRef<number | null>(null);
+  // where the reader stood, and which end of the window gives way: as in the room
+  const stood = useRef<Place | null>(null);
+  const drop = useRef<End>("older");
   // where to stand once a page is on the screen: an answer, or -1 for the end
   const landing = useRef(0);
   const past = useRef(false);
@@ -186,12 +203,23 @@ export function ThreadPlace({
         pinned.current = true;
         el.scrollTop = el.scrollHeight;
       }
-    } else if (keep.current !== null) {
-      el.scrollTop = el.scrollHeight - keep.current;
-      keep.current = null;
+    } else if (stood.current) {
+      restore(el, "t-", stood.current);
+      stood.current = null;
     } else if (pinned.current) {
       el.scrollTop = el.scrollHeight;
     }
+    // a window of the thread, as the room holds one of the room
+    const end = drop.current;
+    drop.current = "older";
+    if (answers.length <= WINDOW) return;
+    const here = pinned.current ? null : placeOf(el, "t-");
+    const cut = fit(answers, end, [flash, touched, here?.id ?? 0, ...held(el, "t-")].filter(Boolean));
+    if (cut.list === answers) return;
+    stood.current = here;
+    if (cut.older) setHasMore(true);
+    if (cut.newer) setHasNewer(true);
+    setAnswers(cut.list);
   }, [answers, root]);
 
   const page = async (query: string, older: boolean) => {
@@ -202,7 +230,10 @@ export function ThreadPlace({
       if (!res.ok) return;
       const found: Thread = await res.json();
       const el = scroller.current;
-      if (older && el) keep.current = el.scrollHeight - el.scrollTop;
+      if (older && el) {
+        stood.current = placeOf(el, "t-");
+        drop.current = "newer";
+      }
       setAnswers((list) => merge(list, found.answers ?? []));
       if (older) setHasMore(found.hasMore);
       else setHasNewer(found.hasNewer);
@@ -232,8 +263,19 @@ export function ThreadPlace({
     onReply: (message) => setReplyingTo(message.id === rootId ? null : message),
     onJump: (id) => {
       const target = document.getElementById(`t-${id}`);
-      if (!target) return;
-      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!target) {
+        // an answer the window has let go of, or never held: read with what surrounds it
+        fetch(`${at}?around=${id}`)
+          .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+          .then((found: Thread) => {
+            take(found, id);
+            setFlash(id);
+            setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
+          })
+          .catch(() => {});
+        return;
+      }
+      target.scrollIntoView({ block: "center", behavior: glide() });
       setFlash(id);
       setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
     },
@@ -251,6 +293,7 @@ export function ThreadPlace({
 
   return (
     <aside
+      ref={place}
       className="thread-place"
       role="dialog"
       aria-label={t("Thread")}
@@ -292,7 +335,8 @@ export function ThreadPlace({
                 <Icon name="up" size={15} /> {loading ? t("fetching…") : t("earlier answers")}
               </button>
             )}
-            <ol role="log" aria-live={loading ? "off" : "polite"} aria-label={t("Answers")}>
+            <div role="log" aria-live={loading ? "off" : "polite"} aria-relevant="additions" aria-label={t("Answers")}>
+            <ol>
               {answers.map((m, i) => {
                 const prev = answers[i - 1];
                 const fresh = m.id === firstNew;
@@ -301,7 +345,7 @@ export function ThreadPlace({
                   Boolean(prev) && !fresh && !quoted && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
                 return [
                   fresh && (
-                    <li key="new-line" id="t-new-line" className="day new-line" role="separator">
+                    <li key="new-line" id="t-new-line" className="day new-line">
                       <span>{t("new since you were here")}</span>
                     </li>
                   ),
@@ -309,6 +353,7 @@ export function ThreadPlace({
                 ];
               })}
             </ol>
+            </div>
             {hasNewer && (
               <button type="button" className="ghost earlier" onClick={() => page(`after=${latest.current}`, false)} disabled={loading}>
                 <Icon name="down" size={15} /> {loading ? t("fetching…") : t("later answers")}

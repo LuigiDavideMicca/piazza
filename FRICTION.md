@@ -978,6 +978,8 @@ did not fit, or cost a detour:
 
 ### F34 — MISSING · `oidc.Flow` cannot hold a sign-in for a second step
 
+**Resolved by borgo 1.5.0** (`oidc.Flow.Then`, `Finish`): piazza signs in on `Flow` - `Start`, `Callback`, the state cookie and the exchange are borgo's - and its `Then` holds the account for piazza's second step or signs it in. `Finish` is not used: piazza's second step answers a page's `fetch` with `{next}`, not a redirect, and the session of the provider's people is set by piazza with its row (and the provider's `sid`), as after SAML and LDAP; so `Then` always answers. See below.
+
 `SignIn` returns the session to set, and `Callback` sets it and redirects.
 piazza asks its own second step after the provider (`SSO_SECOND_STEP`):
 the provider's word is half a sign-in, a short cookie is set instead of the
@@ -991,6 +993,8 @@ the flow.
 
 ### F35 — MISSING · `Uploads` serves only the keys `Save` made, at the root of its store
 
+**Resolved by borgo 1.5.0** (`Uploads.Prefix`, `SaveAs`, `SaveContext`, `SaveReaderContext`, suffixed keys in `Serve`/`Remove`): piazza's `area` and `api/transfer_store.go` are gone; each kind of file is a `borgo.Uploads` of the one store. Reading a file back is still piazza's: F46.
+
 piazza keeps faces, emoji and the small copies of pictures in folders of
 one store (`avatars/`, `emoji/`, `thumbs/`), and a copy's key is the
 picture's with a suffix (`<key>.640`). `Uploads.Store` has no folder, and
@@ -1003,6 +1007,8 @@ that leaves mid-upload is not a cancelled write to a bucket.)
 
 ### F36 — BUG (docs) · `cron.NewStore` in `init` captures a nil database
 
+**Resolved by borgo 1.5.0**: `cron.NewStore(nil, …)` panics where it is called, and docs/cron.md registers the job from `main`, as piazza does. Nothing changed in piazza.
+
 docs/cron.md registers a job in `init` with
 `j.Store = cron.NewStore(reportDB, cron.Postgres)` and says "the `*sql.DB`
 is read when serving starts, so a pool opened in `main` before
@@ -1014,6 +1020,8 @@ job from `main`.
 
 ### F37 — FRICTION · 200 connections per address is small for a chat behind an office's NAT
 
+**Resolved by borgo 1.5.0**: one address holds 1000 sockets by default. piazza's compose file passes the variable on without a value of its own, beside the new handshake limits.
+
 1.4.1's `BORGO_MAX_CONNECTIONS_PER_CLIENT` holds one client address to 200
 sockets and streams. For a chat every open tab is a socket, and a company
 reaches its own server from one public address: past about 200 tabs the
@@ -1024,9 +1032,351 @@ worth a line for an app of the realtime kind.
 
 ### F38 — FRICTION · The bucket's request signing has no test against AWS's own example
 
+**Resolved by borgo 1.5.0**: the signing is tested byte for byte against AWS's SigV4 examples. piazza keeps its own test that a bucket's redirect is not followed, through its own settings.
+
 borgo's storage tests check a presigned URL against AWS's documented
 example; the `Authorization` header every Put, Get and Delete carries is
 checked only by a run against a MinIO, and nothing checks that a redirect
 from a bucket is not followed. piazza's copy had both; it keeps the
 redirect one, through its own settings, and lost the header one with the
 code it tested.
+
+## On the way to piazza 0.9 · what 0.8 left open
+
+### F39 — MISSING · `oidc` verifies id tokens and not logout tokens
+
+**Resolved by borgo 1.5.0** (`Flow.BackChannel`, `Provider.VerifyLogout`, `Claims.SessionID`, `SeenLogout`): piazza takes back-channel logout at `POST /api/sso/backchannel` (api/backchannel.go, docs/directory.md). `Provider.Refresh` is there too; piazza does not use it yet: docs/directory.md#not-yet says why.
+
+**Doing:** letting the identity provider sign somebody out of piazza the
+moment it signs them out, or disables them - OpenID Connect Back-Channel
+Logout 1.0, which Keycloak and Auth0 speak among others (Entra ID offers
+front-channel logout only).
+**Found:** the provider POSTs a `logout_token` (form-encoded) to an address
+the app registered. It is a JWT signed with the same keys as the id token,
+and it must be checked the way an id token is checked - but not by
+`Provider.Verify`, which refuses it, and must: a logout token carries **no**
+`nonce` (the spec forbids one, so that an id token can never pass for a
+logout token, nor the reverse), and `Verify` believes a token only with the
+nonce of a sign-in. What the spec (§2.4 and §2.6) asks of the receiver:
+
+1. the signature, by a key of the provider's JWKS, with the algorithm the
+   key allows (RS256/ES256 as for id tokens, never `none`); the header's
+   `typ`, when present, is `logout+jwt`;
+2. `iss` is the provider, `aud` holds the client id (`azp` as for id
+   tokens), `iat` is there and not in the future, and `exp` is there and
+   not past (required since the final 1.0);
+3. `sub` or `sid` or both;
+4. `events` is an object with the member
+   `http://schemas.openid.net/event/backchannel-logout`, itself an object;
+5. **no `nonce`**;
+6. a `jti`, not seen before within the token's life: the replay check is
+   the receiver's, and needs a store;
+
+and the endpoint answers 200 with `Cache-Control: no-store` when it acted,
+400 with `{"error": "invalid_request"}` when the token is refused.
+
+**Cost:** piazza could verify the token itself - it has the JWKS fetching
+and signature code from before 1.4.2 in its history - but that is a second
+way of believing the provider's tokens, beside borgo's, in the one place a
+mistake signs nobody out and says nothing. Moving to borgo's `oidc` was done
+to have one. So piazza does not take back-channel logout in 0.9: `OIDC_RECHECK`
+and SCIM's `active: false` stand in for it (docs/directory.md#not-yet).
+
+**Shape of a fix:**
+
+```go
+// a logout token the provider signed for this client, checked as §2.6 asks
+type Logout struct {
+	Issuer    string
+	Subject   string    // "" when the token names a session only
+	SessionID string    // the `sid` claim, "" when it names a subject only
+	ID        string    // `jti`, for the receiver's replay check
+	IssuedAt  time.Time
+	Expires   time.Time
+}
+
+func (p *Provider) VerifyLogout(ctx context.Context, token string, now time.Time) (Logout, error)
+```
+
+with every refusal an `ErrToken`, as `Verify`'s are; and `Claims.SessionID`,
+the id token's `sid`, so that an app can tie a session to the provider's and
+sign out only that one when the token names a `sid`. A `Flow.BackChannel`
+handler - form body, `VerifyLogout`, a jti cache in the flow's store, the
+200/400 answers, then a hook `func(ctx, Logout) error` that signs the app's
+sessions out - would make it one line for an app on `Flow`; piazza, which
+keeps its own `Start` and `Callback` (F34), needs `VerifyLogout` alone.
+`backchannel_logout_supported` from the discovery document, exposed beside
+the endpoints, would let the app say on its admin page whether the provider
+can do it at all.
+
+## On borgo 1.4.2 · closing what 0.8 left open
+
+### F40 — MISSING · borgogen records what a route binds and answers, not its query, its status or its door
+
+**Resolved by borgo 1.5.0** (`.borgo/api-routes.json`): lib/openapi.ts reads the record; its reader of the handlers' Go is gone. Two things borgogen does not get right are F43.
+
+piazza's OpenAPI document is written from borgogen's output, and 0.8
+shipped it with three holes: no query parameters, every success typed
+`2XX`, and nothing to tell a route that needs a session from one anybody
+may call. borgogen walks each handler and the helpers it calls for
+`borgo.Bind` and `borgo.JSON`, and sees the rest on the way - an
+`r.URL.Query().Get("before")`, the constant status of a `borgo.JSON` it
+already reads (it keeps the error ones out of the union by it), a
+`borgo.GetSession` refused with a 401 - and writes none of it down. For
+0.9 piazza reads the same facts from its handlers' Go in
+`lib/openapi.ts`, with a reader of gofmt's layout: about a hundred lines
+that follow the calls borgogen already follows, more crudely. If the
+route map in `api-types.d.ts` carried `query: [...]`, `status: [...]`
+and whether the handler reads a session (or is wrapped in `borgo.Authed`),
+the reader would go, and every borgo app would have the facts an OpenAPI
+writer, or a typed client's query string, needs.
+
+### F41 — FRICTION · `borgo.Log` takes a request, and most of an app's logging has none
+
+**Resolved by borgo 1.5.0** (`borgo.LogContext`): 147 lines moved, 130 onto `LogContext(ctx)` and 17 onto `Log(r)`. The instance's own announcements (`piazza: …`) and the few helpers that hold no context stay on `log`.
+
+0.9 moved piazza's own error lines inside handlers - ninety of them, the
+plain `log.Printf("what: %v", err)` ones - to `borgo.Log(r).Error`, so
+that each carries the request's id and is found from the access log's
+line. The other hundred and fifty are in jobs, sweeps, the bus's listening
+end and goroutines a handler started, where there is a `context.Context`
+and no `*http.Request`: `Log` cannot be called there, and they stay on
+`log.Printf`, without the id even where the context came from a request.
+A `borgo.LogContext(ctx)`, reading the id and the trace from the context
+the way `Log(r)` reads them from `r.Context()`, would let one logger serve
+both. The typed `href` and the form actions needed no entry: piazza's
+internal links on the workspace's pages now go through `href`, checked by
+`tsc` against `.borgo/page-routes.d.ts`, and its pages already posted
+their forms by actions.
+
+### F42 — MISSING · SAML and LDAP sign-in, as packages beside `oidc`
+
+**Doing:** piazza 0.9 signs people in through SAML 2.0 and against an LDAP
+directory, beside OIDC - every organisation that runs Active Directory, or
+buys Entra ID or Okta, asks for one of the two before it asks for anything
+else, and other borgo apps will be asked the same.
+**Found:** borgo has `oidc` and nothing for the other two, so piazza wrote
+them as packages of its own, built to move: `saml/` and `ldap/` import
+nothing of piazza's, and know nothing of accounts - each says who the
+provider vouched for, and the app decides what that opens. The API that
+emerged:
+
+```go
+// saml: an SP for one IdP. Metadata by URL (https only) or file
+p, err := saml.New(saml.Config{EntityID, ACSURL, MetadataURL | MetadataFile, Key, Cert, Replay})
+to, requestID, err := p.AuthURL(ctx)        // HTTP-Redirect, signed where there is a key
+a, err := p.Verify(ctx, form["SAMLResponse"]) // -> Assertion{ID, InResponseTo, Issuer, NameID, NameIDFormat, Attributes, Encrypted}
+p.Metadata()                                  // the SP's own, for the IdP
+type Replay interface{ Seen(ctx, id string, until time.Time) (bool, error) } // the app's store; an error refuses
+
+// ldap: one directory
+d, err := ldap.New(ldap.Config{URL, StartTLS, Insecure, CAFile, BindDN, BindPassword, UserBase, UserFilter, ...attributes, Group*})
+person, err := d.Authenticate(ctx, username, password) // ErrInvalid | ErrUnavailable
+```
+
+`saml` stands on gosaml2 and goxmldsig (Apache-2.0, maintained), and
+checks what they leave to the caller: exactly one assertion, a signature
+covering it, audience restrictions present, NotBefore/NotOnOrAfter with a
+skew, the Response's InResponseTo agreeing with the assertion's, replay,
+and SHA-1, RSA v1.5 and 3DES refused. `samltest` signs, encrypts and
+wraps, for an app's own tests. `ldap` stands on go-ldap (MIT).
+
+**Found, and only borgo can fix:** the IdP posts its answer from its own
+page: a cross-site form POST, which borgo's `/api` CSRF check refuses -
+rightly, for every other route. piazza serves `POST /api/saml/acs` from its
+app middleware, which runs before the check, and that is a hole an app
+should not have to know how to cut. A `borgo.HandleCrossSite("POST
+/api/saml/acs", h)` - a route declared to take a post from any site, with
+no session lent to it (the cookie is not read, `GetSession` answers
+nothing) - would say it in the route table, where a reviewer sees it.
+The other half - the answer kept a few minutes under a token, and the
+browser bounced to a GET where its SameSite=Lax cookie is sent, to bind the
+answer to the browser that asked - would move with the package.
+
+### F43 — MISSING · A theme chosen on the account has no `borgo.SetTheme`, and no fourth theme
+
+**Doing:** piazza 0.9 lets each person choose light, dark or the system's,
+kept on their account so every device they sign in on is painted the same
+from its first byte. `theme.ts` is exactly the mechanism for the paint:
+the front reads `borgo_theme` and writes `data-theme` on `<html>` before a
+byte goes out, with one cached copy per theme.
+**Found:** the choice can come only from the cookie. For language there is
+`borgo.SetLanguage(r, tag)`, which the app middleware calls with the
+signed-in person's choice and the front honours; for the theme there is
+nothing of the kind, so a browser the person never chose on is painted in
+the default until something writes the cookie. piazza does it by hand in
+its middleware (`api/look.go`, `inChosenTheme`): for a page request of
+somebody signed in whose account says another theme, it rewrites the
+request's `Cookie` header so the front and the render read the account's
+theme, and sets `borgo_theme` on the answer so the browser keeps it. It
+works, because the front reads the cookie off the request the middleware
+hands on, and because piazza knows the cookie's name and its format - both
+borgo's wire contract, written twice now.
+**Also missing:** anything beyond the three words. piazza's density
+(comfortable, compact) and "more contrast" are a look of the same kind -
+chosen by the person, needed before the first paint - and have no place in
+`theme.ts`: the root layout's loader reads them from Go (`LookOf`, an
+export) and writes them on its own `<div>`, and `style.scss` reaches the
+root through `:root:has(.piazza[data-contrast="more"])` to change tokens
+for portals too.
+**Shape of a fix:** `borgo.SetTheme(r, "dark")`, the twin of
+`SetLanguage`, read by the front ahead of the cookie and written to it; and
+in `theme.ts` named axes beyond light and dark - `defineTheme({ axes: {
+density: ["comfortable", "compact"], contrast: ["system", "more"] } })` -
+painted on `<html>` as `data-*` from cookies of their own, with
+`useTheme()` and `SetTheme` taking them too.
+**Then, a fourth theme:** dark at night stays piazza's default, as it was
+until 0.8 - "by the hour", dark from 20:00 to 05:00 on the visitor's own
+clock, light by day, switching while the page is open. `theme.ts` takes
+only light, dark and system, `defineTheme` refuses any other default, and
+`isTheme` drops any other cookie to the default; and the server cannot
+resolve it, since it does not know the visitor's hour. piazza says it as
+the absence of a choice: the account's "hour" is no `borgo_theme` cookie
+(`inChosenTheme` and `setLook` expire it), borgo paints its default
+"system" with `color-scheme: light dark`, and `public/phase.js` - the
+head script that already keeps the hour for the sky - reads
+`document.cookie`, writes `<html data-paper="night|day">` and overwrites
+the inline `color-scheme` before the first paint, every 30 seconds, and
+again when borgo repaints `data-theme` (a MutationObserver, since borgo
+announces a theme to other tabs but tells no listener outside `useTheme`).
+`style.scss` has to rank the paper above the system's media query
+(`[data-theme="system"]:not([data-paper])`). Choosing "hour" in the
+browser has no API either: `setTheme` takes no "none", so `lib/look.ts`
+calls `setTheme("system")` - to repaint and tell the other tabs - and then
+expires the cookie that wrote by hand. And `useTheme()` answers "system"
+for a page that is really dark at night.
+**Shape of a fix:** an app-defined theme in `theme.ts`, resolved on the
+client before paint by borgo's own head script under the CSP nonce:
+`defineTheme({ default: "hour", themes: { hour: { resolve: "night" } } })`
+with a small set of built-in resolvers (`"night"`: dark between two local
+hours, re-resolved on a timer; `"system"` as today), painted as
+`data-theme="hour"` plus `data-resolved="dark|light"` and the matching
+`color-scheme`, kept in the cookie like the other three, cached as the
+default's copy by `isr.go` since the server cannot resolve it; and
+`setTheme(null)` - or `clearTheme()` - to go back to the default without
+writing a choice.
+
+## On borgo 1.5.0 · piazza moves onto what borgo now does
+
+F34, F35, F36, F37, F38, F39, F40 and F41 are answered by 1.5.0 (each says
+how, above). piazza moved onto `oidc.Flow` with `Then` and back-channel
+logout, `Auth.OnLogout`, `Uploads` in folders, `api-routes.json`,
+`LogContext`, `PoolConn` where a route waits on a lock or the disk, and
+borgo's refusal of a NUL at binding. F42 stays open: the SAML ACS is still
+served from piazza's middleware, in front of the CSRF check. What the move
+found:
+
+### F45 — BUG · borgogen records a 200 for a body written after a WriteHeader, and nothing for a borgo handler a wrapper calls
+
+**Doing:** writing piazza's OpenAPI document from `.borgo/api-routes.json`.
+**Found:** two things, both in the status list. (1) piazza's refusals go
+through one helper that writes `w.WriteHeader(status)` and then
+`w.Write(raw)`; the status is a constant at each call (401, 403), and
+correctly left out as an error, but the `w.Write` is recorded as a 200 -
+so every route that can refuse "answers 200", and a route that answers 201
+reads `[200, 201]`. (2) `LogoutHandler` is recorded as 204 only when it is
+mounted itself; piazza's `logout` sets a cookie and calls
+`auth.LogoutHandler(w, r)`, and its record has no status at all; so do
+the doors of `oidc.Flow` (`Start`, `Callback`, `BackChannel`) that piazza
+calls behind its own limit.
+**Cost:** piazza's `refuse` and `scimSend` write with
+`bytes.NewReader(raw).WriteTo(w)`, which borgogen does not see, and
+lib/openapi.ts holds the statuses and the query of logout and the provider's doors by
+hand.
+**Shape of a fix:** a write in a function that has already called
+`WriteHeader` with a status (constant or not) adds nothing; and borgo's
+own handlers - `Auth`'s, `Flow`'s - called from a handler of the app's are
+followed as when mounted.
+
+### F46 — MISSING · `Uploads` serves a file and cannot open one
+
+**Doing:** an export, which writes every file of a workspace into an
+archive, and the words read out of a file for search.
+**Found:** `Uploads` saves, serves, signs and removes, all below `Prefix`,
+but has no way to read a file back: the app opens it through the store
+and writes the folder again itself (`openFile` in api/storage.go), the one
+place the prefix is said outside the `Uploads`.
+**Shape of a fix:** `Uploads.Open(ctx, key) (storage.Object, error)`, with
+the same key rule as `Serve`.
+
+
+## On borgo 1.4.2 · piazza 0.9 on a desk
+
+### F47 — MISSING · `pwa init` writes a manifest for a phone, and nothing a desk reads
+
+piazza 0.9 installs on a desk as an app of its own (docs/desktop.md). What
+that takes is the manifest's and a little of the page's, and borgo has
+none of it: `bunx borgo pwa init` writes `name`, colours, `display:
+standalone` and icons, and docs/pwa.md stops there. piazza wrote by hand,
+in `public/manifest.webmanifest`: `display_override` with
+`window-controls-overlay`, `launch_handler` (`focus-existing`),
+`protocol_handlers` for `web+piazza`, `shortcuts` with 96 px pictures it
+draws itself (`scripts/icons.ts`), and `share_target`. Then, around them:
+a route that reads a `web+piazza:` link and opens only paths of its own
+(`pages/open.tsx`, `lib/protocol.ts` - the part any app gets wrong first:
+`//host`, `/\host`, a scheme in the fragment); a `launchQueue` consumer
+that takes the link into the open window through `navigate()`, so a call
+is not cut by a reload (`lib/desktop.ts`); the `beforeinstallprompt`
+offer, kept from the head script because it often fires before hydration
+(`public/phase.js`); the title bar's room (`env(titlebar-area-*)`,
+`app-region: drag`) in `style.scss`; and the theme colour moved with the
+sky so the window's buttons stand on it. Every borgo site that installs
+would write the same, and the shortcuts' and the protocol's urls are the
+ones a site breaks by renaming a route.
+**Shape of a fix:** `pwa` in `borgo.config`, typed - `protocols:
+{ "web+app": "/open" }`, `shortcuts: [{ name, route, icon }]` checked
+against the routes at build like `href()`, `launch: "focus-existing"`,
+`titleBar: true` - written into the manifest by `borgo build`; a
+`openLink(link, { allow: [routes] })` helper beside `href()` that reads a
+protocol link to a same-origin path; `useLaunch()` in the client, the
+consumer above; `useInstall()`, the offer kept by borgo's own head script
+under the CSP nonce; and `--titlebar` set by borgo's base stylesheet, so a
+site only places its header under it.
+
+## On borgo 1.4.2 · piazza 0.9 with more people
+
+### F48 — MISSING · `/metrics` has counters for an app, and no gauge or histogram
+
+piazza 0.9 puts its own numbers on `/metrics` with `borgo.NewCounter`, the
+only kind borgo offers: messages stored, the time from a message stored to
+its room's delivery (a microseconds counter beside a count, to be divided
+by rates), and per job kind enqueued, runs, failures and milliseconds run.
+What an operator asks first cannot be said with a number that only goes
+up: **jobs waiting now** per kind (`jobs.Queue.Counts` has it, with
+nowhere to put it), **sockets per room**, a **delivery-lag histogram**
+with p95 rather than a mean, and an import's duration as a distribution.
+**Shape of a fix:** `borgo.NewGauge(name, help, func() int64)` read at
+scrape time (and a labelled variant for a small, bounded set such as job
+kinds), and `borgo.NewHistogram(name, help, buckets)` with `Observe`, both
+written by the same exposition code the cron series use.
+
+### F49 — MISSING · The relay says nothing of who holds a topic, and a push to a topic nobody holds still costs its encoding
+
+Every message of a room tells each person in it, on `user:<id>`, that
+something was said there ("activity": unread counts, the bell). That is
+one `borgo.Push` per member - 260 per message in the load test - each
+encoded, then encoded again by `Deliver` behind a `FanOut`, whether or not
+anybody holds the topic: 5.6 % of the app's CPU at 24 messages a second,
+with no socket on any of those topics. borgo knows each topic's
+subscribers (it sends `__count`) and does not say. **Shape of a fix:**
+`borgo.Held(topic) bool` (or a count) for the process's own sockets, and
+`borgo.PushEach(topics []string, event string, data T)` that encodes the
+data once and builds only the envelope per topic, skipping topics nobody
+holds; behind a bus, `Deliver` could skip the second encoding when the
+bytes came from `Push`'s own `encodeEvent`.
+
+### F50 — FRICTION · One socket per `subscribe`, and one frame per event per socket
+
+A page of piazza holds a socket for the room, one for the person and one
+for the workspace; until 0.9 a room open beside the sidebar held a second
+one on the person's own topic, and every word said to them came twice.
+And on the server, a room's message is one write system call per socket:
+on the replica, 2,200 sockets on one room, three quarters of the CPU was
+`wsConn.write`. piazza 0.9 batches a busy room's messages itself, in its
+`FanOut` door (`api/fanout.go`: the first at once, the rest within 100 ms
+as one `messages` event), and shares the person's socket between its
+components by a window event. **Shape of a fix:** `subscribe` that shares
+one socket among the topics a page holds (the wire already takes
+`?topics=a,b`), and an opt-in coalescing in the relay - `Push` with a
+window per topic, delivered as one frame carrying several events - so
+that no app writes its own Nagle.

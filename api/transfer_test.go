@@ -1,14 +1,20 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
+
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,7 +147,7 @@ func TestTransferRoundTrip(t *testing.T) {
 	w.exec(`insert into reactions (message_id, user_id, emoji) values ($1, $2, '👍'), ($1, $3, '👍'), ($1, $3, '🎉')`, root, owner, member)
 	// a reaction that is one of the workspace's own pictures goes and comes back with it
 	pixel, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
-	parrot, err := emojiFiles.SaveReader(ctx, "ourparrot", bytes.NewReader(pixel), maxEmojiBytes)
+	parrot, err := emojiFiles.SaveReaderContext(ctx, "ourparrot", bytes.NewReader(pixel), maxEmojiBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +160,7 @@ func TestTransferRoundTrip(t *testing.T) {
 	w.exec(`insert into poll_options (message_id, position, label) values ($1, 1, 'no')`, poll)
 	w.exec(`insert into poll_votes (option_id, user_id) values ($1, $2)`, yes, member)
 	file := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'the file') returning id`, general, guest)
-	stored, err := uploads.SaveReader(ctx, "notes.txt", strings.NewReader("hello, file"), 1<<20)
+	stored, err := uploads.SaveReaderContext(ctx, "notes.txt", strings.NewReader("hello, file"), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +168,7 @@ func TestTransferRoundTrip(t *testing.T) {
 		stored.Key, file, general, guest, stored.Name, stored.Type, stored.Size)
 	// a voice message: a webm recording, its length and its shape
 	said := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, '') returning id`, general, member)
-	voice, err := uploads.SaveReader(ctx, "voice.webm", strings.NewReader("\x1a\x45\xdf\xa3 not much of a recording"), 1<<20)
+	voice, err := uploads.SaveReaderContext(ctx, "voice.webm", strings.NewReader("\x1a\x45\xdf\xa3 not much of a recording"), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,5 +334,156 @@ func TestTransferFromSlack(t *testing.T) {
 	}
 	if codes["slack-files"] != 1 || codes["thread-missing"] != 1 || codes["slack-notices"] != 1 {
 		t.Errorf("what was left out: %v", report.Skipped)
+	}
+}
+
+// What the identity provider decided goes with the workspace and comes back:
+// the rules, the owner's word, what it gave whom, the people and groups it
+// holds over SCIM under the provider's ids. A SCIM token does not: neither
+// it nor its hash is in the archive, and the report says it is to be made
+// again.
+func TestTransferCarriesTheDirectory(t *testing.T) {
+	openForLog(t)
+	ctx := context.Background()
+	useStore(t)
+	w := &world{t: t, ctx: ctx}
+	defer w.cleanup()
+
+	owner, member := w.user("Olga", true), w.user("Marco", false)
+	ws := w.id(`insert into workspaces (slug, name, directory_decides) values ($1, 'Origin', true) returning id`, "dirx-"+randomHex(4))
+	w.wss = append(w.wss, ws)
+	w.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')`, ws, owner, member)
+	general := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2) returning id`, ws, owner)
+	w.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, general, member)
+	group := w.id(`insert into user_groups (workspace_id, handle, name, created_by) values ($1, 'engineering', 'Engineering', $2) returning id`, ws, owner)
+	w.exec(`insert into user_group_members (group_id, user_id) values ($1, $2)`, group, member)
+	w.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, 'Engineering', 'member', $2, $3), ($1, 'Readers', null, '{}', $3)`,
+		ws, []int64{general}, owner)
+	w.exec(`insert into directory_roles (workspace_id, user_id, role) values ($1, $2, 'member')`, ws, member)
+	w.exec(`insert into directory_rooms (channel_id, user_id) values ($1, $2)`, general, member)
+	personID, groupID := randomHex(16), randomHex(16)
+	w.exec(`insert into scim_users (workspace_id, id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made)
+	        values ($1, $2, $3, 'okta-00u1', 'marco@example.test', 'marco@example.test', 'Marco', 'Rossi', 'Marco R.', true, false)`, ws, personID, member)
+	w.exec(`insert into scim_groups (workspace_id, id, group_id, external_id, display_name) values ($1, $2, $3, 'okta-00g1', 'Engineering')`, ws, groupID, group)
+	tokenHash := "c0ffee" + randomHex(29)
+	w.exec(`insert into scim_tokens (workspace_id, token_hash, created_by) values ($1, $2, $3)`, ws, tokenHash, owner)
+
+	path := filepath.Join(t.TempDir(), "export.zip")
+	f, _ := os.Create(path)
+	if err := writeWorkspaceArchive(ctx, f, ws, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var whole strings.Builder
+	for _, e := range zr.File {
+		rc, _ := e.Open()
+		raw, _ := io.ReadAll(rc)
+		rc.Close()
+		whole.Write(raw)
+	}
+	zr.Close()
+	if strings.Contains(whole.String(), tokenHash) {
+		t.Fatal("a SCIM token's hash is in the export")
+	}
+	if !strings.Contains(whole.String(), personID) || !strings.Contains(whole.String(), `"scimTokens": 1`) {
+		t.Errorf("the export does not carry the directory: %.400s", whole.String())
+	}
+
+	report, copy, err := importInto(t, w, "import", path, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decides bool
+	var rules, roles, rooms, people, groups, tokens int
+	var ruleRooms, ruleBy string
+	db.DB.QueryRow(`select directory_decides,
+	                       (select count(*) from directory_rules where workspace_id = w.id),
+	                       (select count(*) from directory_roles where workspace_id = w.id and role = 'member'),
+	                       (select count(*) from directory_rooms d join channels c on c.id = d.channel_id where c.workspace_id = w.id and c.slug = 'general'),
+	                       (select count(*) from scim_users s where s.workspace_id = w.id and s.id = $2 and s.external_id = 'okta-00u1' and s.active),
+	                       (select count(*) from scim_groups s join user_groups g on g.id = s.group_id where s.workspace_id = w.id and s.id = $3 and g.handle = 'engineering'),
+	                       (select count(*) from scim_tokens where workspace_id = w.id),
+	                       (select coalesce(string_agg(c.slug, ','), '') from directory_rules r join channels c on c.id = any(r.rooms) where r.workspace_id = w.id),
+	                       (select coalesce(string_agg(distinct created_by::text, ','), '') from directory_rules where workspace_id = w.id)
+	                  from workspaces w where w.id = $1`, copy, personID, groupID).
+		Scan(&decides, &rules, &roles, &rooms, &people, &groups, &tokens, &ruleRooms, &ruleBy)
+	if !decides || rules != 2 || roles != 1 || rooms != 1 || people != 1 || groups != 1 || tokens != 0 || ruleRooms != "general" || ruleBy != strconv.FormatInt(owner, 10) {
+		t.Errorf("what came back: decides %v rules %d roles %d rooms %d people %d groups %d tokens %d rule rooms %q by %q",
+			decides, rules, roles, rooms, people, groups, tokens, ruleRooms, ruleBy)
+	}
+	saidTokens := false
+	for _, s := range report.Skipped {
+		saidTokens = saidTokens || (s.Code == "scim-tokens" && s.Count == 1)
+	}
+	if !saidTokens {
+		t.Errorf("the report does not say the SCIM token is to be made again: %+v", report.Skipped)
+	}
+
+	// a provider that decided nothing writes nothing
+	plain := w.id(`insert into workspaces (slug, name) values ($1, 'Plain') returning id`, "plain-"+randomHex(4))
+	w.wss = append(w.wss, plain)
+	if d, err := exportDirectory(ctx, plain, func(sql.NullInt64) string { return "" }); err != nil || d != nil {
+		t.Errorf("a workspace without a directory exports %+v %v", d, err)
+	}
+}
+
+// I2 of the attack round: a piece that arrives slowly holds no connection of
+// the pool while it arrives, and a second piece of the same import is
+// answered at once instead of waiting behind it
+func TestASlowPieceHoldsNoConnection(t *testing.T) {
+	openForLog(t)
+	useStore(t)
+	w := &world{t: t, ctx: context.Background()}
+	defer w.cleanup()
+	user := w.user("Slow Sender", false)
+	if err := os.MkdirAll(transferDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := newTransfer(w.ctx, db.DB, "import", user, 0, "receiving", "slow"+randomHex(3), "Slow", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.DB.Exec(`delete from transfers where id = $1`, tr.ID)
+	f, err := os.Create(transferPath(tr.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	defer os.Remove(transferPath(tr.ID))
+
+	body, feed := io.Pipe()
+	put := func(r io.Reader) *httptest.ResponseRecorder {
+		req := borgo.WithSession(httptest.NewRequest("PUT", "/api/imports/"+tr.ID+"?at=0", r), Me{UserID: user})
+		req.SetPathValue("id", tr.ID)
+		rec := httptest.NewRecorder()
+		receiveImport(rec, req)
+		return rec
+	}
+	done := make(chan *httptest.ResponseRecorder)
+	go func() { done <- put(body) }()
+	feed.Write([]byte("12345"))
+	// the first half has arrived, the rest has not: nothing of the pool is held
+	if inUse := db.DB.Stats().InUse; inUse != 0 {
+		t.Errorf("%d connections held while a piece arrives", inUse)
+	}
+	if rec := put(strings.NewReader("abcdefghij")); rec.Code != http.StatusConflict {
+		t.Errorf("a second piece while the first arrives: %d %s", rec.Code, rec.Body)
+	}
+	feed.Write([]byte("67890"))
+	feed.Close()
+	rec := <-done
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"bytes":10`) {
+		t.Fatalf("the piece: %d %s", rec.Code, rec.Body)
+	}
+	got, _ := os.ReadFile(transferPath(tr.ID))
+	if string(got) != "1234567890" {
+		t.Errorf("the archive holds %q", got)
+	}
+	if left, _ := filepath.Glob(transferPath(tr.ID) + "*.piece-*"); len(left) > 0 {
+		t.Errorf("pieces left behind: %v", left)
 	}
 }

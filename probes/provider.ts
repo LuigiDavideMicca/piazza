@@ -19,8 +19,8 @@ export async function startProvider() {
   // earlier probe's provider reads the new one, as it would a provider that
   // turned its keys, and two probes run one after the other against one app
   const kid = `probe-${run}-${Math.random().toString(36).slice(2, 8)}`;
-  const sign = async (claims: Record<string, unknown>) => {
-    const head = b64(JSON.stringify({ alg: "RS256", kid, typ: "JWT" }));
+  const sign = async (claims: Record<string, unknown>, typ = "JWT") => {
+    const head = b64(JSON.stringify({ alg: "RS256", kid, typ }));
     const body = b64(JSON.stringify(claims));
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(`${head}.${body}`));
     return `${head}.${body}.${b64(sig)}`;
@@ -60,5 +60,15 @@ export async function startProvider() {
     const end = await call(c, "GET", `/api/sso/callback?${back}`);
     return { start, to, end };
   }
-  return { codes, walk, stop: () => server.stop(true) };
+  // a logout token, as the provider posts one to the app's back-channel
+  // address when somebody signs out there (OpenID Connect Back-Channel
+  // Logout 1.0): who, by sub or sid or both, and a jti of its own
+  async function logoutToken(who: { sub?: string; sid?: string }, extra: Record<string, unknown> = {}) {
+    const now = Math.floor(Date.now() / 1000);
+    return sign(
+      { iss: issuer, aud: "piazza", iat: now, exp: now + 120, jti: `jti-${run}-${++serial}`, events: { "http://schemas.openid.net/event/backchannel-logout": {} }, ...who, ...extra },
+      "logout+jwt",
+    );
+  }
+  return { codes, walk, logoutToken, stop: () => server.stop(true) };
 }

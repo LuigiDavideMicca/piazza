@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,22 @@ import (
 
 	"piazza/sealed"
 )
+
+// ErrLooksSealed: a file begins as a sealed file does, on a server that has
+// no key to open any. Either it was sealed under a DATA_KEY that is no
+// longer set, or - likelier - it was uploaded before 0.9, which kept a
+// member's bytes as they came, and its own first bytes happen to be the
+// sealed head. Neither can be told from the other without the key. It is
+// an ErrUnknownKey too, for whatever asks that
+var ErrLooksSealed error = looksSealed{}
+
+type looksSealed struct{}
+
+func (looksSealed) Error() string {
+	return "it begins as a sealed file does and this server has no DATA_KEY: sealed under a key no longer set, or - likelier - uploaded before 0.9 with first bytes that only look sealed; it cannot be read here, and nothing else is affected"
+}
+
+func (looksSealed) Is(target error) bool { return target == sealed.ErrUnknownKey }
 
 // Sealed is a store that seals what it keeps (package sealed, files.go)
 // and opens it again as it is read: what reaches the disk or the bucket is
@@ -50,7 +67,7 @@ func (s sealing) Delete(ctx context.Context, key string) error { return s.inner.
 
 func (s sealing) Put(ctx context.Context, key string, r io.Reader, size int64, opts PutOptions) (Info, error) {
 	if !s.files.Seals() {
-		return s.inner.Put(ctx, key, r, size, opts)
+		return s.putPlain(ctx, key, r, size, opts)
 	}
 	sealedReader, err := s.files.SealFile(key, r)
 	if err != nil {
@@ -81,6 +98,36 @@ func (s sealing) Put(ctx context.Context, key string, r io.Reader, size int64, o
 	return info, nil
 }
 
+// putPlain writes a file as it came, unless it begins as a sealed file
+// does: then behind the head that says it is plain (sealed.PlainHeader), so
+// that it is never taken for a sealed one and refused. What decides is the
+// store, as it writes, and not the bytes somebody uploaded.
+func (s sealing) putPlain(ctx context.Context, key string, r io.Reader, size int64, opts PutOptions) (Info, error) {
+	head := make([]byte, len(sealed.PlainHeader())-1)
+	n, err := io.ReadFull(r, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return Info{}, err
+	}
+	head = head[:n]
+	whole := io.MultiReader(bytes.NewReader(head), r)
+	if !sealed.NeedsPlainHeader(head) {
+		return s.inner.Put(ctx, key, whole, size, opts)
+	}
+	marked, extra := opts, int64(sealed.PlainHeaderSize)
+	if size >= 0 {
+		size += extra
+	}
+	if marked.Max > 0 {
+		marked.Max += extra
+	}
+	info, err := s.inner.Put(ctx, key, io.MultiReader(bytes.NewReader(sealed.PlainHeader()), whole), size, marked)
+	if err != nil {
+		return Info{}, err
+	}
+	info.Size -= extra
+	return info, nil
+}
+
 // the plain size of a sealed file of n bytes, as OpenFile works it out
 func plainSize(n int64) int64 {
 	body := n - int64(sealed.FileHeaderSize)
@@ -98,16 +145,26 @@ func (s sealing) Open(ctx context.Context, key string) (Object, error) {
 
 // opened is what the app reads of a file open as it is kept
 func (s sealing) opened(key string, o Object) (Object, error) {
-	keyID, sealedFile, err := form(o)
+	keyID, sealedFile, marked, err := formOf(o)
 	if err != nil {
 		o.Close()
 		return nil, err
+	}
+	if marked {
+		return markedPlain(o)
 	}
 	if !sealedFile {
 		return o, nil
 	}
 	if !s.files.Opens(keyID) {
 		o.Close()
+		if len(s.files.Opening()) == 0 {
+			// a server with no key at all: what begins as a sealed file
+			// does is likelier a file kept before 0.9, which wrote a
+			// member's bytes as they came, that only happens to begin that
+			// way - and the key is not to be blamed for it
+			return nil, fmt.Errorf("%s: %w", key, ErrLooksSealed)
+		}
 		return nil, fmt.Errorf("%s: %w", key, sealed.ErrUnknownKey)
 	}
 	f, err := s.files.OpenFile(key, o, o.Info().Size)
@@ -130,18 +187,65 @@ func (s sealing) Stat(ctx context.Context, key string) (Info, error) {
 	return o.Info(), nil
 }
 
-// form reads the head of a file and puts the reader back at its start
-func form(o Object) (keyID string, isSealed bool, err error) {
+// formOf reads the head of a file and puts the reader back at its start:
+// sealed, and with which key; plain behind the head that says so (marked);
+// or plain as it came
+func formOf(o Object) (keyID string, isSealed, marked bool, err error) {
 	head := make([]byte, sealed.FileHeaderSize)
 	n, err := io.ReadFull(o, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", false, err
+		return "", false, false, err
 	}
 	keyID, isSealed = sealed.SealedFile(head[:n])
+	marked = sealed.PlainFile(head[:n])
 	if _, err := o.Seek(0, io.SeekStart); err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
-	return keyID, isSealed, nil
+	return keyID, isSealed, marked, nil
+}
+
+// markedPlain is a marked plain file as the app reads it: from after its
+// head, which no offset reaches
+func markedPlain(o Object) (Object, error) {
+	if _, err := o.Seek(int64(sealed.PlainHeaderSize), io.SeekStart); err != nil {
+		o.Close()
+		return nil, err
+	}
+	info := o.Info()
+	info.Size -= int64(sealed.PlainHeaderSize)
+	return &shifted{Object: o, info: info}, nil
+}
+
+type shifted struct {
+	Object
+	info Info
+}
+
+func (s *shifted) Info() Info { return s.info }
+
+func (s *shifted) Seek(offset int64, whence int) (int64, error) {
+	head := int64(sealed.PlainHeaderSize)
+	switch whence {
+	case io.SeekStart:
+		if offset < 0 {
+			return 0, errors.New("storage: seek before the start of the file")
+		}
+		offset += head
+	case io.SeekCurrent, io.SeekEnd:
+	default:
+		return 0, errors.New("storage: seek: no such whence")
+	}
+	at, err := s.Object.Seek(offset, whence)
+	if err != nil {
+		return 0, err
+	}
+	if at < head {
+		// back to the start of the file, and an error, as a seek before
+		// the start of any file is
+		s.Object.Seek(head, io.SeekStart)
+		return 0, errors.New("storage: seek before the start of the file")
+	}
+	return at - head, nil
 }
 
 type openFile struct {
@@ -163,7 +267,8 @@ func Form(ctx context.Context, s Store, key string) (keyID string, isSealed bool
 		return "", false, err
 	}
 	defer o.Close()
-	return form(o)
+	keyID, isSealed, _, err = formOf(o)
+	return keyID, isSealed, err
 }
 
 // Reseal keeps a file again as the store keeps a new one: a file kept as

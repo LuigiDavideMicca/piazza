@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -65,7 +64,7 @@ func detailsFor(ctx context.Context, workspaceID int64, ids []int64) map[int64]s
 		`select u.id, u.notify_detail, coalesce((select w.notify_detail from workspaces w where w.id = $2), 'full')
 		   from users u where u.id = any($1)`, ids, workspaceID)
 	if err != nil {
-		log.Printf("notify detail: %v", err)
+		borgo.LogContext(ctx).Error("notify detail", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -311,7 +310,7 @@ func readWaiting(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := waitingCount(r.Context(), me.UserID, true)
 	if err != nil {
-		log.Printf("waiting: %v", err)
+		borgo.Log(r).Error("waiting", "err", err)
 		fail(w, http.StatusInternalServerError, "could not count what waits")
 		return
 	}

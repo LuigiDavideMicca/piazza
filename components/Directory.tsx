@@ -20,6 +20,9 @@ export function Directory({ dir }: { dir: DirectoryView }) {
   const owner = view.workspace.role === "owner";
   const base = `/api/w/${view.workspace.slug}/directory`;
   const rooms = (view.channels ?? []).filter((c) => (c.kind === "public" || c.kind === "private") && !c.archived);
+  // the workspace's own roles a rule may give: an owner's rule only
+  const customRoles = view.roles ?? [];
+  const roleName = (id: number) => customRoles.find((r) => r.id === id)?.name ?? "";
   const [said, setSaid] = useState("");
   const [made, setMade] = useState<SCIMTokenMade | null>(null);
   const [preview, setPreview] = useState<DirectoryPreview | null>(null);
@@ -46,7 +49,8 @@ export function Directory({ dir }: { dir: DirectoryView }) {
     const form = event.currentTarget;
     const f = new FormData(form);
     const chosen = f.getAll("room").map(Number);
-    const done = await call(`${base}/rules`, "PUT", { group: String(f.get("group") ?? ""), role: String(f.get("role") ?? ""), rooms: chosen });
+    const roles = f.getAll("customRole").map(Number);
+    const done = await call(`${base}/rules`, "PUT", { group: String(f.get("group") ?? ""), role: String(f.get("role") ?? ""), rooms: chosen, roles });
     if (done) form.reset();
   };
 
@@ -56,10 +60,22 @@ export function Directory({ dir }: { dir: DirectoryView }) {
         <strong className="group-name">{r.group}</strong>
         <p className="quiet">
           {t("makes its people {what}", { what: t(MAKES[r.role] ?? r.role) })}
-          {(r.rooms ?? []).length > 0 && <> · {t("lets them into {rooms}", { rooms: (r.rooms ?? []).map((c) => `#${c.name}`).join(", ") })}</>}
+          {(r.rooms ?? []).some((c) => c.opens) && (
+            <> · {t("lets them into {rooms}", { rooms: (r.rooms ?? []).filter((c) => c.opens).map((c) => `#${c.name}`).join(", ") })}</>
+          )}
+          {(r.roles ?? []).length > 0 && <> · {t("gives them {roles}", { roles: (r.roles ?? []).map(roleName).filter(Boolean).join(", ") })}</>}
         </p>
+        {/* a room archived, made private or out of the writer's reach since:
+            the rule skips it when applied, and says so here */}
+        {(r.rooms ?? []).some((c) => !c.opens) && (
+          <p className="quiet">
+            {t("no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.", {
+              rooms: (r.rooms ?? []).filter((c) => !c.opens).map((c) => `#${c.name}`).join(", "),
+            })}
+          </p>
+        )}
       </div>
-      {(owner || r.role !== "admin") && (
+      {(owner || (r.role !== "admin" && (r.roles ?? []).length === 0)) && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -109,6 +125,16 @@ export function Directory({ dir }: { dir: DirectoryView }) {
                 <label key={c.id}>
                   <input type="checkbox" name="room" value={c.id} /> {c.kind === "private" ? <Icon name="lock" size={13} /> : "#"}
                   {c.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {owner && customRoles.length > 0 && (
+            <fieldset className="field checks rule-rooms">
+              <legend>{t("And are given the roles of the workspace")}</legend>
+              {customRoles.map((r) => (
+                <label key={r.id}>
+                  <input type="checkbox" name="customRole" value={r.id} /> {r.name}
                 </label>
               ))}
             </fieldset>

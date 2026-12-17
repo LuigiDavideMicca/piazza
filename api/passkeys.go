@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,6 +20,7 @@ import (
 	"piazza/db"
 	"piazza/lang"
 	"piazza/passkey"
+	"piazza/policy"
 )
 
 // Passkeys: a key a phone, a computer or a security key makes for this
@@ -51,6 +52,17 @@ func passkeysOn() bool {
 }
 
 const passkeysOff = "this server makes no passkeys: it needs a PUBLIC_URL with a name in it"
+
+// passkeysAlone says whether a passkey signs somebody in by itself here.
+// PASSKEYS=second-step keeps it to the step after a password: the sign-in
+// page then offers no passkey before the password, fills none in as the
+// name is typed, and the api refuses the challenge for one and the answer
+// to one that somebody kept from before the switch was turned.
+func passkeysAlone() bool {
+	return passkeysOn() && instance.passkeys != policy.PasskeySecondStep
+}
+
+const passkeysSecondOnly = "a passkey here is the step after your password: sign in with the password first"
 
 // what a browser is asked, for making a passkey or for signing with one.
 // The pages turn it into what navigator.credentials takes (lib/passkey.ts)
@@ -168,7 +180,7 @@ type PasskeySignIn struct {
 // challenges of the last five minutes.
 func newChallenge(ctx context.Context, purpose string, userID int64, via string) ([]byte, error) {
 	if _, err := db.DB.ExecContext(ctx, `delete from passkey_challenges where expires_at < now()`); err != nil {
-		log.Printf("passkeys: old challenges were not taken away: %v", err)
+		borgo.LogContext(ctx).Error("passkeys: old challenges were not taken away", "err", err)
 	}
 	challenge := passkey.Challenge()
 	_, err := db.DB.ExecContext(ctx,
@@ -436,7 +448,7 @@ func addPasskey(w http.ResponseWriter, r *http.Request) {
 		ID: id, ClientData: client, AuthenticatorData: data, PublicKey: key, Algorithm: in.Credential.Algorithm,
 	})
 	if err != nil {
-		log.Printf("passkeys: one made by user %d was refused: %v", me.UserID, err)
+		borgo.Log(r).Error(fmt.Sprintf("passkeys: one made by user %d was refused", me.UserID), "err", err)
 		fail(w, http.StatusBadRequest, "that passkey was not made for this server: try again")
 		return
 	}
@@ -494,8 +506,10 @@ func addPasskey(w http.ResponseWriter, r *http.Request) {
 	if first {
 		// every other browser signed in with the password alone is signed out
 		if err := revokeSessions(w, r, me, ""); err != nil {
-			log.Printf("passkeys: other sessions were not closed: %v", err)
+			borgo.Log(r).Error("passkeys: other sessions were not closed", "err", err)
 		}
+		// and the owner is told, as when the app's code is turned on
+		sendRescue(r.Context(), me.UserID)
 	}
 	audit(r, Event{Kind: "passkey.added", Target: name})
 	borgo.JSON(w, http.StatusCreated, PasskeyAdded{Passkey: entry, Codes: codes})
@@ -609,6 +623,10 @@ func beginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, providerOnlyWords)
 		return
 	}
+	if !passkeysAlone() {
+		fail(w, http.StatusForbidden, passkeysSecondOnly)
+		return
+	}
 	// a challenge is a row, for five minutes: an address asks for a few.
 	// Not a guess at anything - no signature can be guessed - so it is
 	// counted only where RATE_LIMITS counts
@@ -685,7 +703,7 @@ func verifyPasskey(r *http.Request, in PasskeyCredential, challenge []byte, whos
 		return k, "counter went back"
 	}
 	if err != nil {
-		log.Printf("passkeys: a sign-in with passkey %d was refused: %v", k.id, err)
+		borgo.Log(r).Error(fmt.Sprintf("passkeys: a sign-in with passkey %d was refused", k.id), "err", err)
 		return k, "wrong signature"
 	}
 	// kept only if it is still ahead: two answers with one count, one wins
@@ -747,6 +765,13 @@ func passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, providerOnlyWords)
 		return
 	}
+	// a challenge handed out before PASSKEYS was turned to "second-step"
+	// is good for five minutes more: it opens nothing once the switch is on
+	if purpose == "sign-in" && !passkeysAlone() {
+		audit(r, Event{Kind: "signin.passkey", Failed: true, Nobody: true, Reason: "passkey alone refused"})
+		fail(w, http.StatusForbidden, passkeysSecondOnly)
+		return
+	}
 	k, why := verifyPasskey(r, in.Credential, challenge, whose, purpose == "sign-in")
 	target := ""
 	if purpose == "second-step" {
@@ -772,14 +797,14 @@ func passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-		log.Printf("session row: %v", err)
+		borgo.Log(r).Error("session row", "err", err)
 	}
 	if providerOnly() {
-		log.Printf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username)
+		borgo.Log(r).Warn(fmt.Sprintf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username))
 		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
 			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
-			log.Printf("admin log: a sign-in past SIGNIN=provider was not recorded: %v", err)
+			borgo.Log(r).Error("admin log: a sign-in past SIGNIN=provider was not recorded", "err", err)
 		}
 	}
 	audit(r, Event{Kind: "signin.passkey", Actor: me.UserID, Target: target})
@@ -799,7 +824,7 @@ func secondStepPasskey(ctx context.Context, userID int64, via string) *PasskeyOp
 	}
 	options, err := signingOptions(ctx, "second-step", userID, via)
 	if err != nil {
-		log.Printf("passkeys: no challenge for a second step: %v", err)
+		borgo.LogContext(ctx).Error("passkeys: no challenge for a second step", "err", err)
 		return nil
 	}
 	return &options
@@ -820,7 +845,7 @@ type SecondStepWanted struct {
 //borgo:route GET /api/sso/second-step/passkey
 func ssoSecondStepPasskey(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if sso == nil || !passkeysOn() {
+	if !anyProvider() || !passkeysOn() {
 		fail(w, http.StatusNotFound, passkeysOff)
 		return
 	}

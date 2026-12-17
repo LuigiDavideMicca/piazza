@@ -112,6 +112,11 @@ var open = map[string]bool{
 	"GET /api/sso/start":                 true,
 	"GET /api/sso/callback":              true,
 	"POST /api/sso/second-step":          true,
+	"POST /api/login/ldap":               true,
+	"GET /api/saml/metadata":             true,
+	"GET /api/saml/start":                true,
+	"POST /api/saml/acs":                 true,
+	"GET /api/saml/finish":               true,
 	"POST /api/password/forgot":          true,
 }
 

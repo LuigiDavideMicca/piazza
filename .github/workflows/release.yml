@@ -137,6 +137,27 @@ jobs:
           path: sbom/*.spdx.json
           if-no-files-found: error
 
+      # The files deploy/install.sh fetches - the compose file, the Caddyfile, the
+      # example .env - with their sums, and the sums signed as the image is: the
+      # installer checks every file against SHA256SUMS, and SHA256SUMS against this
+      # workflow's signature when cosign is on the machine. A tag's release page holds
+      # them (the sbom job below)
+      - name: sign the files the installer fetches
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir install
+          cp docker-compose.yml Caddyfile install/
+          cp .env.example install/env.example
+          (cd install && sha256sum docker-compose.yml Caddyfile env.example > SHA256SUMS)
+          cosign sign-blob --yes --bundle install/SHA256SUMS.sigstore.json install/SHA256SUMS
+          cat install/SHA256SUMS
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install
+          path: install/*
+          if-no-files-found: error
+
   # A tag's lists also go on its release page, for whoever would rather download
   # a file than ask the registry. The release of a tag is normally written by hand
   # after the image is built, so there are two cases:
@@ -160,6 +181,10 @@ jobs:
         with:
           name: sbom
           path: sbom
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: install
+          path: install
       - name: put the lists on the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -167,8 +192,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" sbom/*.spdx.json --clobber
+            gh release upload "$TAG" sbom/*.spdx.json install/* --clobber
           else
-            gh release create "$TAG" sbom/*.spdx.json --draft --verify-tag --title "$TAG" \
+            gh release create "$TAG" sbom/*.spdx.json install/* --draft --verify-tag --title "$TAG" \
               --notes "A draft made by the release workflow to hold the lists of what the image contains (SBOM). Write the notes and publish it: gh release edit $TAG --notes-file notes.md --draft=false"
           fi

@@ -1,4 +1,4 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, href } from "borgo-framework";
 import type { Reminder, Scheduled } from "@/.borgo/api-types";
 import { useFrame } from "@/components/Shell";
 import { dateTime, useHydrated } from "@/lib/format";
@@ -74,7 +74,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
                   {r.messageId > 0 &&
                     (r.excerpt ? (
                       <p className="quiet">
-                        <a href={`/w/${slug}/c/${r.channelId}#m-${r.messageId}`}>{r.excerpt}</a>
+                        <a href={href("/w/[slug]/c/[channel]", { slug, channel: r.channelId }, { hash: `m-${r.messageId}` })}>{r.excerpt}</a>
                       </p>
                     ) : (
                       <p className="quiet">{t("about a message you can no longer read")}</p>
@@ -131,7 +131,7 @@ export default function Later({ scheduled, reminders, actionData }: { scheduled:
                     {parts(t("{when} · in {room}"), {
                       when: <strong>{dateTime(s.sendAt, local)}</strong>,
                       room: (
-                        <a href={`/w/${slug}/c/${s.channelId}`}>
+                        <a href={href("/w/[slug]/c/[channel]", { slug, channel: s.channelId })}>
                           {s.channelKind === "dm" ? t("a conversation with {peer}", { peer: peers.get(s.channelId) || t("someone") }) : `#${s.channelName}`}
                         </a>
                       ),

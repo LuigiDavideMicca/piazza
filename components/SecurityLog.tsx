@@ -13,12 +13,14 @@ const DID: Record<string, string> = {
   "signin.provider": "signed in through the sign-in service",
   "signin.second-step": "signed in with the second step",
   "signin.passkey": "signed in with a passkey",
+  "signin.linked": "was linked to the sign-in service, and every browser signed in before was signed out",
   signout: "signed out",
   "session.closed": "signed a browser out",
   "session.revoked-all": "signed every other browser out",
   "password.changed": "changed the password",
   "password.reset": "set a new password from a reset link",
   "email.changed": "changed the email address",
+  "email.change-asked": "asked to move the account to another address",
   "twostep.on": "turned the second step on",
   "twostep.off": "turned the second step off",
   "recovery.used": "used a recovery code",
@@ -54,7 +56,16 @@ const DID: Record<string, string> = {
   "webhook.rotated": "gave a new secret to the webhook",
   "outgoing.created": "made the outgoing webhook",
   "outgoing.removed": "removed the outgoing webhook",
+  "outgoing.stopped": "stopped an outgoing webhook whose maker can no longer read its room:",
+  "webhook.stopped": "stopped an incoming webhook whose maker can no longer read its room:",
   "role.changed": "changed the role of",
+  "role.defined": "named a role of the workspace's own:",
+  "role.redefined": "changed a role of the workspace's own:",
+  "role.removed": "removed the role of the workspace's own",
+  "role.granted": "gave a role of the workspace's own to",
+  "role.revoked": "took a role of the workspace's own from",
+  "room.moderator-named": "named a moderator of a room:",
+  "room.moderator-removed": "took the name of moderator from",
   "member.removed": "showed the door to",
   "member.deactivated": "turned off the membership of",
   "member.reactivated": "brought back the membership of",
@@ -72,6 +83,7 @@ const DID: Record<string, string> = {
   "admin.granted": "made an instance admin of",
   "admin.revoked": "took the admin flag from",
   "admin.reset-link": "wrote a password reset link for",
+  "admin.confirmed": "showed again it is them, to act on other accounts",
   "admin.account-deleted": "deleted the account of",
   "admin.job-retried": "put back in the queue:",
   "admin.job-discarded": "threw away:",
@@ -81,6 +93,7 @@ const DID: Record<string, string> = {
   "directory.out": "was put away by the identity provider",
   "directory.role": "was given another role by the identity provider:",
   "directory.lapsed": "was signed out: the identity provider has not vouched for them lately",
+  "directory.signed-out": "was signed out by the identity provider",
   "directory.account": "was given an account by the identity provider",
   "directory.linked": "was found by the identity provider",
   "directory.deleted": "was deleted by the identity provider",
@@ -91,6 +104,12 @@ const DID: Record<string, string> = {
   "directory.decides": "decided whether the identity provider decides who is in:",
   "directory.token-created": "made a SCIM token",
   "directory.token-revoked": "withdrew a SCIM token",
+  // what the server did to the files it keeps, said of no account
+  "files.sealing-on": "Files are sealed where they are kept from now on, with key",
+  "files.key-changed": "The key that seals files changed:",
+  "files.sealed": "Every file kept before is sealed now:",
+  "files.sealing-off": "Files are kept as they come from now on: the server started without DATA_KEY",
+  "files.unsealed": "Every sealed file was written back as it came:",
 };
 
 // what was tried and did not happen, said with nobody in front of it
@@ -124,6 +143,7 @@ const WHY: Record<string, string> = {
   "wrong signature": "the passkey's signature was not right",
   "counter went back": "a copy of the passkey, by its counter",
   "too many tries": "too many tries",
+  "passkey alone refused": "a passkey alone does not sign in here",
   unreadable: "what the browser sent could not be read",
   "inactive in the directory": "inactive in the directory",
   "in a group of a rule": "in a group of a rule",
@@ -158,16 +178,17 @@ export const GROUPS: Record<string, string> = {
   admin: "What instance admins did",
   account: "Accounts deleted",
   directory: "The identity provider",
+  files: "Files at rest",
 };
 
 // the groups a workspace's own lines fall in
 export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report", "directory"];
 
 // lines with nobody in front of them: the identity provider did it, to no account
-const ALONE = new Set(["directory.group-made", "directory.group-removed"]);
+const ALONE = new Set(["directory.group-made", "directory.group-removed", "files.sealing-on", "files.key-changed", "files.sealed", "files.sealing-off", "files.unsealed"]);
 
 // where the thing happened is said after whose it was, set apart from it
-const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
+const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked", "role.granted", "role.revoked", "room.moderator-named", "room.moderator-removed"]);
 
 function targetOf(e: SecurityEvent, t: Translate) {
   if (e.kind === "signin.passkey") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";
@@ -177,6 +198,15 @@ function targetOf(e: SecurityEvent, t: Translate) {
     return to ? `${t(from)} → ${t(to)}` : e.target;
   }
   if (PLACED.has(e.kind) && e.target) return `· ${e.target}`;
+  // the counts the server wrote in its own words, said in the reader's
+  if (e.kind === "files.key-changed") {
+    const [from, to] = e.target.split(" to ");
+    return to ? `${from} → ${to}` : e.target;
+  }
+  const passed = e.kind === "files.sealed" && /^key (\w+): (\d+) sealed, (\d+) sealed again, (\d+) cannot be opened$/.exec(e.target);
+  if (passed) return t("key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened", { key: passed[1], sealed: passed[2], again: passed[3], bad: passed[4] });
+  const back = e.kind === "files.unsealed" && /^(\d+) files opened, (\d+) words opened, (\d+) cannot be opened$/.exec(e.target);
+  if (back) return t("{files} files, the words read from {words} files, and {bad} that cannot be opened", { files: back[1], words: back[2], bad: back[3] });
   return e.target;
 }
 

@@ -7,13 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"piazza/archive"
 	"piazza/db"
+	"piazza/sealed"
 	"piazza/storage"
 )
 
@@ -27,7 +30,8 @@ import (
 // is how an import finds them again; the groups, the workspace's emoji, and
 // what its owner decided. A private room the owner is not in is in it: the
 // export is the workspace, for whoever is answerable for it, and taking one
-// is written in the security log.
+// is written in the security log. What the identity provider decided is in
+// it too (exportDirectory), and never a SCIM token.
 //
 // Conversations face to face, and between a few people, are not in it, nor
 // their files: they belong to the people in them, who each take their own
@@ -167,6 +171,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		return err
 	}
 
+	var err error
 	var roomIDs []int64
 	if err := eachRow(ctx, `select c.id, c.name, c.slug, c.kind, c.topic, c.archived_at is not null, c.posting, c.calling,
 	                               c.is_default, c.created_by, c.created_at, c.retention_days
@@ -199,6 +204,39 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		}); err != nil {
 			return err
 		}
+	}
+	for i, id := range roomIDs {
+		// the links at its top: a message's by its ref, which is its id here
+		if err := eachRow(ctx, `select l.title, l.url, coalesce(l.message_id, 0) from room_links l
+		                        left join messages msg on msg.id = l.message_id
+		                        where l.channel_id = $1 and (l.message_id is null or msg.deleted_at is null) order by l.position`, []any{id}, func(rows *sql.Rows) error {
+			var l archive.RoomLink
+			if err := rows.Scan(&l.Title, &l.URL, &l.Message); err != nil {
+				return err
+			}
+			m.Rooms[i].Links = append(m.Rooms[i].Links, l)
+			return nil
+		}); err != nil {
+			return err
+		}
+		if err := eachRow(ctx, `select user_id from channel_moderators where channel_id = $1 order by user_id`, []any{id}, func(rows *sql.Rows) error {
+			var user sql.NullInt64
+			if err := rows.Scan(&user); err != nil {
+				return err
+			}
+			if r := ref(user); r != "" {
+				m.Rooms[i].Moderators = append(m.Rooms[i].Moderators, r)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	if m.Directory, err = exportDirectory(ctx, workspaceID, ref); err != nil {
+		return err
+	}
+	if m.Roles, err = exportRoles(ctx, workspaceID, ref); err != nil {
+		return err
 	}
 	if err := out.Manifest(&m); err != nil {
 		return err
@@ -306,8 +344,16 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			return nil
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
+			return nil
+		}
+		if unreadable(err) {
+			// one file nobody can read does not stop the archive: it is
+			// left out, counted for the owner and named in the log (I8 of
+			// the attack round: a member's upload stopped every export)
+			p.Unreadable++
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: file %s left out", workspaceID, key), "err", err)
 			return nil
 		}
 		if err != nil {
@@ -328,8 +374,13 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := emojiFiles.Open(ctx, key)
+		f, err := openFile(ctx, emojiFiles, key)
 		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if unreadable(err) {
+			p.Unreadable++
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: emoji %s left out", workspaceID, name), "err", err)
 			continue
 		}
 		if err != nil {
@@ -346,6 +397,106 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 	}
 	tell()
 	return out.Close()
+}
+
+// exportDirectory is what the identity provider decided in a workspace, for
+// its export: nil where it decided nothing. People are named by their refs
+// in the archive, rooms by theirs, groups by their handles; a rule's room
+// that is gone, or a person the export does not name, is left out. The
+// SCIM tokens are counted, never written: neither a token nor its hash
+// leaves the server it opens.
+func exportDirectory(ctx context.Context, workspaceID int64, ref func(sql.NullInt64) string) (*archive.Directory, error) {
+	d := archive.Directory{Rules: []archive.DirectoryRule{}, Granted: []archive.DirectoryGrant{}, Rooms: []archive.DirectoryRoom{},
+		People: []archive.SCIMPerson{}, Groups: []archive.SCIMGroup{}}
+	if err := db.DB.QueryRowContext(ctx,
+		`select directory_decides, (select count(*) from scim_tokens where workspace_id = w.id) from workspaces w where id = $1`, workspaceID).
+		Scan(&d.Decides, &d.Tokens); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select r.group_name, coalesce(r.role, ''), r.created_by,
+		        coalesce((select array_to_string(array_agg(c.id order by c.id), ',') from channels c
+		                   where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.kind <> 'dm'), ''),
+		        coalesce((select json_agg(wr.name order by wr.id) from workspace_roles wr
+		                   where wr.id = any(r.custom_roles) and wr.workspace_id = r.workspace_id), '[]')::text
+		   from directory_rules r where r.workspace_id = $1 order by r.id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var rule archive.DirectoryRule
+			var by sql.NullInt64
+			var rooms, roles string
+			if err := rows.Scan(&rule.Group, &rule.Role, &by, &rooms, &roles); err != nil {
+				return err
+			}
+			if err := json.Unmarshal([]byte(roles), &rule.Roles); err != nil {
+				return err
+			}
+			rule.CreatedBy, rule.Rooms = ref(by), []string{}
+			for _, id := range idsOf(rooms) {
+				rule.Rooms = append(rule.Rooms, roomRef(id))
+			}
+			d.Rules = append(d.Rules, rule)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx, `select user_id, role from directory_roles where workspace_id = $1 order by user_id`, []any{workspaceID}, func(rows *sql.Rows) error {
+		var g archive.DirectoryGrant
+		var user sql.NullInt64
+		if err := rows.Scan(&user, &g.Role); err != nil {
+			return err
+		}
+		if g.Person = ref(user); g.Person != "" {
+			d.Granted = append(d.Granted, g)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select d.channel_id, d.user_id from directory_rooms d join channels c on c.id = d.channel_id
+		  where c.workspace_id = $1 and c.kind <> 'dm' order by d.channel_id, d.user_id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var room int64
+			var user sql.NullInt64
+			if err := rows.Scan(&room, &user); err != nil {
+				return err
+			}
+			if p := ref(user); p != "" {
+				d.Rooms = append(d.Rooms, archive.DirectoryRoom{Room: roomRef(room), Person: p})
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made
+		   from scim_users where workspace_id = $1 order by id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var p archive.SCIMPerson
+			var user sql.NullInt64
+			if err := rows.Scan(&p.ID, &user, &p.ExternalID, &p.UserName, &p.Email, &p.GivenName, &p.FamilyName, &p.DisplayName, &p.Active, &p.Made); err != nil {
+				return err
+			}
+			if p.Person = ref(user); p.Person != "" {
+				d.People = append(d.People, p)
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select s.id, g.handle, s.external_id, s.display_name from scim_groups s join user_groups g on g.id = s.group_id
+		  where s.workspace_id = $1 order by s.id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var g archive.SCIMGroup
+			if err := rows.Scan(&g.ID, &g.Group, &g.ExternalID, &g.DisplayName); err != nil {
+				return err
+			}
+			d.Groups = append(d.Groups, g)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if !d.Decides && d.Tokens == 0 && len(d.Rules) == 0 && len(d.Granted) == 0 && len(d.Rooms) == 0 && len(d.People) == 0 && len(d.Groups) == 0 {
+		return nil, nil
+	}
+	return &d, nil
 }
 
 // writeHolds adds what the legal holds of a workspace are and were, and
@@ -412,8 +563,12 @@ func writeHolds(ctx context.Context, out *archive.Writer, workspaceID int64, ref
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if unreadable(err) {
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: held file %s left out", workspaceID, key), "err", err)
 			continue
 		}
 		if err != nil {
@@ -460,4 +615,52 @@ func eachRow(ctx context.Context, query string, args []any, fn func(*sql.Rows) e
 		}
 	}
 	return rows.Err()
+}
+
+// unreadable is a file that is there and cannot be read here: sealed under a
+// key this server does not have, refused by the key it names, cut short - or
+// uploaded before 0.9 with first bytes that look sealed (storage.ErrLooksSealed)
+func unreadable(err error) bool {
+	return errors.Is(err, sealed.ErrUnknownKey) || errors.Is(err, sealed.ErrRefused) || errors.Is(err, sealed.ErrFileCut)
+}
+
+// exportRoles is the roles a workspace named for itself, each with whoever
+// holds it among the people the export names
+func exportRoles(ctx context.Context, workspaceID int64, ref func(sql.NullInt64) string) ([]archive.CustomRole, error) {
+	var out []archive.CustomRole
+	at := map[int64]int{}
+	if err := eachRow(ctx, `select id, name, array_to_string(capabilities, ',') from workspace_roles where workspace_id = $1 order by id`,
+		[]any{workspaceID}, func(rows *sql.Rows) error {
+			var id int64
+			var role archive.CustomRole
+			var caps string
+			if err := rows.Scan(&id, &role.Name, &caps); err != nil {
+				return err
+			}
+			role.Capabilities = orderedCapabilities(strings.Split(caps, ","))
+			at[id] = len(out)
+			out = append(out, role)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	err := eachRow(ctx, `select role_id, user_id, source from member_roles where workspace_id = $1 order by role_id, user_id`,
+		[]any{workspaceID}, func(rows *sql.Rows) error {
+			var role int64
+			var user sql.NullInt64
+			var source string
+			if err := rows.Scan(&role, &user, &source); err != nil {
+				return err
+			}
+			i, ok := at[role]
+			if r := ref(user); ok && r != "" {
+				h := archive.RoleHolder{Person: r}
+				if source == "directory" {
+					h.Source = source
+				}
+				out[i].People = append(out[i].People, h)
+			}
+			return nil
+		})
+	return out, err
 }

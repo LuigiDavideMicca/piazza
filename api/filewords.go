@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"log"
 	"strconv"
@@ -57,8 +58,10 @@ func wordsLater(ctx context.Context, id string) {
 		return
 	}
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "words", id, wordsJob{Attachment: id}); err != nil {
-		log.Printf("words: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("words: %s", id), "err", err)
+		return
 	}
+	fairLater(context.WithoutCancel(ctx), "words", id, 3*time.Second)
 }
 
 // startWords is asked for at every start: with FILE_SEARCH on, the files
@@ -72,7 +75,7 @@ func startWords() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := enqueue(ctx, db.DB, "words", "backfill", wordsJob{Backfill: true}); err != nil {
-		log.Printf("words: backfill: %v", err)
+		borgo.LogContext(ctx).Error("words: backfill", "err", err)
 	}
 }
 
@@ -89,7 +92,7 @@ func forgetWords() {
 			   returning attachment_id)
 			 update attachments set words = '' where id in (select attachment_id from gone)`)
 		if err != nil {
-			log.Printf("words: forgetting: %v", err)
+			borgo.LogContext(ctx).Error("words: forgetting", "err", err)
 			return
 		}
 		n, _ := res.RowsAffected()
@@ -224,11 +227,13 @@ func readWords(ctx context.Context, id string) error {
 const sealWords = "attachment_words.body"
 
 // what grams_key holds: the key the numbers were made with, and the
-// version of how the grams are made: g2 is the fold bare of the accents of
-// Latin letters (0130), as search compares it. Should search_bare or
-// search_pairs change, this changes with them: the database cannot index the sealed
-// words again, and the pass of atrest.go does, as for a new key
-const wordsIndex = "g2"
+// version of how the grams are made: g3 is the fold stripped of the
+// accents of Latin and Greek letters and of the tones of a Vietnamese word
+// (0134), as search compares it; g2, before 0.9, stripped Latin letters
+// only (0130). Should search_plain or search_pairs change, this changes with
+// them: the database cannot index the sealed words again, and the pass of
+// atrest.go does, as for a new key
+const wordsIndex = "g3"
 
 func wordsKeyID(key sealed.WordsKey) string { return key.ID + "." + wordsIndex }
 
@@ -264,7 +269,7 @@ func blindWords(ctx context.Context, ex interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, id, text string, key sealed.WordsKey) (string, string, error) {
 	var raw string
-	if err := ex.QueryRowContext(ctx, `select search_bare_grams($1)::text`, text).Scan(&raw); err != nil {
+	if err := ex.QueryRowContext(ctx, `select search_plain_grams($1)::text`, text).Scan(&raw); err != nil {
 		return "", "", err
 	}
 	grams, err := parseGrams(raw)
@@ -381,7 +386,7 @@ func sealWordsBatch(ctx context.Context, p restProgress) (bool, error) {
 func settleWords(ctx context.Context, id, state string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx),
 		`update attachments set words = $2 where id = $1 and words = ''`, id, state); err != nil {
-		log.Printf("words: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("words: %s", id), "err", err)
 	}
 }
 
@@ -413,11 +418,11 @@ func filesByWords(ctx context.Context, ask *searchAsk) ([]FileEntry, error) {
 		return nil, err
 	}
 	args := []any{ask.Workspace, ask.User, ask.Grams}
-	cond := `(w.grams_key is null and search_pairs(search_unmark(w.folded)) @> $3::int[]`
+	cond := `(w.grams_key is null and search_pairs(search_strip(w.folded)) @> $3::int[]`
 	for _, term := range ask.Folded {
 		if !query.Exact(term) {
 			args = append(args, term)
-			cond += ` and strpos(search_unmark(w.folded), $` + strconv.Itoa(len(args)) + `) > 0`
+			cond += ` and strpos(search_strip(w.folded), $` + strconv.Itoa(len(args)) + `) > 0`
 		}
 	}
 	cond += `)`
@@ -499,7 +504,7 @@ func wordsHold(ctx context.Context, found []FileEntry, bodies []string, terms []
 	if len(open) == 0 {
 		return holds, nil
 	}
-	rows, err := db.DB.QueryContext(ctx, `select search_bare(t) from unnest($1::text[]) with ordinality as u(t, n) order by n`, texts)
+	rows, err := db.DB.QueryContext(ctx, `select search_plain(t) from unnest($1::text[]) with ordinality as u(t, n) order by n`, texts)
 	if err != nil {
 		return nil, err
 	}

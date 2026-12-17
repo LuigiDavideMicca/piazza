@@ -12,9 +12,31 @@ import { refused, useT } from "@/lib/i18n";
 const SKIPPED: Record<string, string> = {
   "slack-notices": "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote",
   "slack-files": "files Slack keeps on its own servers: each message says the file's name, and the file was not fetched",
+  "slack-files-token": "files Slack would not give with the token: each message says the file's name",
+  "slack-files-elsewhere": "files the export names somewhere other than files.slack.com, which are never fetched",
+  "slack-files-failed": "files that could not be fetched from Slack: each message says the file's name",
+  "slack-files-time": "files not fetched within the three hours an import gives Slack",
+  "slack-files-disk": "files not fetched because this server is short of disk space",
+  "slack-files-many": "files past the 200,000 one import fetches",
+  "mattermost-notices": "notices Mattermost writes by itself - joined, left, renamed: not messages anybody wrote",
+  "mattermost-other-teams": "channels and conversations of the export's other teams: bring each team in as a workspace of its own",
+  "mattermost-other-posts": "posts in the other teams' channels and conversations",
+  "mattermost-other-people": "people of the export who are in none of this team's channels or conversations",
+  "mattermost-saved": "posts people had saved for themselves: saving is each person's own, and the export does not carry it",
+  "mattermost-rooms": "channels of a kind piazza does not have",
+  "mattermost-unreadable": "lines of the export piazza does not read",
+  "discord-notices": "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote",
+  "discord-files": "files the export names on Discord's servers: it was made without --media, so each message says the file's name",
+  "discord-other-servers": "channels of the other servers in the export: bring each server in as a workspace of its own",
+  "discord-reactions": "reactions with an emoji of the server's own whose picture is not in the export, or with nobody named",
+  "discord-reaction-people": "people who reacted whom the export does not name: DiscordChatExporter names only some",
+  "discord-thread-start": "threads whose first message is not in the export: their first answer stands in the room and the rest hang from it",
+  "discord-twice": "channels the export holds twice: the first is kept",
+  "discord-unreadable": "messages the export holds that piazza does not read",
+  sections: "categories past the fifty sections a sidebar holds",
   "slack-reactions": "reactions with an emoji of Slack's own or the workspace's, which has no picture here",
   "slack-empty": "messages with nothing in them",
-  "slack-unreadable": "messages with no time Slack could be read for",
+  "slack-unreadable": "messages whose time could not be read from Slack's export",
   "slack-rooms": "channels whose folder name is not a plain name",
   "thread-missing": "answers to a message that is not in the archive: they stand in the room by themselves",
   "files-too-big": "files bigger than one file may be on this server",
@@ -30,6 +52,10 @@ const SKIPPED: Record<string, string> = {
   "groups": "groups whose handle is taken or is not one",
   "emoji": "emoji whose name or picture this server does not take",
   "rooms": "rooms of a kind piazza does not have",
+  "links": "links at the top of a room that are not an http or https address, or go to a message that did not come in",
+  "scim-tokens": "SCIM tokens: none is carried to another server. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address",
+  directory: "rules of the identity provider, or people and groups it holds, that this server does not take or holds already",
+  roles: "roles of the workspace's own with a name this server does not take, twice, or past fifty",
 };
 
 const done = (t: Transfer) => t.state === "done" || t.state === "failed";
@@ -97,6 +123,13 @@ export function ExportPanel({ slug, exports }: { slug: string; exports: Transfer
         {t("Conversations face to face are not in it: they belong to the people in them, who each take their own from their account. The export holds the address of each person, so that an import finds them again: keep it as you would keep their addresses. Taking it is written in the security log.")}
       </p>
       {transfer && !transfer.downloaded && <Progress transfer={transfer} />}
+      {transfer?.state === "done" && !transfer.downloaded && (transfer.progress.unreadable ?? 0) > 0 && (
+        <p className="quiet" role="note">
+          {transfer.progress.unreadable === 1
+            ? t("1 file could not be read on this server and is not in the export: its message still names it, and the server's log says which.")
+            : t("{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.", { n: transfer.progress.unreadable ?? 0 })}
+        </p>
+      )}
       {transfer?.state === "done" && !transfer.downloaded ? (
         <p>
           <a className="button small" href={`/api/transfers/${transfer.id}/download`} download onClick={() => setTimeout(() => setTransfer({ ...transfer, downloaded: true }), 500)}>
@@ -169,6 +202,7 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
   const [size, setSize] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState("piazza");
 
   async function begin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -184,7 +218,13 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
       const res = await apiFetch("/api/imports", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: data.get("source"), address: String(data.get("address") ?? "").toLowerCase(), name: data.get("name"), size: file.size }),
+        body: JSON.stringify({
+          source,
+          team: source === "mattermost" || source === "discord" ? String(data.get("team") ?? "").trim() : "",
+          address: String(data.get("address") ?? "").toLowerCase(),
+          name: data.get("name"),
+          size: file.size,
+        }),
       });
       const made = await res.json();
       if (!res.ok) throw new Error(made.error ?? "could not begin the import");
@@ -196,6 +236,9 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
         if (!put?.ok) {
           // a dropped connection: ask where it stands, and go on from there
           if (++tries > 5) throw new Error("the connection dropped");
+          // a piece that is still arriving from the try before is answered 409
+          // until it has landed: a moment longer each time
+          await new Promise((done) => setTimeout(done, 1000 * tries));
           const now = await apiFetch(`/api/transfers/${made.id}`).catch(() => null);
           if (now?.ok) at = (await now.json()).bytes;
           continue;
@@ -204,7 +247,14 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
         at = (await put.json()).bytes;
         setSent(at);
       }
-      const started = await apiFetch(`/api/imports/${made.id}/start`, { method: "POST" });
+      // the token goes with the start, once, and is never kept: here it is
+      // read from the field and nowhere else
+      const token = source === "slack" ? String(data.get("slackToken") ?? "").trim() : "";
+      const started = await apiFetch(`/api/imports/${made.id}/start`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(token ? { slackToken: token } : {}),
+      });
       const body = await started.json();
       if (!started.ok) throw new Error(body.error ?? "could not start the import");
       setTransfer(body);
@@ -233,13 +283,37 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
     <form className="panel stack" onSubmit={begin}>
       <fieldset className="choices">
         <legend>{t("What it comes from")}</legend>
-        <label className="choice">
-          <input type="radio" name="source" value="piazza" defaultChecked /> {t("A workspace exported from piazza")}
-        </label>
-        <label className="choice">
-          <input type="radio" name="source" value="slack" /> {t("Slack's export of a workspace")}
-        </label>
+        {[
+          ["piazza", t("A workspace exported from piazza")],
+          ["slack", t("Slack's export of a workspace")],
+          ["mattermost", t("Mattermost's bulk export (mmctl export create)")],
+          ["discord", t("A Discord server exported by DiscordChatExporter, as JSON")],
+        ].map(([value, label]) => (
+          <label className="choice" key={value}>
+            <input type="radio" name="source" value={value} checked={source === value} onChange={() => setSource(value)} /> {label}
+          </label>
+        ))}
       </fieldset>
+      {source === "slack" && (
+        <label className="field">
+          <span>{t("A Slack token, to bring the files (optional)")}</span>
+          <input name="slackToken" type="password" autoComplete="off" spellCheck={false} placeholder="xoxb-…" pattern="xox[a-z]?(\.[a-z]+)?-[A-Za-z0-9\-]{8,250}" />
+          <small className="quiet">
+            {t("Slack's export names its files and does not hold them. With a token of an app of the workspace that may read files (files:read), this server fetches them from files.slack.com once, before the import begins. The token is held in memory until then and forgotten: never saved, never written in a log. Without one, each message says its file's name. A zip that already holds the files beside the export needs none.")}
+          </small>
+        </label>
+      )}
+      {(source === "mattermost" || source === "discord") && (
+        <label className="field">
+          <span>{source === "mattermost" ? t("The team to bring in (optional)") : t("The server to bring in (optional)")}</span>
+          <input name="team" maxLength={80} autoCapitalize="none" />
+          <small className="quiet">
+            {source === "mattermost"
+              ? t("An export may hold several teams, and an import makes one workspace: name the team, or the first is brought in. Bring the others in one at a time.")
+              : t("A zip may hold several servers: name one, or the one with the most channels is brought in. Conversations exported beside it come too.")}
+          </small>
+        </label>
+      )}
       <label className="field">
         <span>{t("The archive (.zip)")}</span>
         <input type="file" name="archive" accept=".zip,application/zip" required />

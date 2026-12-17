@@ -2,7 +2,7 @@
 export const letters: Record<string, string> = {
   "Reset your piazza password": "piazza のパスワード再設定",
   "Ciao {name},": "{name} さん、こんにちは。",
-  "somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:": "piazza アカウントのパスワード再設定の依頼がありました（ご本人からであればよいのですが）。こちらから新しいパスワードを設定してください：",
+  "somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:": "piazza アカウントのパスワード再設定が依頼されました（ご本人による依頼であればよいのですが）。こちらから新しいパスワードを設定してください：",
   "The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.": "リンクは1回だけ、1時間有効です。心当たりがない場合は、このメールを無視してください。パスワードは変わりません。",
   "Confirm your address on piazza": "piazza のメールアドレスを確認してください",
   "confirm that this address is yours by opening this link:": "次のリンクを開いて、このメールアドレスがご自身のものであることを確認してください：",
@@ -17,12 +17,12 @@ export const letters: Record<string, string> = {
   "{name}, in #{room}:": "{name} さん（#{room}）：",
   "{name}, in a conversation with you:": "{name} さん（あなたとのダイレクトメッセージ）：",
   "Read it and answer:": "読んで返信する：",
-  "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.": "このメールは、メッセージが届いたときに不在だったためにお送りしています。1つのルームにつき、多くても15分に1通です。",
+  "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.": "このメールは、メッセージが送られたときにあなたが不在だったためにお送りしています。1つのルームにつき、多くても15分に1通です。",
   "To stop them: {link}": "配信を停止するには：{link}",
   "a conversation with you": "あなたとのダイレクトメッセージ",
   "1 message is waiting for you": "未読のメッセージが1件あります",
   "{n} messages are waiting for you": "未読のメッセージが{n}件あります",
-  "Since the last letter, in the rooms you read:": "前回のメール以降、あなたが参加しているルームで：",
+  "Since the last letter, in the rooms you read:": "前回のメール以降、あなたが参加しているルームに届いたメッセージ：",
   "One letter a day at most, and none when nothing waits. To stop them: {link}": "多くても1日1通で、未読がなければ送りません。配信を停止するには：{link}",
   "{name} in #{room}": "{name} さん（#{room}）",
   "Open piazza to answer": "piazza を開いて返信",
@@ -44,5 +44,5 @@ export const letters: Record<string, string> = {
   "Its letters, and what it tells a closed browser, are written in it too.": "メールや、閉じたブラウザーへの通知も、この言語で書かれます。",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{name} さんが piazza に移る前の {workspace} で書いた内容が、あなたの名前でそこに残っています。",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{workspace} が piazza に移る前に {name} さんが書いた内容は、あなたの名前で引き継がれ、そこであなたを待っています。",
 };

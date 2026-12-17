@@ -78,6 +78,9 @@ export async function action(context: ActionContext) {
   const user = field("user");
   try {
     switch (field("intent")) {
+      case "confirm":
+        await api("POST /api/admin/confirm", { body: { password: field("password"), code: field("code") } });
+        return { done: "Confirmed: for ten minutes this browser can act on other accounts." };
       case "suspend":
         await api("POST /api/admin/users/{user}/suspend", { params: { user }, body: { suspended: field("suspended") === "yes" } });
         return { done: field("suspended") === "yes" ? "Suspended: signed out everywhere, and kept out." : "Let back in." };
@@ -144,6 +147,41 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
       ))}
       {children}
     </form>
+  );
+}
+
+// What an action on somebody else's account asks first: that the admin
+// shows again who they are, with the password and the app's code. It holds
+// for ten minutes on this browser, and a sign-in of the last ten minutes
+// counts. Another instance admin is reached only by an admin INSTANCE_ADMINS
+// names, and the account is told by mail what was done to it.
+function AdminConfirm({ overview, local }: { overview: AdminOverview; local: boolean }) {
+  const t = useT();
+  if (overview.confirmedUntil) {
+    return <p className="quiet">{t("You showed it is you: until {when} this browser can act on other accounts, and each is told by mail what was done to it.", { when: dateTime(overview.confirmedUntil, local) })}</p>;
+  }
+  if (!overview.confirmPassword) {
+    return <p className="quiet">{t("Acting on other accounts asks for a sign-in of the last ten minutes: sign out and in again first. Each account is told by mail what was done to it.")}</p>;
+  }
+  return (
+    <Act intent="confirm">
+      <p className="quiet">{t("Acting on other accounts asks you to show again that it is you; that holds for ten minutes. Each account is told by mail what was done to it.")}</p>
+      <div className="stack inline">
+        <label className="field">
+          <span>{t("Your password")}</span>
+          <input name="password" type="password" autoComplete="current-password" required />
+        </label>
+        {overview.confirmCode && (
+          <label className="field">
+            <span>{t("The code your authenticator shows")}</span>
+            <input name="code" inputMode="numeric" autoComplete="one-time-code" required />
+          </label>
+        )}
+        <button type="submit" className="button small">
+          {t("Confirm it is you")}
+        </button>
+      </div>
+    </Act>
   );
 }
 
@@ -223,6 +261,19 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
             ),
           })}
           {overview.requireTwoStep !== "off" && <> · {t("accounts without one: {n}", { n: overview.withoutTwoStep })}</>}
+        </li>
+        <li>
+          {parts(t("Passkeys: {state}"), {
+            state: (
+              <strong>
+                {overview.passkeys === "second-step"
+                  ? t("the second step after the password only - PASSKEYS=second-step")
+                  : overview.passkeys === "sign-in"
+                    ? t("a sign-in by themselves, or the second step after the password")
+                    : t("off - PUBLIC_URL must name this server's host")}
+              </strong>
+            ),
+          })}
         </li>
         {overview.sso && (
           <li>
@@ -399,6 +450,9 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
               : t("{total} in all.", { total })}
       </p>
 
+      {tab === "people" && (
+        <AdminConfirm overview={overview} local={local} />
+      )}
       {tab === "people" ? (
         <ul className="admin-list">
           {users.map((u) => (

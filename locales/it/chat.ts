@@ -7,7 +7,7 @@ export const chat: Record<string, string> = {
   "This list": "Questo elenco",
   "Send what is written": "Invia ciò che hai scritto",
   "A new line in the message": "A capo nel messaggio",
-  "Edit the last thing you said, from an empty message": "Modifica il tuo ultimo messaggio, a campo vuoto",
+  "Edit the last thing you said, from an empty message": "Modifica il tuo ultimo messaggio, se il campo è vuoto",
   "Name somebody, a group, or the room": "Menziona qualcuno, un gruppo o la stanza",
   "An emoji by its name, like :tada:": "Un'emoji per nome, come :tada:",
   "Take the suggestion": "Accetta il suggerimento",
@@ -16,7 +16,7 @@ export const chat: Record<string, string> = {
   // what goes wrong, said in the same words everywhere
   "that did not work": "non ha funzionato",
   "the connection dropped": "è caduta la connessione",
-  "looking…": "cerco…",
+  "looking…": "ricerca…",
   "a file": "un file",
   someone: "qualcuno",
 
@@ -52,7 +52,7 @@ export const chat: Record<string, string> = {
     "Qui non c'è ancora niente di fissato. Fissa un messaggio per tenerlo a portata di mano di tutti.",
   Thread: "Thread",
   "This conversation is no longer here.": "Questo thread non c'è più.",
-  "You hear of new answers here.": "Le nuove risposte a questo thread ti arrivano.",
+  "You hear of new answers here.": "Ricevi le nuove risposte a questo thread.",
   "New answers here do not reach you.": "Le nuove risposte a questo thread non ti arrivano.",
   "stop following": "smetti di seguirlo",
   "follow it": "seguilo",
@@ -73,7 +73,7 @@ export const chat: Record<string, string> = {
   "Everyone here right now": "Tutti i presenti adesso",
   "No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.":
     "Nessuna connessione. Ciò che si dice qui non ti arriva, e ciò che scrivi non viene inviato, finché la connessione non torna.",
-  "fetching…": "recupero…",
+  "fetching…": "caricamento…",
   "earlier messages": "messaggi precedenti",
   "later messages": "messaggi successivi",
   "You and {name}": "Tu e {name}",
@@ -109,7 +109,7 @@ export const chat: Record<string, string> = {
   "Answering {name}:": "In risposta a {name}:",
   "Stop answering": "Annulla la risposta",
   "Remove {file}": "Rimuovi {file}",
-  "uploading…": "carico…",
+  "uploading…": "caricamento…",
   // a file on its way, one by one
   "over the {mb} MB a file may weigh": "supera i {mb} MB consentiti per un file",
   "this workspace has no room left for files: deleting messages with files makes room": "quest'area di lavoro non ha più spazio per i file: eliminare messaggi con file libera spazio",
@@ -136,7 +136,7 @@ export const chat: Record<string, string> = {
   "in three hours": "tra tre ore",
   "tomorrow at 9": "domani alle 9",
   "Monday at 9": "lunedì alle 9",
-  "or at": "oppure il",
+  "or at": "oppure:",
   "write the message first": "prima scrivi il messaggio",
   "choose a time": "scegli un'ora",
   "What is written below is said at the time you choose, in your name. Until then it waits under Later, where it can be let go.":
@@ -149,7 +149,7 @@ export const chat: Record<string, string> = {
 
   // more for a message
   "address copied": "indirizzo copiato",
-  "you will be reminded": "te lo ricorderemo",
+  "you will be reminded": "promemoria impostato",
   "choose a room": "scegli una stanza",
   carried: "portato",
   "More for this message": "Altro per questo messaggio",
@@ -167,7 +167,7 @@ export const chat: Record<string, string> = {
   back: "indietro",
   "Remind me then": "Ricordamelo a quell'ora",
   "Nothing is kept of what it said before.": "Non resta nulla di ciò che diceva prima.",
-  "until {when}": "fino al {when}",
+  "until {when}": "sostituito: {when}",
 
   // a question with choices
   Choices: "Scelte",
@@ -195,7 +195,7 @@ export const chat: Record<string, string> = {
   "Pick a gif": "Scegli una gif",
   "Search for a gif": "Cerca una gif",
   "Search gifs": "Cerca gif",
-  "Nothing moves by that name.": "Niente si muove con questo nome.",
+  "Nothing moves by that name.": "Nessuna gif con questo nome.",
   "Gif search is switched off on this server: it needs a {key}. A gif you drop or paste here is sent like any other picture, and it moves.":
     "La ricerca di gif è disattivata su questo server: serve una {key}. Una gif che trascini o incolli qui viene inviata come qualsiasi altra immagine, e si muove.",
 
@@ -267,7 +267,7 @@ export const chat: Record<string, string> = {
   "Recording a voice message": "Registrazione di un messaggio vocale",
   "Throw the recording away": "Scarta la registrazione",
   "Recording. Press send to stop and send it.": "Registrazione in corso. Premi invia per fermarla e inviarla.",
-  "Opening the microphone…": "Apro il microfono…",
+  "Opening the microphone…": "Apertura del microfono…",
   "Stop and send the voice message": "Ferma e invia il messaggio vocale",
   "Pause the voice message": "Metti in pausa il messaggio vocale",
   "Play the voice message": "Ascolta il messaggio vocale",
@@ -286,7 +286,7 @@ export const chat: Record<string, string> = {
   // slash commands
   "Commands": "Comandi",
   "Sends what follows to {bot}": "Manda ciò che segue a {bot}",
-  "Set your status, or clear it with nothing after": "Imposta il tuo stato, o toglilo senza scrivere altro",
+  "Set your status, or clear it with nothing after": "Imposta il tuo stato, o cancellalo senza scrivere altro",
   "Go quiet: nothing rings, and your status says away": "Silenzio: non suona niente e risulti assente",
   "Ring again, and take the away status off": "Torna a suonare e togli lo stato di assente",
   "This room rings only when you are named": "Questa stanza suona solo quando ti menzionano",
@@ -307,24 +307,24 @@ export const chat: Record<string, string> = {
   "[what you do]": "[cosa fai]",
   "There is no command /{name}. To send it as words, begin with //.": "Il comando /{name} non esiste. Per mandarlo come testo, comincia con //.",
   "/{name} is for the room, not for a thread.": "/{name} vale per la stanza, non per un thread.",
-  "Your status is cleared.": "Il tuo stato è stato tolto.",
+  "Your status is cleared.": "Il tuo stato è stato cancellato.",
   "Your status is set until {when}.": "Il tuo stato è impostato fino a {when}.",
   "Your status is set.": "Il tuo stato è impostato.",
   "You are away until {when}: nothing rings until then.": "Sei assente fino a {when}: fino ad allora non suona niente.",
   "You are away: nothing rings until you write /back.": "Sei assente: non suona niente finché non scrivi /back.",
-  "You are back: everything rings as it did.": "Sei tornato: tutto suona come prima.",
+  "You are back: everything rings as it did.": "Di nuovo presente: tutto suona come prima.",
   "This room rings only when you are named.": "Questa stanza suona solo quando ti menzionano.",
   "This room rings for everything.": "Questa stanza suona per ogni messaggio.",
   "The topic is changed.": "L'argomento è stato cambiato.",
-  "The topic is cleared.": "L'argomento è stato tolto.",
+  "The topic is cleared.": "L'argomento è stato cancellato.",
   "Write who: /invite @name": "Scrivi chi: /invite @nome",
   "There is nobody here called @{name}.": "Qui non c'è nessuno che si chiami @{name}.",
   "{name} is in this room now.": "{name} ora è in questa stanza.",
-  "You left the room.": "Sei uscito dalla stanza.",
+  "You left the room.": "Hai lasciato la stanza.",
   "Write the question and two choices or more: /poll \"Lunch?\" \"Pizza\" \"Sushi\"": "Scrivi la domanda e almeno due scelte: /poll \"Pranzo?\" \"Pizza\" \"Sushi\"",
   "Write when, then what about: /remind 30m call Ada": "Scrivi quando, poi di cosa: /remind 30m chiamare Ada",
   "Write what the reminder is about: /remind 30m call Ada": "Scrivi di cosa ricordarti: /remind 30m chiamare Ada",
-  "You will be reminded on {when}.": "Te lo ricorderemo il {when}.",
+  "You will be reminded on {when}.": "Promemoria impostato: {when}.",
   "Write what you are doing: /me waves": "Scrivi cosa stai facendo: /me saluta",
   "A command, at the start of a message: your status, the room, a question, a reminder": "Un comando, all'inizio di un messaggio: il tuo stato, la stanza, una domanda, un promemoria",
 };

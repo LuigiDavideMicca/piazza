@@ -13,5 +13,5 @@ export const atrest: Record<string, string> = {
   "sealed with key {key}":
     "鍵 {key} で暗号化済み",
   "files that cannot be opened: {n}, named in the log":
-    "開けないファイル：{n} 件（ログに記載）",
+    "開けないファイル：{n}件（ログに記載）",
 };

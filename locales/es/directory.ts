@@ -55,6 +55,7 @@ export const directory: Record<string, string> = {
   "was put away by the identity provider": "fue apartado por el proveedor de identidad",
   "was given another role by the identity provider:": "recibió otro rol del proveedor de identidad:",
   "was signed out: the identity provider has not vouched for them lately": "cerró sesión: el proveedor de identidad no lo avala desde hace tiempo",
+  "was signed out by the identity provider": "cerró sesión por el proveedor de identidad",
   "was given an account by the identity provider": "recibió una cuenta del proveedor de identidad",
   "was found by the identity provider": "fue reconocido por el proveedor de identidad",
   "was deleted by the identity provider": "fue eliminado por el proveedor de identidad",

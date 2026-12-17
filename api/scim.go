@@ -1,10 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/LuigiDavideMicca/borgo"
+	"io"
 	"log"
 	"mime"
 	"net/http"
@@ -70,7 +73,8 @@ func scimSend(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", scim.ContentType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	w.Write(raw)
+	// not w.Write, which borgogen records as a 200 (FRICTION.md F45)
+	bytes.NewReader(raw).WriteTo(w)
 }
 
 func scimFail(w http.ResponseWriter, err error) {
@@ -139,12 +143,21 @@ func scimBody(r *http.Request, into any) error {
 	if ct != scim.ContentType && ct != "application/json" {
 		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is application/scim+json"}
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, scimMaxBody))
-	if err := dec.Decode(into); err != nil {
+	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, scimMaxBody))
+	if err != nil {
 		var big *http.MaxBytesError
 		if errors.As(err, &big) {
 			return &scim.Error{Status: 413, Detail: "the body is larger than a megabyte"}
 		}
+		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is not a SCIM resource"}
+	}
+	// a NUL is no text Postgres keeps: refused as the provider's mistake,
+	// not failed as the server's (I10 of the attack round)
+	if escapedNUL(raw) {
+		return &scim.Error{Status: 400, Type: "invalidValue", Detail: "a NUL character is not text"}
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(into); err != nil {
 		var e *scim.Error
 		if errors.As(err, &e) {
 			return e
@@ -152,6 +165,22 @@ func scimBody(r *http.Request, into any) error {
 		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is not a SCIM resource"}
 	}
 	return nil
+}
+
+// escapedNUL says whether JSON holds \u0000 in a string: the escape itself,
+// not a backslash that escapes the backslash before a "u0000"
+func escapedNUL(raw []byte) bool {
+	for i := 0; i+5 < len(raw); i++ {
+		if raw[i] != '\\' {
+			continue
+		}
+		if raw[i+1] == 'u' && string(raw[i+2:i+6]) == "0000" {
+			return true
+		}
+		// whatever follows a backslash is the escape's, and is skipped
+		i++
+	}
+	return false
 }
 
 func scimTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
@@ -433,6 +462,7 @@ func adopt(ctx context.Context, c scimCaller, filter scim.Filter) ([]scimPerson,
 		     select u.id, u.display_name, exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = u.id) as inside
 		       from users u
 		      where u.email = $2 and u.bot_of is null and not u.placeholder
+		        and u.email_verified_at is not null
 		        and (exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = u.id)
 		             or exists (select 1 from memberships_away a where a.workspace_id = $1 and a.user_id = u.id and a.why <> 'unclaimed'))
 		        and not exists (select 1 from scim_users x where x.workspace_id = $1 and x.user_id = u.id))
@@ -512,6 +542,24 @@ func clipRunes(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
+const scimAddressTaken = "that address cannot be given to somebody new here: if they have an account on this server, invite them, and once they are in, the directory finds them"
+
+// scimRoomFor is how many more people the workspace may hold, counting the
+// ones its directory holds outside it - inactive, or not yet let in - as
+// held: MAX_MEMBERS where it is set, scimMostMembers where it is not
+func scimRoomFor(ctx context.Context, tx *sql.Tx, workspaceID int64) (int, error) {
+	most := live().maxMembers
+	if most == 0 {
+		most = scimMostMembers
+	}
+	var n int
+	err := tx.QueryRowContext(ctx,
+		`select (select count(*) from memberships where workspace_id = $1)
+		      + (select count(*) from scim_users s where s.workspace_id = $1
+		          and not exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = s.user_id))`, workspaceID).Scan(&n)
+	return max(most-n, 0), err
+}
+
 //borgo:route POST /api/scim/v2/Users
 func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 	c, ok := scimIn(w, r)
@@ -555,13 +603,14 @@ func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var userID int64
-	var other, inside, away, linked bool
+	var other, inside, away, linked, confirmed bool
 	err = tx.QueryRowContext(ctx,
 		`select u.id, u.bot_of is not null or u.placeholder,
 		        exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = u.id),
 		        exists (select 1 from memberships_away a where a.workspace_id = $1 and a.user_id = u.id and a.why <> 'unclaimed'),
-		        exists (select 1 from scim_users x where x.workspace_id = $1 and x.user_id = u.id)
-		   from users u where u.email = $2`, c.workspace, address).Scan(&userID, &other, &inside, &away, &linked)
+		        exists (select 1 from scim_users x where x.workspace_id = $1 and x.user_id = u.id),
+		        u.email_verified_at is not null
+		   from users u where u.email = $2`, c.workspace, address).Scan(&userID, &other, &inside, &away, &linked, &confirmed)
 	made := false
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -581,18 +630,26 @@ func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		scimFail(w, err)
 		return
-	case other || linked:
-		scimRefuse(w, http.StatusConflict, "uniqueness", "somebody here has that address already")
-		return
-	case !inside && !away:
+	case other || linked || !inside && !away:
 		// an account of this server outside the workspace is not the
-		// workspace's directory's to pull in
+		// workspace's directory's to pull in; and the answer is the one for
+		// an address the workspace holds already, so that a directory does
+		// not learn who has an account on the server (attack round A14)
+		scimRefuse(w, http.StatusConflict, "uniqueness", scimAddressTaken)
+		return
+	case !confirmed:
+		// whoever typed the address into a form here may not be its owner:
+		// the directory speaks for its owner only once they have confirmed
+		// it (attack round A1)
 		scimRefuse(w, http.StatusConflict, "uniqueness",
-			"that address has an account on this server that is not in this workspace: invite it, and once it is in, the directory finds it")
+			"that address has an account in this workspace whose owner has not confirmed it yet: once they have, send it again")
 		return
 	}
-	if p.Active && !inside {
-		if room, err := roomFor(ctx, c.workspace); err != nil {
+	// everybody the directory holds and is not inside counts against the
+	// workspace's room, an inactive person included: a directory does not
+	// make accounts past what the workspace may hold (attack round A9)
+	if !inside {
+		if room, err := scimRoomFor(ctx, tx, c.workspace); err != nil {
 			scimFail(w, err)
 			return
 		} else if room == 0 {
@@ -619,7 +676,7 @@ func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 		auditFrom(ctx, Event{Kind: "directory.linked", Workspace: c.workspace, Subject: userID, Target: "SCIM"})
 	}
 	if _, err := settle(ctx, c.workspace, userID, false); err != nil && !errors.Is(err, errFull) {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	u, err := personJSON(ctx, c.workspace, s, true)
 	if err != nil {
@@ -657,9 +714,16 @@ func (c scimCaller) change(ctx context.Context, s scimPerson, p scim.Person) (sc
 	if err != nil {
 		return s, err
 	}
-	// the shown name of an account somebody had before is theirs
+	// the shown name of an account somebody had before is theirs; and of
+	// one the directory made, only until its person has used it - signed
+	// in, or confirmed the address: from then on the name is theirs too,
+	// and shows in every workspace they are in (attack round A9)
 	if shown := clipRunes(p.Shown(), 60); s.made && shown != "" {
-		if _, err := tx.ExecContext(ctx, `update users set display_name = $2 where id = $1 and display_name <> $2`, s.userID, shown); err != nil {
+		if _, err := tx.ExecContext(ctx,
+			`update users set display_name = $2 where id = $1 and display_name <> $2
+			    and email_verified_at is null
+			    and not exists (select 1 from sessions where user_id = $1)
+			    and not exists (select 1 from user_identities where user_id = $1)`, s.userID, shown); err != nil {
 			return s, err
 		}
 	}
@@ -667,7 +731,7 @@ func (c scimCaller) change(ctx context.Context, s scimPerson, p scim.Person) (sc
 		return s, err
 	}
 	if _, err := settle(ctx, c.workspace, s.userID, false); err != nil && !errors.Is(err, errFull) {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	return out, nil
 }
@@ -773,7 +837,7 @@ func scimDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from user_group_members m using scim_groups g where g.group_id = m.group_id and g.workspace_id = $1 and m.user_id = $2`,
 		c.workspace, s.userID); err != nil {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	auditFrom(ctx, Event{Kind: "directory.deleted", Workspace: c.workspace, Subject: s.userID, Target: "SCIM"})
 	w.WriteHeader(http.StatusNoContent)
@@ -1128,7 +1192,7 @@ func regrouped(c scimCaller, people []int64) {
 		defer cancel()
 		for _, id := range people {
 			if _, err := settle(ctx, c.workspace, id, false); err != nil && !errors.Is(err, errFull) {
-				log.Printf("scim: %v", err)
+				borgo.LogContext(ctx).Error("scim", "err", err)
 			}
 		}
 	}()

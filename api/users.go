@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -45,6 +47,9 @@ type Me struct {
 	// where SSO_SECOND_STEP is "provider", the second step was the provider's
 	// to ask and REQUIRE_TWO_STEP is not asked of it again here
 	SSO bool `json:"sso,omitempty"`
+	// a visitor of the demo (api/demo.go): what they may call is
+	// api/demoroutes.go. Set by "Try the demo" alone
+	Demo bool `json:"demo,omitempty"`
 }
 
 var auth = borgo.Auth[User]{
@@ -59,7 +64,7 @@ var auth = borgo.Auth[User]{
 			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language,
 			        exists (select 1 from passkeys p where p.user_id = users.id)
 			   from users
-			  where (username = $1 or email = $1) and suspended_at is null`,
+			  where (username = $1 or email = $1) and suspended_at is null and demo = ''`,
 			strings.ToLower(strings.TrimSpace(username)),
 		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language, &passkey)
 		if err != nil {
@@ -79,6 +84,8 @@ var auth = borgo.Auth[User]{
 	// counted where every piazza on the database reads them, and outlive a
 	// restart (api/limit.go)
 	LimitStore: limits,
+	// a sign-out ends the session on the server too (signedOut, below)
+	OnLogout: signedOut,
 }
 
 type SignUp struct {
@@ -146,13 +153,16 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
 		`insert into users (email, username, display_name, hash, instance_admin, browser_language, language)
-		 values ($1, $2, $3, $4, not exists (select 1 from users), $5, $6)
+		 values ($1, $2, $3, $4, not exists (select 1 from users where demo = ''), $5, $6)
 		 returning id, email, username, display_name, language`,
 		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language), spokenOrNone(in.Chosen),
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName, &user.Language)
 	switch {
 	case isUnique(err, "users_email_key"):
-		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
+		// the owner of the address is told; the form is answered in words
+		// that do not say whether it was the address (attack round A14)
+		tellAddressTaken(ctx, in.Email)
+		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: signupRefused, Field: "email"})
 	case isUnique(err, "users_username_key"):
 		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that username is taken", Field: "username"})
 	case err != nil:
@@ -169,7 +179,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment this row lands
 	if err := borgo.RevalidateTag("stats"); err != nil {
-		log.Printf("revalidate stats: %v", err)
+		borgo.LogContext(ctx).Error("revalidate stats", "err", err)
 	}
 	sendVerification(ctx, user.ID, user.Email, user.DisplayName)
 	return user, nil
@@ -220,7 +230,9 @@ func init() {
 	borgo.Handle("POST /api/logout", logout)
 }
 
-// borgo's own, with a line in the security log for whoever was signed in
+// borgo's own, with a line in the security log for whoever was signed in.
+// The session is ended on the server by auth.OnLogout, which borgo calls
+// before it clears the cookie
 func logout(w http.ResponseWriter, r *http.Request) {
 	if me, ok := borgo.GetSession[Me](r); ok {
 		audit(r, Event{Kind: "signout"})
@@ -228,10 +240,60 @@ func logout(w http.ResponseWriter, r *http.Request) {
 		if me.Lang != "" {
 			rememberLanguage(w, r, me.Lang)
 		}
-		// a browser that signs out is told nothing more about anybody
-		forgetPushOf(r.Context(), me)
 	}
 	auth.LogoutHandler(w, r)
+}
+
+// signedOut is auth.OnLogout: a browser that signs out is signed out on the
+// server, not only in the browser - a copy of its cookie taken before opens
+// nothing after (CheckSession reads the row), its sockets are closed now,
+// and it is told nothing more about anybody. When the row cannot be
+// written the sign-out has not happened: borgo answers 503 and keeps the
+// cookie, and the browser asks again.
+func signedOut(r *http.Request, s borgo.SessionInfo) error {
+	var me Me
+	if json.Unmarshal(s.Data, &me) != nil {
+		// a cookie piazza signed always holds a Me: there is nothing to end
+		return nil
+	}
+	forgetPushOf(r.Context(), me)
+	return endSession(r.Context(), me)
+}
+
+// endSession closes one browser's session where it is kept: its row, and
+// the sockets it holds open
+func endSession(ctx context.Context, me Me) error {
+	if me.SID == "" {
+		return nil
+	}
+	if _, err := db.DB.ExecContext(ctx,
+		// a browser that never had its row written gets one, closed: the
+		// next request of a copy would otherwise write it open
+		`insert into sessions (id, user_id, revoked_at) values ($1, $2, now())
+		 on conflict (id) do update set revoked_at = coalesce(sessions.revoked_at, now()) where sessions.user_id = $2`, me.SID, me.UserID); err != nil {
+		return fmt.Errorf("sign out: the session row: %w", err)
+	}
+	borgo.Disconnect(func(held Me, _ []string) bool { return held.UserID == me.UserID && held.SID == me.SID })
+	return nil
+}
+
+const signupRefused = "no account could be made with that address: if it is yours, sign in, or ask for a new password"
+
+// tellAddressTaken writes to an address that has an account, that somebody
+// tried to make another with it: once a day at most
+func tellAddressTaken(ctx context.Context, address string) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if !mailEnabled() {
+		return
+	}
+	var code string
+	db.DB.QueryRowContext(ctx, `select `+tongueOf("users")+` from users where email = $1`, address).Scan(&code)
+	l := addressTakenLetter(code, link("/forgot"))
+	if err := sendMail(ctx, db.DB, "email-taken:"+tokenHash(address)[:16]+":"+time.Now().UTC().Format("2006-01-02"), address, l.Subject, l.Body); err != nil {
+		borgo.LogContext(ctx).Error("signup: the letter to the address's owner was not written", "err", err)
+		return
+	}
+	wakeWork()
 }
 
 func isUnique(err error, constraint string) bool {

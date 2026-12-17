@@ -100,9 +100,9 @@ func TestSearchBench(t *testing.T) {
 			walk(out[0].Plan, func(node map[string]any) {
 				kind, _ := node["Node Type"].(string)
 				switch {
-				case node["Index Name"] == "messages_body_bare":
+				case node["Index Name"] == "messages_body_plain":
 					fromIndex, _ = node["Actual Rows"].(float64)
-					nodes = append(nodes, "bitmap on messages_body_bare")
+					nodes = append(nodes, "bitmap on messages_body_plain")
 				case kind == "Seq Scan" && node["Relation Name"] == "messages":
 					nodes = append(nodes, "SEQ SCAN ON MESSAGES")
 				case node["Subplan Name"] == "CTE hit" || (kind == "Limit" && found == 0):
@@ -124,7 +124,7 @@ func TestSearchBench(t *testing.T) {
 			plan = strings.Join(nodes, ", ")
 		}
 		fmt.Printf("%-34s %-12s %9.0f %9.0f %9.1f  %s\n", c.raw, c.kind, fromIndex, found, best, plan)
-		if len(ask.Folded) > 0 && !strings.Contains(plan, "messages_body_bare") {
+		if len(ask.Folded) > 0 && !strings.Contains(plan, "messages_body_plain") {
 			t.Errorf("%q was answered without the index: %s", c.raw, plan)
 		}
 	}

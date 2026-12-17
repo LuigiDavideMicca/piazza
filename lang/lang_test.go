@@ -31,7 +31,7 @@ func TestPick(t *testing.T) {
 		{[]string{"it", "ja"}, "it"},
 		{[]string{"", "ja"}, "ja"},
 		{[]string{"", ""}, "en"},
-		{[]string{"fr", "ko"}, "ko"},
+		{[]string{"sv", "ko"}, "ko"},
 		{nil, "en"},
 	}
 	for _, c := range cases {
@@ -41,8 +41,8 @@ func TestPick(t *testing.T) {
 	}
 	for header, want := range map[string]string{
 		"it-IT,it;q=0.9,en;q=0.8": "it",
-		"fr-FR, pt-BR;q=0.7":      "pt",
-		"de":                      "",
+		"sv-SE, pt-BR;q=0.7":      "pt",
+		"nl":                      "",
 		"":                        "",
 		"EN-gb":                   "en",
 	} {

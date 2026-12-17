@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -241,7 +240,7 @@ func sweepTokens(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from api_tokens t where t.personal and (t.expires_at < now() - interval '30 days'
 		    or not exists (select 1 from memberships m where m.workspace_id = t.workspace_id and m.user_id = t.user_id))`); err != nil {
-		log.Printf("tokens: sweep: %v", err)
+		borgo.LogContext(ctx).Error("tokens: sweep", "err", err)
 	}
 	recheckStreams()
 }
@@ -255,7 +254,7 @@ func dropEveryPersonalToken(r *http.Request, userID int64) {
 		`with gone as (delete from api_tokens where user_id = $1 and personal returning workspace_id)
 		 select workspace_id, count(*) from gone group by workspace_id`, userID)
 	if err != nil {
-		log.Printf("tokens: not withdrawn: %v", err)
+		borgo.Log(r).Error("tokens: not withdrawn", "err", err)
 		return
 	}
 	defer rows.Close()
@@ -281,4 +280,6 @@ func dropPersonalTokens(r *http.Request, workspaceID, userID int64) {
 	if n, _ := res.RowsAffected(); n > 0 {
 		audit(r, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
+	// the hooks they made act no more where they no longer read (api/integrations.go)
+	stopOrphanHooks(r.Context(), db.DB, workspaceID, 0)
 }

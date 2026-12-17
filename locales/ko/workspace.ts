@@ -245,7 +245,7 @@ export const workspace: Record<string, string> = {
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
     "이 주소로 {json} 형식의 요청을 보내면 해당 채널에 웹훅의 이름으로 메시지가 올라와요. 주소를 아는 누구나 그 채널에 쓸 수 있으니, 꼭 필요한 서비스에만 알려 주세요.",
   "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
-    "Slack 웹훅 형식을 지원하는 도구는 같은 주소로 그대로 보낼 수 있어요. 주소 끝에 {slack}을 붙이면 그곳으로 보낸 내용은 모두 Slack 형식으로 읽어요.",
+    "Slack 웹훅 형식을 지원하는 도구는 같은 주소로 그대로 보낼 수 있어요. 주소 끝에 {slack}을 붙이면 그 주소로 보낸 내용은 모두 Slack 형식으로 처리돼요.",
   "{name} writes in #{room}": "{name}: #{room}에 메시지 작성",
   Called: "이름",
   "Make the address": "주소 만들기",
@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "읽을 수 있는 모든 채널",
   Show: "보기",
   "Nothing earlier.": "더 이전 항목은 없어요.",
-  "No file has been said here yet.": "아직 여기에 올라온 파일이 없어요.",
+  "No file has been sent here yet.": "아직 여기에 올라온 파일이 없어요.",
   "Earlier files": "이전 파일",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -402,10 +402,10 @@ export const workspace: Record<string, string> = {
   "a link for one person": "한 사람용 링크",
   "used {uses} of {most}": "{most}회 중 {uses}회 사용",
   "guests until {date}": "게스트, {date}까지",
-  "into {rooms}": "{rooms}(으)로",
+  "into {rooms}": "채널: {rooms}",
   "used by {names}": "사용한 사람: {names}",
   "guest until {date}": "게스트, {date}까지",
-  "yes, deactivate {name}": "네, {name} 비활성화",
+  "yes, deactivate {name}": "네, {name} 님 비활성화",
   deactivate: "비활성화",
   "change the last day": "마지막 날 변경",
   "set a last day": "마지막 날 설정",
@@ -413,7 +413,7 @@ export const workspace: Record<string, string> = {
   "no last day": "마지막 날 없음",
   "Nobody is deactivated. Whoever is, keeps what they wrote, and can be brought back from here.": "비활성화된 사람이 없어요. 비활성화되어도 쓴 내용은 남고, 여기서 다시 활성화할 수 있어요.",
   "guest, last day {date}": "게스트, 마지막 날 {date}",
-  "deactivated by {name}, {date}": "{name}이(가) 비활성화, {date}",
+  "deactivated by {name}, {date}": "{name} 님이 비활성화함, {date}",
   "deactivated, {date}": "비활성화됨, {date}",
   "New last day (optional)": "새 마지막 날 (선택)",
   "bring back": "다시 활성화",
@@ -480,7 +480,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "건: 핸들이 이미 쓰이고 있거나 올바르지 않은 그룹",
   "invite to claim": "받아 가도록 초대",
   "messages the archive names twice, or by no number": "건: 압축 파일에 두 번 나오거나 번호가 없는 메시지",
-  "messages with no time Slack could be read for": "건: Slack에서 시간을 읽을 수 없는 메시지",
+  "messages whose time could not be read from Slack's export": "건: Slack 내보내기에서 시간을 읽을 수 없었던 메시지",
   "messages with nothing in them": "건: 내용이 없는 메시지",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "건: Slack이 자동으로 남기는 알림 (참여, 나감, 이름 변경 등). 누가 쓴 메시지가 아니에요",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "건: 이 서버의 워크스페이스 인원 한도를 넘는 사람 (비활성화되었고, 자리가 나면 다시 활성화할 수 있어요)",

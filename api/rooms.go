@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 )
 
@@ -23,14 +23,15 @@ import (
 
 // mayNotWrite is why this person may not write in a room they can read, or
 // "" when they may. A room of announcements is written in by its keepers
-// and read by everybody; answering with a reaction is still everybody's.
+// and its moderators, and read by everybody; answering with a reaction is
+// still everybody's.
 // A public room one has left is read from outside: nothing is written in
 // it, by any role, until they are back in.
 func mayNotWrite(ctx context.Context, c Channel, m Membership) string {
 	if c.Left {
 		return leftWords
 	}
-	if c.Posting == "admins" && !m.Role.atLeast(RoleAdmin) {
+	if c.Posting == "admins" && !moderates(ctx, m, c) {
 		return "only the admins of the workspace write in this room"
 	}
 	return ""
@@ -118,7 +119,7 @@ func quietAmong(ctx context.Context, ids []int64) map[int64]bool {
 		         case when dnd_from < dnd_to then minute >= dnd_from and minute < dnd_to
 		              else minute >= dnd_from or minute < dnd_to end)`, ids)
 	if err != nil {
-		log.Printf("quiet among: %v", err)
+		borgo.LogContext(ctx).Error("quiet among", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -261,6 +262,29 @@ func groupsFor(ctx context.Context, workspaceID int64) ([]UserGroup, error) {
 	return out, rows.Err()
 }
 
+// groupsSeenBy is the groups as somebody who sees only these people sees
+// them: each with those of its people, and none that has nobody of them
+func groupsSeenBy(groups []UserGroup, people []Person) []UserGroup {
+	seen := make(map[int64]bool, len(people))
+	for _, p := range people {
+		seen[p.ID] = true
+	}
+	out := []UserGroup{}
+	for _, g := range groups {
+		var ids []int64
+		for _, id := range g.UserIDs {
+			if seen[id] {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			g.UserIDs = ids
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // groupMentioned is who a message calls through a group's name, among the
 // people in the room: a group is a way to name them, not a way in
 func groupMentioned(ctx context.Context, workspaceID int64, body string, readers map[int64]string) map[int64]bool {
@@ -344,7 +368,7 @@ func setGroupMembers(ctx context.Context, tx *sql.Tx, groupID, workspaceID int64
 
 //borgo:route POST /api/w/{workspace}/groups
 func createGroup(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}
@@ -379,9 +403,26 @@ func createGroup(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusCreated, UserGroup{ID: id, Handle: in.Handle, Name: in.Name, UserIDs: in.UserIDs})
 }
 
+// keptBySCIM refuses a change by hand to a group the identity provider
+// keeps over SCIM: its members are the provider's word, which rules read
+// to name admins and to take them back. An admin who could add somebody to
+// it would name an admin by the back door (attack round A4). True having
+// answered.
+func keptBySCIM(w http.ResponseWriter, r *http.Request, groupID int64) bool {
+	var kept bool
+	if err := db.DB.QueryRowContext(r.Context(), `select exists (select 1 from scim_groups where group_id = $1)`, groupID).Scan(&kept); err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the group")
+		return true
+	}
+	if kept {
+		fail(w, http.StatusConflict, "the identity provider keeps this group: change it there")
+	}
+	return kept
+}
+
 //borgo:route PUT /api/w/{workspace}/groups/{id}
 func changeGroup(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}
@@ -390,6 +431,9 @@ func changeGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if keptBySCIM(w, r, id) {
+		return
+	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not change the group")
@@ -417,11 +461,14 @@ func changeGroup(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route DELETE /api/w/{workspace}/groups/{id}
 func removeGroup(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if keptBySCIM(w, r, id) {
+		return
+	}
 	res, err := db.DB.ExecContext(r.Context(), `delete from user_groups where id = $1 and workspace_id = $2`, id, m.WorkspaceID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not remove the group")

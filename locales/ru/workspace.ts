@@ -33,10 +33,10 @@ export const workspace: Record<string, string> = {
   "{n} inside": "участников: {n}",
   "1 reader": "1 читатель",
   "{n} readers": "читателей: {n}",
-  "Take {room} off the top": "Не держать наверху: {room}",
-  "Keep {room} at the top": "Держать наверху: {room}",
-  "Kept at the top of your rooms. Click to let it go back": "Комната держится наверху вашего списка. Нажмите, чтобы вернуть её на место",
-  "Keep this room at the top of yours": "Держать эту комнату наверху списка",
+  "Take {room} off the top": "Убрать из избранного: {room}",
+  "Keep {room} at the top": "Добавить в избранное: {room}",
+  "Kept at the top of your rooms. Click to let it go back": "Комната в избранном. Нажмите, чтобы убрать её оттуда",
+  "Keep this room at the top of yours": "Добавить комнату в избранное",
   "How {room} rings for you": "Уведомления для вас: {room}",
   "rings for everything": "уведомлять обо всём",
   "only when you are named": "только при упоминании",
@@ -90,7 +90,7 @@ export const workspace: Record<string, string> = {
   "Reads and writes in every public room, opens public rooms, pins messages, talks to anybody face to face.":
     "Читает и пишет во всех открытых комнатах, создаёт открытые комнаты, закрепляет сообщения, пишет лично кому угодно.",
   "Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.":
-    "Видит только те комнаты, куда добавлен, и людей в них. Не создаёт комнат и не начинает личную переписку.",
+    "Видит только те комнаты, куда его добавили, и людей в них. Не создаёт комнат и не начинает переписку.",
   "Invite somebody": "Пригласить кого-нибудь",
   "A link opens the door once, for a week.": "Ссылка открывает дверь один раз и действует неделю.",
   "Write an address and it is sent there; leave it empty and send the link yourself.":
@@ -223,9 +223,9 @@ export const workspace: Record<string, string> = {
   // bots and webhooks
   "Bots and webhooks": "Боты и вебхуки",
   "{name} is made. {what} is shown now and never again.":
-    "Готово: {name}. {what} показывается сейчас и больше никогда.",
+    "Готово: {name}. {what} показывается только сейчас.",
   "{name} is made. {what} is shown now and never again: only a fingerprint of it is kept.":
-    "Готово: {name}. {what} показывается сейчас и больше никогда: хранится только его отпечаток.",
+    "Готово: {name}. {what} показывается только сейчас: хранится лишь его отпечаток.",
   "Its new token": "Новый токен",
   "Its token": "Токен",
   "Its address": "Адрес",
@@ -236,7 +236,7 @@ export const workspace: Record<string, string> = {
   "never used": "ещё не использовался",
   Bots: "Боты",
   "An account nobody signs in to. A script speaks as it by sending {header} and its token to the same api this page uses; it reads and writes where a member may, and keeps nothing of the workspace.":
-    "Аккаунт, в который никто не входит. Скрипт говорит от его имени, отправляя {header} и его токен тому же API, которым пользуется эта страница; он читает и пишет там, где может участник, и ничего из пространства не хранит.",
+    "Аккаунт, в который никто не входит. Скрипт говорит от его имени, отправляя {header} с его токеном в тот же API, которым пользуется эта страница; бот читает и пишет там же, где может участник, и ничего из пространства у себя не хранит.",
   "yes: the token in use stops working": "да: нынешний токен перестанет работать",
   "new token": "новый токен",
   "A bot called": "Имя бота",
@@ -250,7 +250,7 @@ export const workspace: Record<string, string> = {
   Called: "Название",
   "Make the address": "Создать адрес",
   "Addresses piazza posts to": "Адреса, на которые пишет piazza",
-  "Whoever runs this server turned these off.": "Администраторы этого сервера их отключили.",
+  "Whoever runs this server turned these off.": "Тот, кто управляет этим сервером, их отключил.",
   "When something is said in the room - everything, or what begins with a word, like {word} - it is posted to the address, signed with a secret. If the address answers {json}, that is said in the room.":
     "Когда в комнате что-то сказано — всё подряд или только то, что начинается с заданного слова, например {word}, — это отправляется на адрес и подписывается секретом. Если адрес отвечает {json}, ответ появляется в комнате.",
   "The address must be on the public internet.": "Адрес должен быть доступен из интернета.",
@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "все доступные вам комнаты",
   Show: "Показать",
   "Nothing earlier.": "Более ранних нет.",
-  "No file has been said here yet.": "Здесь пока не отправляли файлов.",
+  "No file has been sent here yet.": "Здесь пока не отправляли файлов.",
   "Earlier files": "Более ранние файлы",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -329,7 +329,7 @@ export const workspace: Record<string, string> = {
   "You are not in this room. It is public, so you can read it; join to write in it, and to have it on your list.":
     "Вы не состоите в этой комнате. Она открытая, поэтому читать её можно; присоединитесь, чтобы писать в ней и видеть её в своём списке.",
   "Join {room}": "Присоединиться к комнате {room}",
-  Join: "Вступить",
+  Join: "Присоединиться",
   "not joined": "вы не в комнате",
   "let @channel and @here be used here by whoever the workspace lets": "разрешить @channel и @here здесь всем, кому это разрешает пространство",
   "keep @channel and @here for admins in this room": "оставить @channel и @here в этой комнате только администраторам",
@@ -368,7 +368,7 @@ export const workspace: Record<string, string> = {
   "Set who may do what": "Задать, кто что может",
 
   // who is away, a guest's last day, links for many, invites by the hundred
-  "Rooms to land in": "Комнаты для входа",
+  "Rooms to land in": "Стартовые комнаты",
   "Besides the rooms every newcomer starts in. A guest lands only in these.": "Помимо комнат, в которые попадает каждый новичок. Гость попадает только в эти.",
   Everyone: "Все",
   Members: "Участники",
@@ -385,7 +385,7 @@ export const workspace: Record<string, string> = {
   "One link that lets in up to {most} people, for up to {days} days. Anybody holding it walks in: post it where only the people you mean will read it.":
     "Одна ссылка, по которой могут войти до {most} человек, не дольше {days} дн. Войти может любой, у кого она есть: публикуйте её только там, где её прочтут те, кому она предназначена.",
   "How many people": "Сколько человек",
-  "Open for days": "Действует дней",
+  "Open for days": "Срок действия, дней",
   "Write the link": "Создать ссылку",
   "Copy this link and pass it on. It lets in {count} people until {date}, and is shown this once:":
     "Скопируйте эту ссылку и передайте её. По ней могут войти {count} чел. до {date}; она показывается только сейчас:",
@@ -417,7 +417,7 @@ export const workspace: Record<string, string> = {
     "Отключённых нет. Тот, кого отключат, сохранит всё, что написал, и отсюда его можно будет вернуть.",
   "guest, last day {date}": "гость, последний день {date}",
   "deactivated by {name}, {date}": "отключил(а) {name}, {date}",
-  "deactivated, {date}": "отключён, {date}",
+  "deactivated, {date}": "отключён(а), {date}",
   "New last day (optional)": "Новый последний день (необязательно)",
   "bring back": "вернуть",
   "deactivated:": "отключает:",
@@ -483,7 +483,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "— группы, чей идентификатор уже занят или недопустим",
   "invite to claim": "пригласить забрать",
   "messages the archive names twice, or by no number": "— сообщения, которые встречаются в архиве дважды или без номера",
-  "messages with no time Slack could be read for": "— сообщения из Slack без читаемого времени",
+  "messages whose time could not be read from Slack's export": "— сообщения, время которых не удалось прочитать в экспорте Slack",
   "messages with nothing in them": "— пустые сообщения",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "— уведомления, которые Slack пишет сам (вошёл, вышел, переименовал): их никто не писал",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "— люди сверх того, сколько вмещает пространство на этом сервере: они отключены, и их можно вернуть, когда освободится место",

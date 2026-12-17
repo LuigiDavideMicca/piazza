@@ -52,9 +52,11 @@ const zone = (local: boolean) => (local ? undefined : "UTC");
 // language the page says it is in. Asked of the document, not of a
 // variable: on the server several pages in several languages are being
 // rendered at once.
-const DATES: Record<string, string> = { it: "it-IT", es: "es-ES", pt: "pt-BR", ru: "ru-RU", zh: "zh-CN", ja: "ja-JP", ko: "ko-KR", af: "af-ZA" };
+const DATES: Record<string, string> = { de: "de-DE", fr: "fr-FR", it: "it-IT", es: "es-ES", pt: "pt-BR", ru: "ru-RU", zh: "zh-CN", ja: "ja-JP", ko: "ko-KR", af: "af-ZA" };
 const tongue = (local: boolean) => (local && typeof document !== "undefined" && DATES[document.documentElement.lang]) || "en-GB";
 const DAYS: Record<string, [string, string]> = {
+  "de-DE": ["Heute", "Gestern"],
+  "fr-FR": ["Aujourd’hui", "Hier"],
   "it-IT": ["Oggi", "Ieri"],
   "es-ES": ["Hoy", "Ayer"],
   "pt-BR": ["Hoje", "Ontem"],

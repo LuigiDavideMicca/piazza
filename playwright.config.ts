@@ -44,9 +44,16 @@ export default defineConfig({
       BORGO_HOST: "127.0.0.1",
       // a suite signs up and writes faster than a person does
       RATE_LIMITS: "0",
+      // and opens pages faster, each with its sockets, from one address and
+      // a few sessions: borgo's handshakes a minute (1200 an address, 120 a
+      // session) are for people
+      BORGO_WS_HANDSHAKES_PER_CLIENT: "0",
+      BORGO_WS_HANDSHAKES_PER_SESSION: "0",
       // the instance admin the admin page's tests sign in as (e2e/kit.ts's
       // instanceAdmin), whoever was the first account of this database
       INSTANCE_ADMINS: [process.env.INSTANCE_ADMINS, "e2eadmin"].filter(Boolean).join(","),
+      // the demo, as the public instance may run it: e2e/demo.e2e.ts walks in
+      DEMO: process.env.DEMO ?? "on",
     },
   },
 });

@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -271,7 +271,7 @@ func previewRetention(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := countPast(r.Context(), m.WorkspaceID, in)
 	if err != nil {
-		log.Printf("retention: preview: %v", err)
+		borgo.Log(r).Error("retention: preview", "err", err)
 		fail(w, http.StatusInternalServerError, "could not count that")
 		return
 	}
@@ -412,18 +412,18 @@ func sweepOld(ctx context.Context) {
 		ids, err := messageIDs(ctx, `with `+rulesSet+`, `+pastMessages+`
 			select id from past where not pinned and not held and not answered order by id limit 500`)
 		if err != nil {
-			log.Printf("retention: %v", err)
+			borgo.LogContext(ctx).Error("retention", "err", err)
 			return
 		}
 		if len(ids) == 0 {
 			break
 		}
 		if err := dropFilesOf(ctx, ids); err != nil {
-			log.Printf("retention: files: %v", err)
+			borgo.LogContext(ctx).Error("retention: files", "err", err)
 			return
 		}
 		if _, err := db.DB.ExecContext(ctx, `delete from messages where id = any($1)`, ids); err != nil {
-			log.Printf("retention: %v", err)
+			borgo.LogContext(ctx).Error("retention", "err", err)
 			return
 		}
 	}
@@ -439,19 +439,19 @@ func emptyOldRoots(ctx context.Context) {
 		  from past where past.id = m.id and not past.pinned and not past.held and past.answered and not past.gone
 		returning m.id`)
 	if err != nil {
-		log.Printf("retention: threads: %v", err)
+		borgo.LogContext(ctx).Error("retention: threads", "err", err)
 		return
 	}
 	if len(ids) == 0 {
 		return
 	}
 	if err := dropFilesOf(ctx, ids); err != nil {
-		log.Printf("retention: files: %v", err)
+		borgo.LogContext(ctx).Error("retention: files", "err", err)
 		return
 	}
 	for _, table := range []string{"reactions", "mentions"} {
 		if _, err := db.DB.ExecContext(ctx, `delete from `+table+` where message_id = any($1)`, ids); err != nil {
-			log.Printf("retention: %s: %v", table, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("retention: %s", table), "err", err)
 		}
 	}
 }
@@ -465,7 +465,7 @@ func sweepOldFiles(ctx context.Context) {
 			delete from attachments a using (select id, message_id from oldfiles where not pinned and not held order by id limit 500) old
 			 where a.id = old.id returning a.id, old.message_id`)
 		if err != nil {
-			log.Printf("retention: old files: %v", err)
+			borgo.LogContext(ctx).Error("retention: old files", "err", err)
 			return
 		}
 		var gone []string
@@ -488,7 +488,7 @@ func sweepOldFiles(ctx context.Context) {
 			    and not exists (select 1 from attachments a where a.message_id = m.id)
 			    and m.fwd_body = '' and not exists (select 1 from polls p where p.message_id = m.id)
 			    and not exists (select 1 from voice_sessions v where v.message_id = m.id)`, from); err != nil {
-			log.Printf("retention: emptied messages: %v", err)
+			borgo.LogContext(ctx).Error("retention: emptied messages", "err", err)
 		}
 	}
 }

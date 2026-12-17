@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -64,6 +64,11 @@ type Event struct {
 // the browser named by its family. A line that cannot be written is said in
 // the server's own log and undoes nothing: what happened, happened.
 func audit(r *http.Request, e Event) {
+	// what a visitor of the demo does is no event of the real instance: the
+	// demo goes every night, and its doors would bury the log's
+	if me, ok := borgo.GetSession[Me](r); ok && me.Demo {
+		return
+	}
 	writeEvent(context.WithoutCancel(r.Context()), r, e)
 }
 
@@ -107,7 +112,7 @@ func writeEvent(ctx context.Context, r *http.Request, e Event) {
 		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		logrule.Clean(e.Kind, 40), outcome, logrule.Clean(e.Reason, 100), nullID(e.Actor), logrule.Clean(e.ActorName, 100),
 		nullID(e.Subject), logrule.Clean(e.SubjectName, 100), nullID(e.Workspace), logrule.Clean(e.Target, 300), network, agent); err != nil {
-		log.Printf("security log: %s was not written: %v", e.Kind, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("security log: %s was not written", e.Kind), "err", err)
 	}
 }
 
@@ -248,7 +253,7 @@ func listEvents(w http.ResponseWriter, r *http.Request, scope eventScope, page i
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+eventColumns+eventsFrom+where+` order by e.id desc limit $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
-		log.Printf("security log: %v", err)
+		borgo.Log(r).Error("security log", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the log")
 		return
 	}
@@ -283,7 +288,7 @@ func exportEvents(w http.ResponseWriter, r *http.Request, me Me, scope eventScop
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+eventColumns+eventsFrom+where+` order by e.id limit $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
-		log.Printf("security log export: %v", err)
+		borgo.Log(r).Error("security log export", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the log")
 		return
 	}
@@ -307,7 +312,7 @@ func exportEvents(w http.ResponseWriter, r *http.Request, me Me, scope eventScop
 		out.Row(e.At.UTC().Format(time.RFC3339), e.Kind, e.Outcome, e.Reason, e.Actor, e.Subject, e.Workspace, e.Target, e.Network, e.Agent)
 	}
 	if err := out.Flush(); err != nil {
-		log.Printf("security log export: %v", err)
+		borgo.Log(r).Error("security log export", "err", err)
 	}
 }
 
@@ -381,7 +386,7 @@ func sweepSecurityLog(ctx context.Context) {
 			`delete from security_events where id in (
 			   select id from security_events where at < now() - make_interval(days => $1) order by at limit 5000)`, days)
 		if err != nil {
-			log.Printf("security log: sweep: %v", err)
+			borgo.LogContext(ctx).Error("security log: sweep", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n < 5000 {

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"slices"
 	"time"
@@ -69,6 +68,40 @@ func measure(f borgo.File, kind string) (width, height int, thumb string) {
 	return info.Width, info.Height, ""
 }
 
+// the most pixels on a side a face and a workspace's emoji may have. Both are
+// shown inline to everybody, small, and decoded whole by every browser that
+// shows them: a 16,000-pixel square of 31 KB is a gigabyte in memory, five
+// of them in a room's history are a phone's tab gone (I11 of the attack
+// round). An attachment is not held to this: past picture.MaxPixels it is
+// shown as a file, never inline
+const (
+	maxFaceSide  = 4096
+	maxEmojiSide = 1024
+)
+
+// tooManyPixels says whether a picture's header says it is larger than side
+// on either side. What is not a picture at all is the store's to refuse
+func tooManyPixels(f borgo.File, side int) bool {
+	src, err := f.Open()
+	if err != nil {
+		return false
+	}
+	defer src.Close()
+	rs, ok := src.(io.ReadSeeker)
+	if !ok {
+		return false
+	}
+	return sideOver(rs, side)
+}
+
+func sideOver(rs io.ReadSeeker, side int) bool {
+	info, err := picture.Inspect(rs)
+	if err != nil && !errors.Is(err, picture.ErrTooLarge) {
+		return false
+	}
+	return info.Width > side || info.Height > side
+}
+
 // finish fills in the addresses of an attachment read from its row
 func (a *Attachment) finish(thumb string) {
 	a.URL = attachmentURL(a.ID)
@@ -117,8 +150,10 @@ const backfillBatch = 50
 // thumbsLater asks for an attachment's copies
 func thumbsLater(ctx context.Context, id string) {
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "thumb", id, thumbJob{Attachment: id}); err != nil {
-		log.Printf("thumb: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("thumb: %s", id), "err", err)
+		return
 	}
+	fairLater(context.WithoutCancel(ctx), "thumb", id, time.Second)
 }
 
 // backfillThumbs is asked for at every start: the pictures uploaded before
@@ -129,7 +164,7 @@ func backfillThumbs() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := enqueue(ctx, db.DB, "thumb", "backfill", thumbJob{Backfill: true}); err != nil {
-		log.Printf("thumb: backfill: %v", err)
+		borgo.LogContext(ctx).Error("thumb: backfill", "err", err)
 	}
 }
 
@@ -235,7 +270,7 @@ func makeThumbs(ctx context.Context, id string) error {
 		return err
 	}
 	for i, t := range thumbs {
-		if err := thumbFiles.Put(ctx, id+"."+thumbSizes[i].suffix, t.Data); err != nil {
+		if err := putFile(ctx, thumbFiles, id+"."+thumbSizes[i].suffix, t.Data); err != nil {
 			return err
 		}
 	}
@@ -260,7 +295,7 @@ func settleThumb(ctx context.Context, id, thumb string, width, height int) bool 
 		`update attachments set thumb = $2, width = coalesce($3::integer, width), height = coalesce($4::integer, height)
 		  where id = $1 and thumb = ''`, id, thumb, w, h)
 	if err != nil {
-		log.Printf("thumb: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("thumb: %s", id), "err", err)
 		return false
 	}
 	n, _ := res.RowsAffected()

@@ -41,8 +41,8 @@ export const letters: Record<string, string> = {
   "October": "10月",
   "November": "11月",
   "December": "12月",
-  "Its letters, and what it tells a closed browser, are written in it too.": "它发出的邮件，以及发给已关闭浏览器的通知，也会使用这种语言。",
+  "Its letters, and what it tells a closed browser, are written in it too.": "它发出的邮件，以及在浏览器关闭时推送的通知，也会使用这种语言。",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{name} 在 {workspace} 迁移到 piazza 之前写的内容，正以你的名字在那里等着你。",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{workspace} 迁移到 piazza 之前 {name} 写下的内容，已经在那里等你，署的是你的名字。",
 };

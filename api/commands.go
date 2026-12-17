@@ -1,7 +1,6 @@
 package api
 
 import (
-	"log"
 	"net/http"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -47,7 +46,7 @@ func roomCommands(w http.ResponseWriter, r *http.Request) {
 		  where o.channel_id = $1 and o.failures < $2 and o.trigger like '/_%'
 		  order by lower(o.trigger), o.id`, c.ID, outgoingGiveUp)
 	if err != nil {
-		log.Printf("commands: %v", err)
+		borgo.Log(r).Error("commands", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the room's commands")
 		return
 	}

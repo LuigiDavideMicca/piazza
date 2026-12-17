@@ -11,6 +11,7 @@ const SAYS: Record<string, string> = {
   WORKSPACE_IMPORT: "Who may bring a workspace in from an archive",
   MAX_UPLOAD_MB: "The most one file may weigh",
   MAX_STORAGE_MB: "The most a workspace's files may weigh (0: no limit)",
+  MAX_UPLOAD_DAY_MB: "The most one person may upload in a day, in every workspace together (0: no limit)",
   MAX_WORKSPACES_PER_USER: "The most workspaces one person may open (0: no limit)",
   MAX_MEMBERS: "The most people in one workspace (0: no limit)",
   IMPORT_MAX_MB: "The most an archive to import may weigh",

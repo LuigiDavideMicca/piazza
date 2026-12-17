@@ -41,8 +41,8 @@ type Ask struct {
 	// they are a member of
 	Role string
 	Query
-	// the terms as search_bare gives them (folded, and bare of the accents
-	// of Latin letters), the words folded as one text,
+	// the terms as search_plain gives them (folded, the accents of Latin
+	// and Greek letters taken off, a Vietnamese word's tones), the words folded as one text,
 	// and what the index is asked for: an int[] as postgres writes one
 	Folded []string
 	Whole  string
@@ -112,7 +112,7 @@ func (a Ask) Hits() (string, []any) {
 	var rest []string
 	folded := false
 	if len(a.Folded) > 0 {
-		own = append(own, `search_bare_grams(m.body) @> `+arg(a.Grams)+`::int[]`)
+		own = append(own, `search_plain_grams(m.body) @> `+arg(a.Grams)+`::int[]`)
 		for _, term := range a.Folded {
 			if !Exact(term) {
 				folded = true
@@ -170,7 +170,7 @@ func (a Ask) Hits() (string, []any) {
 	// the message folded once for every condition that reads it: `offset 0`
 	// again, which keeps postgres from writing the fold out in each of them
 	const fold = `
- cross join lateral (select search_bare(m.body) as folded offset 0) f`
+ cross join lateral (select search_plain(m.body) as folded offset 0) f`
 	where := `
  where ` + strings.Join(rest, `
    and `)

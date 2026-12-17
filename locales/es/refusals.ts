@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "no tienes ningún recordatorio con ese número",
   "no such attachment": "ese archivo adjunto no existe",
   "no such bot": "ese bot no existe",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "este bot está en una sala privada o en una conversación en la que no estás: solo quien las lee todas puede darle una clave nueva",
   "no such browser of yours is signed in": "no tienes la sesión iniciada en ese navegador",
   "no such channel": "esa sala no existe",
   "no such emoji": "ese emoji no existe",
@@ -223,7 +224,7 @@ export const refusals: Record<string, string> = {
   "only its author or an admin can delete a message": "solo su autor o un administrador puede eliminar un mensaje",
   "only the admins of the workspace start a call in this room": "en esta sala solo los administradores del espacio de trabajo inician llamadas",
   "only the admins of the workspace write in this room": "en esta sala solo escriben los administradores del espacio de trabajo",
-  "piazza is not written in that language yet": "piazza todavía no está traducida a ese idioma",
+  "piazza is not written in that language yet": "piazza todavía no está traducido a ese idioma",
   "saved, but could not be read back": "guardado, pero no se pudo volver a leer",
   "sign in to continue": "inicia sesión para continuar",
   "slow down a little": "ve un poco más despacio",
@@ -285,8 +286,8 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "ya hay uno con ese nombre: quítalo primero",
   "these do not look like email addresses: {addresses}": "estas no parecen direcciones de correo: {addresses}",
   "they are not in this call": "esa persona no está en esta llamada",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "es la única persona propietaria de {workspaces}: elimina antes esos espacios de trabajo, o pídele que los ceda",
-  "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "esta llamada está llena: aquí caben como máximo {n} personas por llamada. Una más grande necesita un servidor de medios, que esta piazza no tiene",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "es la única persona propietaria de {workspaces}: elimina antes esos espacios de trabajo, o pídele que los ceda a otro propietario",
+  "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "esta llamada está llena: aquí caben como máximo {n} personas por llamada. Una más grande necesita un servidor de medios, que este piazza no tiene",
   "this channel is archived": "esta sala está archivada",
   "this invite was used, revoked, or has expired": "esta invitación ya se usó, se revocó o ha expirado",
   "this link was used already, or has expired. Ask for a new one": "este enlace ya se usó, o ha expirado. Pide uno nuevo",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "un archivo del archivo comprimido no es lo que debería ser",
   "this is not a workspace exported from piazza": "esto no es un espacio de trabajo exportado desde piazza",
   "this archive was written by a newer piazza: update this server first": "este archivo lo escribió una versión más nueva de piazza: actualiza antes este servidor",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "esto no es un espacio de trabajo exportado desde Slack: no tiene users.json ni channels.json",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "esto no es un espacio de trabajo exportado desde Slack: no tiene users.json ni channels.json",
   "the account that began this import is no longer here": "la cuenta que empezó esta importación ya no está aquí",
   "you may no longer bring a workspace in on this server": "ya no puedes traer espacios de trabajo a este servidor",
   "the archive holds more rooms or people than one workspace here does": "el archivo tiene más salas o personas de las que admite aquí un espacio de trabajo",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "no se pudieron leer los comandos de la sala",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "no se pudo contactar con el directorio: inténtalo de nuevo en un momento",
+  "too many tries for that name: wait a few minutes": "demasiados intentos con ese nombre: espera unos minutos",
+  "the directory holds no email address for you: ask whoever runs it to add one": "el directorio no tiene ninguna dirección de correo tuya: pide a quien lo gestiona que añada una",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "el servidor está ocupado: inténtalo de nuevo en un momento",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "demasiados cierres de sesión",
 };

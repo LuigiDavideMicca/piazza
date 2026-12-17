@@ -201,7 +201,7 @@ export const chat: Record<string, string> = {
   member: "成员",
   guest: "访客",
   "in the square now": "在线",
-  away: "离线",
+  away: "离开",
   "Edit your profile": "编辑个人资料",
   "{hour} where they are {zone}": "对方当地时间 {hour} {zone}",
 

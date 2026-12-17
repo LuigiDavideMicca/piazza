@@ -1,7 +1,7 @@
 // the stream of events a token listens on, and the api's reference (0.8)
 export const bots: Record<string, string> = {
   "A token can also listen: {stream} sends what happens in the rooms it reads, as it happens. Every route, and which of them a token reaches, is in {reference}; this server gives the same as {spec}.":
-    "토큰은 들을 수도 있어요. {stream}은(는) 읽을 수 있는 채널에서 일어나는 일을 일어나는 즉시 보내요. 모든 경로와 그중 토큰이 닿는 경로는 {reference}에 있고, 이 서버는 같은 내용을 {spec}(으)로도 제공해요.",
+    "토큰으로 이벤트를 받을 수도 있어요. {stream} 경로는 토큰이 읽을 수 있는 채널에서 일어나는 일을 바로바로 보내요. 모든 경로와 그중 토큰으로 쓸 수 있는 경로는 {reference}에 있고, 같은 내용을 {spec} 형식으로도 제공해요.",
   "the api's reference":
     "API 레퍼런스",
   "the stream of events is for a token: a page hears its rooms on its own socket":

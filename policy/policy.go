@@ -37,6 +37,32 @@ func ParseSignin(raw string) (Signin, error) {
 	return "", fmt.Errorf(`SIGNIN: expected "password" or "provider", got %q`, raw)
 }
 
+// Passkeys is PASSKEYS: what a passkey may do at the door.
+type Passkeys string
+
+const (
+	// a passkey signs its person in by itself, with the PIN or the
+	// fingerprint its device asks, and is a second step after a password:
+	// as piazza 0.8 shipped
+	PasskeySignIn Passkeys = "sign-in"
+	// a passkey is a second step only: after the password, never instead of
+	// it. For an operator who counts "something you have" and "something
+	// you know" as two, and a device's PIN as neither: the sign-in by passkey
+	// alone is not offered and is refused if asked
+	PasskeySecondStep Passkeys = "second-step"
+)
+
+// ParsePasskeys reads PASSKEYS. A value nobody recognises is an error, to be
+// refused at boot: a typo must not read as "sign-in", which is the looser of
+// the two.
+func ParsePasskeys(raw string) (Passkeys, error) {
+	switch v := Passkeys(strings.ToLower(strings.TrimSpace(raw))); v {
+	case PasskeySignIn, PasskeySecondStep:
+		return v, nil
+	}
+	return "", fmt.Errorf(`PASSKEYS: expected "sign-in" or "second-step", got %q`, raw)
+}
+
 // ---------------------------------------------------------------------------
 // how long a browser stays signed in
 

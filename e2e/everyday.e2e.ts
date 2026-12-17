@@ -70,7 +70,13 @@ test("every room is read at once, from the sidebar, from the keys, and in every 
   await page.goto(`/w/${slug}/rooms`);
   await tab.goto(`/w/${slug}/rooms`);
   const newsRow = (p: Page) => side(p).locator("a.row", { hasText: "news" });
-  await expect(newsRow(page).locator(".badge")).toHaveText("2");
+  // the number the eye reads on the badge, without the word kept for a screen reader
+  const seen = (p: Page) =>
+    newsRow(p)
+      .locator(".badge")
+      .evaluate((el) => [...el.childNodes].filter((n) => !(n instanceof Element && n.classList.contains("sr-only"))).map((n) => n.textContent).join("").trim(), undefined, { timeout: 2000 })
+      .catch(() => "");
+  await expect.poll(() => seen(page)).toBe("2");
   await side(page).getByRole("button", { name: /Mark every room read/ }).click();
   await expect(newsRow(page).locator(".badge")).toHaveCount(0);
   // the other tab hears of it
@@ -79,7 +85,7 @@ test("every room is read at once, from the sidebar, from the keys, and in every 
 
   // Shift Esc does the same
   await fill();
-  await expect(newsRow(page).locator(".badge")).toHaveText("2");
+  await expect.poll(() => seen(page)).toBe("2");
   await page.locator("main, .stage").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
   await page.keyboard.press("Shift+Escape");
   await expect(newsRow(page).locator(".badge")).toHaveCount(0);

@@ -28,8 +28,8 @@ func init() {
 	// read after the provider was: package variables are all set before
 	// any init runs
 	if instance.signin == policy.Provider {
-		if sso == nil {
-			log.Fatalf(`piazza: SIGNIN is "provider" and no identity provider is set: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET, or nobody could sign in`)
+		if !anyProvider() {
+			log.Fatalf(`piazza: SIGNIN is "provider" and no identity provider is set: OIDC (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET), SAML (SAML_IDP_METADATA_URL or _FILE) or LDAP (LDAP_URL), or nobody could sign in`)
 		}
 		// an invite makes an account with a password, which this refuses: the
 		// two together would let nobody new in, and say nothing about it
@@ -120,7 +120,7 @@ func sweepSessions(ctx context.Context) {
 	if err := db.DB.QueryRowContext(ctx,
 		`select min(session_lifetime_minutes), min(session_idle_minutes) from workspaces
 		  where session_lifetime_minutes is not null or session_idle_minutes is not null`).Scan(&shortest, &idlest); err != nil {
-		log.Printf("sessions: %v", err)
+		borgo.LogContext(ctx).Error("sessions", "err", err)
 		return
 	}
 	least := sessionsOf(shortest, idlest)
@@ -136,7 +136,7 @@ func sweepSessions(ctx context.Context) {
 		    and (s.created_at < now() - $1::interval or s.last_seen_at < now() - $2::interval)
 		  limit 5000`, least.Lifetime.String(), idle.String())
 	if err != nil {
-		log.Printf("sessions: %v", err)
+		borgo.LogContext(ctx).Error("sessions", "err", err)
 		return
 	}
 	now := time.Now()
@@ -146,7 +146,7 @@ func sweepSessions(ctx context.Context) {
 		var began, seen time.Time
 		var lifetime, idle sql.NullInt64
 		if err := rows.Scan(&id, &began, &seen, &lifetime, &idle); err != nil {
-			log.Printf("sessions: %v", err)
+			borgo.LogContext(ctx).Error("sessions", "err", err)
 			rows.Close()
 			return
 		}
@@ -160,7 +160,7 @@ func sweepSessions(ctx context.Context) {
 	}
 	// ended as a browser closed from another is: listed nowhere, and nobody's
 	if _, err := db.DB.ExecContext(ctx, `update sessions set revoked_at = now() where id = any($1) and revoked_at is null`, over); err != nil {
-		log.Printf("sessions: %v", err)
+		borgo.LogContext(ctx).Error("sessions", "err", err)
 		return
 	}
 	ended := make(map[string]bool, len(over))

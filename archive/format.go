@@ -51,6 +51,92 @@ type Manifest struct {
 	Groups      []Group           `json:"groups"`
 	Emoji       []Emoji           `json:"emoji"`
 	Rooms       []Room            `json:"rooms"`
+	// from 0.9, what the identity provider decided here: absent where it
+	// decided nothing, and in an archive of an older piazza or of Slack
+	Directory *Directory `json:"directory,omitempty"`
+	// from 0.9, the roles the workspace named for itself, and who holds them
+	Roles []CustomRole `json:"roles,omitempty"`
+}
+
+// CustomRole is a role a workspace named for itself: its capabilities, by
+// the names of access.Capabilities, and who holds it.
+type CustomRole struct {
+	Name         string       `json:"name"`
+	Capabilities []string     `json:"capabilities"`
+	People       []RoleHolder `json:"people,omitempty"`
+}
+
+type RoleHolder struct {
+	Person string `json:"person"`
+	// "directory" where a rule of the identity provider gave it; absent by hand
+	Source string `json:"source,omitempty"`
+}
+
+// Directory is what a workspace's identity provider decided in it: the
+// rules its admins wrote, the owner's word that it decides who is in, what
+// it gave whom, and the people and groups it holds over SCIM, under the ids
+// the provider knows them by - so that a provider pointed at the workspace
+// on another server goes on where it was. Never a SCIM token, nor its hash:
+// a token opens one workspace on one server, and an owner makes a new one
+// where the workspace lands, as for a bot's token or a webhook's address.
+type Directory struct {
+	Decides bool            `json:"decides"`
+	Rules   []DirectoryRule `json:"rules"`
+	// the role a rule last gave somebody, and the rooms the directory let
+	// somebody into: what it takes back, and nothing anybody did by hand
+	Granted []DirectoryGrant `json:"granted"`
+	Rooms   []DirectoryRoom  `json:"rooms"`
+	People  []SCIMPerson     `json:"scimPeople"`
+	Groups  []SCIMGroup      `json:"scimGroups"`
+	// how many SCIM tokens it had where it was exported: none is in here
+	Tokens int `json:"scimTokens"`
+}
+
+// DirectoryRule is a rule: a group as the provider writes it, the role its
+// people hold ("" for none), the rooms they are let into, and whose hand
+// wrote it - which the rooms are checked by when it is applied.
+type DirectoryRule struct {
+	Group     string   `json:"group"`
+	Role      string   `json:"role,omitempty"`
+	Rooms     []string `json:"rooms"`
+	CreatedBy string   `json:"createdBy,omitempty"`
+	// from 0.9, the roles of the workspace's own it gives, by their names
+	Roles []string `json:"roles,omitempty"`
+}
+
+type DirectoryGrant struct {
+	Person string `json:"person"`
+	Role   string `json:"role"`
+}
+
+type DirectoryRoom struct {
+	Room   string `json:"room"`
+	Person string `json:"person"`
+}
+
+// SCIMPerson is somebody the provider holds here, as it sent them.
+type SCIMPerson struct {
+	// the id piazza gave them, which the provider keeps and asks by
+	ID          string `json:"id"`
+	Person      string `json:"person"`
+	ExternalID  string `json:"externalId,omitempty"`
+	UserName    string `json:"userName"`
+	Email       string `json:"email,omitempty"`
+	GivenName   string `json:"givenName,omitempty"`
+	FamilyName  string `json:"familyName,omitempty"`
+	DisplayName string `json:"displayName,omitempty"`
+	Active      bool   `json:"active"`
+	// the provider made the account: its shown name is the provider's
+	Made bool `json:"made,omitempty"`
+}
+
+// SCIMGroup is a group the provider holds here, the workspace's group of
+// that handle.
+type SCIMGroup struct {
+	ID          string `json:"id"`
+	Group       string `json:"group"`
+	ExternalID  string `json:"externalId,omitempty"`
+	DisplayName string `json:"displayName"`
 }
 
 // Person is somebody of the workspace, named in the archive by Ref.
@@ -103,11 +189,28 @@ type Room struct {
 	// the workspace, 0 keeps everything
 	RetentionDays *int `json:"retentionDays,omitempty"`
 	// who is in a private room or a conversation; nobody needs a key to a public one
-	Members   []string  `json:"members,omitempty"`
-	CreatedBy string    `json:"createdBy,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	Members []string `json:"members,omitempty"`
+	// from 0.9, who keeps the room in order
+	Moderators []string  `json:"moderators,omitempty"`
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
 	// the entry its messages are in
 	Messages string `json:"messages"`
+	// the category a Discord channel was under: a section of the sidebar of
+	// whoever brings it in. Never in piazza's own archive, where the sidebar
+	// is each person's
+	Section string `json:"-"`
+	// from 0.9, the links kept at its top, in their order. An older piazza
+	// reads none of them
+	Links []RoomLink `json:"links,omitempty"`
+}
+
+// RoomLink is a link at the top of a room: a named address, or a message of
+// the room (its Ref, among the room's messages)
+type RoomLink struct {
+	Title   string `json:"title"`
+	URL     string `json:"url,omitempty"`
+	Message int64  `json:"message,omitempty"`
 }
 
 // Message is one line of a room. Refs to other messages name messages of
@@ -292,10 +395,20 @@ func (s *skips) list() []Skip {
 // piazza's own, read
 
 const (
-	// workspace.json: people and rooms, never what was said
-	maxManifest = 64 << 20
+	// workspace.json: people and rooms, never what was said. A workspace of
+	// some thousands of people writes a few MB
+	maxManifest = 32 << 20
+	// and the elements of its lists, all of them: people, groups and their
+	// members, rooms and theirs, emoji, the directory's rules. Each becomes a
+	// struct of up to a few hundred bytes, so this is what bounds the memory
+	// a manifest costs (I1 of the attack round: a 65 KB zip of "{}," asked
+	// for 8 GB)
+	maxManifestElems = 250_000
 	// one line of a room: a message of 8,000 characters, its edits, its reactions
 	maxLine = 4 << 20
+	// and the elements of a line's lists: files, reactions and who gave
+	// them, edits, a poll's options and votes
+	maxLineElems = 20_000
 )
 
 type piazzaArchive struct {
@@ -312,7 +425,7 @@ func ReadPiazza(z *Zip) (Source, error) {
 	if !z.Has(ManifestName) {
 		return nil, fmt.Errorf("%w: %s", ErrMissing, ManifestName)
 	}
-	if err := z.ReadJSON(ManifestName, maxManifest, &a.m); err != nil {
+	if err := z.ReadJSON(ManifestName, maxManifest, maxManifestElems, &a.m); err != nil {
 		return nil, err
 	}
 	if a.m.Format != Format {
@@ -345,7 +458,9 @@ func (a *piazzaArchive) Messages(room *Room, _ Names, fn func(*Message) error) e
 	defer rc.Close()
 	return eachLine(rc, func(line []byte) error {
 		var m Message
-		if err := json.Unmarshal(line, &m); err != nil {
+		if err := decodeBounded(line, maxLineElems, &m); errors.Is(err, ErrTooBig) {
+			return fmt.Errorf("%w: a message of %s", err, cut(room.Messages, 80))
+		} else if err != nil {
 			return fmt.Errorf("a message of %s is not what it should be: %w", cut(room.Messages, 80), err)
 		}
 		return fn(&m)
@@ -353,9 +468,12 @@ func (a *piazzaArchive) Messages(room *Room, _ Names, fn func(*Message) error) e
 }
 
 // eachLine reads lines of up to maxLine bytes, empty ones skipped
-func eachLine(r io.Reader, fn func([]byte) error) error {
+func eachLine(r io.Reader, fn func([]byte) error) error { return eachLineMax(r, maxLine, fn) }
+
+// eachLineMax reads lines of up to max bytes, empty ones skipped
+func eachLineMax(r io.Reader, max int, fn func([]byte) error) error {
 	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 64<<10), maxLine)
+	s.Buffer(make([]byte, 64<<10), max)
 	for s.Scan() {
 		line := s.Bytes()
 		if len(strings.TrimSpace(string(line))) == 0 {
@@ -367,7 +485,7 @@ func eachLine(r io.Reader, fn func([]byte) error) error {
 	}
 	if err := s.Err(); err != nil {
 		if errors.Is(err, bufio.ErrTooLong) {
-			return fmt.Errorf("%w: a line of more than %d bytes", ErrTooBig, maxLine)
+			return fmt.Errorf("%w: a line of more than %d bytes", ErrTooBig, max)
 		}
 		return err
 	}

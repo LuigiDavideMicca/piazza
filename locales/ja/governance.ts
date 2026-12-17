@@ -14,9 +14,9 @@ export const governance: Record<string, string> = {
   "Set the room's rule": "ルームのルールを設定",
   "Everything said in it is kept.": "このルームのメッセージはすべて保存されます。",
   "Conversations between people are kept for good.": "ダイレクトメッセージは無期限で保存されます。",
-  "Conversations between people are kept {n} days.": "ダイレクトメッセージは {n} 日間保存されます。",
-  "Files leave their messages after {n} days.": "ファイルは {n} 日後にメッセージから削除されます。",
-  "Voice messages leave after {n} days.": "ボイスメッセージは {n} 日後に削除されます。",
+  "Conversations between people are kept {n} days.": "ダイレクトメッセージは{n}日間保存されます。",
+  "Files leave their messages after {n} days.": "ファイルは{n}日後にメッセージから削除されます。",
+  "Voice messages leave after {n} days.": "ボイスメッセージは{n}日後に削除されます。",
   "Past its time a message is deleted with its files, for everybody and for good. A pinned message stays: pinning is how something is said to matter past its day. A legal hold suspends all of this for the rooms and the people it names.":
     "保存期間を過ぎたメッセージは、ファイルと一緒に、全員に対して完全に削除されます。ピン留めされたメッセージは残ります。ピン留めは、期間を過ぎても大切なものだと示す方法です。リーガルホールドは、対象のルームとユーザーについて、これらすべてを停止します。",
   "See what this would delete": "削除されるものを確認",
@@ -38,7 +38,7 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "リーガルホールド",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "リーガルホールドが有効なあいだ、その対象は保存期間を過ぎても削除されません。誰かが削除したメッセージはルームから消えますが、エクスポート用に別に保管されます。ルームの削除も、ワークスペースの閉鎖もできません。リーガルホールドは保存するだけで、それまで読めなかったものを誰かに見せることはありません。この一覧を見られるのはオーナーだけで、リーガルホールドの設定と解除はセキュリティログに記録されます。",
   "No hold stands.": "有効なリーガルホールドはありません。",
   "Released holds: {n}": "解除済みのリーガルホールド：{n}",
@@ -113,7 +113,7 @@ export const governance: Record<string, string> = {
   "a conversation you are not in": "参加していないダイレクトメッセージ",
   "A word for whoever reported it {aside}": "報告した人へのひとこと {aside}",
   "Remove the message": "メッセージを削除",
-  Resolved: "解決済みにする",
+  Resolve: "解決済みにする",
   Dismiss: "却下",
   "waiting for an admin": "管理者の対応待ち",
   resolved: "解決済み",
@@ -229,7 +229,7 @@ export const governance: Record<string, string> = {
   "Decided here by {who} on {when}. In .env: {value}.": "{who} が {when} にここで設定しました。.env の値：{value}。",
   "As .env says.": ".env のとおりです。",
   "back to .env": ".env の値に戻す",
-  "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "このサーバーでは、オーナーが変更するまで、新しいワークスペースのメッセージは {n} 日間保存されます。",
+  "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "このサーバーでは、オーナーが変更するまで、新しいワークスペースのメッセージは{n}日間保存されます。",
   "could not read the settings": "設定を読み込めませんでした",
   "could not save the setting": "設定を保存できませんでした",
   "no such setting: what is not in the list is decided in .env": "その設定はありません。一覧にないものは .env で設定します",
@@ -241,8 +241,8 @@ export const governance: Record<string, string> = {
     "ワークスペースのオーナーは、保存期間を設定できます。ルーム全体の期間、特定のルームだけの期間、ダイレクトメッセージの期間のほか、ファイルとボイスメッセージにはそれより短い期間を設定できます。期間を過ぎたメッセージは、ファイルと一緒に、全員に対して削除されます。ピン留めされたメッセージは残ります。設定の内容は、ワークスペースのオーナーに確認してください。",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "オーナーは、紛争、監査、当局からの要請など、法律上保存が必要なときに、ルームまたは特定の1人が書いたものにリーガルホールド（削除の差し止め）を設定することもできます。リーガルホールドが有効なあいだ、その対象は上記の期間を過ぎても削除されません。手動で削除されたメッセージはルームから消えますが、別に保管されます。アプリでは誰も読めず、オーナーのエクスポートに含まれます。リーガルホールドが解除されると、保管されていたものは破棄されます。どのリーガルホールドが有効かを見られるのはオーナーだけで、設定と解除はセキュリティログに記録されます。",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "ワークスペースのオーナーは、公開ルームとプライベートルームをエクスポートできます。自分が参加していないプライベートルームも含まれます。エクスポートの実行はセキュリティログに記録され、ワークスペースのオーナー全員が確認できます。ダイレクトメッセージは、どのエクスポートにも含まれません。読めるのは当事者の2人だけです。",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "ワークスペースのオーナーは、公開ルームとプライベートルームをエクスポートできます。自分が参加していないプライベートルームも含まれます。エクスポートの実行はセキュリティログに記録され、ワークスペースのオーナー全員が確認できます。ダイレクトメッセージは、どのエクスポートにも含まれません。読めるのはその会話の参加者だけです。",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "報告されたメッセージは、プライベートルームやダイレクトメッセージで書かれたものであっても、そのワークスペースの管理者とオーナーが、報告時点の内容で読みます。表示されるのはそのメッセージだけで、自分が参加していない場所のほかの内容は表示されません。",
   "A message you report": "報告したメッセージ",

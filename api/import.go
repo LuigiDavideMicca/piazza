@@ -6,13 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -24,7 +28,8 @@ import (
 	"piazza/slackhook"
 )
 
-// An import reads an archive - piazza's own, or Slack's export - and makes a
+// An import reads an archive - piazza's own, Slack's export, Mattermost's
+// bulk export or DiscordChatExporter's JSON of a Discord server - and makes a
 // new workspace of it, in one transaction: it is all there, or none of it is
 // and the files it had stored are taken away again. Nothing in the archive is
 // believed: every name is a name and never a path, every role, kind and
@@ -62,8 +67,8 @@ func runImport(ctx context.Context, j jobs.Job) error {
 	var t importTask
 	err := db.DB.QueryRowContext(ctx,
 		`update transfers set state = 'running', progress = '{}', updated_at = now()
-		  where id = $1 and kind in ('import', 'slack') and state in ('waiting', 'running') and expires_at > now()
-		 returning id, kind, user_id, address, name`, p.ID).Scan(&t.id, &t.kind, &t.userID, &t.address, &t.name)
+		  where id = $1 and kind <> 'export' and state in ('waiting', 'running') and expires_at > now()
+		 returning id, kind, user_id, address, name, team`, p.ID).Scan(&t.id, &t.kind, &t.userID, &t.address, &t.name, &t.team)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -83,7 +88,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 		if errors.As(err, &said) {
 			why = said.words
 		} else {
-			log.Printf("import %s: %v", t.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 		}
 		transferFailed(t.id, why)
 		removeQuietly(path)
@@ -93,7 +98,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx),
 		`update transfers set state = 'done', report = $2, workspace_id = (select id from workspaces where slug = $3), updated_at = now() where id = $1`,
 		t.id, raw, report.Workspace); err != nil {
-		log.Printf("import %s: %v", t.id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 	}
 	removeQuietly(path)
 	return nil
@@ -109,10 +114,18 @@ func refused(words string) error { return refusal{words} }
 
 type importTask struct {
 	id, kind, address, name string
-	userID                  int64
+	// the Mattermost team or Discord server named, "" for the reader's choice
+	team   string
+	userID int64
 }
 
+// what each kind of import is brought in from, as the record says it
+var importSources = map[string]string{"import": "piazza", "slack": "Slack", "mattermost": "Mattermost", "discord": "Discord"}
+
 func (t *importTask) run(ctx context.Context, path string) (*TransferReport, error) {
+	// a token given for Slack's files is taken first, whatever happens next:
+	// it is never held past the job that was started with it
+	token, _ := takeSlackToken(t.id)
 	z, err := archive.Open(path, archiveLimits())
 	switch {
 	case errors.Is(err, archive.ErrNotZip):
@@ -132,14 +145,30 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 			return nil, refused("this is not a workspace exported from piazza")
 		}
 		src, err = archive.ReadPiazza(z)
+	case "mattermost":
+		if !archive.IsMattermost(z) {
+			return nil, refused("this is not Mattermost's bulk export: it has no import.jsonl")
+		}
+		// a spool left by a run a restart cut off is that run's, and goes
+		spool := filepath.Join(transferDir(), t.id+".scratch-posts")
+		os.Remove(spool)
+		src, err = archive.ReadMattermost(z, t.team, spool)
+	case "discord":
+		if !archive.IsDiscord(z) {
+			return nil, refused("this is not a DiscordChatExporter export: no file in it is a channel exported as JSON")
+		}
+		src, err = archive.ReadDiscord(z, t.team)
 	default:
 		if !archive.IsSlack(z) {
-			return nil, refused("this is not a workspace exported from Slack: it has no users.json and channels.json")
+			return nil, refused("this is not a workspace exported from Slack: it has no users.json or channels.json")
 		}
 		src, err = archive.ReadSlack(z)
 	}
 	if err != nil {
 		return nil, archiveError(err)
+	}
+	if c, ok := src.(io.Closer); ok {
+		defer c.Close()
 	}
 	var who struct {
 		email string
@@ -154,6 +183,23 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 		return nil, refused("you may no longer bring a workspace in on this server")
 	}
 
+	// Slack's files are fetched before the transaction begins: no
+	// connection of the pool waits on Slack's servers
+	var early skipList
+	if f, ok := src.(archive.Fetchable); ok && t.kind == "slack" {
+		if token != "" {
+			fetched, err := t.fetchSlackFiles(ctx, f, token, func(code string, n int) { early.add(code, n) })
+			if err != nil {
+				return nil, err
+			}
+			if fetched != nil {
+				defer fetched.remove()
+				f.UseFetched(fetched)
+			}
+		}
+	}
+	token = ""
+
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -162,6 +208,7 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 		people: map[string]int64{}, usernames: map[string]string{}, rooms: map[string]int64{}, slugs: map[string]string{},
 		named: map[string]int64{}, takenSlugs: map[string]bool{}}
 	in.report.Skipped = []archive.Skip{}
+	in.skipped = early
 	ok := false
 	defer func() {
 		if !ok {
@@ -196,7 +243,7 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 	revalidateStats()
 	userChanged(t.userID, in.report.Workspace)
 	auditFrom(context.WithoutCancel(ctx), Event{Kind: "import.workspace", Actor: t.userID, ActorName: "@" + nameOf(ctx, t.userID),
-		Workspace: in.ws, Target: "/w/" + in.report.Workspace + " from " + map[string]string{"import": "piazza", "slack": "Slack"}[t.kind]})
+		Workspace: in.ws, Target: "/w/" + in.report.Workspace + " from " + importSources[t.kind]})
 	return &in.report, nil
 }
 
@@ -238,6 +285,8 @@ type importer struct {
 	usernames map[string]string
 	rooms     map[string]int64
 	slugs     map[string]string
+	// the workspace's own roles, by name
+	roles map[string]int64
 	// a placeholder for whoever the archive has only a name for
 	named      map[string]int64
 	takenSlugs map[string]bool
@@ -251,15 +300,32 @@ type importer struct {
 	savedEmoji []string
 	// the names of the emoji brought: a reaction may be one of them
 	emojiNames map[string]bool
-	report     TransferReport
-	skipped    skipList
-	progress   TransferProgress
+	// the sections made of Discord's categories, by their name in lower
+	// case, and how many rooms each holds so far
+	sections     map[string]int64
+	sectionRooms map[int64]int
+	report       TransferReport
+	skipped      skipList
+	progress     TransferProgress
 }
 
 // what was left out, by the word the page says it with
 type skipList struct {
 	order []string
 	n     map[string]int
+}
+
+func (s *skipList) add(code string, n int) {
+	if n <= 0 {
+		return
+	}
+	if s.n == nil {
+		s.n = map[string]int{}
+	}
+	if _, seen := s.n[code]; !seen {
+		s.order = append(s.order, code)
+	}
+	s.n[code] += n
 }
 
 func (s *skipList) list() []archive.Skip {
@@ -270,18 +336,7 @@ func (s *skipList) list() []archive.Skip {
 	return out
 }
 
-func (in *importer) skip(code string, n int) {
-	if n <= 0 {
-		return
-	}
-	if in.skipped.n == nil {
-		in.skipped.n = map[string]int{}
-	}
-	if _, seen := in.skipped.n[code]; !seen {
-		in.skipped.order = append(in.skipped.order, code)
-	}
-	in.skipped.n[code] += n
-}
+func (in *importer) skip(code string, n int) { in.skipped.add(code, n) }
 
 // the names the archive's refs have here, for a Slack message's mentions
 func (in *importer) Person(ref string) string { return in.usernames[ref] }
@@ -351,6 +406,12 @@ func (in *importer) fill() error {
 		return err
 	}
 	if err := in.bringRooms(); err != nil {
+		return err
+	}
+	if err := in.bringRoles(); err != nil {
+		return err
+	}
+	if err := in.bringDirectory(); err != nil {
 		return err
 	}
 	for i := range in.m.Rooms {
@@ -446,7 +507,9 @@ func (in *importer) seat(userID int64, role Role, until *time.Time, away string)
 		return in.exec(`insert into memberships (workspace_id, user_id, role, until) values ($1, $2, $3, $4) on conflict do nothing`,
 			in.ws, userID, string(role), until)
 	}
-	if away != "expired" {
+	// put away by the identity provider: the directory brought with the
+	// workspace may bring them back, as it would have where it was
+	if away != "expired" && !(away == "directory" && in.m.Directory != nil) {
 		away = "deactivated"
 	}
 	return in.awayAs(userID, role, until, away)
@@ -535,6 +598,203 @@ func clean(s string) string {
 }
 
 // ---------------------------------------------------------------------------
+// the identity provider's
+
+// a SCIM id as piazza makes them (scimID): 32 hex digits
+var scimIDRe = regexp.MustCompile(`^[a-f0-9]{32}$`)
+
+// bringDirectory takes what the identity provider decided where the
+// workspace was: the rules, with their rooms and writers as they are here;
+// the owner's word; what the directory gave whom; and the people and groups
+// it holds over SCIM, under the ids the provider knows, so that once an
+// owner makes a SCIM token here and the provider is pointed at it, it goes
+// on where it was. Each is taken only as piazza would have made it, and
+// what is not is passed over and counted. No token comes with it: the
+// report says how many the workspace had, to be made again.
+// bringRoles brings the roles the workspace named for itself, each with the
+// capabilities piazza knows of, given to whoever came in as a member or an
+// admin; and the moderators of each room, among its readers. A guest holds
+// none of either.
+func (in *importer) bringRoles() error {
+	in.roles = map[string]int64{}
+	for _, role := range in.m.Roles {
+		name := strings.TrimSpace(role.Name)
+		if len(in.roles) >= maxRoles || name == "" || utf8.RuneCountInString(name) > maxRoleNameLen || strings.ContainsFunc(name, unicode.IsControl) {
+			in.skip("roles", 1)
+			continue
+		}
+		if _, dupe := in.roles[strings.ToLower(name)]; dupe {
+			in.skip("roles", 1)
+			continue
+		}
+		var id int64
+		if err := in.tx.QueryRowContext(in.ctx,
+			`insert into workspace_roles (workspace_id, name, capabilities) values ($1, $2, $3) returning id`,
+			in.ws, name, orderedCapabilities(role.Capabilities)).Scan(&id); err != nil {
+			return err
+		}
+		in.roles[strings.ToLower(name)] = id
+		for _, h := range role.People {
+			user, ok := in.people[h.Person]
+			if !ok {
+				continue
+			}
+			source := "hand"
+			if h.Source == "directory" {
+				source = "directory"
+			}
+			if err := in.exec(
+				`insert into member_roles (workspace_id, user_id, role_id, source)
+				 select $1, $2, $3, $4 where exists (
+				   select 1 from memberships where workspace_id = $1 and user_id = $2 and role <> 'guest'
+				   union all select 1 from memberships_away where workspace_id = $1 and user_id = $2 and role <> 'guest')
+				 on conflict do nothing`, in.ws, user, id, source); err != nil {
+				return err
+			}
+		}
+	}
+	for _, r := range in.m.Rooms {
+		room, ok := in.rooms[r.Ref]
+		if !ok || r.Kind == "dm" {
+			continue
+		}
+		for _, ref := range r.Moderators {
+			user, ok := in.people[ref]
+			if !ok {
+				continue
+			}
+			if err := in.exec(
+				`insert into channel_moderators (channel_id, user_id, named_by)
+				 select c.id, $2, $3 from channels c join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
+				  where c.id = $1 and mem.role <> 'guest'
+				    and (c.kind = 'public' or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2))
+				 on conflict do nothing`, room, user, in.task.userID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (in *importer) bringDirectory() error {
+	d := in.m.Directory
+	if d == nil {
+		return nil
+	}
+	if d.Tokens > 0 {
+		in.skip("scim-tokens", min(d.Tokens, maxSCIMTokens))
+	}
+	if d.Decides {
+		if err := in.exec(`update workspaces set directory_decides = true where id = $1`, in.ws); err != nil {
+			return err
+		}
+	}
+	rules := 0
+	for _, r := range d.Rules {
+		group := strings.TrimSpace(r.Group)
+		role := Role(r.Role)
+		if rules >= maxRules || group == "" || len(group) > maxGroupName || strings.ContainsFunc(group, unicode.IsControl) ||
+			(role != "" && role != RoleAdmin && role != RoleMember && role != RoleGuest) {
+			in.skip("directory", 1)
+			continue
+		}
+		rooms := []int64{}
+		for _, ref := range r.Rooms {
+			if id, ok := in.rooms[ref]; ok && !slices.Contains(rooms, id) && len(rooms) < maxInviteRooms {
+				rooms = append(rooms, id)
+			}
+		}
+		// the rooms are checked by the hand that wrote the rule when it is
+		// applied: its writer, where the archive names them, or the owner
+		// who brings the workspace in
+		by := in.task.userID
+		if id, ok := in.people[r.CreatedBy]; ok {
+			by = id
+		}
+		// the roles of the workspace's own it gives, as far as they came too
+		roles := []int64{}
+		for _, name := range r.Roles {
+			if id, ok := in.roles[strings.ToLower(name)]; ok && !slices.Contains(roles, id) {
+				roles = append(roles, id)
+			}
+		}
+		var id int64
+		err := in.tx.QueryRowContext(in.ctx,
+			`insert into directory_rules (workspace_id, group_name, role, rooms, created_by, custom_roles) values ($1, $2, nullif($3, ''), $4, $5, $6)
+			 on conflict (workspace_id, lower(group_name)) do nothing returning id`, in.ws, group, string(role), rooms, by, roles).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			in.skip("directory", 1)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		rules++
+	}
+	for _, g := range d.Granted {
+		user, ok := in.people[g.Person]
+		if !ok || (g.Role != "admin" && g.Role != "member" && g.Role != "guest") {
+			continue
+		}
+		if err := in.exec(`insert into directory_roles (workspace_id, user_id, role) values ($1, $2, $3) on conflict do nothing`, in.ws, user, g.Role); err != nil {
+			return err
+		}
+	}
+	for _, r := range d.Rooms {
+		room, okRoom := in.rooms[r.Room]
+		user, okUser := in.people[r.Person]
+		if !okRoom || !okUser {
+			continue
+		}
+		if err := in.exec(`insert into directory_rooms (channel_id, user_id) values ($1, $2) on conflict do nothing`, room, user); err != nil {
+			return err
+		}
+	}
+	// what the provider holds: under its own ids, each person once and each
+	// name once, as the tables keep them
+	fits := func(s string, least int) bool { return len(s) >= least && len(s) <= 256 }
+	for _, p := range d.People {
+		user, ok := in.people[p.Person]
+		if !ok || !scimIDRe.MatchString(p.ID) || !fits(p.UserName, 1) || !fits(p.ExternalID, 0) || !fits(p.Email, 0) ||
+			!fits(p.GivenName, 0) || !fits(p.FamilyName, 0) || !fits(p.DisplayName, 0) {
+			in.skip("directory", 1)
+			continue
+		}
+		var kept bool
+		if err := in.tx.QueryRowContext(in.ctx,
+			`with kept as (
+			   insert into scim_users (workspace_id, id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made)
+			   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing returning 1)
+			 select exists (select 1 from kept)`,
+			in.ws, p.ID, user, p.ExternalID, p.UserName, p.Email, p.GivenName, p.FamilyName, p.DisplayName, p.Active, p.Made).Scan(&kept); err != nil {
+			return err
+		}
+		if !kept {
+			in.skip("directory", 1)
+		}
+	}
+	for _, g := range d.Groups {
+		if !scimIDRe.MatchString(g.ID) || !fits(g.DisplayName, 1) || !fits(g.ExternalID, 0) {
+			in.skip("directory", 1)
+			continue
+		}
+		var kept bool
+		if err := in.tx.QueryRowContext(in.ctx,
+			`with kept as (
+			   insert into scim_groups (workspace_id, id, group_id, external_id, display_name)
+			   select $1, $2, g.id, $4, $5 from user_groups g where g.workspace_id = $1 and g.handle = $3
+			   on conflict do nothing returning 1)
+			 select exists (select 1 from kept)`, in.ws, g.ID, strings.ToLower(strings.TrimSpace(g.Group)), g.ExternalID, g.DisplayName).Scan(&kept); err != nil {
+			return err
+		}
+		if !kept {
+			in.skip("directory", 1)
+		}
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------
 // groups and emoji
 
 func (in *importer) bringGroups() error {
@@ -580,7 +840,7 @@ func (in *importer) bringEmoji() error {
 			in.skip("emoji", 1)
 			continue
 		}
-		stored, err := emojiFiles.SaveReader(in.ctx, e.Name, rc, maxEmojiBytes)
+		stored, err := emojiFiles.SaveReaderContext(in.ctx, e.Name, rc, maxEmojiBytes)
 		rc.Close()
 		if err != nil {
 			in.skip("emoji", 1)
@@ -724,6 +984,11 @@ func (in *importer) bringRooms() error {
 				return err
 			}
 		}
+		if r.Section != "" && kind == "public" {
+			if err := in.section(r.Section, id); err != nil {
+				return err
+			}
+		}
 		in.report.Rooms++
 		r.Kind = kind
 		kept = append(kept, r)
@@ -741,6 +1006,36 @@ func (in *importer) bringRooms() error {
 	in.progress.Rooms = len(in.m.Rooms)
 	progressed(in.task.id, in.progress)
 	return nil
+}
+
+// section puts a room in a section of the sidebar of whoever brings the
+// workspace in, by the name of the category it was under (Discord's): the
+// sidebar is each person's, and everybody else arranges theirs
+func (in *importer) section(name string, channelID int64) error {
+	name = archive.Clip(clean(name), 40)
+	if name == "" {
+		return nil
+	}
+	if in.sections == nil {
+		in.sections, in.sectionRooms = map[string]int64{}, map[int64]int{}
+	}
+	key := strings.ToLower(name)
+	id, ok := in.sections[key]
+	if !ok {
+		if len(in.sections) >= maxSections {
+			in.skip("sections", 1)
+			return nil
+		}
+		if err := in.tx.QueryRowContext(in.ctx,
+			`insert into sidebar_sections (workspace_id, user_id, name, position) values ($1, $2, $3, $4) returning id`,
+			in.ws, in.task.userID, name, len(in.sections)).Scan(&id); err != nil {
+			return err
+		}
+		in.sections[key] = id
+	}
+	in.sectionRooms[id]++
+	return in.exec(`insert into sidebar_rooms (user_id, channel_id, section_id, position) values ($1, $2, $3, $4) on conflict do nothing`,
+		in.task.userID, channelID, id, in.sectionRooms[id])
 }
 
 // ---------------------------------------------------------------------------
@@ -771,6 +1066,9 @@ func (in *importer) bringMessages(r *archive.Room) error {
 	if err != nil {
 		return err
 	}
+	if err := in.bringLinks(channelID, r.Links, ids); err != nil {
+		return err
+	}
 	// whoever started a thread, and whoever answered in it, follows it -
 	// with everything in it already read
 	return in.exec(`insert into thread_follows (root_id, user_id, read_upto)
@@ -779,6 +1077,48 @@ func (in *importer) bringMessages(r *archive.Room) error {
 	                         where channel_id = $1 and user_id is not null
 	                           and (thread_root is not null or exists (select 1 from messages a where a.thread_root = messages.id))) t
 	                on conflict do nothing`, channelID)
+}
+
+// bringLinks puts the links at the top of a room back, in their order: each
+// taken as the bar would take it (api/roomlinks.go), a message's only when
+// the message came in, the rest left out and counted
+func (in *importer) bringLinks(channelID int64, links []archive.RoomLink, ids map[int64]int64) error {
+	position := 0
+	seen := map[string]bool{}
+	for _, l := range links {
+		title, err := linkTitle(clean(l.Title))
+		if err != nil || position >= maxRoomLinks || (l.URL == "") == (l.Message == 0) {
+			in.skip("links", 1)
+			continue
+		}
+		var message *int64
+		key, address := "", ""
+		if l.Message != 0 {
+			id, ok := ids[l.Message]
+			if !ok {
+				in.skip("links", 1)
+				continue
+			}
+			message, key = &id, "m"+strconv.FormatInt(id, 10)
+		} else {
+			if address, _, err = linkURL(clean(l.URL)); err != nil {
+				in.skip("links", 1)
+				continue
+			}
+			key = address
+		}
+		if seen[key] {
+			in.skip("links", 1)
+			continue
+		}
+		seen[key] = true
+		if err := in.exec(`insert into room_links (channel_id, position, title, url, message_id, created_by) values ($1, $2, $3, $4, $5, $6)`,
+			channelID, position, title, address, message, in.task.userID); err != nil {
+			return err
+		}
+		position++
+	}
+	return nil
 }
 
 // message writes one message and what hangs from it; false when there is
@@ -959,7 +1299,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(in.ctx, name, rc, live().maxUploadBytes)
+	stored, err := uploads.SaveReaderContext(in.ctx, name, rc, live().maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)

@@ -1,4 +1,4 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session, href } from "borgo-framework";
 import type { Channel, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
@@ -62,13 +62,13 @@ export default function Rooms({ elsewhere, actionData }: { elsewhere: Channel[];
           <ul className="room-list">
             {rooms.map((c) => (
               <li key={c.id} className={c.archived ? "archived" : undefined}>
-                <a href={`/w/${slug}/c/${c.id}`}>
+                <a href={href("/w/[slug]/c/[channel]", { slug, channel: c.id })}>
                   <span className="room-name">
                     <ChannelMark kind={c.kind} /> {c.name}
                     {c.default && !c.archived && <span className="role role-guest">{t("newcomers start here")}</span>}
                   </span>
                   <span className="room-topic">{c.archived ? t("archived") : c.topic || t("no topic yet")}</span>
-                  {c.unread > 0 && <span className="badge">{c.unread}</span>}
+                  {c.unread > 0 && <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>}
                 </a>
               </li>
             ))}
@@ -84,7 +84,7 @@ export default function Rooms({ elsewhere, actionData }: { elsewhere: Channel[];
             <ul className="room-list">
               {elsewhere.map((c) => (
                 <li key={c.id} className={c.archived ? "archived outside" : "outside"}>
-                  <a href={`/w/${slug}/c/${c.id}`}>
+                  <a href={href("/w/[slug]/c/[channel]", { slug, channel: c.id })}>
                     <span className="room-name">
                       <ChannelMark kind={c.kind} /> {c.name}
                       {c.default && !c.archived && <span className="role role-guest">{t("newcomers start here")}</span>}

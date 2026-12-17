@@ -90,7 +90,7 @@ func readWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := readEverything(r.Context(), m)
 	if err != nil {
-		log.Printf("read workspace: %v", err)
+		borgo.Log(r).Error("read workspace", "err", err)
 		fail(w, http.StatusInternalServerError, "could not mark the rooms read")
 		return
 	}
@@ -141,7 +141,7 @@ func readAllWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, p := range mine {
 		n, err := readEverything(r.Context(), p.m)
 		if err != nil {
-			log.Printf("read all: %v", err)
+			borgo.Log(r).Error("read all", "err", err)
 			fail(w, http.StatusInternalServerError, "could not mark the rooms read")
 			return
 		}

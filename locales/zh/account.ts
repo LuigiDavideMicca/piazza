@@ -148,7 +148,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "这个地址在广场上哪儿也到不了。它可能是一个已经关闭的频道，也可能是一个输错的链接。",
   "The bell cracked": "出了点问题",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "我们这边在处理请求时发生了错误。重新加载不会丢失你写下的任何内容，请稍后再试。",
 
   // you: the face and the name
@@ -460,7 +460,7 @@ export const account: Record<string, string> = {
   "Removals": "移除成员",
   "The workspace itself": "工作区本身",
   "What instance admins did": "实例管理员的操作",
-  "Accounts deleted": "已删除的账户",
+  "Accounts deleted": "已删除的账号",
   "after the sign-in service": "在登录服务之后",
   "after the password": "在密码之后",
   "An instance admin": "一位实例管理员",
@@ -507,7 +507,7 @@ export const account: Record<string, string> = {
   "INSTANCE_ADMINS names nobody: on the day the sign-in service is down, nobody signs in": "INSTANCE_ADMINS 没有指定任何人：登录服务故障时，没有人能登录",
   "a password still signs in the one admin INSTANCE_ADMINS names, for the day the sign-in service is down": "密码仍可让 INSTANCE_ADMINS 指定的那一位管理员登录，以备登录服务故障之需",
   "a password still signs in the {n} admins INSTANCE_ADMINS names, for the day the sign-in service is down": "密码仍可让 INSTANCE_ADMINS 指定的 {n} 位管理员登录，以备登录服务故障之需",
-  "Sessions: {state}": "会话：{state}",
+  "Sessions: {state}": "登录会话：{state}",
   "{life} from signing in, and signed out after {idle} unused": "登录后有效 {life}，闲置 {idle} 即退出",
   "{life} from signing in, however long unused": "登录后有效 {life}，不论闲置多久",
   "workspaces that ask for less: {n}": "要求更短时间的工作区：{n}",
@@ -537,4 +537,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "请求导出工作区",
   "brought the workspace in from an archive": "从压缩包导入了工作区",
   "claimed what an import kept for": "认领了导入时为以下成员保留的内容：",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "使用你的{ldap}登录。",
+  "Sign in with a password of this server": "使用本服务器的密码登录",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "本服务器只能使用{ldap}登录：密码由目录服务验证，piazza 从不保存。",
 };

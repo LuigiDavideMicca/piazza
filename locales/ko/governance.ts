@@ -26,8 +26,8 @@ export const governance: Record<string, string> = {
   "personal tokens are switched off on this server": "이 서버에서는 개인 토큰이 꺼져 있어요",
   "reporting a message is switched off on this server": "이 서버에서는 메시지 신고가 꺼져 있어요",
   "say in a few words what is wrong with it": "무엇이 문제인지 몇 마디로 적어 주세요",
-  "say what kind of thing is wrong: spam, abuse, against the law, or something else": "어떤 문제인지 알려 주세요: 스팸, 욕설, 법 위반, 기타 중 하나예요",
-  "say what the token may do: read, write, or both": "토큰이 할 수 있는 일을 정해 주세요: 읽기, 쓰기, 또는 둘 다예요",
+  "say what kind of thing is wrong: spam, abuse, against the law, or something else": "어떤 문제인지 골라 주세요. 스팸, 욕설, 법 위반, 기타 중 하나예요",
+  "say what the token may do: read, write, or both": "토큰이 할 수 있는 일을 정해 주세요. 읽기, 쓰기, 또는 둘 다예요",
   "that is a lot of holds": "법적 보존 요청이 너무 많아요",
   "that is a lot of previews": "미리 보기 요청이 너무 많아요",
   "that is a lot of reports": "신고가 너무 많아요",
@@ -81,7 +81,7 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "법적 보존",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "법적 보존이 걸려 있는 동안에는 보존 기간이 지나도 그 대상은 삭제되지 않아요. 누군가 삭제한 메시지는 채널에서 사라지지만 내보내기를 위해 따로 보관되고, 채널을 삭제하거나 워크스페이스를 닫을 수도 없어요. 법적 보존은 보관만 해요. 전에 읽을 수 없던 것을 누구에게도 보여 주지 않아요. 이 목록은 소유자만 볼 수 있고, 법적 보존의 설정과 해제는 보안 로그에 기록돼요.",
   "No hold stands.": "걸려 있는 법적 보존이 없어요.",
   "everything said in {name}": "{name} 채널의 모든 메시지",
@@ -134,7 +134,7 @@ export const governance: Record<string, string> = {
   "What was said around it": "앞뒤로 오간 말",
   "A word for whoever reported it {aside}": "신고한 사람에게 전할 말 {aside}",
   "Remove the message": "메시지 삭제",
-  Resolved: "해결됨",
+  Resolve: "해결",
   Dismiss: "기각",
   "waiting for an admin": "관리자 확인 대기 중",
   resolved: "해결됨",
@@ -263,7 +263,7 @@ export const governance: Record<string, string> = {
     "답변으로 해결되지 않으면 접근성 법규를 집행하는 기관에 문의할 수 있습니다(국가: {country}).",
   "If the answer does not settle it, you may turn to the body that enforces accessibility law where this server is run.":
     "답변으로 해결되지 않으면 이 서버가 운영되는 곳에서 접근성 법규를 집행하는 기관에 문의할 수 있습니다.",
-  "A fault in piazza itself, on any server, can also be reported where its {source} is kept.": "piazza 자체의 결함은 어느 서버에서 발견했든 piazza의 {source}이(가) 보관된 곳에도 알릴 수 있습니다.",
+  "A fault in piazza itself, on any server, can also be reported where its {source} is kept.": "piazza 자체의 결함은 어느 서버에서 발견했든 piazza의 {source}가 있는 곳에도 알릴 수 있습니다.",
 
   // Privacy and Terms
   "A workspace's owner may set how long things are kept: one time for the rooms, another for a single room, another for conversations face to face, and shorter ones for files and for voice messages. Past its time a message is deleted for everybody, with its files; a pinned message stays. Ask the owners of your workspace what they set.":
@@ -271,8 +271,8 @@ export const governance: Record<string, string> = {
   "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "이 서버에서 새 워크스페이스는 소유자가 달리 정하기 전까지 메시지를 {n}일 동안 보존합니다.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "소유자는 분쟁, 감사, 기관의 요청처럼 법에 따라 보관해야 할 때 채널 하나 또는 한 사람이 쓴 글에 법적 보존을 설정할 수도 있습니다. 법적 보존이 걸려 있는 동안에는 그 대상이 위 기간에 따라 삭제되지 않습니다. 직접 삭제한 메시지는 채널에서는 사라지지만 법적 보존이 해제될 때까지 따로 보관되며, 앱에서는 누구도 읽을 수 없고 소유자의 내보내기에 포함됩니다. 해제되면 이 메시지는 파기됩니다. 어떤 법적 보존이 걸려 있는지는 소유자만 볼 수 있고, 설정과 해제는 보안 로그에 기록됩니다.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "워크스페이스 소유자는 공개 채널과 비공개 채널을 내보낼 수 있으며, 자신이 참여하지 않은 비공개 채널도 포함됩니다. 내보내기를 받은 사실은 보안 로그에 기록되어 워크스페이스의 모든 소유자가 볼 수 있습니다. 다이렉트 메시지는 어떤 내보내기에도 들어가지 않습니다. 대화하는 두 사람만 읽습니다.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "워크스페이스 소유자는 공개 채널과 비공개 채널을 내보낼 수 있으며, 자신이 참여하지 않은 비공개 채널도 포함됩니다. 내보내기를 받은 사실은 보안 로그에 기록되어 워크스페이스의 모든 소유자가 볼 수 있습니다. 다이렉트 메시지는 어떤 내보내기에도 들어가지 않습니다. 대화에 참여한 사람만 읽습니다.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "누군가 신고한 메시지는 그 워크스페이스의 관리자와 소유자가 신고 당시의 모습 그대로 읽습니다. 비공개 채널이나 다이렉트 메시지에서 쓴 메시지도 마찬가지입니다. 관리자와 소유자에게는 그 메시지만 표시되며, 자신이 참여하지 않은 곳의 다른 내용은 아무것도 표시되지 않습니다.",
   "A message you report": "내가 신고한 메시지",

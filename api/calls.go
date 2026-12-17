@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -38,7 +38,7 @@ func keywordCalled(ctx context.Context, workspaceID int64, body string, readers 
 	}
 	rows, err := db.DB.QueryContext(ctx, `select user_id, word from keywords where workspace_id = $1 and user_id = any($2)`, workspaceID, ids)
 	if err != nil {
-		log.Printf("keywords: %v", err)
+		borgo.LogContext(ctx).Error("keywords", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -204,7 +204,7 @@ func sendDigests(ctx context.Context) {
 		    and (digest_at is null or digest_at < now() - $1::interval)
 		  order by id limit 500`, digestEvery.String())
 	if err != nil {
-		log.Printf("digest: %v", err)
+		borgo.LogContext(ctx).Error("digest", "err", err)
 		return
 	}
 	type reader struct {
@@ -235,7 +235,7 @@ func sendDigests(ctx context.Context) {
 		}
 		rooms, err := waitingFor(ctx, u.id, u.since, u.detail)
 		if err != nil {
-			log.Printf("digest for %d: %v", u.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("digest for %d", u.id), "err", err)
 			continue
 		}
 		if len(rooms) == 0 {
@@ -243,7 +243,7 @@ func sendDigests(ctx context.Context) {
 		}
 		l := digestLetter(u.code, rooms)
 		if err := writeDigest(ctx, u.id, u.email, l.Subject, l.Body); err != nil {
-			log.Printf("digest for %d: %v", u.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("digest for %d", u.id), "err", err)
 		}
 	}
 	wakeWork()

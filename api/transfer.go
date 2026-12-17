@@ -5,15 +5,17 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"github.com/LuigiDavideMicca/borgo"
 	"github.com/LuigiDavideMicca/borgo/jobs"
@@ -82,7 +84,7 @@ func transferPath(id string) string {
 // Transfer is an export or an import as its page shows it.
 type Transfer struct {
 	ID string `json:"id"`
-	// export, import (piazza's own archive) or slack
+	// export, import (piazza's own archive), slack, mattermost or discord
 	Kind string `json:"kind"`
 	// receiving, waiting, running, done or failed
 	State string `json:"state"`
@@ -108,6 +110,9 @@ type TransferProgress struct {
 	RoomsDone int `json:"roomsDone"`
 	Messages  int `json:"messages"`
 	Files     int `json:"files"`
+	// files an export could not read, and left out: their messages still
+	// name them, and the log says which and why
+	Unreadable int `json:"unreadable,omitempty"`
 }
 
 // TransferReport is what an import brought in, and what it left out and why
@@ -176,7 +181,7 @@ func progressed(id string, p TransferProgress) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if _, err := db.DB.ExecContext(ctx, `update transfers set progress = $2, updated_at = now() where id = $1`, id, raw); err != nil {
-		log.Printf("transfer %s: progress: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("transfer %s: progress", id), "err", err)
 	}
 }
 
@@ -185,7 +190,7 @@ func transferFailed(id string, why string) {
 	defer cancel()
 	if _, err := db.DB.ExecContext(ctx,
 		`update transfers set state = 'failed', error = $2, updated_at = now() where id = $1`, id, cutTo(why, 500)); err != nil {
-		log.Printf("transfer %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("transfer %s", id), "err", err)
 	}
 }
 
@@ -235,7 +240,7 @@ func requestExport(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit()
 	}
 	if err != nil {
-		log.Printf("export: %v", err)
+		borgo.Log(r).Error("export", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -305,7 +310,7 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 	// ends where it broke - without its directory, which is how its reader
 	// knows
 	if err := writeWorkspaceArchive(r.Context(), w, m.WorkspaceID, nil); err != nil {
-		log.Printf("export workspace: %v", err)
+		borgo.Log(r).Error("export workspace", "err", err)
 	}
 }
 
@@ -417,7 +422,7 @@ func downloadExport(w http.ResponseWriter, r *http.Request) {
 	}
 	f.Close()
 	if err := os.Remove(path); err != nil {
-		log.Printf("export %s: %v", t.ID, err)
+		borgo.Log(r).Error(fmt.Sprintf("export %s", t.ID), "err", err)
 	}
 }
 
@@ -478,7 +483,7 @@ func listImports(w http.ResponseWriter, r *http.Request) {
 	out := ImportList{May: why == "", Why: why, MaxBytes: live().importMaxBytes, Chunk: importChunk, Imports: []Transfer{}}
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+transferColumns+` from transfers t
-		  where t.kind in ('import', 'slack') and t.user_id = $1 and t.expires_at > now()
+		  where t.kind <> 'export' and t.user_id = $1 and t.expires_at > now()
 		  order by t.created_at desc limit 5`, me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the imports")
@@ -497,8 +502,14 @@ func listImports(w http.ResponseWriter, r *http.Request) {
 }
 
 type NewImport struct {
-	// "piazza", for an archive piazza wrote, or "slack"
+	// "piazza", for an archive piazza wrote; "slack", for Slack's export;
+	// "mattermost", for Mattermost's bulk export; "discord", for
+	// DiscordChatExporter's JSON export of a server
 	Source string `json:"source"`
+	// of an export that holds several, the Mattermost team or the Discord
+	// server that comes in, by its name; "" for the first team, or the
+	// server with the most channels
+	Team string `json:"team,omitempty"`
 	// the workspace it makes: an address nobody holds, and a name
 	Address string `json:"address"`
 	Name    string `json:"name"`
@@ -525,9 +536,14 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	kind := map[string]string{"piazza": "import", "slack": "slack"}[in.Source]
+	kind := map[string]string{"piazza": "import", "slack": "slack", "mattermost": "mattermost", "discord": "discord"}[in.Source]
 	if kind == "" {
-		failField(w, http.StatusBadRequest, "source", `the archive is "piazza" or "slack"`)
+		failField(w, http.StatusBadRequest, "source", `the archive is "piazza", "slack", "mattermost" or "discord"`)
+		return
+	}
+	in.Team = strings.TrimSpace(in.Team)
+	if len(in.Team) > 80 || strings.ContainsFunc(in.Team, unicode.IsControl) || (in.Team != "" && kind != "mattermost" && kind != "discord") {
+		failField(w, http.StatusBadRequest, "team", "a team or a server is named for Mattermost or Discord only, up to 80 characters")
 		return
 	}
 	in.Address = strings.ToLower(strings.TrimSpace(in.Address))
@@ -547,7 +563,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 	var taken, busy bool
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select exists (select 1 from workspaces where slug = $1),
-		        exists (select 1 from transfers where kind in ('import', 'slack') and user_id = $2
+		        exists (select 1 from transfers where kind <> 'export' and user_id = $2
 		                 and state in ('receiving', 'waiting', 'running') and expires_at > now())`, in.Address, me.UserID).Scan(&taken, &busy); err != nil {
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
@@ -563,12 +579,20 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 	if !throttleUser(w, me.UserID, "import", 10, 24*time.Hour, "that is a lot of imports for one day") {
 		return
 	}
+	// the archive waits on this disk whatever STORAGE says, and needs
+	// room for itself above the floor
+	if diskShort(w, in.Size) {
+		return
+	}
 	if err := os.MkdirAll(transferDir(), 0o700); err != nil {
-		log.Printf("import: %v", err)
+		borgo.Log(r).Error("import", "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
 	}
 	t, err := newTransfer(r.Context(), db.DB, kind, me.UserID, 0, "receiving", in.Address, in.Name, in.Size)
+	if err == nil && in.Team != "" {
+		_, err = db.DB.ExecContext(r.Context(), `update transfers set team = $2 where id = $1`, t.ID, in.Team)
+	}
 	if err == nil {
 		var f *os.File
 		if f, err = os.OpenFile(transferPath(t.ID), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
@@ -576,7 +600,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		log.Printf("import: %v", err)
+		borgo.Log(r).Error("import", "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
 	}
@@ -605,18 +629,25 @@ func receiveImport(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	const broke = "could not take that piece of the archive"
-	tx, err := db.DB.BeginTx(r.Context(), nil)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, broke)
+	if !transferIDRe.MatchString(id) {
+		fail(w, http.StatusNotFound, "no such import, or it is no longer taking pieces")
 		return
 	}
-	defer tx.Rollback()
-	// the row is held while the piece is written: two requests for one
-	// offset write it once
+	// No transaction is open while the body arrives: a piece may take its
+	// time, and a connection held for it is one nobody else gets. Thirty
+	// slow pieces held the whole pool and stopped the server for everyone
+	// (I2 of the attack round). The piece goes to a file of its own first,
+	// and only then is the row taken, for as long as a copy on this disk
+	// takes. One piece of an import is in flight at a time
+	if !piecesInFlight.take(id) {
+		refuse(w, http.StatusConflict, ErrorBody{Error: "a piece of this import is already on its way", Field: "at"})
+		return
+	}
+	defer piecesInFlight.done(id)
 	var size, have int64
-	if !transferIDRe.MatchString(id) || tx.QueryRowContext(r.Context(),
-		`select size, bytes from transfers where id = $1 and user_id = $2 and kind in ('import', 'slack')
-		  and state = 'receiving' and expires_at > now() for update`, id, me.UserID).Scan(&size, &have) != nil {
+	if db.DB.QueryRowContext(r.Context(),
+		`select size, bytes from transfers where id = $1 and user_id = $2 and kind <> 'export'
+		  and state = 'receiving' and expires_at > now()`, id, me.UserID).Scan(&size, &have) != nil {
 		fail(w, http.StatusNotFound, "no such import, or it is no longer taking pieces")
 		return
 	}
@@ -629,38 +660,130 @@ func receiveImport(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusConflict, ErrorBody{Error: "send the piece that follows what has arrived", Field: "at"})
 		return
 	}
-	f, err := os.OpenFile(transferPath(id), os.O_WRONLY, 0o600)
+	if diskShort(w, min(importChunk, size-have)) {
+		return
+	}
+	piece, err := os.CreateTemp(transferDir(), id+".piece-*")
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	defer f.Close()
-	if _, err := f.Seek(have, io.SeekStart); err != nil {
+	defer os.Remove(piece.Name())
+	defer piece.Close()
+	// no more than a piece, and no more than the archive said it weighs
+	n, err := io.Copy(piece, io.LimitReader(r.Body, min(importChunk, size-have)+1))
+	if err == nil && (n > importChunk || have+n > size) {
+		failField(w, http.StatusRequestEntityTooLarge, "size", "that is more than the archive was said to weigh")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusBadRequest, "could not read the piece")
+		return
+	}
+	got, err := appendPiece(r.Context(), id, me.UserID, at, piece, n)
+	switch {
+	case errors.Is(err, errPieceMoved):
+		// another server of the same database took a piece meanwhile
+		refuse(w, http.StatusConflict, ErrorBody{Error: "send the piece that follows what has arrived", Field: "at"})
+		return
+	case errors.Is(err, sql.ErrNoRows):
+		fail(w, http.StatusNotFound, "no such import, or it is no longer taking pieces")
+		return
+	case answerBusy(w, err):
+		return
+	case err != nil:
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	// no more than a piece, and no more than the archive said it weighs
-	n, err := io.Copy(f, io.LimitReader(r.Body, min(importChunk, size-have)+1))
-	if err == nil && (n > importChunk || have+n > size) {
-		f.Truncate(have)
-		failField(w, http.StatusRequestEntityTooLarge, "size", "that is more than the archive was said to weigh")
-		return
+	borgo.JSON(w, http.StatusOK, Received{Bytes: got})
+}
+
+var errPieceMoved = errors.New("transfer: the archive grew meanwhile")
+
+// appendPiece writes a piece that has arrived whole onto its archive, at
+// the offset it was sent for, under the transfer's row: a short
+// transaction, for as long as a copy of at most importChunk bytes on this
+// disk takes
+func appendPiece(ctx context.Context, id string, userID, at int64, piece *os.File, n int64) (int64, error) {
+	conn, err := heldConn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var have int64
+	if err := tx.QueryRowContext(ctx,
+		`select bytes from transfers where id = $1 and user_id = $2 and kind <> 'export'
+		  and state = 'receiving' and expires_at > now() for update`, id, userID).Scan(&have); err != nil {
+		return 0, err
+	}
+	if have != at {
+		return 0, errPieceMoved
+	}
+	f, err := os.OpenFile(transferPath(id), os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	if _, err := f.Seek(have, io.SeekStart); err != nil {
+		return 0, err
+	}
+	if _, err := piece.Seek(0, io.SeekStart); err != nil {
+		return 0, err
+	}
+	written, err := io.Copy(f, io.LimitReader(piece, n))
+	if err == nil && written != n {
+		err = io.ErrShortWrite
 	}
 	if err == nil {
 		err = f.Sync()
 	}
 	if err == nil {
-		_, err = tx.ExecContext(r.Context(), `update transfers set bytes = $2, updated_at = now() where id = $1`, id, have+n)
+		_, err = tx.ExecContext(ctx, `update transfers set bytes = $2, updated_at = now() where id = $1`, id, have+n)
 	}
 	if err == nil {
 		err = tx.Commit()
 	}
 	if err != nil {
 		f.Truncate(have)
-		fail(w, http.StatusInternalServerError, broke)
-		return
+		return 0, err
 	}
-	borgo.JSON(w, http.StatusOK, Received{Bytes: have + n})
+	return have + n, nil
+}
+
+// the imports a piece is arriving for, in this process
+type inFlight struct {
+	mu  sync.Mutex
+	ids map[string]bool
+}
+
+var piecesInFlight = &inFlight{ids: map[string]bool{}}
+
+func (f *inFlight) take(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.ids[id] {
+		return false
+	}
+	f.ids[id] = true
+	return true
+}
+
+func (f *inFlight) done(id string) {
+	f.mu.Lock()
+	delete(f.ids, id)
+	f.mu.Unlock()
+}
+
+// StartImport is what the start may carry: for Slack's export, a token
+// that opens its files on Slack's servers, used once to fetch them and
+// never kept (api/slackfiles.go)
+type StartImport struct {
+	SlackToken string `json:"slackToken,omitempty"`
 }
 
 // The archive has arrived whole: the queue takes it from here.
@@ -677,6 +800,18 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, why)
 		return
 	}
+	var start StartImport
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&start); err != nil && !errors.Is(err, io.EOF) {
+			failField(w, http.StatusBadRequest, "slackToken", "the start carries a Slack token or nothing")
+			return
+		}
+	}
+	start.SlackToken = strings.TrimSpace(start.SlackToken)
+	if start.SlackToken != "" && !slackTokenRe.MatchString(start.SlackToken) {
+		failField(w, http.StatusBadRequest, "slackToken", "that is not a Slack token: one begins with xoxb- or xoxp-")
+		return
+	}
 	id := r.PathValue("id")
 	const broke = "could not start the import"
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -688,13 +823,22 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 	var t Transfer
 	if !transferIDRe.MatchString(id) || scanTransfer(tx.QueryRowContext(r.Context(),
 		`update transfers t set state = 'waiting', updated_at = now()
-		  where t.id = $1 and t.user_id = $2 and t.kind in ('import', 'slack') and t.state = 'receiving'
+		  where t.id = $1 and t.user_id = $2 and t.kind <> 'export' and t.state = 'receiving'
 		    and t.bytes = t.size and t.expires_at > now()
 		 returning `+transferColumns, id, me.UserID), &t) != nil {
 		fail(w, http.StatusConflict, "this import has not received its whole archive, or has started already")
 		return
 	}
+	if start.SlackToken != "" && t.Kind != "slack" {
+		failField(w, http.StatusBadRequest, "slackToken", "a Slack token is for Slack's export only")
+		return
+	}
+	// held before the job can run, and never in what the queue keeps
+	if start.SlackToken != "" {
+		holdSlackToken(t.ID, start.SlackToken)
+	}
 	if err := enqueue(r.Context(), tx, "import", t.ID, transferJob{ID: t.ID}); err != nil || tx.Commit() != nil {
+		takeSlackToken(t.ID)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -708,10 +852,11 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 // What a day has passed over goes, its file with it; and a file no row
 // names - its workspace closed, its account deleted - goes too.
 func sweepTransfers(ctx context.Context) {
+	forgetSlackTokens()
 	rows, err := db.DB.QueryContext(ctx,
 		`delete from transfers where expires_at < now() or (kind = 'export' and downloaded_at < now() - interval '1 hour') returning id`)
 	if err != nil {
-		log.Printf("sweep transfers: %v", err)
+		borgo.LogContext(ctx).Error("sweep transfers", "err", err)
 		return
 	}
 	for rows.Next() {
@@ -727,7 +872,24 @@ func sweepTransfers(ctx context.Context) {
 		return
 	}
 	for _, e := range entries {
-		id := strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".part"), ".zip")
+		// a piece left by a process that stopped while it arrived is
+		// "<id>.piece-<random>", and goes with its hour like the rest
+		// what an import spooled or fetched beside its archive is
+		// "<id>.scratch-<random>", and goes once the longest import is over
+		if strings.Contains(e.Name(), ".scratch-") {
+			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > 13*time.Hour {
+				os.RemoveAll(filepath.Join(transferDir(), e.Name()))
+			}
+			continue
+		}
+		name, _, _ := strings.Cut(e.Name(), ".piece-")
+		id := strings.TrimSuffix(strings.TrimSuffix(name, ".part"), ".zip")
+		if name != e.Name() {
+			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > time.Hour {
+				os.Remove(filepath.Join(transferDir(), e.Name()))
+			}
+			continue
+		}
 		info, err := e.Info()
 		if err != nil || !transferIDRe.MatchString(id) || time.Since(info.ModTime()) < time.Hour {
 			continue

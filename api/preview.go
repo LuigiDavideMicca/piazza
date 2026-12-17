@@ -4,7 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log"
+	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo/jobs"
@@ -52,11 +53,16 @@ func previewLinks(ctx context.Context, c Channel, msg Message) {
 	if len(linkpreview.Links(msg.Body, maxPreviews)) == 0 && len(msg.Previews) == 0 {
 		return
 	}
+	// the demo fetches nothing: a link a visitor writes is not a page this
+	// server goes to read
+	if inDemo(ctx, c.WorkspaceID) {
+		return
+	}
 	// each saying or edit of a message is its own fetch: the key is the time
 	// it was asked, so that an edit back to an earlier text fetches again
 	key := itoa(msg.ID) + ":" + itoa(time.Now().UnixNano())
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "preview", key, previewJob{Channel: c.ID, Message: msg.ID}); err != nil {
-		log.Printf("preview: message %d: %v", msg.ID, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("preview: message %d", msg.ID), "err", err)
 	}
 }
 

@@ -25,7 +25,7 @@ import (
 var files embed.FS
 
 // the languages piazza is written in: lib/i18n.tsx has the same list
-var codes = []string{"en", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"}
+var codes = []string{"en", "de", "fr", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"}
 
 var tables = read()
 
@@ -176,9 +176,9 @@ func Number(code string, n int) string {
 	}
 	apart := ","
 	switch code {
-	case "it", "es", "pt":
+	case "de", "it", "es", "pt":
 		apart = "."
-	case "ru", "af":
+	case "ru", "af", "fr":
 		// a space that does not break the number across lines
 		apart = " "
 	}

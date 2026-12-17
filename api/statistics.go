@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -11,6 +11,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	logrule "piazza/audit"
 	"piazza/db"
 )
@@ -48,7 +49,7 @@ const statsRoomKey = `(case c.kind when 'public' then c.id when 'private' then -
 func rollUpStats(ctx context.Context) {
 	for _, period := range []string{"day", "week"} {
 		if err := rollUp(ctx, period, time.Now()); err != nil {
-			log.Printf("statistics: %s: %v", period, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("statistics: %s", period), "err", err)
 		}
 	}
 }
@@ -91,7 +92,7 @@ func rollUp(ctx context.Context, period string, now time.Time) error {
 	} else {
 		var first sql.NullTime
 		if err := tx.QueryRowContext(ctx,
-			`select least((select min(created_at) from users), (select min(created_at) from workspaces))`).Scan(&first); err != nil {
+			`select least((select min(created_at) from users where demo = ''), (select min(created_at) from workspaces where not demo))`).Scan(&first); err != nil {
 			return err
 		}
 		from = now.AddDate(0, 0, -statsBackfillDays)
@@ -117,17 +118,18 @@ func rollUp(ctx context.Context, period string, now time.Time) error {
 		            'm' k, m.user_id who, 0::bigint bytes
 		       from messages m join channels c on c.id = m.channel_id join users u on u.id = m.user_id
 		      where m.created_at >= ($1::date::timestamp at time zone 'UTC') and m.created_at < ($2::date::timestamp at time zone 'UTC')
-		        and u.bot_of is null
+		        and u.bot_of is null and ` + outsideDemo("c") + `
 		     union all
 		     select c.workspace_id, date_trunc($3, a.created_at at time zone 'UTC'), ` + statsRoomKey + `,
 		            case when a.voice_ms is null then 'f' else 'v' end, null, a.bytes
 		       from attachments a join channels c on c.id = a.channel_id
-		      where a.message_id is not null
+		      where a.message_id is not null and ` + outsideDemo("c") + `
 		        and a.created_at >= ($1::date::timestamp at time zone 'UTC') and a.created_at < ($2::date::timestamp at time zone 'UTC')
 		     union all
 		     select c.workspace_id, date_trunc($3, v.started_at at time zone 'UTC'), ` + statsRoomKey + `, 'c', null, 0
 		       from voice_sessions v join channels c on c.id = v.channel_id
 		      where v.started_at >= ($1::date::timestamp at time zone 'UTC') and v.started_at < ($2::date::timestamp at time zone 'UTC')
+		        and ` + outsideDemo("c") + `
 		   ) src
 		  group by grouping sets ((ws, b), (ws, b, room))`,
 		// how many people, how many came, and what the files weigh: a running
@@ -144,7 +146,7 @@ func rollUp(ctx context.Context, period string, now time.Time) error {
 		   select w.id ws, g.b
 		     from workspaces w
 		    cross join generate_series($1::date::timestamp, $2::date::timestamp - ('1 ' || $3)::interval, ('1 ' || $3)::interval) g(b)
-		    where g.b >= date_trunc($3, w.created_at at time zone 'UTC')),
+		    where g.b >= date_trunc($3, w.created_at at time zone 'UTC') and not w.demo),
 		 grid as (select ws, b from buckets union select ws, b from mem_by union select ws, b from files_by),
 		 running as (
 		   select g.ws, g.b, coalesce(mb.n, 0) joined,
@@ -161,7 +163,7 @@ func rollUp(ctx context.Context, period string, now time.Time) error {
 		// the instance: different people who wrote anywhere, and its accounts
 		`with acc_by as (
 		   select date_trunc($3, created_at at time zone 'UTC') b, count(*) n
-		     from users where bot_of is null and not placeholder group by 1),
+		     from users where bot_of is null and not placeholder and demo = '' group by 1),
 		 buckets as (
 		   select g.b from generate_series($1::date::timestamp, $2::date::timestamp - ('1 ' || $3)::interval, ('1 ' || $3)::interval) g(b)),
 		 grid as (select b from buckets union select b from acc_by),
@@ -171,7 +173,7 @@ func rollUp(ctx context.Context, period string, now time.Time) error {
 		 act as (
 		   select date_trunc($3, m.created_at at time zone 'UTC') b, count(distinct m.user_id) n
 		     from messages m join users u on u.id = m.user_id
-		    where u.bot_of is null
+		    where u.bot_of is null and u.demo = ''
 		      and m.created_at >= ($1::date::timestamp at time zone 'UTC') and m.created_at < ($2::date::timestamp at time zone 'UTC')
 		    group by 1)
 		 insert into instance_stats (period, starts, active, accounts, signups)
@@ -492,7 +494,7 @@ func statsRooms(ctx context.Context, workspaceID int64, from, end time.Time, lea
 
 //borgo:route GET /api/w/{workspace}/statistics
 func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.SeeStatistics)
 	if !ok {
 		return
 	}
@@ -502,7 +504,7 @@ func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := statistics(r.Context(), m.WorkspaceID, from, to, by)
 	if err != nil {
-		log.Printf("statistics: %v", err)
+		borgo.Log(r).Error("statistics", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -511,7 +513,7 @@ func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route GET /api/w/{workspace}/statistics/export
 func workspaceStatisticsExport(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.SeeStatistics)
 	if !ok {
 		return
 	}
@@ -529,7 +531,7 @@ func instanceStatistics(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := statistics(r.Context(), 0, from, to, by)
 	if err != nil {
-		log.Printf("statistics: %v", err)
+		borgo.Log(r).Error("statistics", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -580,7 +582,7 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 	audit(r, Event{Kind: "export.statistics", Workspace: workspaceID, Target: table})
 	s, err := statistics(r.Context(), workspaceID, from, to, by)
 	if err != nil {
-		log.Printf("statistics export: %v", err)
+		borgo.Log(r).Error("statistics export", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -615,6 +617,6 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 		}
 	}
 	if err := out.Flush(); err != nil {
-		log.Printf("statistics export: %v", err)
+		borgo.Log(r).Error("statistics export", "err", err)
 	}
 }

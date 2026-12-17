@@ -20,7 +20,7 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 - **It belongs to one workspace.** Another workspace on the same server does not exist for it.
 - **No cookie, no CSRF token.** A request with a token carries neither.
 - **120 requests a minute** for each token; past that, `429` with `Retry-After`.
-- **A new token** can be cut at any time; the one before it stops working at once.
+- **A new token** can be cut at any time; the one before it stops working at once. It is cut only by someone who reads every private room and conversation the bot is in - an admin or an owner outside one of them is refused, and the page offers them no button - because a new token reads all of the bot's rooms (0.9, attack round A17). The refusal is a line of the security log.
 - **Removing the bot** leaves what it said in place, as said by somebody who has gone.
 
 Every route, what it takes and gives back, and whether a token reaches it is in [the api, route by route](api-reference.md), and as an OpenAPI 3.1 document every instance serves at `/api/openapi.json`. A bot posts with `POST /api/w/{workspace}/channels/{channel}/messages`, reads with `GET` on the same address, reacts, answers and asks questions with choices as a person does, and [listens](#listening-the-stream-of-events) on `GET /api/w/{workspace}/events`.
@@ -48,6 +48,7 @@ From 0.8 a member can also cut a token for themselves, under *Your tokens* in th
 - **It is its person, in one workspace.** It reads the rooms they read and writes as them, with their name. Another workspace they are in answers `404`, a file kept in another too.
 - **It is less than its person.** An admin's or an owner's token keeps nothing of the workspace: no people, invites, roles, settings, retention, holds, reports, record, security log or export, and it deletes nobody else's message. Those are done in a browser, by a person.
 - **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed, deactivated or made a guest withdraws them all: brought back, a member cuts new ones. And so does what a person does when another hand may have been on their account - changing or resetting the password, *sign out everywhere else* - in every workspace: a token cut by that hand would otherwise read for up to a year.
+- **It owes what its person owes.** Where `REQUIRE_TWO_STEP` asks the account for a second step it has not set up, the token is answered `403` with the words the browser gets, until it has (from 0.9; before, a token cut earlier read on).
 - **It is in the security log**: made, withdrawn, and the first time each day it opens something (`token.personal-created`, `token.personal-revoked`, `token.personal-used`).
 - 120 requests a minute, no cookie and no CSRF token, as a bot's.
 
@@ -97,6 +98,7 @@ data: {"topic":"channel:12","data":{"id":4711,"channelId":12,"userId":7,"body":"
 | `thread` | a room | a thread under one of its messages moved: how many answers, the last, who |
 | `activity`, `thread-activity` | its own account | something was said where it is, or in a thread it follows; `mention` when it is named |
 | `read`, `thread-read` | its own account | it read a room or a thread, from somewhere else |
+| `read-all` | its own account | it marked every room and followed thread of the workspace read, from somewhere else (`POST /api/w/{workspace}/read`, or `POST /api/read` for every workspace, which says it once for each): `{"workspace"}`, and nothing more - read the counts again with `GET /api/w/{workspace}` |
 | `reminder` | its own account | a reminder it set is due |
 | `changed` | the workspace, its own account | the workspace's frame moved - a room made, renamed, archived, somebody in or out: read `GET /api/w/{workspace}` again |
 | `typing` | a room | somebody is typing. Sent only when asked for |
@@ -107,10 +109,17 @@ Besides them, `ready` first, `missed` when the stream fell behind (below) and `c
 - **`?events=` chooses.** `?events=message,typing` sends those and nothing else; the default is every event but `typing` and `presence`. A name the stream never sends is refused (`400`): calls, drafts and what a browser says to another are never on a stream.
 - **A room's message is heard once**, on its room. An answer said in its thread and in the room as well is heard on both topics, with the same `id`: a script that acts once per message keeps the ids it has seen.
 - **Nothing is kept for it.** The stream is not a queue: what was said while it was closed is not sent when it opens again, and a script that fell behind by more than 256 events is sent `missed` and the newer ones. After `ready` that came back, or a `missed`, it reads what it needs with `GET` (`?after=<id>` on a room's messages). `Last-Event-ID` is not read.
-- **Two at once for one token** (a script and the one that replaces it), and four for one account across its tokens; past that, `429`. Opening one is a request like any other in the 120 a minute; what comes on it is not counted. A server holds `BORGO_MAX_STREAMS` streams in all (ten thousand), and one address `BORGO_MAX_CONNECTIONS_PER_CLIENT` sockets and streams together (200); past either, `503` with `Retry-After`.
+- **Two at once for one token** (a script and the one that replaces it), and four for one account across its tokens; past that, `429`. Opening one is a request like any other in the 120 a minute; what comes on it is not counted. A server holds `BORGO_MAX_STREAMS` streams in all (ten thousand), and one address `BORGO_MAX_CONNECTIONS_PER_CLIENT` sockets and streams together (1000); past either, `503` with `Retry-After`.
+- **What it costs the server.** Each event is asked two questions of the database for each stream that could want it, as it is about to be written: whether the token still opens the workspace, and whether its account reads the room the event belongs to (an event of the workspace asks only the first). Counted, not guessed, by `TestTokenStreamCost` in `api/events_cost_test.go`: a message in a room heard by 1, 10 and 50 streams cost 2, 20 and 100 reads, and an answer in a thread the same. They are small reads by primary key and index, but they grow with the streams: fifty bots listening to one busy workspace make each message fifty times dearer to tell them than to tell one. Streams that ask only for what they need with `?events=` cost nothing for the rest, since an event no stream asked for is not looked at.
 - **Only a token opens it.** A person in a browser has the page's own socket, and is answered `403` here. A token that only writes is answered `403` too: listening is reading.
 
 Why not the socket the pages use: it reads a cookie, not a token, asks for an `Origin` a script does not send, and decides once, when it opens, what it may hear. A token is a key that can be withdrawn at any moment, so its stream asks event by event.
+
+## Hooks act with their maker's rights
+
+From 0.9 an incoming or an outgoing webhook acts for whoever made it: an outgoing one reads its room for them, an incoming one writes in it. Once its maker can no longer read the room - taken out of a private room, out of the workspace, suspended, deleted - the hook is **stopped**: the outgoing one is handed no more messages, the incoming one answers `403`, and both say so in *Integrations* and in the security log (`outgoing.stopped`, `webhook.stopped`). A stopped hook stays stopped; an admin removes it, and somebody who reads the room makes it again if it is still wanted. Before 0.9, somebody taken out of a private room went on reading it at an address of theirs (attack round A6).
+
+*Integrations* says who made each hook. A hook on a private room the reading admin is not in is listed without the room's name, as *a private room you are not in*.
 
 ## An address that writes in a room
 

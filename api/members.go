@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -133,6 +132,10 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 			// in the rooms they are let into, and nothing else is asked
 			err = forgetLeft(r.Context(), tx, m.WorkspaceID, target.UserID)
 		}
+		if err == nil {
+			// a guest holds no role of the workspace's own and keeps no room
+			err = dropRolesOf(r.Context(), tx, m.WorkspaceID, target.UserID)
+		}
 	}
 	if err == nil && target.Role == RoleGuest && in.Role != RoleGuest {
 		// a guest made a member arrives among the members: in the rooms a
@@ -222,6 +225,10 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		// invited again, they arrive as a newcomer does, not as they left
 		err = forgetLeft(r.Context(), tx, m.WorkspaceID, id)
+	}
+	if err == nil {
+		// and with none of the roles they held
+		err = dropRolesOf(r.Context(), tx, m.WorkspaceID, id)
 	}
 	if err == nil {
 		_, err = tx.ExecContext(r.Context(),
@@ -584,7 +591,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
 			l := inviteLetterIn(inviteTongue(r.Context(), email, me.UserID), me.DisplayName, workspace, invite, link("/invite/"+invite.Token))
 			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, l.Subject, l.Body); err != nil {
-				log.Printf("invite letter: %v", err)
+				borgo.Log(r).Error("invite letter", "err", err)
 				fail(w, http.StatusInternalServerError, "could not create the invite")
 				return
 			}
@@ -772,7 +779,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 				i := out.Invites[k]
 				l := inviteLetterIn(inviteTongue(r.Context(), i.Email, me.UserID), me.DisplayName, workspace, i, link("/invite/"+i.Token))
 				if err := sendMail(r.Context(), tx, "invite:"+tokenHash(i.Token)[:16], i.Email, l.Subject, l.Body); err != nil {
-					log.Printf("invite letter: %v", err)
+					borgo.Log(r).Error("invite letter", "err", err)
 					fail(w, http.StatusInternalServerError, broke)
 					return
 				}

@@ -28,7 +28,7 @@ export const account: Record<string, string> = {
   // log in
   "Welcome back": "Welkom terug",
   "Username or email": "Gebruikersnaam of e-pos",
-  "The code your authenticator shows": "Die kode wat jou verifikasietoep wys",
+  "The code your authenticator shows": "Die kode wat jou waarmerktoep wys",
   "Six digits, or one of the codes you kept for a lost phone. Type your password again with it.":
     "Ses syfers, of een van die kodes wat jy gebêre het vir wanneer jou foon weg is. Tik jou wagwoord weer saam daarmee in.",
   "Forgot your password?": "Wagwoord vergeet?",
@@ -100,7 +100,7 @@ export const account: Record<string, string> = {
     "'n Herstelskakel werk een keer, en net vir 'n beperkte tyd. Hierdie een is reeds gebruik, of het verval.",
   "Ask for a new one": "Vra 'n nuwe een aan",
   "Choose a new password": "Kies 'n nuwe wagwoord",
-  "Ciao {name}. Every browser signed in with the old one will be signed out.": "Ciao {name}. Elke blaaier wat met die oue ingeteken is, sal uitgeteken word.",
+  "Ciao {name}. Every browser signed in with the old one will be signed out.": "Hallo {name}. Elke blaaier wat met die ou wagwoord ingeteken is, sal uitgeteken word.",
   "And again": "Nog 'n keer",
   "the two passwords are not the same": "die twee wagwoorde is nie dieselfde nie",
 
@@ -154,7 +154,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "Hierdie adres lei nêrens heen op die plein nie. Dalk was dit 'n kamer wat gesluit is, of 'n skakel wat iemand verkeerd getik het.",
   "The bell cracked": "Die klok het gekraak",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "Iets het aan ons kant skeefgeloop terwyl ons geantwoord het. Deur te herlaai, verloor jy niks van wat jy geskryf het nie; probeer oor 'n oomblik weer.",
 
   // you: the face and the name
@@ -262,11 +262,11 @@ export const account: Record<string, string> = {
   "Recovery codes": "Herstelkodes",
   "I have kept them": "Ek het hulle gebêre",
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
-    "Aan: ná jou wagwoord word die ses syfers gevra wat jou verifikasietoep wys. Om dit af te skakel, het jy jou wagwoord nodig.",
+    "Aan: ná jou wagwoord word die ses syfers gevra wat jou waarmerktoep wys. Om dit af te skakel, het jy jou wagwoord nodig.",
   "Turn it off": "Skakel dit af",
   "In your authenticator app, add an account by scanning this code, by {link}, or by typing this key:":
-    "Voeg in jou verifikasietoep 'n rekening by deur hierdie kode te skandeer, met {link}, of deur hierdie sleutel in te tik:",
-  "QR code to scan with your authenticator app": "QR-kode om met jou verifikasietoep te skandeer",
+    "Voeg in jou waarmerktoep 'n rekening by deur hierdie kode te skandeer, met {link}, of deur hierdie sleutel in te tik:",
+  "QR code to scan with your authenticator app": "QR-kode om met jou waarmerktoep te skandeer",
   "This server asks for it: once it is off, you set it up again before anything else opens.":
     "Hierdie bediener vereis dit: as jy dit afskakel, moet jy dit weer opstel voordat enigiets anders oopmaak.",
   "Set up your second step": "Stel jou tweede stap op",
@@ -279,7 +279,7 @@ export const account: Record<string, string> = {
   "Turn it on": "Skakel dit aan",
   "Other browsers you are signed in with will be signed out.": "Ander blaaiers waarmee jy ingeteken is, sal uitgeteken word.",
   "Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.":
-    "Af: jou wagwoord alleen teken jou in. Met 'n tweede stap het iemand wat die wagwoord uitvind, steeds jou foon nodig. Dit werk met enige verifikasietoep.",
+    "Af: jou wagwoord alleen teken jou in. Met 'n tweede stap het iemand wat die wagwoord uitvind, steeds jou foon nodig. Dit werk met enige waarmerktoep.",
   "Set it up": "Stel dit op",
   "{browser} on {system}": "{browser} op {system}",
   "a browser that does not say": "'n blaaier wat nie sê wat dit is nie",
@@ -385,10 +385,10 @@ export const account: Record<string, string> = {
   "Workspace deleted, with its rooms and files.": "Werkruimte geskrap, saam met sy kamers en lêers.",
   "Work": "Take",
   "Letters": "E-posse",
-  "Pushes to closed browsers": "Kennisgewings aan toe blaaiers",
+  "Pushes to closed browsers": "Kennisgewings aan geslote blaaiers",
   "Outgoing webhooks": "Uitgaande webhooks",
   "Link cards": "Skakelvoorskoue",
-  "What this server does once a request has been answered. What fails is tried again, a little later each time; what fails every time is given up, and kept here for thirty days.": "Wat hierdie bediener doen nadat hy op 'n versoek geantwoord het. Wat misluk, word weer probeer, elke keer 'n bietjie later; wat elke keer misluk, word opgegee en dertig dae lank hier gehou.",
+  "What this server does once a request has been answered. What fails is tried again, a little later each time; what fails every time is given up, and kept here for thirty days.": "Wat hierdie bediener doen nadat dit op 'n versoek geantwoord het. Wat misluk, word weer probeer, elke keer 'n bietjie later; wat elke keer misluk, word opgegee en dertig dae lank hier gehou.",
   "{n} waiting": "{n} wag",
   "{n} running": "{n} besig",
   "{n} done this week": "{n} hierdie week voltooi",
@@ -496,7 +496,7 @@ export const account: Record<string, string> = {
   "Sign every other browser out": "Teken elke ander blaaier uit",
   "whoever it was is signed out wherever they are.": "wie dit ook al was, word uitgeteken waar hulle ook al is.",
   "Change your password": "Verander jou wagwoord",
-  "the old one opens nothing from then on.": "die oue maak van dan af niks meer oop nie.",
+  "the old one opens nothing from then on.": "die ou een maak van dan af niks meer oop nie.",
   "And if you have no second step yet, set one up: a password alone is one secret, and it was not kept.": "En as jy nog nie 'n tweede stap het nie, stel een op: 'n wagwoord alleen is een geheim, en dit is nie geheim gehou nie.",
   "Security log": "Sekuriteitslog",
   "Sign-ins and failed ones, keys made and used, and what admins and owners did, newest first: each with the network it came from, cut to its /24 or /48, and the browser's family. Never a password, a code, a token or anything anybody said.": "Intekeninge en mislukte intekeninge, sleutels gemaak en gebruik, en wat administrateurs en eienaars gedoen het, nuutste eerste: elk met die netwerk waarvandaan dit gekom het, afgesny tot sy /24 of /48, en die blaaier se familie. Nooit 'n wagwoord, 'n kode, 'n token of iets wat iemand geskryf het nie.",
@@ -506,7 +506,7 @@ export const account: Record<string, string> = {
   "This server signs people in through {sso}, and only that way: no password is asked here.": "Op hierdie bediener teken mense deur {sso} in, en net so: hier word geen wagwoord gevra nie.",
   "New here? The first time you continue with {sso}, your account is made.": "Nuut hier? Die eerste keer dat jy met {sso} voortgaan, word jou rekening gemaak.",
   "Sign-in for the instance's admins, when the sign-in service is down": "Intekening vir die administrateurs van die instansie, wanneer die intekendiens af is",
-  "Accounts on this server are made through {sso}, and only that way: continue with it, and yours is made the first time.": "Rekeninge op hierdie bediener word deur {sso} gemaak, en net so: gaan voort met {sso}, en joune word die eerste keer gemaak.",
+  "Accounts on this server are made through {sso}, and only that way: continue with it, and yours is made the first time.": "Rekeninge op hierdie bediener word deur {sso} gemaak, en net so: gaan daarmee voort, en joune word die eerste keer gemaak.",
   "at least {n} characters, not one of the most common, and without your name in it": "minstens {n} karakters, nie een van die algemeenste nie, en sonder jou naam daarin",
   "This server signs people in through {sso}, and only that way: there is no password here to forget.": "Op hierdie bediener teken mense deur {sso} in, en net so: hier is geen wagwoord om te vergeet nie.",
   "A reset link, for the instance's admins": "'n Herstelskakel, vir die administrateurs van die instansie",
@@ -552,4 +552,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "vra vir die uitvoer van die werkruimte",
   "brought the workspace in from an archive": "bring die werkruimte uit 'n argief in",
   "claimed what an import kept for": "eis op wat 'n invoer bewaar het vir",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "Teken in met jou {ldap}.",
+  "Sign in with a password of this server": "Teken in met 'n wagwoord van hierdie bediener",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "Op hierdie bediener teken mense slegs met hul {ldap} in: die gids kontroleer die wagwoord, en piazza hou dit nooit nie.",
 };

@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 )
 
@@ -23,61 +25,127 @@ func init() {
 		if !ok {
 			return false
 		}
-		// a socket is not under /api: an account held until it sets a second
-		// step up hears nothing either
-		if secondStepPending(r.Context(), me) {
-			return false
+		// a topic the first question did not read the way borgo does - a
+		// space, an escape - is asked of by itself
+		if held, asked := handshakeAnswers(r, me)[topic]; asked {
+			return held
 		}
-		kind, raw, found := strings.Cut(topic, ":")
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if !found || err != nil {
-			return false
-		}
-		switch kind {
-		case "user":
-			return id == me.UserID
-		case "workspace":
-			var in bool
-			err := db.DB.QueryRowContext(r.Context(),
-				`select exists (select 1 from memberships m where m.workspace_id = $1 and m.user_id = $2 and `+present("m")+`)`,
-				id, me.UserID).Scan(&in)
-			return err == nil && in
-		case "channel":
-			var m Membership
-			if err := db.DB.QueryRowContext(r.Context(),
-				`select m.workspace_id, m.user_id, m.role
-				   from memberships m join channels c on c.workspace_id = m.workspace_id
-				  where c.id = $1 and m.user_id = $2 and `+present("m"), id, me.UserID,
-			).Scan(&m.WorkspaceID, &m.UserID, &m.Role); err != nil {
-				return false
-			}
-			// what is said on a room's topic is its noise as it happens - a
-			// message, a line that somebody is typing: for the people in it.
-			// Whoever left a public room reads it as a page, and asks again
-			c, err := readableChannel(r.Context(), id, m)
-			return err == nil && !c.Left
-		case "thread":
-			// a thread is held by whoever holds the room its message is in:
-			// the same question, asked of that room. From outside a public
-			// room one has left, a thread is read as a page too
-			var m Membership
-			var channelID int64
-			if err := db.DB.QueryRowContext(r.Context(),
-				`select m.workspace_id, m.user_id, m.role, c.id
-				   from messages msg join channels c on c.id = msg.channel_id
-				   join memberships m on m.workspace_id = c.workspace_id
-				  where msg.id = $1 and m.user_id = $2 and `+present("m"), id, me.UserID,
-			).Scan(&m.WorkspaceID, &m.UserID, &m.Role, &channelID); err != nil {
-				return false
-			}
-			c, err := readableChannel(r.Context(), channelID, m)
-			return err == nil && !c.Left
-		}
-		return false
+		return mayHold(r.Context(), me, []string{topic})[topic]
 	})
 	// everything said on a topic is said by Go, after the api checked the
 	// role and stored it; a browser writing to the topic would skip both
 	borgo.CanPublish(func(r *http.Request, topic string) bool { return false })
+}
+
+// borgo asks the check once for each topic of a handshake, each time with
+// a request of its own on one context: the answers for every topic the
+// socket asks for are read together on the first question, in one
+// statement, and the rest are read from what it found. One account opening
+// 28 sockets a second with 32 topics each made 900 queries a second, and
+// everybody's api waited on them (I7 of the attack round)
+type topicAnswers struct {
+	once sync.Once
+	ok   map[string]bool
+}
+
+var handshakes sync.Map // the handshake's context -> *topicAnswers
+
+func handshakeAnswers(r *http.Request, me Me) map[string]bool {
+	ctx := r.Context()
+	v, loaded := handshakes.LoadOrStore(ctx, &topicAnswers{})
+	if !loaded {
+		context.AfterFunc(ctx, func() { handshakes.Delete(ctx) })
+	}
+	a := v.(*topicAnswers)
+	a.once.Do(func() {
+		a.ok = mayHold(ctx, me, strings.Split(r.URL.Query().Get("topics"), ","))
+	})
+	return a.ok
+}
+
+// mayHold answers for each topic whether the person may hold it: a channel
+// by who is in it, a thread by who is in the channel it is in, a workspace
+// by its members, and user:<id> by that user alone. What is not one of the
+// four is not held
+func mayHold(ctx context.Context, me Me, topics []string) map[string]bool {
+	ok := make(map[string]bool, len(topics))
+	for _, topic := range topics {
+		ok[topic] = false
+	}
+	// a socket is not under /api: an account held until it sets a second
+	// step up hears nothing either
+	if secondStepPending(ctx, me) {
+		return ok
+	}
+	asked := map[string][]int64{}
+	for _, topic := range topics {
+		kind, raw, found := strings.Cut(topic, ":")
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if !found || err != nil || strconv.FormatInt(id, 10) != raw {
+			continue
+		}
+		switch kind {
+		case "user":
+			ok[topic] = id == me.UserID
+		case "workspace", "channel", "thread":
+			asked[kind] = append(asked[kind], id)
+		}
+	}
+	if len(asked) == 0 {
+		return ok
+	}
+	// what is said on a room's topic is its noise as it happens - a
+	// message, a line that somebody is typing: for the people in it.
+	// Whoever left a public room reads it as a page, and asks again. A
+	// thread is held by whoever holds the room its message is in, the same
+	// question asked of that room
+	rows, err := db.DB.QueryContext(ctx,
+		`select 'workspace', m.workspace_id, '', '', false, false
+		   from memberships m
+		  where m.workspace_id = any($1) and m.user_id = $4 and `+present("m")+`
+		 union all
+		 select 'channel', c.id, c.kind, m.role::text,
+		        exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $4),
+		        exists (select 1 from channel_left gone where gone.channel_id = c.id and gone.user_id = $4)
+		   from channels c join memberships m on m.workspace_id = c.workspace_id and m.user_id = $4
+		  where c.id = any($2) and `+present("m")+`
+		 union all
+		 select 'thread', msg.id, c.kind, m.role::text,
+		        exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $4),
+		        exists (select 1 from channel_left gone where gone.channel_id = c.id and gone.user_id = $4)
+		   from messages msg join channels c on c.id = msg.channel_id
+		   join memberships m on m.workspace_id = c.workspace_id and m.user_id = $4
+		  where msg.id = any($3) and `+present("m"),
+		nonNil(asked["workspace"]), nonNil(asked["channel"]), nonNil(asked["thread"]), me.UserID)
+	if err != nil {
+		return ok
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind, channelKind, role string
+		var id int64
+		var row, left bool
+		if rows.Scan(&kind, &id, &channelKind, &role, &row, &left) != nil {
+			return map[string]bool{}
+		}
+		topic := kind + ":" + strconv.FormatInt(id, 10)
+		if kind == "workspace" {
+			ok[topic] = true
+			continue
+		}
+		ok[topic] = access.MayRead(channelKind, role, row) && access.In(channelKind, role, row, left)
+	}
+	if rows.Err() != nil {
+		return map[string]bool{}
+	}
+	return ok
+}
+
+func nonNil(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 // Who may hold a topic is decided at the handshake, and a socket lives long

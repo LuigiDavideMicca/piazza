@@ -9,8 +9,8 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,7 +100,7 @@ func init() {
 				`insert into sessions (id, user_id, created_at, user_agent, ip)
 				 select $1, u.id, $3, $4, $5 from users u where u.id = $2 and u.sessions_valid_from <= $3
 				 on conflict (id) do nothing`, me.SID, me.UserID, s.IssuedAt, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-				log.Printf("session row: %v", err)
+				borgo.Log(r).Error("session row", "err", err)
 			}
 		} else if time.Since(seen) > held.SeenEvery() && !automatic(r) {
 			// written every few minutes, not on every request; more often
@@ -108,7 +108,7 @@ func init() {
 			if _, err := db.DB.ExecContext(r.Context(),
 				`update sessions s set last_seen_at = now(), ip = $2 from users u
 				  where s.id = $1 and u.id = s.user_id and u.sessions_valid_from <= $3`, me.SID, borgo.ClientIP(r), s.IssuedAt); err != nil {
-				log.Printf("session seen: %v", err)
+				borgo.Log(r).Error("session seen", "err", err)
 			}
 		}
 		return true
@@ -272,6 +272,9 @@ func (h *heldResponse) send(w http.ResponseWriter) {
 	w.Write(h.body.Bytes())
 }
 
+// failed sign-ins one account takes in an hour, from all addresses together
+const signInsPerAccount = 20
+
 // The password is borgo's to check - its limit, its hash slot, its events.
 // What it answers is held: for an account with a second step, a right
 // password is not yet a sign-in, and the cookie it earned is sent only with
@@ -288,6 +291,19 @@ func login(w http.ResponseWriter, r *http.Request) {
 		Code     string `json:"code"`
 	}
 	_ = json.Unmarshal(raw, &form)
+	// what one account may be guessed at, from every address together: the
+	// limits per address (api/limit.go, borgo's) say nothing to a guesser
+	// who has many, or forges X-Forwarded-For past a proxy that believes it
+	// (I5 of the attack round). Counted by the name typed, whether or not
+	// an account answers to it, so that the refusal says nothing about
+	// which names exist; given back when the password was not wrong
+	account := ""
+	if name := strings.ToLower(strings.TrimSpace(form.Username)); name != "" && len(name) <= 320 {
+		account = "signin-account|name|" + name
+		if !throttle(w, account, signInsPerAccount, time.Hour, "too many failed sign-ins for this account") {
+			return
+		}
+	}
 	probe := &loginProbe{code: strings.TrimSpace(form.Code)}
 	inner := r.WithContext(context.WithValue(r.Context(), probeKey{}, probe))
 	inner.Body = io.NopCloser(bytes.NewReader(raw))
@@ -296,6 +312,8 @@ func login(w http.ResponseWriter, r *http.Request) {
 	signedIn := held.status == 0 || held.status == http.StatusOK
 	if held.status == http.StatusUnauthorized {
 		failedSignIn(r, probe, form.Username)
+	} else if account != "" {
+		limits.Forgive(r.Context(), account)
 	}
 	// SIGNIN=provider: the password is checked all the same, so that a wrong
 	// one and a right one cost the same and are answered in the same words.
@@ -345,11 +363,16 @@ func login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
 	}
+	if codesHeldBack(w, r, probe.userID, "password") {
+		return
+	}
 	if !secondStep(r.Context(), probe) {
 		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: probe.userID})
+		codeMissed(r, probe.userID)
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 		return
 	}
+	codeRight(r.Context(), probe.userID)
 	noteSession(r, held)
 	signedInWithCode(r, probe, "password")
 	held.send(w)
@@ -401,16 +424,16 @@ func noteSession(r *http.Request, held *heldResponse) {
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-		log.Printf("session row: %v", err)
+		borgo.Log(r).Error("session row", "err", err)
 	}
 	// the way in kept for the day the provider is down is used rarely, and
 	// whoever runs the server reads of each time it is
 	if providerOnly() {
-		log.Printf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username)
+		borgo.Log(r).Warn(fmt.Sprintf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username))
 		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
 			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
-			log.Printf("admin log: a sign-in past SIGNIN=provider was not recorded: %v", err)
+			borgo.Log(r).Error("admin log: a sign-in past SIGNIN=provider was not recorded", "err", err)
 		}
 	}
 }
@@ -465,6 +488,14 @@ type TwoStepBegin struct {
 	URI    string `json:"uri"`
 }
 
+// what setting a second step up begins with: the password, or for an
+// account the provider made, a sign-in of the last ten minutes (confirmed).
+// A browser left open, or a stolen cookie, does not put a step of its own
+// in front of the owner
+type TwoStepStart struct {
+	Password string `json:"password"`
+}
+
 type TwoStepCode struct {
 	Code string `json:"code"`
 }
@@ -487,6 +518,14 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 	if !throttleUser(w, me.UserID, "two-step", 20, time.Hour, "too many attempts") {
 		return
 	}
+	in, err := borgo.Bind[TwoStepStart](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !confirmed(w, r, me, in.Password, "twostep.on") {
+		return
+	}
 	secret, err := totp.NewSecret()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not begin")
@@ -495,7 +534,7 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 	// what is kept is sealed for this account, and opens for no other
 	kept, err := sealed.Seal(sealFor(sealTOTP, me.UserID), secret)
 	if err != nil {
-		log.Printf("two-step: the secret of user %d was not sealed, and not kept: %v", me.UserID, err)
+		borgo.Log(r).Error(fmt.Sprintf("two-step: the secret of user %d was not sealed, and not kept", me.UserID), "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin")
 		return
 	}
@@ -570,9 +609,11 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	// every other browser signed in with the password alone is signed out
 	if err := revokeSessions(w, r, me, ""); err != nil {
-		log.Printf("two-step: other sessions were not closed: %v", err)
+		borgo.Log(r).Error("two-step: other sessions were not closed", "err", err)
 	}
 	audit(r, Event{Kind: "twostep.on"})
+	// and the owner is told, with the way back for one who did not do it
+	sendRescue(r.Context(), me.UserID)
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
 }
 
@@ -648,7 +689,7 @@ func clearTwoStep(ctx context.Context, userID int64, everything bool) error {
 //borgo:route POST /api/admin/users/{user}/two-step-off
 func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	if err := clearTwoStep(r.Context(), id, true); err != nil {
@@ -658,5 +699,6 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
 	audit(r, Event{Kind: "twostep.off", Subject: id})
+	tellAccount(r, id, "took your second step at sign-in off, and every passkey: your password alone signs you in until you set it up again")
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

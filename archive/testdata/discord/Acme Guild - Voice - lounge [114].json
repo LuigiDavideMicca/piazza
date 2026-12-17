@@ -1,0 +1,22 @@
+{
+  "guild": {
+    "id": "900",
+    "name": "Acme Guild",
+    "iconUrl": ""
+  },
+  "channel": {
+    "id": "114",
+    "type": "GuildVoiceChat",
+    "categoryId": "501",
+    "category": "Voice",
+    "name": "lounge",
+    "topic": null
+  },
+  "dateRange": {
+    "after": null,
+    "before": null
+  },
+  "exportedAt": "2026-12-01T10:00:00+00:00",
+  "messages": [],
+  "messageCount": 0
+}

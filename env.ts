@@ -120,6 +120,68 @@ export const env = defineEnv({
     // a workspace's owner may connect its identity provider over SCIM 2.0:
     // "on" or "off"
     SCIM: { default: "off" },
+    // sign-in against an LDAP directory or Active Directory, with the name
+    // and password people have there: on when LDAP_URL and LDAP_USER_BASE
+    // are set. ldaps://host:636, or ldap://host:389 with LDAP_STARTTLS=true;
+    // plain ldap:// is refused unless LDAP_INSECURE=true, for a lab, since
+    // the password would cross the network as it was typed.
+    // docs/ldap-and-saml.md
+    LDAP_URL: { optional: true },
+    LDAP_STARTTLS: { type: "boolean", default: false },
+    LDAP_INSECURE: { type: "boolean", default: false },
+    // a PEM file of the CA that signed the directory's certificate, where
+    // the system does not trust it already
+    LDAP_CA_FILE: { optional: true },
+    // the service account people are searched for with, and its password,
+    // or a file holding it. Unset, the search is anonymous
+    LDAP_BIND_DN: { optional: true },
+    LDAP_BIND_PASSWORD: { optional: true },
+    LDAP_BIND_PASSWORD_FILE: { optional: true },
+    // where people are, and how one is found by the name typed, written
+    // {username}: "(uid={username})", "(sAMAccountName={username})"
+    LDAP_USER_BASE: { optional: true },
+    LDAP_USER_FILTER: { default: "(uid={username})" },
+    // the attributes read: the name, the address, the name shown, and what
+    // stays the same when somebody is renamed (unset: entryUUID, objectGUID,
+    // ipaUniqueID or nsUniqueId, whichever the directory has)
+    LDAP_USERNAME_ATTRIBUTE: { default: "uid" },
+    LDAP_EMAIL_ATTRIBUTE: { default: "mail" },
+    LDAP_NAME_ATTRIBUTE: { default: "cn" },
+    LDAP_ID_ATTRIBUTE: { optional: true },
+    // the groups a workspace's rules read: the attribute that lists them on
+    // the person ("memberOf"), and/or a search under LDAP_GROUP_BASE by
+    // LDAP_GROUP_FILTER, {dn} the person's DN: "(member={dn})". With
+    // LDAP_NESTED_GROUPS=true (Active Directory), groups within groups count.
+    // A group is named to the rules by its "cn", or by its whole "dn"
+    LDAP_GROUP_ATTRIBUTE: { optional: true },
+    LDAP_GROUP_BASE: { optional: true },
+    LDAP_GROUP_FILTER: { optional: true },
+    LDAP_NESTED_GROUPS: { type: "boolean", default: false },
+    LDAP_GROUP_NAME: { default: "cn" },
+    // what the sign-in page calls the directory's accounts
+    LDAP_NAME: { default: "directory account" },
+    // sign-in through a SAML 2.0 identity provider: on when its metadata is
+    // named, by a URL (https) or a file, with PUBLIC_URL. The provider reads
+    // piazza's own metadata at PUBLIC_URL/api/saml/metadata
+    SAML_IDP_METADATA_URL: { optional: true },
+    SAML_IDP_METADATA_FILE: { optional: true },
+    // the metadata URL may be plain http: a lab only
+    SAML_METADATA_INSECURE: { type: "boolean", default: false },
+    // piazza's key and certificate (PEM files): requests are signed with
+    // it, and the provider may encrypt its assertions to it. Optional
+    SAML_SP_KEY_FILE: { optional: true },
+    SAML_SP_CERT_FILE: { optional: true },
+    // what the button says: "Continue with <this>"
+    SAML_NAME: { default: "SAML single sign-on" },
+    // the attributes read, each a name or a comma separated list of names
+    // tried in turn. Unset, the usual names of Entra ID, Okta, Keycloak and
+    // ADFS are tried. Groups are read only where SAML_GROUPS_ATTRIBUTE is set
+    SAML_EMAIL_ATTRIBUTE: { optional: true },
+    SAML_NAME_ATTRIBUTE: { optional: true },
+    SAML_GROUPS_ATTRIBUTE: { optional: true },
+    // a sign-in the provider begins, from its own portal, with no request of
+    // piazza's to answer: off, since such an answer is bound to no browser
+    SAML_IDP_INITIATED: { type: "boolean", default: false },
     // comma separated: the domains an email address must be at for a new
     // account, by password or through the provider. Unset, any
     SIGNUP_DOMAINS: { optional: true },
@@ -138,6 +200,10 @@ export const env = defineEnv({
     // nobody in, makes no account and is not reset, except for the accounts
     // named in INSTANCE_ADMINS: the way in when the provider is down
     SIGNIN: { default: "password" },
+    // what a passkey may do at the door: "sign-in" (by itself, with the
+    // PIN or fingerprint its device asks, or as the second step after a
+    // password) or "second-step" (only after the password, never instead)
+    PASSKEYS: { default: "sign-in" },
     // how long a browser stays signed in from the moment it signed in, and
     // how long it may sit unused before it is signed out ("off": no limit).
     // A number and m, h or d: "30m", "12h", "14d". A workspace's owner may
@@ -208,6 +274,13 @@ export const env = defineEnv({
     MAX_UPLOAD_MB: { type: "number", default: 25 },
     // megabytes of files one workspace may keep
     MAX_STORAGE_MB: { type: "number", default: 0 },
+    // megabytes of files one account may upload in a day, across every
+    // workspace it is in, sent or not: what one person can put on the disk
+    MAX_UPLOAD_DAY_MB: { type: "number", default: 2048 },
+    // megabytes the disk under UPLOAD_DIR keeps free: below it no file,
+    // face, emoji or archive is taken, so that the database beside it does
+    // not run out of room. 0 turns the floor off
+    DISK_FREE_MIN_MB: { type: "number", default: 1024 },
     // workspaces one person may own
     MAX_WORKSPACES_PER_USER: { type: "number", default: 0 },
     // people in one workspace
@@ -260,6 +333,17 @@ export const env = defineEnv({
     // and, in a few sentences, what is known not to work yet
     ACCESSIBILITY_STATUS: { default: "unassessed" },
     ACCESSIBILITY_NOTES: { optional: true },
+
+    // -- 0.9: the demo -----------------------------------------------------------
+    // "on": a workspace of a made-up company, and "Try the demo" on the landing,
+    // which lets anybody in for a while with no address and no password. It is
+    // wiped and made again every night. "off", as shipped, and nothing of it
+    // exists: turned off, what was there goes at the next start. docs/demo.md
+    DEMO: { default: "off" },
+    // how many visitors of the demo may be in it at once: 1 to 1000
+    DEMO_VISITORS: { type: "number", default: 100 },
+    // the largest file a visitor of the demo may send, in KB: 0 sends none
+    DEMO_UPLOAD_KB: { type: "number", default: 512 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

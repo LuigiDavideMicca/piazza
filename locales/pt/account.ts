@@ -30,7 +30,7 @@ export const account: Record<string, string> = {
   "Username or email": "Nome de usuário ou e-mail",
   "The code your authenticator shows": "O código que seu app de autenticação mostra",
   "Six digits, or one of the codes you kept for a lost phone. Type your password again with it.":
-    "Seis dígitos, ou um dos códigos que você guardou para o dia em que ficasse sem o telefone. Junto com o código, escreva a senha de novo.",
+    "Seis dígitos, ou um dos códigos que você guardou para o caso de perder o celular. Junto com o código, escreva a senha de novo.",
   "Forgot your password?": "Esqueceu a senha?",
   "New here? {link}.": "Primeira vez aqui? {link}.",
   "Password changed. Log in with the new one.": "Senha alterada. Entre com a nova.",
@@ -41,7 +41,7 @@ export const account: Record<string, string> = {
   "The sign-in service has confirmed who you are. This server asks for your second step as well.":
     "O serviço de autenticação confirmou quem você é. Este servidor pede também a sua segunda etapa.",
   "Six digits, or one of the codes you kept for a lost phone.":
-    "Seis dígitos, ou um dos códigos que você guardou para o dia em que ficasse sem o telefone.",
+    "Seis dígitos, ou um dos códigos que você guardou para o caso de perder o celular.",
   "this server asks for a second step at sign-in: set yours up to go on":
     "este servidor pede uma segunda etapa ao entrar: configure a sua para continuar",
   "The sign-in service could not be reached. Try again in a moment, or use your password.":
@@ -155,7 +155,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "Este endereço não leva a lugar nenhum da praça. Talvez fosse uma sala que fechou, ou um link que alguém escreveu errado.",
   "The bell cracked": "O sino rachou",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "Algo falhou do nosso lado na hora de responder. Recarregar a página não faz perder nada do que você escreveu; tente de novo daqui a pouco.",
 
   // you: the face and the name
@@ -214,7 +214,7 @@ export const account: Record<string, string> = {
   "This browser, and the others": "Este navegador, e os outros",
   Notifications: "Notificações",
   "When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab closed, on this device. What is sent is sealed for this browser alone.":
-    "Quando alguém menciona você ou escreve para você numa conversa e você não está olhando: com uma aba em segundo plano, e também com todas as abas fechadas, neste dispositivo. O que é enviado vai cifrado só para este navegador.",
+    "Quando alguém menciona você ou escreve para você numa conversa e você não está olhando: com uma aba em segundo plano, e também com todas as abas fechadas, neste dispositivo. O que é enviado vai criptografado só para este navegador.",
   "this browser has no notifications": "este navegador não tem notificações",
   "the browser said no: allow notifications for this site to switch them on": "o navegador disse não: permita as notificações deste site para ativá-las",
   "On while a tab is open. With every tab closed: {why}.": "Ativas enquanto houver uma aba aberta. Com todas as abas fechadas: {why}.",
@@ -246,7 +246,7 @@ export const account: Record<string, string> = {
   "quiet for a day": "silêncio por um dia",
   "You asked for quiet, and it is on now.": "Você pediu silêncio, e ele está valendo agora.",
   "The language piazza speaks to you in. What people write is theirs, in theirs.":
-    "A língua em que piazza fala com você. O que as pessoas escrevem é delas, na língua delas.",
+    "A língua em que o piazza fala com você. O que as pessoas escrevem é delas, na língua delas.",
   "as your browser asks": "a que seu navegador pede",
   "The hour of the square": "A hora da praça",
   "It follows the clock on your wall, unless you would rather it always be one hour.":
@@ -259,7 +259,7 @@ export const account: Record<string, string> = {
   // you: the second step, and where you are signed in
   "A second step at sign-in": "Uma segunda etapa ao entrar",
   "It is on. These ten codes are for the day the phone is not with you: each signs you in once, in place of the app's digits. Keep them somewhere that is not this computer. They are shown now and never again.":
-    "Está ativa. Estes dez códigos são para o dia em que o telefone não estiver com você: cada um vale uma entrada, no lugar dos dígitos do app. Guarde-os em algum lugar que não seja este computador. Eles aparecem agora e nunca mais.",
+    "Está ativa. Estes dez códigos são para o dia em que o celular não estiver com você: cada um vale uma entrada, no lugar dos dígitos do app. Guarde-os em algum lugar que não seja este computador. Eles aparecem agora e nunca mais.",
   "Recovery codes": "Códigos de recuperação",
   "I have kept them": "Já guardei",
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
@@ -280,7 +280,7 @@ export const account: Record<string, string> = {
   "Turn it on": "Ativar",
   "Other browsers you are signed in with will be signed out.": "Os outros navegadores em que você entrou serão desconectados.",
   "Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.":
-    "Desativada: basta a senha para entrar. Com uma segunda etapa, quem descobrir a senha ainda precisa do seu telefone. Funciona com qualquer app de autenticação.",
+    "Desativada: basta a senha para entrar. Com uma segunda etapa, quem descobrir a senha ainda precisa do seu celular. Funciona com qualquer app de autenticação.",
   "Set it up": "Configurar",
   "{browser} on {system}": "{browser} em {system}",
   "a browser that does not say": "um navegador que não diz qual é",
@@ -328,9 +328,9 @@ export const account: Record<string, string> = {
   "each account decides for itself": "cada conta decide por si",
   "accounts without one: {n}": "contas sem ela: {n}",
   "After {sso}: {state}": "Depois da entrada com {sso}: {state}",
-  "piazza asks for its own second step too": "piazza também pede uma segunda etapa própria",
+  "piazza asks for its own second step too": "o piazza também pede uma segunda etapa própria",
   "the second step is left to the sign-in service: piazza asks for none":
-    "a segunda etapa fica com o serviço de autenticação: piazza não pede nenhuma",
+    "a segunda etapa fica com o serviço de autenticação: o piazza não pede nenhuma",
   "A reset link for @{username}.": "Um link de redefinição para @{username}.",
   "Hand it over yourself: it works once, for a day, and whoever holds it sets the password.":
     "A entrega é com você: ele funciona uma única vez, vale por um dia, e quem o tiver em mãos define a senha.",
@@ -366,7 +366,7 @@ export const account: Record<string, string> = {
   "let back in": "readmitir",
   "yes, suspend": "sim, suspender",
   suspend: "suspender",
-  "yes: they lost the phone and the codes": "sim: a pessoa perdeu o telefone e os códigos",
+  "yes: they lost the phone and the codes": "sim: a pessoa perdeu o celular e os códigos",
   "second step off": "desativar a segunda etapa",
   "yes, delete the account": "sim, apagar a conta",
   delete: "apagar",
@@ -553,4 +553,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "pediu a exportação do espaço de trabalho",
   "brought the workspace in from an archive": "importou o espaço de trabalho de um arquivo compactado",
   "claimed what an import kept for": "reivindicou o que uma importação guardou para",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "Entre com sua {ldap}.",
+  "Sign in with a password of this server": "Entrar com uma senha deste servidor",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "Neste servidor só se entra com sua {ldap}: o diretório confere a senha, e o piazza nunca a guarda.",
 };

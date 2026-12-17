@@ -26,19 +26,19 @@ export const letters: Record<string, string> = {
 
   // somebody named you, or wrote to you, while you were away
   "(a file)": "(un archivo)",
-  "{name} mentioned you in #{room}": "{name} te mencionó en #{room}",
+  "{name} mentioned you in #{room}": "{name} te ha mencionado en #{room}",
   "{name}, in #{room}:": "{name}, en #{room}:",
   "{name}, in a conversation with you:": "{name}, en una conversación contigo:",
   "Read it and answer:": "Léelo y responde:",
   "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.":
-    "Recibes esto porque no estabas cuando se dijo. Como máximo, un correo por sala cada cuarto de hora.",
+    "Recibes este correo porque no estabas cuando se escribió. Como máximo, un correo por sala cada cuarto de hora.",
   "To stop them: {link}": "Para dejar de recibirlos: {link}",
   "a conversation with you": "una conversación contigo",
 
   // a letter a day about what waits
   "1 message is waiting for you": "Te espera 1 mensaje",
   "{n} messages are waiting for you": "Te esperan {n} mensajes",
-  "Since the last letter, in the rooms you read:": "Desde el último correo, en las salas que lees:",
+  "Since the last letter, in the rooms you read:": "Desde el último correo, en tus salas:",
   "One letter a day at most, and none when nothing waits. To stop them: {link}":
     "Como máximo un correo al día, y ninguno si no hay nada esperándote. Para dejar de recibirlos: {link}",
   "{name} in #{room}": "{name} en #{room}",
@@ -65,7 +65,7 @@ export const letters: Record<string, string> = {
 
   // the language, in your settings
   "Its letters, and what it tells a closed browser, are written in it too.":
-    "Sus correos, y lo que dice a un navegador cerrado, también están en este idioma.",
+    "Sus correos, y los avisos que llegan con el navegador cerrado, también se escriben en este idioma.",
 
   // claiming what an import kept
   "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Lo que {name} escribió en {workspace} antes de llegar a piazza te espera allí, con tu nombre.",

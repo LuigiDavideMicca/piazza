@@ -44,7 +44,7 @@ export const voice: Record<string, string> = {
   "Nobody else is here yet. Whoever reads the room can join.": "Niemand anders is nog hier nie. Elkeen wat die kamer lees, kan aansluit.",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
     "Jou blaaier en die ander persoon s'n kon mekaar nie bereik nie. 'n Oproep gaan van blaaier na blaaier, en sommige netwerke laat dit nie deur nie.",
-  "This server has no relay for such networks.": "Hierdie bediener het geen relay vir sulke netwerke nie.",
+  "This server has no relay for such networks.": "Hierdie bediener het geen aflosbediener vir sulke netwerke nie.",
   "Open the call": "Maak die oproep oop",
   "{name} is calling you": "{name} bel jou",
   "Not now": "Nie nou nie",
@@ -81,6 +81,6 @@ export const voice: Record<string, string> = {
   "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
     "Wanneer jy by 'n oproep aansluit, vra jou blaaier vir 'n STUN-bediener, gekies deur wie ook al hierdie bediener bedryf, by watter adres dit gesien word. Daardie STUN-bediener sien jou adres, en niks van die oproep nie.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
-    "'n Oproep tussen blaaiers wat mekaar nie direk kan bereik nie, gaan deur 'n relay (TURN) wat vir hierdie bediener opgestel is. Dit sien die adresse van die twee blaaiers en hoeveel tussen hulle deurgaan. Wat deurgaan, is tussen die blaaiers geënkripteer: die relay kan dit nie hoor of sien nie.",
+    "'n Oproep tussen blaaiers wat mekaar nie direk kan bereik nie, gaan deur 'n aflosbediener (TURN) wat vir hierdie bediener opgestel is. Dit sien die adresse van die twee blaaiers en hoeveel tussen hulle deurgaan. Wat deurgaan, is tussen die blaaiers geënkripteer: die aflosbediener kan dit nie hoor of sien nie.",
   "Take the call": "Antwoord",
 };

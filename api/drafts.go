@@ -130,8 +130,8 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 	if len(in.Tab) > 64 {
 		in.Tab = in.Tab[:64]
 	}
-	// a NUL is no letter, and the database takes no text with one in it
-	body := strings.ReplaceAll(in.Body, string(rune(0)), "")
+	// a NUL is refused by borgo.Bind (400), before anything here
+	body := in.Body
 	if strings.TrimSpace(body) == "" {
 		body = ""
 	}
@@ -151,7 +151,7 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("save draft: %v", err)
+		borgo.Log(r).Error("save draft", "err", err)
 		fail(w, http.StatusInternalServerError, "could not save the draft")
 		return
 	}
@@ -200,7 +200,7 @@ func clearDraft(ctx context.Context, userID, channelID, thread int64, slug strin
 	res, err := db.DB.ExecContext(ctx,
 		`delete from drafts where user_id = $1 and channel_id = $2 and thread_root = $3`, userID, channelID, thread)
 	if err != nil {
-		log.Printf("clear draft: %v", err)
+		borgo.LogContext(ctx).Error("clear draft", "err", err)
 		return
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
@@ -243,7 +243,7 @@ func setDraftsLocal(w http.ResponseWriter, r *http.Request) {
 	}
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "drafts", in); err != nil {
-		log.Printf("push drafts setting: %v", err)
+		borgo.Log(r).Error("push drafts setting", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, in)
 }
@@ -255,7 +255,7 @@ func sweepDrafts(ctx context.Context) {
 			`delete from drafts where ctid in (
 			   select ctid from drafts where updated_at < now() - make_interval(days => $1) limit 5000)`, live().draftDays)
 		if err != nil {
-			log.Printf("sweep drafts: %v", err)
+			borgo.LogContext(ctx).Error("sweep drafts", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n < 5000 {

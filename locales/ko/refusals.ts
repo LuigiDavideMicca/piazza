@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "그 번호로 된 내 리마인더가 없어요",
   "no such attachment": "그런 첨부 파일이 없어요",
   "no such bot": "그런 봇이 없어요",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "이 봇은 당신이 들어가 있지 않은 비공개 방이나 대화에 있어요. 그 모두를 읽을 수 있는 사람만 새 키를 줄 수 있어요",
   "no such browser of yours is signed in": "로그인된 내 브라우저 중에 그런 것은 없어요",
   "no such channel": "그런 채널이 없어요",
   "no such emoji": "그런 이모지가 없어요",
@@ -285,7 +286,7 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "그 이름의 이모지가 이미 있어요. 먼저 제거해 주세요",
   "these do not look like email addresses: {addresses}": "올바른 이메일 주소가 아닌 것 같아요: {addresses}",
   "they are not in this call": "그 사람은 이 통화에 없어요",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "이 사람은 {workspaces}의 유일한 소유자예요. 먼저 그 워크스페이스를 삭제하거나, 이 사람이 소유권을 넘기게 해 주세요",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "이 사람은 {workspaces}의 유일한 소유자예요. 먼저 그 워크스페이스를 삭제하거나, 이 사람이 소유권을 넘기게 해 주세요",
   "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "통화가 꽉 찼어요. 이 서버에서는 통화 하나에 최대 {n}명까지 참여할 수 있어요. 더 큰 통화에는 미디어 서버가 필요한데, 이 piazza에는 없어요",
   "this channel is archived": "이 채널은 보관되었어요",
   "this invite was used, revoked, or has expired": "이미 사용되었거나 취소 또는 만료된 초대예요",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "압축 파일 안의 파일 하나가 올바른 형식이 아니에요",
   "this is not a workspace exported from piazza": "piazza에서 내보낸 워크스페이스가 아니에요",
   "this archive was written by a newer piazza: update this server first": "더 새로운 버전의 piazza로 만든 압축 파일이에요. 먼저 이 서버를 업데이트해 주세요",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "Slack에서 내보낸 워크스페이스가 아니에요. users.json과 channels.json이 없어요",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "Slack에서 내보낸 워크스페이스가 아니에요. users.json과 channels.json이 없어요",
   "the account that began this import is no longer here": "이 가져오기를 시작한 계정이 더 이상 없어요",
   "you may no longer bring a workspace in on this server": "이 서버에서는 더 이상 워크스페이스를 가져올 수 없어요",
   "the archive holds more rooms or people than one workspace here does": "압축 파일의 채널이나 사람 수가 이곳 워크스페이스 하나의 한도를 넘어요",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "채널의 명령어를 불러오지 못했어요",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "디렉터리에 연결할 수 없어요. 잠시 후 다시 시도해 주세요",
+  "too many tries for that name: wait a few minutes": "그 이름으로 너무 많이 시도했어요. 몇 분 기다려 주세요",
+  "the directory holds no email address for you: ask whoever runs it to add one": "디렉터리에 내 이메일 주소가 없어요. 디렉터리 관리자에게 추가해 달라고 요청해 주세요",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "서버가 바빠요. 잠시 후 다시 시도해 주세요",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "로그아웃 요청이 너무 많아요",
 };

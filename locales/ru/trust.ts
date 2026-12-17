@@ -1,0 +1,23 @@
+// Russian: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "Ключ доступа — ваш второй шаг после пароля: имя этого сервера и ваш отпечаток пальца, лицо или PIN-код устройства, на котором он хранится, — и сайту-подделке нечего у вас выпросить. На этом сервере сам по себе он не впускает.",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "Ключ доступа — это ещё и второй шаг после пароля: ваш отпечаток пальца, лицо или PIN-код устройства, на котором он хранится, — и сайту-подделке нечего у вас выпросить.",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "Пока ни одного. Ключ доступа хранится на телефоне, компьютере или ключе безопасности и подтверждается отпечатком пальца, лицом или PIN-кодом: на этом сервере это второй шаг после пароля. Ничего не нужно вводить, и сайту-подделке нечего у вас выпросить.",
+  "Passkeys: {state}": "Ключи доступа: {state}",
+  "the second step after the password only - PASSKEYS=second-step": "только второй шаг после пароля — PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "вход сам по себе или второй шаг после пароля",
+  "off - PUBLIC_URL must name this server's host": "выключены — PUBLIC_URL должен указывать хост этого сервера",
+  "a passkey alone does not sign in here": "здесь одного ключа доступа для входа недостаточно",
+  "a passkey here is the step after your password: sign in with the password first": "здесь ключ доступа — шаг после пароля: сначала войдите с паролем",
+  "Files are sealed where they are kept from now on, with key": "Отныне файлы шифруются там, где хранятся, ключом",
+  "The key that seals files changed:": "Ключ, которым шифруются файлы, сменён:",
+  "Every file kept before is sealed now:": "Все файлы, хранившиеся раньше, теперь зашифрованы:",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "Отныне файлы хранятся в том виде, в каком пришли: сервер запущен без DATA_KEY",
+  "Every sealed file was written back as it came:": "Все зашифрованные файлы записаны обратно в том виде, в каком пришли:",
+  "Files at rest": "Хранение файлов",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "ключ {key}: зашифровано из хранившихся в исходном виде — {sealed}, зашифровано заново — {again}, не удаётся открыть — {bad}",
+  "{files} files, the words read from {words} files, and {bad} that cannot be opened": "файлы — {files}, файлы, из которых прочитан текст, — {words}, не удаётся открыть — {bad}",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "больше не открывает {rooms}: они в архиве, стали закрытыми или недоступны тому, кто написал правило. Сохраните его снова с комнатами, которые оно должно открывать.",
+  "SCIM tokens: none is carried to another server. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "— токены SCIM: ни один не переносится на другой сервер. Владелец создаёт новый здесь, в разделе «Провайдер удостоверений», и передаёт его провайдеру вместе с адресом этого сервера",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "— правила провайдера удостоверений или его люди и группы, которые этот сервер не принимает или которые в нём уже есть",
+};

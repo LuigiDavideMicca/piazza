@@ -40,9 +40,9 @@ export default function SecondStepOwed({ profile, instance, next, passkeys }: { 
           ? t("This server asks its admins for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.")
           : t("This server asks every account for a second step at sign-in. Set yours up to go on: until then, nothing else here opens.")}
       </p>
-      <TwoStep on={false} kept={next} />
+      <TwoStep on={false} kept={next} password={passkeys.password} />
       {/* or a passkey, which is a second step as well: either lets them on */}
-      {passkeys.on && <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on kept={next} />}
+      {passkeys.on && <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on kept={next} alone={instance.passkeySignIn} />}
     </Plaza>
   );
 }

@@ -1,0 +1,307 @@
+{
+  "guild": {
+    "id": "900",
+    "name": "Acme Guild",
+    "iconUrl": ""
+  },
+  "channel": {
+    "id": "111",
+    "type": "GuildTextChat",
+    "categoryId": "500",
+    "category": "Text Channels",
+    "name": "general",
+    "topic": "Hello all"
+  },
+  "dateRange": {
+    "after": null,
+    "before": null
+  },
+  "exportedAt": "2026-12-01T10:00:00+00:00",
+  "messages": [
+    {
+      "id": "1001",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:01:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": true,
+      "content": "Hello <@2>, see <#112> <:blobwave:77>",
+      "author": {
+        "id": "1",
+        "name": "ada",
+        "discriminator": "0000",
+        "nickname": "Ada L.",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [
+        {
+          "id": "5001",
+          "url": "Acme%20Guild%20-%20Text%20Channels%20-%20general%20%5B111%5D.json_Files/photo-ABCD.png",
+          "fileName": "photo.png",
+          "fileSizeBytes": 68
+        }
+      ],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [
+        {
+          "emoji": {
+            "id": "",
+            "name": "👍",
+            "code": "thumbsup",
+            "isAnimated": false,
+            "imageUrl": ""
+          },
+          "count": 2,
+          "users": [
+            {
+              "id": "2",
+              "name": "bruno",
+              "discriminator": "0000",
+              "nickname": "bruno",
+              "color": null,
+              "isBot": false,
+              "roles": [],
+              "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+            },
+            {
+              "id": "3",
+              "name": "carla",
+              "discriminator": "0000",
+              "nickname": "carla",
+              "color": null,
+              "isBot": false,
+              "roles": [],
+              "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+            }
+          ]
+        },
+        {
+          "emoji": {
+            "id": "77",
+            "name": "blobwave",
+            "code": "blobwave",
+            "isAnimated": false,
+            "imageUrl": "Acme%20Guild%20-%20Text%20Channels%20-%20general%20%5B111%5D.json_Files/blobwave-77.png"
+          },
+          "count": 1,
+          "users": [
+            {
+              "id": "1",
+              "name": "ada",
+              "discriminator": "0000",
+              "nickname": "Ada L.",
+              "color": null,
+              "isBot": false,
+              "roles": [],
+              "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+            }
+          ]
+        }
+      ],
+      "mentions": [
+        {
+          "id": "2",
+          "name": "bruno",
+          "discriminator": "0000",
+          "nickname": "bruno",
+          "color": null,
+          "isBot": false,
+          "roles": [],
+          "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+        }
+      ]
+    },
+    {
+      "id": "1002",
+      "type": "Reply",
+      "timestamp": "2024-03-01T10:02:00.000+01:00",
+      "timestampEdited": "2024-03-01T10:03:00+01:00",
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "agreed",
+      "author": {
+        "id": "2",
+        "name": "bruno",
+        "discriminator": "0000",
+        "nickname": "bruno",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": [],
+      "reference": {
+        "type": "Default",
+        "messageId": "1001",
+        "channelId": "111",
+        "guildId": "900"
+      }
+    },
+    {
+      "id": "1003",
+      "type": "ThreadCreated",
+      "timestamp": "2024-03-01T10:04:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "Planning",
+      "author": {
+        "id": "1",
+        "name": "ada",
+        "discriminator": "0000",
+        "nickname": "Ada L.",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": [],
+      "reference": {
+        "type": "Default",
+        "messageId": null,
+        "channelId": "113",
+        "guildId": "900"
+      }
+    },
+    {
+      "id": "1004",
+      "type": "GuildMemberJoin",
+      "timestamp": "2024-03-01T10:05:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "",
+      "author": {
+        "id": "3",
+        "name": "carla",
+        "discriminator": "0000",
+        "nickname": "carla",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    },
+    {
+      "id": "1005",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:06:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "",
+      "author": {
+        "id": "9",
+        "name": "ci-bot",
+        "discriminator": "0000",
+        "nickname": "CI",
+        "color": null,
+        "isBot": true,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [
+        {
+          "title": "Build",
+          "url": "https://ci.example.test/1",
+          "timestamp": null,
+          "description": "passed",
+          "color": null,
+          "fields": [
+            {
+              "name": "branch",
+              "value": "main",
+              "isInline": false
+            }
+          ],
+          "images": [],
+          "inlineEmojis": []
+        }
+      ],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    },
+    {
+      "id": "1006",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:07:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "a file without media",
+      "author": {
+        "id": "3",
+        "name": "carla",
+        "discriminator": "0000",
+        "nickname": "carla",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [
+        {
+          "id": "5002",
+          "url": "https://cdn.discordapp.com/attachments/1/2/report.pdf",
+          "fileName": "report.pdf",
+          "fileSizeBytes": 1234
+        }
+      ],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    },
+    {
+      "id": "1007",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:08:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "sneaky",
+      "author": {
+        "id": "3",
+        "name": "carla",
+        "discriminator": "0000",
+        "nickname": "carla",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [
+        {
+          "id": "5003",
+          "url": "../../../etc/passwd",
+          "fileName": "passwd",
+          "fileSizeBytes": 10
+        }
+      ],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    }
+  ],
+  "messageCount": 7
+}

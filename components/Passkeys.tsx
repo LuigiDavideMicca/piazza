@@ -35,7 +35,24 @@ function deviceName(): string {
 // it, a sign-in of the last ten minutes is asked instead, by the api.
 // others: the app's code is on too. kept: where "I have kept them" leads,
 // on the page somebody is held at until they have a second step.
-export function Passkeys({ initial, password, on, others = false, kept }: { initial: PasskeyEntry[]; password: boolean; on: boolean; others?: boolean; kept?: string }) {
+// alone: a passkey signs its person in by itself on this server. Where
+// PASSKEYS=second-step it is only the step after the password, and the words
+// here do not promise more
+export function Passkeys({
+  initial,
+  password,
+  on,
+  others = false,
+  kept,
+  alone = true,
+}: {
+  initial: PasskeyEntry[];
+  password: boolean;
+  on: boolean;
+  others?: boolean;
+  kept?: string;
+  alone?: boolean;
+}) {
   const t = useT();
   const local = useHydrated();
   const [list, setList] = useState(initial);
@@ -95,11 +112,17 @@ export function Passkeys({ initial, password, on, others = false, kept }: { init
     <div className="passkeys">
       <strong>{t("Passkeys")}</strong>
       <p className="quiet">
-        {list.length
-          ? t("A passkey signs you in with this server's name and your fingerprint, face or the PIN of the device that keeps it: nothing to type, and nothing a look-alike site can ask for. After your password it is your second step; on the sign-in page it signs you in by itself.")
-          : others
-            ? t("A passkey is a second step too, and signs you in by itself: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.")
-            : t("None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: a second step after your password, and a sign-in by itself. Nothing to type, and nothing a look-alike site can ask for.")}
+        {!alone
+          ? list.length
+            ? t("A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.")
+            : others
+              ? t("A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.")
+              : t("None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.")
+          : list.length
+            ? t("A passkey signs you in with this server's name and your fingerprint, face or the PIN of the device that keeps it: nothing to type, and nothing a look-alike site can ask for. After your password it is your second step; on the sign-in page it signs you in by itself.")
+            : others
+              ? t("A passkey is a second step too, and signs you in by itself: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.")
+              : t("None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: a second step after your password, and a sign-in by itself. Nothing to type, and nothing a look-alike site can ask for.")}
       </p>
       {codes ? (
         <>

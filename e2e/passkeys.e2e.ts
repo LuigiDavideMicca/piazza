@@ -27,6 +27,27 @@ async function device(context: BrowserContext, page: Page, carry: Credential[] =
 
 const kept = async (d: { cdp: CDPSession; id: string }) => (await d.cdp.send("WebAuthn.getCredentials", { authenticatorId: d.id })).credentials as Credential[];
 
+// Chromium's virtual authenticator answers the request that waits in the
+// name field (conditional mediation) at once, where a person would pick the
+// passkey from a list: a page with one signs itself in as soon as it is
+// shown. A context made by this has a browser that lists no passkeys among
+// a field's suggestions, so the button, or the password and its second step,
+// are what is tested in it
+async function noAutofill(context: BrowserContext) {
+  await context.addInitScript(() => {
+    if (window.PublicKeyCredential) Object.defineProperty(window.PublicKeyCredential, "isConditionalMediationAvailable", { value: async () => false });
+  });
+}
+
+// how many answers a page sent to the api: one sign-in is one
+function answers(page: Page): () => number {
+  let n = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/login/passkey") n++;
+  });
+  return () => n;
+}
+
 test("a passkey is made in the settings, signs in by itself and after the password, is renamed and taken away", async ({ browser }) => {
   const ada = await person(browser, "ada");
   const page = ada.page;
@@ -56,20 +77,38 @@ test("a passkey is made in the settings, signs in by itself and after the passwo
   expect(made[0].isResidentCredential).toBe(true);
   expect(made[0].rpId).toBe("localhost");
 
-  // another browser, with the passkey synced to it: signed in by the passkey alone
+  // another browser, with the passkey synced to it: the passkey among the
+  // name field's suggestions signs her in by itself, nothing pressed, and
+  // the api is sent its answer once
   const other = await browser.newContext();
   const door = await other.newPage();
+  const sentFromDoor = answers(door);
   await door.goto("/login");
   const second = await device(other, door, made);
-  await door.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(door).toHaveURL(/\/app/);
+  expect(sentFromDoor()).toBe(1);
   // the key as it is now, the count of its signatures with it: a copy that
   // stayed behind on an older count is taken for what it is, a copy
-  const now = await kept(second);
-  expect(now[0].signCount).toBeGreaterThan(made[0].signCount);
+  const afterField = await kept(second);
+  expect(afterField[0].signCount).toBeGreaterThan(made[0].signCount);
 
-  // a third: the password, and the passkey for the second step
+  // and in a browser that lists no passkeys in the field: by the button
+  const buttoned = await browser.newContext();
+  await noAutofill(buttoned);
+  const press = await buttoned.newPage();
+  const sentFromButton = answers(press);
+  await press.goto("/login");
+  const pressed = await device(buttoned, press, afterField);
+  await press.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(press).toHaveURL(/\/app/);
+  expect(sentFromButton()).toBe(1);
+  const now = await kept(pressed);
+  expect(now[0].signCount).toBeGreaterThan(afterField[0].signCount);
+
+  // a third: the password, and the passkey for the second step. No passkey
+  // in the field here: it would sign her in before the password was typed
   const third = await browser.newContext();
+  await noAutofill(third);
   const gate = await third.newPage();
   await gate.goto("/login");
   const thirdDevice = await device(third, gate, now);
@@ -81,9 +120,9 @@ test("a passkey is made in the settings, signs in by itself and after the passwo
   await gate.getByRole("button", { name: "Use your passkey" }).click();
   await expect(gate).toHaveURL(/\/app/);
 
-  // her settings say where and how: two more browsers, each a passkey's
+  // her settings say where and how: three more browsers, each a passkey's
   await page.reload();
-  await expect(page.locator(".browsers li")).toHaveCount(3);
+  await expect(page.locator(".browsers li")).toHaveCount(4);
   await expect(page.locator(".recent-activity")).toContainText("signed in with a passkey");
   await expect(page.locator(".recent-activity")).toContainText("after the password");
   await expect(keys.locator("li")).not.toContainText("not used yet");
@@ -100,8 +139,11 @@ test("a passkey is made in the settings, signs in by itself and after the passwo
   await keys.getByRole("button", { name: "yes, take it away" }).click();
   await expect(keys.locator("li")).toHaveCount(0);
 
-  // the password alone opens again, and the synced passkey opens nothing
+  // the password alone opens again, and the synced passkey opens nothing.
+  // By the button: in the field, a passkey refused would be offered again,
+  // and the virtual authenticator would answer it again, for ever
   const fourth = await browser.newContext();
+  await noAutofill(fourth);
   const last = await fourth.newPage();
   await last.goto("/login");
   await device(fourth, last, await kept(thirdDevice));
@@ -112,7 +154,7 @@ test("a passkey is made in the settings, signs in by itself and after the passwo
   await last.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await last.getByRole("button", { name: "Log in" }).click();
   await expect(last).toHaveURL(/\/app/);
-  for (const c of [other, third, fourth]) await c.close();
+  for (const c of [other, buttoned, third, fourth]) await c.close();
 });
 
 test("what the pages are told: a person's own list, and a challenge at the door that names nobody", async ({ browser }) => {

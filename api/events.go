@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"slices"
 	"sort"
@@ -31,15 +32,21 @@ import (
 // run out, its person suspended, gone from the workspace or made a guest:
 // it opens nothing), then the same question CanSubscribe asks of a socket,
 // of the room the event belongs to. An event the answer is no to is not
-// written, and a token that opens nothing ends its stream. The price is a
-// few reads of the database for each event and each stream; a workspace
-// holds few streams, and the rule lives in one place.
+// written, and a token that opens nothing ends its stream. The price is two
+// reads of the database for each event and each stream - the token, then
+// the room - counted by TestTokenStreamCost; a workspace holds few streams,
+// and the rule lives in one place.
 //
-// What is said reaches the streams through borgo.FanOut: every Push passes
-// here first, is copied to the streams that could want it, and is then given
-// to the sockets as before. An instance that one day sets a bus of its own
-// for several processes (borgo's FanOut and Deliver) calls tapStreams from
-// the listening end, where every event of every instance comes back.
+// What is said reaches the streams where it reaches the sockets: arrive is
+// the one door an event comes into this process by, and it copies the event
+// to the streams that could want it before giving it to borgo's sockets.
+// With one process, every Push goes straight to it through borgo.FanOut.
+// With several on a shared bus (useBus), a Push is handed to the bus and
+// nothing is delivered where it was said: the bus brings it back to every
+// process, the sender among them, and each lets it in by arrive. The copy to
+// the streams is made there and only there - made on the way out, a bot whose
+// stream is held by another process would hear nothing of what this one
+// said, and one held here would hear it twice once the bus brought it back.
 
 const (
 	// the streams one token may hold at once: a script and its restart
@@ -64,7 +71,7 @@ var streamable = map[string]map[string]bool{
 	"channel":   {"message": true, "message-edited": true, "message-deleted": true, "message-reactions": true, "thread": true, "typing": true},
 	"thread":    {"message": true, "message-edited": true, "message-deleted": true, "message-reactions": true},
 	"workspace": {"changed": true, "presence": true},
-	"user":      {"activity": true, "thread-activity": true, "read": true, "thread-read": true, "reminder": true, "changed": true},
+	"user":      {"activity": true, "thread-activity": true, "read": true, "thread-read": true, "read-all": true, "reminder": true, "changed": true},
 }
 
 // the noisy ones are sent only to a stream that asks for them by name
@@ -145,11 +152,48 @@ var streams = struct {
 	n       atomic.Int64
 }{all: map[*tokenStream]struct{}{}, byToken: map[int64]int{}, byUser: map[int64]int{}}
 
-func init() {
-	borgo.FanOut(func(topic, event string, data json.RawMessage) error {
-		tapStreams(topic, event, data)
-		return borgo.Deliver(topic, event, data)
+func init() { useBus(nil) }
+
+// arrive lets an event into this process: to the streams that could want
+// it, then to the sockets. It is what a bus's listening end calls with every
+// event it brings, this process's own among them, and what Push reaches
+// directly where there is no bus
+func arrive(topic, event string, data json.RawMessage) error {
+	tapStreams(topic, event, data)
+	// a room's messages go to its sockets a few at a time when it is busy
+	// (fanout.go); the streams above had each as it came
+	if isRoomTopic(topic) {
+		return toRoom(topic, event, data)
+	}
+	return borgo.Deliver(topic, event, data)
+}
+
+// eventBus is what carries events between the processes of one piazza:
+// Publish sends one to every process, this one included, and Listen is
+// given the function each of them calls with what arrives. borgo chooses no
+// bus, and neither does piazza yet: one process is what it runs as. This is
+// the shape a bus takes when it comes - Postgres LISTEN/NOTIFY is borgo's
+// recipe in docs/more-than-one-instance.md - so that the door it calls is
+// already the right one
+type eventBus interface {
+	Publish(topic, event string, data json.RawMessage) error
+	Listen(arrived func(topic, event string, data json.RawMessage))
+}
+
+// useBus sets the bus every Push goes through, or with nil takes it away and
+// lets each Push straight in by arrive. What a bus brings back is let in by
+// arrive too: a stream hears an event said by any process, once
+func useBus(bus eventBus) {
+	if bus == nil {
+		borgo.FanOut(arrive)
+		return
+	}
+	bus.Listen(func(topic, event string, data json.RawMessage) {
+		if err := arrive(topic, event, data); err != nil {
+			log.Printf("events: %s/%s from the bus was not delivered: %v", topic, event, err)
+		}
 	})
+	borgo.FanOut(bus.Publish)
 }
 
 // tapStreams copies an event to every stream that could want it. It runs
@@ -381,11 +425,8 @@ func streamMay(ctx context.Context, s *tokenStream, m Membership, ev said) bool 
 		if json.Unmarshal(ev.data, &about) == nil && about.ID == id {
 			return false
 		}
-		var channelID int64
-		if err := db.DB.QueryRowContext(ctx, `select channel_id from messages where id = $1`, id).Scan(&channelID); err != nil {
-			return false
-		}
-		return inRoom(channelID)
+		c, err := readableChannelOfMessage(ctx, id, m)
+		return err == nil && !c.Left
 	case "workspace":
 		return id == m.WorkspaceID
 	case "user":

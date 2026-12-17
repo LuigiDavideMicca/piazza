@@ -41,7 +41,7 @@ export const refusals: Record<string, string> = {
   "a topic is up to 200 characters": "тема — не больше 200 символов",
   "a workspace keeps at least one owner": "у пространства должен остаться хотя бы один владелец",
   "a workspace keeps up to 200 of its own: remove one first": "у пространства может быть до 200 своих эмодзи: сначала удалите какой-нибудь",
-  "accounts here are created from an invite link: ask somebody inside for one": "аккаунты здесь создаются по ссылке-приглашению: попросите её у того, кто уже внутри",
+  "accounts here are created from an invite link: ask somebody inside for one": "аккаунты здесь создаются по ссылке-приглашению: попросите её у того, кто уже здесь",
   "accounts here are for addresses at {domains}": "аккаунты здесь — только для адресов в доменах: {domains}",
   "an emoji is a png, a jpeg, a webp or a gif": "эмодзи — это файл png, jpeg, webp или gif",
   "an http or https address, without a name and password in it": "адрес http или https, без имени и пароля внутри",
@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "вашего напоминания с таким номером нет",
   "no such attachment": "такого вложения нет",
   "no such bot": "такого бота нет",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "этот бот состоит в закрытой комнате или в беседе, где вас нет: новый ключ ему может дать только тот, кто читает их все",
   "no such browser of yours is signed in": "такого сеанса у вас нет",
   "no such channel": "такой комнаты нет",
   "no such emoji": "такого эмодзи нет",
@@ -285,7 +286,7 @@ export const refusals: Record<string, string> = {
   "there is one by that name already: remove it first": "эмодзи с таким названием уже есть: сначала удалите его",
   "these do not look like email addresses: {addresses}": "это не похоже на адреса электронной почты: {addresses}",
   "they are not in this call": "этого человека нет в звонке",
-  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "этот человек — единственный владелец пространств {workspaces}: сначала удалите их или попросите его передать их другим",
+  "they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner": "этот человек — единственный владелец пространств {workspaces}: сначала удалите их или попросите его передать их другому владельцу",
   "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "в этом звонке нет мест: здесь в звонке помещается не больше {n} человек. Для большего нужен медиасервер, а у этой piazza его нет",
   "this channel is archived": "эта комната в архиве",
   "this invite was used, revoked, or has expired": "приглашение использовано, отозвано или истекло",
@@ -296,11 +297,11 @@ export const refusals: Record<string, string> = {
   "this server is not taking new accounts": "этот сервер не принимает новые аккаунты",
   "this server posts to nobody: its operator turned outgoing webhooks off": "этот сервер никуда не отправляет: его оператор отключил исходящие вебхуки",
   "this server sends no mail": "этот сервер не отправляет писем",
-  "this server sends no mail: ask whoever runs it for a reset link": "этот сервер не отправляет писем: попросите ссылку для сброса пароля у его администраторов",
+  "this server sends no mail: ask whoever runs it for a reset link": "этот сервер не отправляет писем: попросите ссылку для сброса пароля у того, кто им управляет",
   "this server signs nobody in that way": "на этом сервере так не входят",
   "this workspace has room for {n} more people on this server": "в этом пространстве на этом сервере осталось мест: {n}",
   "this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room": "это пространство заняло все {n} МБ, отведённые ему здесь под файлы: удаление сообщений с файлами освобождает место",
-  "this workspace has {n} people, which is as many as one holds on this server": "в этом пространстве уже {n} человек — больше на этом сервере в одно пространство не помещается",
+  "this workspace has {n} people, which is as many as one holds on this server": "в этом пространстве уже столько людей, сколько на этом сервере вмещает одно пространство: {n}",
   "this workspace is full: ask whoever invited you to make room": "в этом пространстве нет мест: попросите того, кто вас пригласил, освободить место",
   "too many accounts from this address": "слишком много аккаунтов с этого адреса",
   "too many attempts": "слишком много попыток",
@@ -361,7 +362,7 @@ export const refusals: Record<string, string> = {
   "a file in the archive is not what it should be": "файл в архиве не такой, каким должен быть",
   "this is not a workspace exported from piazza": "это не пространство, выгруженное из piazza",
   "this archive was written by a newer piazza: update this server first": "этот архив создан более новой версией piazza: сначала обновите этот сервер",
-  "this is not a workspace exported from Slack: it has no users.json and channels.json": "это не пространство, выгруженное из Slack: в нём нет users.json и channels.json",
+  "this is not a workspace exported from Slack: it has no users.json or channels.json": "это не пространство, выгруженное из Slack: в нём нет users.json и channels.json",
   "the account that began this import is no longer here": "аккаунта, с которого начали этот импорт, здесь больше нет",
   "you may no longer bring a workspace in on this server": "вы больше не можете переносить пространства на этот сервер",
   "the archive holds more rooms or people than one workspace here does": "в архиве больше комнат или людей, чем вмещает здесь одно пространство",
@@ -378,4 +379,12 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "не удалось прочитать команды комнаты",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "не удалось связаться с каталогом: попробуйте ещё раз чуть позже",
+  "too many tries for that name: wait a few minutes": "слишком много попыток для этого имени: подождите несколько минут",
+  "the directory holds no email address for you: ask whoever runs it to add one": "в каталоге нет вашего адреса электронной почты: попросите администратора его добавить",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "сервер занят: попробуйте ещё раз чуть позже",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "слишком много выходов из системы",
 };

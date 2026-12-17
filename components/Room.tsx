@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, CsrfField, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
+import { RoomLinks, saveLinks } from "@/components/RoomLinks";
+import { MAX_ROOM_LINKS, titleFromWords } from "@/lib/roomlinks";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, ThreadUnread } from "@/.borgo/api-types";
@@ -17,6 +19,8 @@ import { ownName, QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
+import { glide } from "@/lib/viewport";
+import { fit, held, place, restore, WINDOW, type End, type Place } from "@/lib/window";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -184,6 +188,9 @@ export type Shared = {
   // what the reader kept for later, among the messages on the page
   saved: Set<number>;
   onSaved: (id: number, saved: boolean) => void;
+  // puts a message among the links at the top of the room, for whoever may
+  // pin there; what it answers is said under the menu
+  onTopLink?: (message: Message) => Promise<string>;
 };
 
 // what the room shows of a thread under one of its messages: whose faces,
@@ -452,6 +459,8 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
                   <button
                     type="button"
                     className={by.includes(meId) ? "reaction mine" : "reaction"}
+                    // one of these is yours: pressing it again takes it back
+                    aria-pressed={by.includes(meId)}
                     onClick={() => react(r.emoji)}
                     disabled={locked}
                     title={by.map((id) => shared.names.get(id) ?? t("someone")).join(", ")}
@@ -534,14 +543,24 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
             <Icon name="more" />
           </button>
           {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} ours={frame.view.emoji ?? []} reacting />}
-          {more && <MessageMore base={base} message={message} saved={kept} local={local} onSaved={shared.onSaved} onClose={() => setMore(false)} />}
+          {more && (
+            <MessageMore
+              base={base}
+              message={message}
+              saved={kept}
+              local={local}
+              onSaved={shared.onSaved}
+              onTopLink={shared.onTopLink && !message.deleted && (!message.threadRoot || message.alsoInRoom) ? () => shared.onTopLink!(message) : undefined}
+              onClose={() => setMore(false)}
+            />
+          )}
         </div>
       )}
     </li>
   );
 }
 
-function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void }) {
+function Pins({ base, local, onJump, onClose, onLinks }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void; onLinks?: () => void }) {
   const t = useT();
   const ref = usePopover(onClose);
   const [pins, setPins] = useState<Message[] | null>(null);
@@ -574,6 +593,11 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
             </li>
           ))}
         </ul>
+      )}
+      {onLinks && (
+        <button type="button" className="ghost pins-links" onClick={() => (onClose(), onLinks())}>
+          <Icon name="link" size={16} /> {t("Keep a link at the top of this room")}
+        </button>
       )}
     </div>
     </Sheet>
@@ -677,6 +701,12 @@ export function Room({
   const [typing, setTyping] = useState<Record<number, { name: string; until: number }>>({});
   const [flash, setFlash] = useState(0);
   const [showPins, setShowPins] = useState(false);
+  // the links at the top of the room, as the api last said them, and whether
+  // they are being changed here
+  const [links, setLinks] = useState(detail.links ?? []);
+  const [editingLinks, setEditingLinks] = useState(false);
+  const linksRef = useRef(links);
+  linksRef.current = links;
   // the thread open beside the room: asked of any message of it, and at
   // that message when a link led there
   const [thread, setThread] = useState<{ id: number; at: number; tick: number } | null>(null);
@@ -707,7 +737,12 @@ export function Room({
   }, [touched]);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const keep = useRef<number | null>(null);
+  // where the reader stood, to stand there again once the page has changed
+  // above them: an earlier page read in, the oldest messages let go
+  const stood = useRef<Place | null>(null);
+  // which end of the window gives way when it is too long: the newest only
+  // right after an earlier page came in at its head
+  const drop = useRef<End>("older");
   const latest = useRef(0);
   latest.current = messages.length ? messages[messages.length - 1].id : 0;
   const past = useRef(false);
@@ -750,7 +785,9 @@ export function Room({
       try {
         for (let round = 0; round < 6; round++) {
           const res = await fetch(`${base}/messages?limit=200${latest.current ? `&after=${latest.current}` : ""}`);
-          if (!res.ok || gone) break;
+          // the window may have become one into the past meanwhile, holding
+          // the reader where they were: what follows is no longer its foot
+          if (!res.ok || gone || past.current) break;
           const page: MessageList = await res.json();
           const more = page.messages ?? [];
           if (more.length === 0) break;
@@ -768,19 +805,26 @@ export function Room({
     // read from outside, a room is a page: what is said in it as it is said
     // is for the people in it, and the api would refuse the topic
     const listen: typeof subscribe = channel.left ? () => ({ close() {} }) as ReturnType<typeof subscribe> : subscribe;
+    const said = (data: Message) => {
+      if (past.current) {
+        // appended here it would sit after a gap the page does not hold.
+        // Somebody else's is counted; your own takes you to where it is
+        if (data.userId === me.userId) goLatest.current();
+        else setBelow((n) => n + 1);
+        return;
+      }
+      setMessages((list) => merge(list, [data]));
+      setTyping(({ [data.userId]: _, ...rest }) => rest);
+      if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
+      markRead();
+    };
     const room = listen(`channel:${channel.id}`, (event, data) => {
       if (event === "message") {
-        if (past.current) {
-          // appended here it would sit after a gap the page does not hold.
-          // Somebody else's is counted; your own takes you to where it is
-          if (data.userId === me.userId) goLatest.current();
-          else setBelow((n) => n + 1);
-          return;
-        }
-        setMessages((list) => merge(list, [data]));
-        setTyping(({ [data.userId]: _, ...rest }) => rest);
-        if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
-        markRead();
+        said(data);
+      } else if ((event as string) === "messages") {
+        // a busy room's messages come a few at a time, in the order they
+        // were said (api/fanout.go)
+        for (const m of (data as unknown as { messages: Message[] }).messages ?? []) said(m);
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
       } else if (event === "message-deleted") {
@@ -794,6 +838,9 @@ export function Room({
       } else if (event === "voice") {
         // a call began here, somebody joined it, it ended
         noteRoom(data);
+      } else if (event === "links") {
+        // somebody changed the links at the top of the room
+        setLinks(data.links ?? []);
       } else if (event === "typing") {
         if (data.userId !== me.userId) setTyping((now) => ({ ...now, [data.userId]: { name: data.displayName, until: Date.now() + TYPING_FOR } }));
       } else {
@@ -811,12 +858,15 @@ export function Room({
         if (reconnected) readRoom(slug, channel.id);
       },
     });
-    // which threads wait for this reader is said to them alone
-    const own = subscribe(`user:${me.userId}`, (event, data) => {
+    // which threads wait for this reader is said to them alone, on the
+    // sidebar's socket (Shell), which passes it on here
+    const own = (e: Event) => {
+      const { event, data } = (e as CustomEvent<{ event: string; data: any }>).detail;
       if (event === "thread-activity" && data.channelId === channel.id) setWaits((known) => new Map(known).set(data.rootId, (known.get(data.rootId) ?? 0) + 1));
       if (event === "thread-read" && data.workspace === slug) setWaits((known) => (data.rootId ? new Map([...known].filter(([root]) => root !== data.rootId)) : new Map()));
       if (event === "read-all" && data.workspace === slug) setWaits(new Map());
-    });
+    };
+    window.addEventListener("piazza:own", own);
     const reread = async () => {
       if (gone || past.current) return;
       const res = await fetch(`${base}/messages`).catch(() => null);
@@ -859,7 +909,7 @@ export function Room({
       clearInterval(tick);
       window.removeEventListener("piazza:unread", heldUnread);
       room.close();
-      own.close();
+      window.removeEventListener("piazza:own", own);
       document.removeEventListener("visibilitychange", awake);
       window.removeEventListener("online", catchUp);
       window.removeEventListener("online", wire);
@@ -871,7 +921,7 @@ export function Room({
     const target = document.getElementById(`m-${id}`);
     if (!target) return false;
     pinned.current = false;
-    target.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    target.scrollIntoView({ block: "center", behavior: smooth ? glide() : "auto" });
     setFlash(id);
     setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
     return true;
@@ -910,7 +960,7 @@ export function Room({
     setBelow(0);
     if (!past.current) {
       const el = scroller.current;
-      if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: glide() });
       return;
     }
     try {
@@ -965,12 +1015,26 @@ export function Room({
       const id = landing.current;
       landing.current = 0;
       show(id, false);
-    } else if (keep.current !== null) {
-      el.scrollTop = el.scrollHeight - keep.current;
-      keep.current = null;
+    } else if (stood.current) {
+      restore(el, "m-", stood.current);
+      stood.current = null;
     } else if (pinned.current) {
       el.scrollTop = el.scrollHeight;
     }
+    // the page holds a window of the room, not all of it read so far: past
+    // WINDOW messages it lets go of one end, and says there is more there.
+    // Never of the message being read, edited, touched, shown or focused
+    const end = drop.current;
+    drop.current = "older";
+    if (messages.length <= WINDOW) return;
+    const here = pinned.current ? null : place(el, "m-");
+    const cut = fit(messages, end, [flash, touched, here?.id ?? 0, ...held(el, "m-")].filter(Boolean));
+    if (cut.list === messages) return;
+    stood.current = here;
+    if (cut.older) setHasMore(true);
+    // a window into the past, as after a jump: what is said now is counted
+    if (cut.newer) setHasNewer(true);
+    setMessages(cut.list);
   }, [messages]);
 
   async function earlier() {
@@ -981,7 +1045,8 @@ export function Room({
       if (res.ok) {
         const page: MessageList = await res.json();
         const el = scroller.current;
-        if (el) keep.current = el.scrollHeight - el.scrollTop;
+        stood.current = el ? place(el, "m-") : null;
+        drop.current = "newer";
         noteWaits(page);
         setMessages((list) => merge(list, page.messages ?? []));
         setHasMore(page.hasMore);
@@ -1023,7 +1088,9 @@ export function Room({
     meName: me.username,
     locked: channel.archived || channel.left,
     canPin: detail.canPin,
-    canManage: detail.canManage,
+    // whoever keeps the room in order: its admins and its moderators
+    canManage: detail.canManage || detail.canModerate,
+    onTopLink: detail.canPin ? topLink : undefined,
     // an answer is written in the thread of what it answers
     onReply: (message) => openThread(message.threadRoot || message.id),
     onProfile,
@@ -1042,6 +1109,19 @@ export function Room({
         return next;
       }),
   };
+  // a message put among the links at the top, after those already there
+  async function topLink(message: Message): Promise<string> {
+    const now = linksRef.current;
+    if (now.some((l) => l.messageId === message.id)) return t("It is at the top of this room already.");
+    if (now.length >= MAX_ROOM_LINKS) return t("A room keeps ten links at its top, at most.");
+    const said = await saveLinks(base, [
+      ...now.map((l) => ({ title: l.title, url: l.url, messageId: l.messageId })),
+      { title: titleFromWords(plain(message.body), t("A message")), url: "", messageId: message.id },
+    ]);
+    if (said.error) return refused(t, said.error);
+    setLinks(said.links ?? []);
+    return t("It is at the top of the room now.");
+  }
   // the up arrow in an empty composer reaches for the last thing you said
   const editLast = () => {
     const last = [...messages].reverse().find((m) => m.userId === me.userId && m.body);
@@ -1061,8 +1141,19 @@ export function Room({
         <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label={t("Pinned messages")}>
           <Icon name="pin" size={16} /> <span className="wide-only">{t("Pinned")}</span>
         </button>
-        {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
+        {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} onLinks={detail.canPin && links.length === 0 ? () => setEditingLinks(true) : undefined} />}
       </div>
+      <RoomLinks
+        base={base}
+        links={links}
+        canEdit={detail.canPin}
+        editing={editingLinks}
+        onEditing={setEditingLinks}
+        onSaved={setLinks}
+        onJump={jump}
+        slug={slug}
+        channelId={channel.id}
+      />
       {thread && (
         <ThreadPlace
           key={thread.id}
@@ -1113,8 +1204,11 @@ export function Room({
             )}
           </div>
         )}
-        {/* said aloud as it arrives; an older page being read in is not news */}
-        <ol role="log" aria-live={loading ? "off" : "polite"} aria-busy={loading} aria-label={t("Messages in {room}", { room: title })}>
+        {/* said aloud as it arrives; an older page being read in is not news,
+            and nor is a count of reactions changing. The log is around the
+            list, not the list itself: a list of messages stays a list */}
+        <div role="log" aria-live={loading ? "off" : "polite"} aria-relevant="additions" aria-busy={loading} aria-label={t("Messages in {room}", { room: title })}>
+        <ol>
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt, local) !== dayKey(m.createdAt, local);
@@ -1125,14 +1219,17 @@ export function Room({
               !m.replyTo &&
               prev.userId === m.userId &&
               new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
+            // a new day, and where the new messages begin, are items of the
+            // list like the messages, read in their place: a list holds
+            // items and nothing else, a separator included
             return [
               newDay && (
-                <li key={`day-${m.id}`} className="day" role="separator">
+                <li key={`day-${m.id}`} className="day">
                   <span>{dayLabel(m.createdAt, local)}</span>
                 </li>
               ),
               fresh && (
-                <li key="new-line" id="new-line" className="day new-line" role="separator">
+                <li key="new-line" id="new-line" className="day new-line">
                   <span>{t("new since you were here")}</span>
                 </li>
               ),
@@ -1140,6 +1237,7 @@ export function Room({
             ];
           })}
         </ol>
+        </div>
         {hasNewer && (
           <button type="button" className="ghost earlier" onClick={later} disabled={loading}>
             <Icon name="down" size={15} /> {loading ? t("fetching…") : t("later messages")}

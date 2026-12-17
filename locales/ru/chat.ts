@@ -33,7 +33,7 @@ export const chat: Record<string, string> = {
   "1 answer": "1 ответ",
   "{n} answers": "ответов: {n}",
   "Add a reaction": "Добавить реакцию",
-  "Tools for {name}'s message": "Действия с сообщением, автор: {name}",
+  "Tools for {name}'s message": "Действия с сообщением ({name})",
   "React {emoji}": "Отреагировать {emoji}",
   React: "Отреагировать",
   "More reactions": "Другие реакции",
@@ -106,7 +106,7 @@ export const chat: Record<string, string> = {
   "that could not be sent": "не удалось отправить",
   "that could not be sent: the connection dropped": "не удалось отправить: связь прервалась",
   "People to mention": "Кого упомянуть",
-  "Answering {name}:": "Ответ на сообщение — {name}:",
+  "Answering {name}:": "Ответ для {name}:",
   "Stop answering": "Отменить ответ",
   "Remove {file}": "Убрать {file}",
   "uploading…": "загружаем…",
@@ -205,7 +205,7 @@ export const chat: Record<string, string> = {
   member: "участник",
   guest: "гость",
   "in the square now": "сейчас на площади",
-  away: "не в сети",
+  away: "нет на месте",
   "Edit your profile": "Изменить профиль",
   "{hour} where they are {zone}": "Местное время: {hour} {zone}",
 
@@ -245,7 +245,7 @@ export const chat: Record<string, string> = {
   Files: "Файлы",
   People: "Люди",
   "Workspace settings": "Настройки пространства",
-  "Kept at the top": "Наверху",
+  "Kept at the top": "Избранное",
   Rooms: "Комнаты",
   "Behind closed doors": "За закрытыми дверями",
   "Face to face": "Личные сообщения",
@@ -261,12 +261,12 @@ export const chat: Record<string, string> = {
   "log out": "выйти",
 
   // what a deactivated person wrote
-  deactivated: "отключён",
+  deactivated: "отключён(а)",
 
   // a voice message, said and heard
   "Recording a voice message": "Запись голосового сообщения",
   "Throw the recording away": "Удалить запись",
-  "Recording. Press send to stop and send it.": "Идёт запись. Нажмите «отправить», чтобы остановить и отправить её.",
+  "Recording. Press send to stop and send it.": "Идёт запись. Нажмите «Отправить», чтобы остановить и отправить её.",
   "Opening the microphone…": "Включаем микрофон…",
   "Stop and send the voice message": "Остановить и отправить голосовое сообщение",
   "Pause the voice message": "Поставить голосовое сообщение на паузу",

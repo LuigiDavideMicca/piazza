@@ -48,7 +48,7 @@ func fileWordsAreFound(t *testing.T, sealing bool) {
 
 	file := func(channel int64, name, body string) (string, int64) {
 		msg := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, '') returning id`, channel, owner)
-		stored, err := uploads.SaveReader(ctx, name, strings.NewReader(body), 1<<20)
+		stored, err := uploads.SaveReaderContext(ctx, name, strings.NewReader(body), 1<<20)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -258,7 +258,7 @@ export function HoldsPanel({ holds }: { holds: LegalHold[] }) {
     <section className="panel holds" id="holds">
       <h2>{t("Legal holds")}</h2>
       <p className="quiet">
-        {t("While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.")}
+        {t("While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.")}
       </p>
       {standing.length === 0 ? (
         <p>{t("No hold stands.")}</p>

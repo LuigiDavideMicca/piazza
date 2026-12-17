@@ -249,7 +249,7 @@ export const workspace: Record<string, string> = {
   "{name} writes in #{room}": "{name} escreve em #{room}",
   Called: "Nome",
   "Make the address": "Criar o endereço",
-  "Addresses piazza posts to": "Endereços para os quais piazza envia",
+  "Addresses piazza posts to": "Endereços para os quais o piazza envia",
   "Whoever runs this server turned these off.": "Quem cuida deste servidor os desativou.",
   "When something is said in the room - everything, or what begins with a word, like {word} - it is posted to the address, signed with a secret. If the address answers {json}, that is said in the room.":
     "Quando algo é dito na sala - tudo, ou o que começa com uma palavra, como {word} - é enviado ao endereço, assinado com um segredo. Se o endereço responder {json}, a resposta é dita na sala.",
@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "todas as salas que você pode ler",
   Show: "Mostrar",
   "Nothing earlier.": "Nada mais antigo.",
-  "No file has been said here yet.": "Nenhum arquivo foi enviado aqui ainda.",
+  "No file has been sent here yet.": "Nenhum arquivo foi enviado aqui ainda.",
   "Earlier files": "Arquivos anteriores",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -482,7 +482,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "grupos cujo identificador já está em uso ou não é válido",
   "invite to claim": "convidar a reivindicar",
   "messages the archive names twice, or by no number": "mensagens que o arquivo compactado cita duas vezes, ou sem número",
-  "messages with no time Slack could be read for": "mensagens do Slack sem um horário legível",
+  "messages whose time could not be read from Slack's export": "mensagens cujo horário não pôde ser lido na exportação do Slack",
   "messages with nothing in them": "mensagens vazias",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "avisos que o Slack escreve sozinho - entrou, saiu, renomeou: não são mensagens que alguém escreveu",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "pessoas além do que um espaço de trabalho comporta neste servidor: ficam desativadas, e podem ser reativadas quando houver espaço",
