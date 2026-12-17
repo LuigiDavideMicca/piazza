@@ -8598,6 +8598,13 @@
               "$ref": "#/components/schemas/ReadMark"
             }
           },
+          "user/read-all": {
+            "topic": "user:{id}",
+            "event": "read-all",
+            "data": {
+              "$ref": "#/components/schemas/ReadAll"
+            }
+          },
           "user/reminder": {
             "topic": "user:{id}",
             "event": "reminder",

@@ -580,6 +580,7 @@ What `GET /api/w/{workspace}/events` writes, besides `ready`, `missed` and `clos
 | `user:{id}` | `activity` | `Activity` |  |
 | `user:{id}` | `changed` | `Changed` |  |
 | `user:{id}` | `read` | `ReadMark` |  |
+| `user:{id}` | `read-all` | `ReadAll` |  |
 | `user:{id}` | `reminder` | `Rang` |  |
 | `user:{id}` | `thread-activity` | `ThreadActivity` |  |
 | `user:{id}` | `thread-read` | `ThreadRead` |  |

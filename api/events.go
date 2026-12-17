@@ -32,9 +32,10 @@ import (
 // run out, its person suspended, gone from the workspace or made a guest:
 // it opens nothing), then the same question CanSubscribe asks of a socket,
 // of the room the event belongs to. An event the answer is no to is not
-// written, and a token that opens nothing ends its stream. The price is a
-// few reads of the database for each event and each stream; a workspace
-// holds few streams, and the rule lives in one place.
+// written, and a token that opens nothing ends its stream. The price is two
+// reads of the database for each event and each stream - the token, then
+// the room - counted by TestTokenStreamCost; a workspace holds few streams,
+// and the rule lives in one place.
 //
 // What is said reaches the streams where it reaches the sockets: arrive is
 // the one door an event comes into this process by, and it copies the event
@@ -70,7 +71,7 @@ var streamable = map[string]map[string]bool{
 	"channel":   {"message": true, "message-edited": true, "message-deleted": true, "message-reactions": true, "thread": true, "typing": true},
 	"thread":    {"message": true, "message-edited": true, "message-deleted": true, "message-reactions": true},
 	"workspace": {"changed": true, "presence": true},
-	"user":      {"activity": true, "thread-activity": true, "read": true, "thread-read": true, "reminder": true, "changed": true},
+	"user":      {"activity": true, "thread-activity": true, "read": true, "thread-read": true, "read-all": true, "reminder": true, "changed": true},
 }
 
 // the noisy ones are sent only to a stream that asks for them by name
@@ -419,11 +420,8 @@ func streamMay(ctx context.Context, s *tokenStream, m Membership, ev said) bool 
 		if json.Unmarshal(ev.data, &about) == nil && about.ID == id {
 			return false
 		}
-		var channelID int64
-		if err := db.DB.QueryRowContext(ctx, `select channel_id from messages where id = $1`, id).Scan(&channelID); err != nil {
-			return false
-		}
-		return inRoom(channelID)
+		c, err := readableChannelOfMessage(ctx, id, m)
+		return err == nil && !c.Left
 	case "workspace":
 		return id == m.WorkspaceID
 	case "user":

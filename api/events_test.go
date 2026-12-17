@@ -28,7 +28,7 @@ func raw(v any) json.RawMessage {
 // listed, only what the stream wants, and never a wait
 func TestTokenStreamTapCopiesOnlyWhatIsListed(t *testing.T) {
 	wants, ok := wantedEvents("")
-	if !ok || wants["typing"] || wants["presence"] || !wants["message"] || !wants["activity"] {
+	if !ok || wants["typing"] || wants["presence"] || !wants["message"] || !wants["activity"] || !wants["read-all"] {
 		t.Fatalf("the default is every event but the noisy ones: %v", wants)
 	}
 	if _, ok := wantedEvents("message,voice-signal"); ok {
@@ -234,6 +234,8 @@ func TestTokenStreamSaysOnlyWhatItsAccountReads(t *testing.T) {
 		{"its own, naming no workspace and no room", said{topicOf("user:", w.bot), "reminder", raw(map[string]any{"note": "x"})}, false},
 		{"its own, a room read", said{topicOf("user:", w.bot), "read", raw(ReadMark{ChannelID: w.general})}, true},
 		{"its own, a room of no number", said{topicOf("user:", w.bot), "read", raw(ReadMark{})}, false},
+		{"its own, every room of this workspace read", said{topicOf("user:", w.bot), "read-all", raw(ReadAll{Workspace: w.slug})}, true},
+		{"its own, every room of another workspace read", said{topicOf("user:", w.bot), "read-all", raw(ReadAll{Workspace: "other"})}, false},
 		{"a topic of no number", said{"channel:x", "message", raw(map[string]any{})}, false},
 	} {
 		if got := streamMay(ctx, s, m, c.ev); got != c.heard {

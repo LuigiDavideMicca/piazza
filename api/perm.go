@@ -305,6 +305,17 @@ func scanChannel(row interface{ Scan(...any) error }, c *Channel, more ...any) e
 // was read for one workspace and says nothing about a channel in another.
 // Left says the rest: whether they read it from outside, having walked out.
 func readableChannel(ctx context.Context, channelID int64, m Membership) (Channel, error) {
+	return readableChannelWhere(ctx, `c.id = $1`, channelID, m)
+}
+
+// readableChannelOfMessage is the same question of the room a message is
+// in, in one read rather than two: a bot's stream asks it of every event
+// said on a thread
+func readableChannelOfMessage(ctx context.Context, messageID int64, m Membership) (Channel, error) {
+	return readableChannelWhere(ctx, `c.id = (select channel_id from messages where id = $1)`, messageID, m)
+}
+
+func readableChannelWhere(ctx context.Context, which string, id int64, m Membership) (Channel, error) {
 	var c Channel
 	var row, left bool
 	err := scanChannel(db.DB.QueryRowContext(ctx,
@@ -312,8 +323,8 @@ func readableChannel(ctx context.Context, channelID int64, m Membership) (Channe
 		        exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $3),
 		        exists (select 1 from channel_left gone where gone.channel_id = c.id and gone.user_id = $3)
 		   from channels c
-		  where c.id = $1 and c.workspace_id = $2`,
-		channelID, m.WorkspaceID, m.UserID,
+		  where `+which+` and c.workspace_id = $2`,
+		id, m.WorkspaceID, m.UserID,
 	), &c, &row, &left)
 	if err != nil {
 		return Channel{}, err
