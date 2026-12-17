@@ -47,6 +47,18 @@ export async function forgetThisBrowser() {
   } catch {}
   await forgetKept();
   await setBadge(0);
+  rememberWorkspace("");
+}
+
+// the workspace last opened on this browser, for the shortcuts on the
+// installed app's icon (pages/open.tsx): kept on this device only, as the
+// drafts are; "" forgets it
+export const LAST_WORKSPACE = "piazza-last-workspace";
+export function rememberWorkspace(slug: string) {
+  try {
+    if (slug) localStorage.setItem(LAST_WORKSPACE, slug);
+    else localStorage.removeItem(LAST_WORKSPACE);
+  } catch {}
 }
 
 // signing out, from any page: the server forgets where to write to this

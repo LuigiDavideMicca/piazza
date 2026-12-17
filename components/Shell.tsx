@@ -2,7 +2,7 @@ import { Shortcuts } from "@/components/Shortcuts";
 import { parts, useT } from "@/lib/i18n";
 import { setNotifications, wantsNotifications } from "@/lib/push";
 import { keep, kept, type KeptView } from "@/lib/kept";
-import { leave, saidRead } from "@/lib/launch";
+import { leave, rememberWorkspace, saidRead } from "@/lib/launch";
 import { chime } from "@/lib/sound";
 import { reading } from "@/lib/threads";
 import { useVisualViewport } from "@/lib/viewport";
@@ -272,6 +272,17 @@ export function Shell({
     const bare = document.title.replace(/^\(\d+\+?\) /, "");
     document.title = waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ${bare}` : bare;
   }, [waiting, active]);
+  // the number on the app's icon follows what rings, as it arrives: on a
+  // desk the app's window stays in sight behind others, and no push comes
+  // to set it while a page is open (lib/launch.ts asks the server)
+  const ringsHere = named + channels.reduce((sum, c) => sum + (c.kind === "dm" && !c.muted && !c.archived ? c.unread : 0), 0);
+  const rangBefore = useRef(ringsHere);
+  useEffect(() => {
+    if (rangBefore.current !== ringsHere) saidRead();
+    rangBefore.current = ringsHere;
+  }, [ringsHere]);
+  // the workspace the shortcuts on the app's icon open (pages/open.tsx)
+  useEffect(() => rememberWorkspace(slug), [slug]);
 
   useEffect(() => {
     let gone = false;

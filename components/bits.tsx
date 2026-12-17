@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { initials } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
-const PATHS: Record<string, string> = {
+export const PATHS: Record<string, string> = {
   hash: "M9 4 7 20M17 4l-2 16M4 9h16M3 15h16",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z",
   plus: "M12 5v14M5 12h14",
