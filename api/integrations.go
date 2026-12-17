@@ -644,7 +644,7 @@ func createOutgoing(w http.ResponseWriter, r *http.Request) {
 	var kept string
 	if err == nil {
 		if kept, err = sealed.Seal(sealFor(sealHook, id), secret); err != nil {
-			log.Printf("outgoing hook: its secret was not sealed, and the hook not made: %v", err)
+			borgo.Log(r).Error("outgoing hook: its secret was not sealed, and the hook not made", "err", err)
 		}
 	}
 	if err == nil {

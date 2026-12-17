@@ -352,7 +352,7 @@ func joinVoice(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "only the admins of the workspace start a call in this room")
 		return
 	case err != nil:
-		log.Printf("voice: start: %v", err)
+		borgo.Log(r).Error("voice: start", "err", err)
 		fail(w, http.StatusInternalServerError, "could not start the call")
 		return
 	}
@@ -364,7 +364,7 @@ func joinVoice(w http.ResponseWriter, r *http.Request) {
 		// how many it has held is written as it grows: a call a restart cuts
 		// off is closed with what was known of it
 		if _, err := db.DB.ExecContext(r.Context(), `update voice_sessions set peak = greatest(peak, $2), seen_at = now() where id = $1 and ended_at is null`, snap.ID, snap.Peak); err != nil {
-			log.Printf("voice: peak: %v", err)
+			borgo.Log(r).Error("voice: peak", "err", err)
 		}
 		if c.Kind == "dm" {
 			// answered: the other browsers of whoever answered stop ringing
@@ -652,7 +652,7 @@ func signalVoice(w http.ResponseWriter, r *http.Request) {
 	}
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", in.To), "voice-signal", VoiceSignalled{ChannelID: c.ID, From: me.UserID, Sitting: sitting, Signals: in.Signals}); err != nil {
-		log.Printf("push voice signal: %v", err)
+		borgo.Log(r).Error("push voice signal", "err", err)
 		fail(w, http.StatusInternalServerError, "the signal could not be passed on")
 		return
 	}
@@ -683,7 +683,7 @@ func declineVoice(w http.ResponseWriter, r *http.Request) {
 		}
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", p.UserID), "voice-declined", VoiceDeclined{ChannelID: c.ID, UserID: me.UserID}); err != nil {
-			log.Printf("push voice declined: %v", err)
+			borgo.Log(r).Error("push voice declined", "err", err)
 		}
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})

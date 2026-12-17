@@ -502,7 +502,7 @@ func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := statistics(r.Context(), m.WorkspaceID, from, to, by)
 	if err != nil {
-		log.Printf("statistics: %v", err)
+		borgo.Log(r).Error("statistics", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -529,7 +529,7 @@ func instanceStatistics(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := statistics(r.Context(), 0, from, to, by)
 	if err != nil {
-		log.Printf("statistics: %v", err)
+		borgo.Log(r).Error("statistics", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -580,7 +580,7 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 	audit(r, Event{Kind: "export.statistics", Workspace: workspaceID, Target: table})
 	s, err := statistics(r.Context(), workspaceID, from, to, by)
 	if err != nil {
-		log.Printf("statistics export: %v", err)
+		borgo.Log(r).Error("statistics export", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the statistics")
 		return
 	}
@@ -615,6 +615,6 @@ func exportStatistics(w http.ResponseWriter, r *http.Request, me Me, workspaceID
 		}
 	}
 	if err := out.Flush(); err != nil {
-		log.Printf("statistics export: %v", err)
+		borgo.Log(r).Error("statistics export", "err", err)
 	}
 }

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strings"
 
@@ -173,7 +172,7 @@ func removeWorkspace(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit()
 	}
 	if err != nil {
-		log.Printf("delete workspace: %v", err)
+		borgo.Log(r).Error("delete workspace", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}

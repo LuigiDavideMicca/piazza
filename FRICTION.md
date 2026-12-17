@@ -1050,3 +1050,19 @@ route map in `api-types.d.ts` carried `query: [...]`, `status: [...]`
 and whether the handler reads a session (or is wrapped in `borgo.Authed`),
 the reader would go, and every borgo app would have the facts an OpenAPI
 writer, or a typed client's query string, needs.
+
+### F40 — FRICTION · `borgo.Log` takes a request, and most of an app's logging has none
+
+0.9 moved piazza's own error lines inside handlers - ninety of them, the
+plain `log.Printf("what: %v", err)` ones - to `borgo.Log(r).Error`, so
+that each carries the request's id and is found from the access log's
+line. The other hundred and fifty are in jobs, sweeps, the bus's listening
+end and goroutines a handler started, where there is a `context.Context`
+and no `*http.Request`: `Log` cannot be called there, and they stay on
+`log.Printf`, without the id even where the context came from a request.
+A `borgo.LogContext(ctx)`, reading the id and the trace from the context
+the way `Log(r)` reads them from `r.Context()`, would let one logger serve
+both. The typed `href` and the form actions needed no entry: piazza's
+internal links on the workspace's pages now go through `href`, checked by
+`tsc` against `.borgo/page-routes.d.ts`, and its pages already posted
+their forms by actions.

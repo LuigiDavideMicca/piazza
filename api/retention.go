@@ -271,7 +271,7 @@ func previewRetention(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := countPast(r.Context(), m.WorkspaceID, in)
 	if err != nil {
-		log.Printf("retention: preview: %v", err)
+		borgo.Log(r).Error("retention: preview", "err", err)
 		fail(w, http.StatusInternalServerError, "could not count that")
 		return
 	}

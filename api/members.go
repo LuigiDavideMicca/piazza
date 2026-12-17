@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -584,7 +583,7 @@ func createInvite(w http.ResponseWriter, r *http.Request) {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
 			l := inviteLetterIn(inviteTongue(r.Context(), email, me.UserID), me.DisplayName, workspace, invite, link("/invite/"+invite.Token))
 			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, l.Subject, l.Body); err != nil {
-				log.Printf("invite letter: %v", err)
+				borgo.Log(r).Error("invite letter", "err", err)
 				fail(w, http.StatusInternalServerError, "could not create the invite")
 				return
 			}
@@ -772,7 +771,7 @@ func createInvites(w http.ResponseWriter, r *http.Request) {
 				i := out.Invites[k]
 				l := inviteLetterIn(inviteTongue(r.Context(), i.Email, me.UserID), me.DisplayName, workspace, i, link("/invite/"+i.Token))
 				if err := sendMail(r.Context(), tx, "invite:"+tokenHash(i.Token)[:16], i.Email, l.Subject, l.Body); err != nil {
-					log.Printf("invite letter: %v", err)
+					borgo.Log(r).Error("invite letter", "err", err)
 					fail(w, http.StatusInternalServerError, broke)
 					return
 				}

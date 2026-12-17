@@ -401,7 +401,7 @@ func noteSession(r *http.Request, held *heldResponse) {
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-		log.Printf("session row: %v", err)
+		borgo.Log(r).Error("session row", "err", err)
 	}
 	// the way in kept for the day the provider is down is used rarely, and
 	// whoever runs the server reads of each time it is
@@ -410,7 +410,7 @@ func noteSession(r *http.Request, held *heldResponse) {
 		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
 			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
-			log.Printf("admin log: a sign-in past SIGNIN=provider was not recorded: %v", err)
+			borgo.Log(r).Error("admin log: a sign-in past SIGNIN=provider was not recorded", "err", err)
 		}
 	}
 }
@@ -570,7 +570,7 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 	}
 	// every other browser signed in with the password alone is signed out
 	if err := revokeSessions(w, r, me, ""); err != nil {
-		log.Printf("two-step: other sessions were not closed: %v", err)
+		borgo.Log(r).Error("two-step: other sessions were not closed", "err", err)
 	}
 	audit(r, Event{Kind: "twostep.on"})
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})

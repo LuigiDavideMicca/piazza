@@ -60,7 +60,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 				l := resetLetter(code, name, link("/reset/"+token))
 				return l.Subject, l.Body
 			}); err != nil {
-				log.Printf("reset letter: %v", err)
+				borgo.Log(r).Error("reset letter", "err", err)
 			}
 		}
 	}
@@ -246,7 +246,7 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'verify'`, t.UserID); err != nil {
-		log.Printf("spend verify token: %v", err)
+		borgo.Log(r).Error("spend verify token", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -306,7 +306,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		}
 		// a reset link written to the old address must not outlive it
 		if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1`, me.UserID); err != nil {
-			log.Printf("withdraw tokens: %v", err)
+			borgo.Log(r).Error("withdraw tokens", "err", err)
 		}
 		sendVerification(r.Context(), me.UserID, email, p.DisplayName)
 		// the addresses are not written: the log says it changed, the
@@ -511,7 +511,7 @@ func deleteOwnAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("delete account: %v", err)
+		borgo.Log(r).Error("delete account", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
@@ -694,7 +694,7 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		var m exportedMessage
 		var files string
 		if err := said.Scan(&m.Workspace, &m.Room, &m.Kind, &m.Body, &m.CreatedAt, &m.EditedAt, &files); err != nil {
-			log.Printf("export account: %v", err)
+			borgo.Log(r).Error("export account", "err", err)
 			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
@@ -707,22 +707,22 @@ func exportAccount(w http.ResponseWriter, r *http.Request) {
 		out.Messages = append(out.Messages, m)
 	}
 	if err := exportOwnSidebar(r.Context(), me.UserID, &out); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if out.Passkeys, err = exportPasskeys(r.Context(), me.UserID); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if err := exportOwnKeeping(r.Context(), me.UserID, &out); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
 	if out.Directory, err = exportOwnDirectory(r.Context(), me.UserID); err != nil {
-		log.Printf("export account: %v", err)
+		borgo.Log(r).Error("export account", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}

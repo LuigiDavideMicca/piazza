@@ -330,7 +330,7 @@ func listReminders(w http.ResponseWriter, r *http.Request) {
 		  where rm.user_id = $2 and rm.workspace_id = $1
 		  order by rm.rang_at is null, rm.remind_at`, m.WorkspaceID, me.UserID)
 	if err != nil {
-		log.Printf("reminders: %v", err)
+		borgo.Log(r).Error("reminders", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the reminders")
 		return
 	}

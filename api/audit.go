@@ -248,7 +248,7 @@ func listEvents(w http.ResponseWriter, r *http.Request, scope eventScope, page i
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+eventColumns+eventsFrom+where+` order by e.id desc limit $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
-		log.Printf("security log: %v", err)
+		borgo.Log(r).Error("security log", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the log")
 		return
 	}
@@ -283,7 +283,7 @@ func exportEvents(w http.ResponseWriter, r *http.Request, me Me, scope eventScop
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+eventColumns+eventsFrom+where+` order by e.id limit $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
-		log.Printf("security log export: %v", err)
+		borgo.Log(r).Error("security log export", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the log")
 		return
 	}
@@ -307,7 +307,7 @@ func exportEvents(w http.ResponseWriter, r *http.Request, me Me, scope eventScop
 		out.Row(e.At.UTC().Format(time.RFC3339), e.Kind, e.Outcome, e.Reason, e.Actor, e.Subject, e.Workspace, e.Target, e.Network, e.Agent)
 	}
 	if err := out.Flush(); err != nil {
-		log.Printf("security log export: %v", err)
+		borgo.Log(r).Error("security log export", "err", err)
 	}
 }
 

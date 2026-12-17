@@ -487,7 +487,7 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		view.DraftsLocal, err = draftsLocal(r.Context(), m.UserID)
 	}
 	if err != nil {
-		log.Printf("workspace view: %v", err)
+		borgo.Log(r).Error("workspace view", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the workspace")
 		return
 	}
@@ -946,7 +946,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		// probes/record.ts)
 		if me, ok := borgo.GetSession[Me](r); ok {
 			if err := joinChannel(r.Context(), c.ID, me.UserID); err != nil {
-				log.Printf("close room: its closer was not let in: %v", err)
+				borgo.Log(r).Error("close room: its closer was not let in", "err", err)
 			}
 		}
 	}
@@ -1180,7 +1180,7 @@ func joinRoom(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := touchRead(r.Context(), c.ID, me.UserID); err != nil {
-			log.Printf("join room: %v", err)
+			borgo.Log(r).Error("join room", "err", err)
 		}
 		c.Left = false
 		userChanged(me.UserID, r.PathValue("workspace"))

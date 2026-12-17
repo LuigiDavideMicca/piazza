@@ -151,7 +151,7 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("save draft: %v", err)
+		borgo.Log(r).Error("save draft", "err", err)
 		fail(w, http.StatusInternalServerError, "could not save the draft")
 		return
 	}
@@ -243,7 +243,7 @@ func setDraftsLocal(w http.ResponseWriter, r *http.Request) {
 	}
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "drafts", in); err != nil {
-		log.Printf("push drafts setting: %v", err)
+		borgo.Log(r).Error("push drafts setting", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, in)
 }

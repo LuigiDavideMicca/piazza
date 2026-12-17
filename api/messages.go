@@ -359,7 +359,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 	if hasAround {
 		out, err := messagesAround(r.Context(), c.ID, around, limit)
 		if err != nil {
-			log.Printf("messages around: %v", err)
+			borgo.Log(r).Error("messages around", "err", err)
 			fail(w, http.StatusInternalServerError, "could not read the messages")
 			return
 		}
@@ -414,7 +414,7 @@ func listMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := decorate(r.Context(), out.Messages); err != nil {
-		log.Printf("decorate messages: %v", err)
+		borgo.Log(r).Error("decorate messages", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the messages")
 		return
 	}
@@ -650,7 +650,7 @@ func postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		state, said, err := takeMessageKey(r.Context(), me.UserID, c.ID, in.Key)
 		if err != nil {
-			log.Printf("outbox: %v", err)
+			borgo.Log(r).Error("outbox", "err", err)
 			fail(w, http.StatusInternalServerError, "could not send that")
 			return
 		}
@@ -1229,7 +1229,7 @@ func typing(w http.ResponseWriter, r *http.Request) {
 	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "typing", Typing{UserID: me.UserID, DisplayName: me.DisplayName}); err != nil {
-		log.Printf("push typing: %v", err)
+		borgo.Log(r).Error("push typing", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -1250,7 +1250,7 @@ func markRead(w http.ResponseWriter, r *http.Request) {
 	// the same person's other tabs drop the badge too
 	//borgo:topic user:{id}
 	if err := borgo.Push(topicOf("user:", me.UserID), "read", ReadMark{ChannelID: c.ID}); err != nil {
-		log.Printf("push read: %v", err)
+		borgo.Log(r).Error("push read", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

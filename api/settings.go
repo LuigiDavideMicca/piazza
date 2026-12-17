@@ -464,7 +464,7 @@ func adminResetSetting(w http.ResponseWriter, r *http.Request) {
 
 func settingChanged(w http.ResponseWriter, r *http.Request, rule settingRule, words string) {
 	if err := loadSettings(context.WithoutCancel(r.Context())); err != nil {
-		log.Printf("piazza: settings: %v", err)
+		borgo.Log(r).Error("piazza: settings", "err", err)
 	}
 	record(r, "setting", words)
 	audit(r, Event{Kind: "instance.setting", Nobody: false, Target: words})

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -100,7 +99,7 @@ func inviteToClaim(w http.ResponseWriter, r *http.Request) {
 		if workspace, err := workspaceName(r.Context(), m.WorkspaceID); err == nil {
 			l := claimLetterIn(inviteTongue(r.Context(), email, me.UserID), me.DisplayName, workspace, name, invite, link("/invite/"+invite.Token))
 			if err := sendMail(r.Context(), tx, "invite:"+tokenHash(invite.Token)[:16], email, l.Subject, l.Body); err != nil {
-				log.Printf("claim letter: %v", err)
+				borgo.Log(r).Error("claim letter", "err", err)
 				fail(w, http.StatusInternalServerError, broke)
 				return
 			}
@@ -171,7 +170,7 @@ func acceptClaim(w http.ResponseWriter, r *http.Request, tx *sql.Tx, me Me, ws W
 	}
 	name := nameOf(r.Context(), placeholder)
 	if err := mergePlaceholder(r.Context(), tx, placeholder, me.UserID, ws.ID); err != nil {
-		log.Printf("claim: %v", err)
+		borgo.Log(r).Error("claim", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}

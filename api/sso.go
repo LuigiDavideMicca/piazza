@@ -122,7 +122,7 @@ func ssoStart(w http.ResponseWriter, r *http.Request) {
 	trip := ssoTrip{State: randomHex(16), Nonce: randomHex(16), Verifier: randomHex(32), Next: safeNextPath(r.URL.Query().Get("next"))}
 	to, err := sso.AuthURL(r.Context(), trip.State, trip.Nonce, trip.Verifier)
 	if err != nil {
-		log.Printf("sso: %v", err)
+		borgo.Log(r).Error("sso", "err", err)
 		ssoBack(w, r, "sso-down")
 		return
 	}
@@ -158,7 +158,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	claims, err := sso.Exchange(ctx, q.Get("code"), trip.Verifier, trip.Nonce)
 	if err != nil {
-		log.Printf("sso: %v", err)
+		borgo.Log(r).Error("sso", "err", err)
 		ssoBack(w, r, "sso-failed")
 		return
 	}
@@ -181,7 +181,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 	// has one, the provider's word is half a sign-in, and the code is asked
 	held, err := ssoHeld(w, r, me, trip.Next)
 	if err != nil {
-		log.Printf("sso: %v", err)
+		borgo.Log(r).Error("sso", "err", err)
 		ssoBack(w, r, "sso-failed")
 		return
 	}

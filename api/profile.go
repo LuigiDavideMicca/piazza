@@ -3,7 +3,6 @@ package api
 import (
 	"database/sql"
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -181,7 +180,7 @@ func patchProfile(w http.ResponseWriter, r *http.Request) {
 	// the name rides in the signed cookie: a new name needs a new cookie
 	me.DisplayName = in.DisplayName
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
-		log.Printf("reissue session: %v", err)
+		borgo.Log(r).Error("reissue session", "err", err)
 	}
 	profileChanged(r, me.UserID)
 	p, _, err := loadProfile(r, me.UserID)
@@ -304,7 +303,7 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	// the rows of the browsers left behind say so too
 	if _, err := db.DB.ExecContext(r.Context(),
 		`update sessions set revoked_at = now() where user_id = $1 and id <> $2 and revoked_at is null`, me.UserID, me.SID); err != nil {
-		log.Printf("revoke: session rows: %v", err)
+		borgo.Log(r).Error("revoke: session rows", "err", err)
 	}
 	if wait := time.Until(line); wait > 0 {
 		time.Sleep(wait)
@@ -314,7 +313,7 @@ func revokeSessions(w http.ResponseWriter, r *http.Request, me Me, setHash strin
 	// then - which is why the list of browsers asks when a row was seen too
 	if _, err := db.DB.ExecContext(r.Context(),
 		`update sessions set last_seen_at = greatest(now(), $2) where id = $1 and user_id = $3 and revoked_at is null`, me.SID, line, me.UserID); err != nil {
-		log.Printf("revoke: this browser's row: %v", err)
+		borgo.Log(r).Error("revoke: this browser's row", "err", err)
 	}
 	return borgo.SetSession(w, me, auth.MaxAge)
 }
@@ -434,7 +433,7 @@ func setLanguage(w http.ResponseWriter, r *http.Request) {
 	// the pages read it from the signed cookie: a new choice needs a new cookie
 	me.Lang = in.Language
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
-		log.Printf("reissue session: %v", err)
+		borgo.Log(r).Error("reissue session", "err", err)
 	}
 	borgo.JSON(w, http.StatusOK, in)
 }

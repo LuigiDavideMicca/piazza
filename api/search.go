@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -144,7 +143,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := ask.folds(r.Context()); err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -161,7 +160,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 	statement, args := ask.statement()
 	rows, err := db.DB.QueryContext(r.Context(), statement, args...)
 	if err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -180,7 +179,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		scores = append(scores, score)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("search: %v", err)
+		borgo.Log(r).Error("search", "err", err)
 		fail(w, http.StatusInternalServerError, "could not search")
 		return
 	}
@@ -221,7 +220,7 @@ func search(w http.ResponseWriter, r *http.Request) {
 		// by it, each once
 		inside, err := filesByWords(r.Context(), &ask)
 		if err != nil {
-			log.Printf("search: files: %v", err)
+			borgo.Log(r).Error("search: files", "err", err)
 		}
 		for _, f := range inside {
 			if !slices.ContainsFunc(out.Files, func(o FileEntry) bool { return o.File.ID == f.File.ID }) {

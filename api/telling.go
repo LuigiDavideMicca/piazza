@@ -311,7 +311,7 @@ func readWaiting(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := waitingCount(r.Context(), me.UserID, true)
 	if err != nil {
-		log.Printf("waiting: %v", err)
+		borgo.Log(r).Error("waiting", "err", err)
 		fail(w, http.StatusInternalServerError, "could not count what waits")
 		return
 	}

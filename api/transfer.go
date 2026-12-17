@@ -235,7 +235,7 @@ func requestExport(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit()
 	}
 	if err != nil {
-		log.Printf("export: %v", err)
+		borgo.Log(r).Error("export", "err", err)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -305,7 +305,7 @@ func exportWorkspace(w http.ResponseWriter, r *http.Request) {
 	// ends where it broke - without its directory, which is how its reader
 	// knows
 	if err := writeWorkspaceArchive(r.Context(), w, m.WorkspaceID, nil); err != nil {
-		log.Printf("export workspace: %v", err)
+		borgo.Log(r).Error("export workspace", "err", err)
 	}
 }
 
@@ -564,7 +564,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := os.MkdirAll(transferDir(), 0o700); err != nil {
-		log.Printf("import: %v", err)
+		borgo.Log(r).Error("import", "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
 	}
@@ -576,7 +576,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		log.Printf("import: %v", err)
+		borgo.Log(r).Error("import", "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
 	}

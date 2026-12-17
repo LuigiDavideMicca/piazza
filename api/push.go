@@ -119,7 +119,7 @@ func readPushKey(w http.ResponseWriter, r *http.Request) {
 	}
 	keys, err := pushIdentity(r.Context())
 	if err != nil {
-		log.Printf("push key: %v", err)
+		borgo.Log(r).Error("push key", "err", err)
 		fail(w, http.StatusInternalServerError, "this server cannot reach closed browsers right now")
 		return
 	}

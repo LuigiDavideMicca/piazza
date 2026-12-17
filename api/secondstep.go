@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -181,7 +180,7 @@ func ssoSignIn(w http.ResponseWriter, r *http.Request, me Me) error {
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
 		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-		log.Printf("session row: %v", err)
+		borgo.Log(r).Error("session row", "err", err)
 	}
 	return nil
 }

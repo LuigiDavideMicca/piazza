@@ -105,7 +105,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("upload: %v", err)
+		borgo.Log(r).Error("upload", "err", err)
 		fail(w, http.StatusInternalServerError, "could not store the upload")
 		return
 	}

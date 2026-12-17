@@ -195,7 +195,7 @@ func adminJobs(w http.ResponseWriter, r *http.Request) {
 		dead, err = queue().Dead(r.Context(), adminPage)
 	}
 	if err != nil {
-		log.Printf("admin jobs: %v", err)
+		borgo.Log(r).Error("admin jobs", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the work")
 		return
 	}

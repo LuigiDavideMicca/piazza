@@ -255,7 +255,7 @@ func dropEveryPersonalToken(r *http.Request, userID int64) {
 		`with gone as (delete from api_tokens where user_id = $1 and personal returning workspace_id)
 		 select workspace_id, count(*) from gone group by workspace_id`, userID)
 	if err != nil {
-		log.Printf("tokens: not withdrawn: %v", err)
+		borgo.Log(r).Error("tokens: not withdrawn", "err", err)
 		return
 	}
 	defer rows.Close()

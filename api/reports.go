@@ -277,7 +277,7 @@ func listReports(w http.ResponseWriter, r *http.Request) {
 		  where p.workspace_id = $1 and (p.status = 'open') <> $2 and ($3 = 0 or `+cursor+`) and p.author_id`+notAbout+`$5
 		  order by `+order+` limit $4`, m.WorkspaceID, handled, before, reportsPage+1, m.UserID)
 	if err != nil {
-		log.Printf("reports: %v", err)
+		borgo.Log(r).Error("reports", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read the reports")
 		return
 	}

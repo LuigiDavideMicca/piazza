@@ -127,7 +127,7 @@ func listSections(w http.ResponseWriter, r *http.Request) {
 		out.Sections, err = sectionsFor(r.Context(), m, shown)
 	}
 	if err != nil {
-		log.Printf("sections: %v", err)
+		borgo.Log(r).Error("sections", "err", err)
 		fail(w, http.StatusInternalServerError, "could not read your sections")
 		return
 	}
@@ -169,7 +169,7 @@ func createSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("create section: %v", err)
+		borgo.Log(r).Error("create section", "err", err)
 		fail(w, http.StatusInternalServerError, "could not change that")
 		return
 	}
@@ -227,7 +227,7 @@ func patchSection(w http.ResponseWriter, r *http.Request) {
 		_, err = db.DB.ExecContext(r.Context(), `update sidebar_sections set collapsed = $2 where id = $1`, id, *in.Collapsed)
 	}
 	if err != nil {
-		log.Printf("patch section: %v", err)
+		borgo.Log(r).Error("patch section", "err", err)
 		fail(w, http.StatusInternalServerError, "could not change that")
 		return
 	}
@@ -289,7 +289,7 @@ func orderSections(w http.ResponseWriter, r *http.Request) {
 		 update sidebar_sections s set position = placed.at from placed where placed.id = s.id`,
 		m.WorkspaceID, me.UserID, in.Order)
 	if err != nil {
-		log.Printf("order sections: %v", err)
+		borgo.Log(r).Error("order sections", "err", err)
 		fail(w, http.StatusInternalServerError, "could not change that")
 		return
 	}
@@ -319,7 +319,7 @@ func placeRoom(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusNotFound, "section", "no such section")
 		return
 	} else if err != nil {
-		log.Printf("place room: %v", err)
+		borgo.Log(r).Error("place room", "err", err)
 		fail(w, http.StatusInternalServerError, "could not change that")
 		return
 	}

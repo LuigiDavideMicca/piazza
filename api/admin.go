@@ -463,7 +463,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("admin delete account: %v", err)
+		borgo.Log(r).Error("admin delete account", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the account")
 		return
 	}
@@ -493,7 +493,7 @@ func adminDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := deleteWorkspace(r.Context(), id); err != nil {
-		log.Printf("admin delete workspace: %v", err)
+		borgo.Log(r).Error("admin delete workspace", "err", err)
 		fail(w, http.StatusInternalServerError, "could not delete the workspace")
 		return
 	}
