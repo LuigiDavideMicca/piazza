@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -464,5 +465,68 @@ func TestWhoMayARuleLetIn(t *testing.T) {
 	}
 	if d.role(invited) != "member" {
 		t.Errorf("a rule did not let in whom the workspace invited: %q", d.role(invited))
+	}
+}
+
+// A9, A14: a workspace's SCIM makes accounts only as far as the workspace
+// has room, its inactive people counted; it renames an account it made only
+// until its person has used it; and an address with an account elsewhere on
+// the server is answered as one the workspace holds already.
+func TestWhoMaySCIMMakeAccountsFor(t *testing.T) {
+	d := newDirectoryWorld(t)
+	c := newSCIM(t, d)
+	was := live()
+	limited := *was
+	limited.maxMembers = 3
+	liveNow.Store(&limited)
+	t.Cleanup(func() { liveNow.Store(was) })
+	person := func(address string, active bool) (int, map[string]any) {
+		return c.do("POST", "/api/scim/v2/Users", `{"userName":"`+address+`","active":`+strconv.FormatBool(active)+`}`)
+	}
+	made := []string{}
+	for i := range 2 {
+		address := "held" + strconv.Itoa(i) + "-" + randomHex(3) + "@example.test"
+		if status, out := person(address, false); status != http.StatusCreated {
+			t.Fatalf("an inactive person: %d %v", status, out)
+		}
+		made = append(made, address)
+	}
+	t.Cleanup(func() {
+		for _, address := range made {
+			db.DB.Exec(`delete from users where email = $1`, address)
+		}
+	})
+	// the owner and two held outside: the workspace of three is full
+	if status, _ := person("one-more-"+randomHex(3)+"@example.test", false); status != http.StatusConflict {
+		t.Errorf("SCIM made an account past what the workspace may hold: %d", status)
+	}
+
+	// an account elsewhere on the server, and one inside: the same words
+	elsewhere := d.user("Elsewhere", false)
+	inside := d.user("Inside", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, inside)
+	d.exec(`insert into scim_users (workspace_id, id, user_id, user_name) values ($1, $2, $3, 'inside')`, d.ws, randomHex(8), inside)
+	_, a := person(emailOf(t, elsewhere), true)
+	_, b := person(emailOf(t, inside), true)
+	if a["detail"] != b["detail"] || a["detail"] == nil {
+		t.Errorf("SCIM says apart an account elsewhere (%v) and one here (%v)", a["detail"], b["detail"])
+	}
+
+	// a name SCIM gives, to an account it made, until its person signs in
+	var made0 int64
+	db.DB.QueryRow(`select id from users where email = $1`, made[0]).Scan(&made0)
+	var id string
+	db.DB.QueryRow(`select id from scim_users where user_id = $1`, made0).Scan(&id)
+	rename := func(name string) {
+		c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"displayName","value":"`+name+`"}]}`)
+	}
+	rename("First Name")
+	if shownName(made0) != "First Name" {
+		t.Errorf("SCIM did not name the account it made: %q", shownName(made0))
+	}
+	d.exec(`insert into sessions (id, user_id) values ($1, $2)`, randomHex(16), made0)
+	rename("CEO (fired)")
+	if shownName(made0) != "First Name" {
+		t.Errorf("SCIM renamed an account its person has used: %q", shownName(made0))
 	}
 }

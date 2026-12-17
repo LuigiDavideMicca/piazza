@@ -398,7 +398,14 @@ func TestSCIMAsEntraSpeaksIt(t *testing.T) {
 	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, member)
 	var mia string
 	db.DB.QueryRow(`select email from users where id = $1`, member).Scan(&mia)
+	// not while the address is one nobody confirmed: whoever typed it may
+	// not be its owner
 	status, out := c.do("GET", `/api/scim/v2/Users?filter=userName+eq+%22`+mia+`%22`, "")
+	if status != 200 || len(listed(out)) != 0 {
+		t.Fatalf("Mia, adopted at an address she never confirmed: %d %v", status, out)
+	}
+	d.exec(`update users set email_verified_at = now() where id = $1`, member)
+	status, out = c.do("GET", `/api/scim/v2/Users?filter=userName+eq+%22`+mia+`%22`, "")
 	if status != 200 || len(listed(out)) != 1 || listed(out)[0]["active"] != true {
 		t.Fatalf("Mia, adopted: %d %v", status, out)
 	}
