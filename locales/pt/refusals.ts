@@ -223,7 +223,7 @@ export const refusals: Record<string, string> = {
   "only its author or an admin can delete a message": "só o autor ou um administrador pode apagar uma mensagem",
   "only the admins of the workspace start a call in this room": "nesta sala, só os administradores do espaço de trabalho iniciam uma chamada",
   "only the admins of the workspace write in this room": "nesta sala, só os administradores do espaço de trabalho escrevem",
-  "piazza is not written in that language yet": "piazza ainda não está disponível nessa língua",
+  "piazza is not written in that language yet": "o piazza ainda não está disponível nessa língua",
   "saved, but could not be read back": "salvo, mas não foi possível relê-lo",
   "sign in to continue": "entre para continuar",
   "slow down a little": "vá um pouco mais devagar",
@@ -286,7 +286,7 @@ export const refusals: Record<string, string> = {
   "these do not look like email addresses: {addresses}": "estes não parecem endereços de e-mail: {addresses}",
   "they are not in this call": "essa pessoa não está nesta chamada",
   "they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over": "essa conta é a única proprietária de {workspaces}: apague esses espaços de trabalho primeiro, ou peça que ela os passe a outra pessoa",
-  "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "esta chamada está cheia: {n} pessoas é o máximo que uma chamada comporta aqui. Uma maior precisa de um servidor de mídia, que esta piazza não tem",
+  "this call is full: {n} people is the most a call holds here. A larger one needs a media server, which this piazza does not have": "esta chamada está cheia: {n} pessoas é o máximo que uma chamada comporta aqui. Uma maior precisa de um servidor de mídia, que este piazza não tem",
   "this channel is archived": "esta sala está arquivada",
   "this invite was used, revoked, or has expired": "este convite já foi usado, foi revogado ou expirou",
   "this link was used already, or has expired. Ask for a new one": "este link já foi usado ou expirou. Peça um novo",
@@ -379,11 +379,11 @@ export const refusals: Record<string, string> = {
   // slash commands
   "could not read the room's commands": "não foi possível ler os comandos da sala",
   // signing in with the directory (LDAP)
-  "the directory could not be reached: try again in a moment": "não foi possível acessar o diretório: tente de novo em instantes",
+  "the directory could not be reached: try again in a moment": "não foi possível acessar o diretório: tente de novo daqui a pouco",
   "too many tries for that name: wait a few minutes": "tentativas demais com esse nome: espere alguns minutos",
   "the directory holds no email address for you: ask whoever runs it to add one": "o diretório não tem um endereço de e-mail seu: peça a quem o administra para adicionar um",
   // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
-  "the server is busy: try again in a moment": "o servidor está ocupado: tente novamente em instantes",
+  "the server is busy: try again in a moment": "o servidor está ocupado: tente de novo daqui a pouco",
   // the identity provider signing people out (back-channel logout), past its limit
   "too many sign-outs": "saídas demais",
 };

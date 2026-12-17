@@ -1,7 +1,7 @@
 // Portuguese: 0.9 - the attack round: limits on uploads, sign-ins and archives, and the export that skips a file it cannot read
 export const limits: Record<string, string> = {
   "a NUL character is not text": "um caractere NUL não é texto",
-  "too many failed sign-ins for this account": "tentativas de entrada falhadas demais para esta conta",
+  "too many failed sign-ins for this account": "tentativas de entrada malsucedidas demais nesta conta",
   "a piece of this import is already on its way": "uma parte desta importação já está a caminho",
   "could not read the piece": "não foi possível ler a parte",
   "this server is short of disk space: no file is taken until some is freed": "este servidor está com pouco espaço em disco: nenhum arquivo é aceito até que se libere algum",

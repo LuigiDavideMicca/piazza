@@ -27,9 +27,9 @@ export const voice: Record<string, string> = {
   "the browser's choice": "a escolha do navegador",
   "Camera": "Câmera",
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
-    "O som e a imagem vão de navegador a navegador, cifrados entre eles. O servidor não os recebe, e nada é gravado.",
+    "O som e a imagem vão de navegador a navegador, criptografados entre eles. O servidor não os recebe, e nada é gravado.",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
-    "Uma chamada comporta até {n} pessoas: cada navegador envia para todos os outros. Uma chamada maior precisa de um servidor de mídia, que esta piazza não tem.",
+    "Uma chamada comporta até {n} pessoas: cada navegador envia para todos os outros. Uma chamada maior precisa de um servidor de mídia, que este piazza não tem.",
   "Mute your microphone": "Silenciar seu microfone",
   "Unmute your microphone": "Reativar seu microfone",
   "Turn your camera off": "Desligar sua câmera",
@@ -60,7 +60,7 @@ export const voice: Record<string, string> = {
   "You are already in a call. Leave it first.": "Você já está em uma chamada. Saia dela primeiro.",
   "This browser cannot make calls.": "Este navegador não consegue fazer chamadas.",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
-    "Esta chamada está cheia: {n} pessoas é o máximo que uma chamada comporta aqui. Uma chamada maior precisa de um servidor de mídia, que esta piazza não tem.",
+    "Esta chamada está cheia: {n} pessoas é o máximo que uma chamada comporta aqui. Uma chamada maior precisa de um servidor de mídia, que este piazza não tem.",
   "Could not join the call.": "Não foi possível entrar na chamada.",
   "The server stopped hearing from this browser, and you left the call.": "O servidor deixou de receber sinal deste navegador, e você saiu da chamada.",
   "They cannot talk right now.": "A outra pessoa não pode falar agora.",
@@ -73,7 +73,7 @@ export const voice: Record<string, string> = {
     "{label}: quem a iniciou, em que sala, quando começou e terminou, e quantas pessoas estiveram nela no máximo. Isso é guardado junto com a linha que a chamada deixa na sala, e apagado junto com essa linha. Quem mais entrou fica na memória enquanto a chamada dura e nunca é gravado em disco.",
   "That a call took place": "Que houve uma chamada",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
-    "{label} nunca chega a este servidor: o som, a imagem e uma tela compartilhada vão de navegador a navegador, cifrados entre eles (DTLS-SRTP). Nada é gravado.",
+    "{label} nunca chega a este servidor: o som, a imagem e uma tela compartilhada vão de navegador a navegador, criptografados entre eles (DTLS-SRTP). Nada é gravado.",
   "What is said and shown in a call": "O que se diz e se mostra em uma chamada",
   "{label}: to connect, the browsers in a call tell each other the network addresses they can be reached at. Those pass through this server, which hands them on and does not keep them, and the browsers of the other people in the call receive them.":
     "{label}: para se conectarem, os navegadores de uma chamada informam uns aos outros os endereços de rede em que podem ser alcançados. Esses endereços passam por este servidor, que os repassa e não os guarda, e os navegadores das outras pessoas da chamada os recebem.",
@@ -81,6 +81,6 @@ export const voice: Record<string, string> = {
   "When you join a call, your browser asks a STUN server chosen by whoever runs this server which address it is seen at. That server sees your address, and nothing of the call.":
     "Quando você entra em uma chamada, seu navegador pergunta a um servidor STUN, escolhido por quem cuida deste servidor, em que endereço ele é visto. Esse servidor STUN vê seu endereço, e nada da chamada.",
   "A call between browsers that cannot reach each other directly goes through a relay (TURN) set up for this server. It sees the addresses of the two browsers and how much passes between them. What passes is encrypted between the browsers: the relay cannot hear or see it.":
-    "Uma chamada entre navegadores que não conseguem se alcançar diretamente passa por um relay (TURN) configurado para este servidor. O relay vê os endereços dos dois navegadores e o volume do que passa entre eles. O que passa vai cifrado entre os navegadores: o relay não consegue ouvir nem ver.",
+    "Uma chamada entre navegadores que não conseguem se alcançar diretamente passa por um relay (TURN) configurado para este servidor. O relay vê os endereços dos dois navegadores e o volume do que passa entre eles. O que passa vai criptografado entre os navegadores: o relay não consegue ouvir nem ver.",
   "Take the call": "Atender",
 };

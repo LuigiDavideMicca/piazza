@@ -249,7 +249,7 @@ export const workspace: Record<string, string> = {
   "{name} writes in #{room}": "{name} escreve em #{room}",
   Called: "Nome",
   "Make the address": "Criar o endereço",
-  "Addresses piazza posts to": "Endereços para os quais piazza envia",
+  "Addresses piazza posts to": "Endereços para os quais o piazza envia",
   "Whoever runs this server turned these off.": "Quem cuida deste servidor os desativou.",
   "When something is said in the room - everything, or what begins with a word, like {word} - it is posted to the address, signed with a secret. If the address answers {json}, that is said in the room.":
     "Quando algo é dito na sala - tudo, ou o que começa com uma palavra, como {word} - é enviado ao endereço, assinado com um segredo. Se o endereço responder {json}, a resposta é dita na sala.",

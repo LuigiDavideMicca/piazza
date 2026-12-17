@@ -245,7 +245,7 @@ export const governance: Record<string, string> = {
   "What this server aims for, where it stands, and whom to tell when something is in your way.": "Qual é a meta deste servidor, em que ponto ele está, e a quem avisar quando algo atrapalhar você.",
   "What it aims for": "Qual é a meta",
   "This server runs piazza {version}. piazza is built to be used with a keyboard alone, with a screen reader, at any zoom and with motion reduced, and aims at the Web Content Accessibility Guidelines (WCAG) 2.1, level AA, which is what the European standard EN 301 549 asks of a web application.":
-    "Este servidor roda piazza {version}. piazza é feito para ser usado só com o teclado, com um leitor de tela, em qualquer nível de zoom e com movimento reduzido, e tem como meta as Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.1, nível AA, que é o que a norma europeia EN 301 549 pede de uma aplicação web.",
+    "Este servidor roda o piazza {version}. O piazza é feito para ser usado só com o teclado, com um leitor de tela, em qualquer nível de zoom e com movimento reduzido, e tem como meta as Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.1, nível AA, que é o que a norma europeia EN 301 549 pede de uma aplicação web.",
   "Where it stands": "Em que ponto está",
   "{operator} has not yet published an assessment of this server against WCAG 2.1. Until there is one, this page claims no level of conformance.":
     "{operator} ainda não publicou uma avaliação deste servidor em relação às WCAG 2.1. Até que haja uma, esta página não declara nenhum nível de conformidade.",
