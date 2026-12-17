@@ -1,6 +1,7 @@
 // 0.9: the links at the top of a room, and how piazza looks - light or
 // dark, the room between messages, and more contrast - chosen once for the
-// account and painted from the first byte on every device.
+// account and painted from the first byte on every device; and the theme of
+// the hour, dark at night, everybody's until they choose another.
 import { expect } from "@playwright/test";
 import { BASE, api, person, workspace, test } from "./kit";
 
@@ -120,10 +121,53 @@ test("light or dark, compact and more contrast are chosen once, and every device
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe("rgb(27, 26, 34)");
 
+  // by the hour: no cookie of borgo's at all, and the paper is the night's
+  // at night - on a device that asks for light - and light again by day,
+  // without a reload. The square pinned to an hour stands for the clock
+  await look.getByLabel("Light or dark").selectOption("hour");
+  await expect(look).toContainText("Saved.");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  await page.evaluate(() => window.piazzaPhase!.set("notte"));
+  await expect(page.locator("html")).toHaveAttribute("data-paper", "night");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(27, 26, 34)");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
+  await page.evaluate(() => window.piazzaPhase!.set("giorno"));
+  await expect(page.locator("html")).toHaveAttribute("data-paper", "day");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(246, 239, 225)");
+  expect((await page.context().cookies()).some((c) => c.name === "borgo_theme")).toBe(false);
+  // and from the first paint, after a reload at night
+  await page.evaluate(() => window.piazzaPhase!.set("notte"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-paper", "night");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(27, 26, 34)");
+  await expect(look.getByLabel("Light or dark")).toHaveValue("hour");
+  // a theme chosen again is borgo's, and the hour lets go of the paper
+  await look.getByLabel("Light or dark").selectOption("light");
+  await expect(page.locator("html")).not.toHaveAttribute("data-paper");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe("rgb(27, 26, 34)");
+  await page.evaluate(() => window.piazzaPhase!.set("auto"));
+
   // Windows' high contrast: the page still reads, and a switch still says on or off
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "How piazza looks" })).toBeVisible();
   const border = await page.locator(".switch").first().evaluate((el) => getComputedStyle(el).borderTopStyle);
   expect(border).toBe("solid");
+});
+
+test("a visitor nobody signed in, and a new account, follow the hour: dark at night from the first paint", async ({ browser }) => {
+  const visitor = await browser.newContext({ colorScheme: "light" });
+  const page = await visitor.newPage();
+  await page.addInitScript(() => localStorage.setItem("piazza-phase", "notte"));
+  await page.goto("/login");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  await expect(page.locator("html")).toHaveAttribute("data-paper", "night");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(27, 26, 34)");
+  await page.evaluate(() => window.piazzaPhase!.set("giorno"));
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(246, 239, 225)");
+  await visitor.close();
+
+  const ben = await person(browser, "ben");
+  await ben.page.goto("/settings");
+  await expect(ben.page.locator("form.look-form").getByLabel("Light or dark")).toHaveValue("hour");
 });
