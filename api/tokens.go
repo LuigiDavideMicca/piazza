@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -241,7 +240,7 @@ func sweepTokens(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from api_tokens t where t.personal and (t.expires_at < now() - interval '30 days'
 		    or not exists (select 1 from memberships m where m.workspace_id = t.workspace_id and m.user_id = t.user_id))`); err != nil {
-		log.Printf("tokens: sweep: %v", err)
+		borgo.LogContext(ctx).Error("tokens: sweep", "err", err)
 	}
 	recheckStreams()
 }

@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -135,7 +135,7 @@ func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string
 		  where u.id = any($1) and u.notify_email and u.email_verified_at is not null and u.suspended_at is null`,
 		absent, c.ID, workspaceID)
 	if err != nil {
-		log.Printf("notify: %v", err)
+		borgo.LogContext(ctx).Error("notify", "err", err)
 		return
 	}
 	type reader struct {
@@ -174,7 +174,7 @@ func notifyAbsent(ctx context.Context, c Channel, workspaceID int64, slug string
 		l := mentionLetter(r.code, r.detail, author.DisplayName, c.Name, c.Kind == "dm", workspace, said, url)
 		err := sendMail(ctx, db.DB, "mention:"+itoa(msg.ID)+":"+itoa(r.id), r.email, l.Subject, l.Body)
 		if err != nil {
-			log.Printf("notify: the letter about message %d to user %d was not written: %v", msg.ID, r.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("notify: the letter about message %d to user %d was not written", msg.ID, r.id), "err", err)
 		}
 	}
 }

@@ -3,7 +3,8 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -80,6 +81,8 @@ var auth = borgo.Auth[User]{
 	// counted where every piazza on the database reads them, and outlive a
 	// restart (api/limit.go)
 	LimitStore: limits,
+	// a sign-out ends the session on the server too (signedOut, below)
+	OnLogout: signedOut,
 }
 
 type SignUp struct {
@@ -173,7 +176,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment this row lands
 	if err := borgo.RevalidateTag("stats"); err != nil {
-		log.Printf("revalidate stats: %v", err)
+		borgo.LogContext(ctx).Error("revalidate stats", "err", err)
 	}
 	sendVerification(ctx, user.ID, user.Email, user.DisplayName)
 	return user, nil
@@ -224,7 +227,9 @@ func init() {
 	borgo.Handle("POST /api/logout", logout)
 }
 
-// borgo's own, with a line in the security log for whoever was signed in
+// borgo's own, with a line in the security log for whoever was signed in.
+// The session is ended on the server by auth.OnLogout, which borgo calls
+// before it clears the cookie
 func logout(w http.ResponseWriter, r *http.Request) {
 	if me, ok := borgo.GetSession[Me](r); ok {
 		audit(r, Event{Kind: "signout"})
@@ -232,30 +237,41 @@ func logout(w http.ResponseWriter, r *http.Request) {
 		if me.Lang != "" {
 			rememberLanguage(w, r, me.Lang)
 		}
-		// a browser that signs out is told nothing more about anybody
-		forgetPushOf(r.Context(), me)
-		// and is signed out on the server, not only in the browser: a copy of
-		// its cookie taken before opens nothing after (CheckSession reads the
-		// row), and its sockets are closed now
-		endSession(r, me)
 	}
 	auth.LogoutHandler(w, r)
 }
 
+// signedOut is auth.OnLogout: a browser that signs out is signed out on the
+// server, not only in the browser - a copy of its cookie taken before opens
+// nothing after (CheckSession reads the row), its sockets are closed now,
+// and it is told nothing more about anybody. When the row cannot be
+// written the sign-out has not happened: borgo answers 503 and keeps the
+// cookie, and the browser asks again.
+func signedOut(r *http.Request, s borgo.SessionInfo) error {
+	var me Me
+	if json.Unmarshal(s.Data, &me) != nil {
+		// a cookie piazza signed always holds a Me: there is nothing to end
+		return nil
+	}
+	forgetPushOf(r.Context(), me)
+	return endSession(r.Context(), me)
+}
+
 // endSession closes one browser's session where it is kept: its row, and
 // the sockets it holds open
-func endSession(r *http.Request, me Me) {
+func endSession(ctx context.Context, me Me) error {
 	if me.SID == "" {
-		return
+		return nil
 	}
-	if _, err := db.DB.ExecContext(r.Context(),
+	if _, err := db.DB.ExecContext(ctx,
 		// a browser that never had its row written gets one, closed: the
 		// next request of a copy would otherwise write it open
 		`insert into sessions (id, user_id, revoked_at) values ($1, $2, now())
 		 on conflict (id) do update set revoked_at = coalesce(sessions.revoked_at, now()) where sessions.user_id = $2`, me.SID, me.UserID); err != nil {
-		borgo.Log(r).Error("sign out: the session row", "err", err)
+		return fmt.Errorf("sign out: the session row: %w", err)
 	}
 	borgo.Disconnect(func(held Me, _ []string) bool { return held.UserID == me.UserID && held.SID == me.SID })
+	return nil
 }
 
 const signupRefused = "no account could be made with that address: if it is yours, sign in, or ask for a new password"
@@ -271,7 +287,7 @@ func tellAddressTaken(ctx context.Context, address string) {
 	db.DB.QueryRowContext(ctx, `select `+tongueOf("users")+` from users where email = $1`, address).Scan(&code)
 	l := addressTakenLetter(code, link("/forgot"))
 	if err := sendMail(ctx, db.DB, "email-taken:"+tokenHash(address)[:16]+":"+time.Now().UTC().Format("2006-01-02"), address, l.Subject, l.Body); err != nil {
-		log.Printf("signup: the letter to the address's owner was not written: %v", err)
+		borgo.LogContext(ctx).Error("signup: the letter to the address's owner was not written", "err", err)
 		return
 	}
 	wakeWork()

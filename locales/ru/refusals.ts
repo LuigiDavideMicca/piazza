@@ -382,4 +382,8 @@ export const refusals: Record<string, string> = {
   "the directory could not be reached: try again in a moment": "не удалось связаться с каталогом: попробуйте ещё раз чуть позже",
   "too many tries for that name: wait a few minutes": "слишком много попыток для этого имени: подождите несколько минут",
   "the directory holds no email address for you: ask whoever runs it to add one": "в каталоге нет вашего адреса электронной почты: попросите администратора его добавить",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "сервер занят: попробуйте ещё раз через минуту",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "слишком много выходов из системы",
 };

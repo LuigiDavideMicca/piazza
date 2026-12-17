@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -157,7 +156,7 @@ func subscribePush(w http.ResponseWriter, r *http.Request) {
 		secret, err = sealed.Seal(sealed.Purpose(sealPushAuth, sub.Endpoint), sub.Auth)
 	}
 	if err != nil {
-		log.Printf("push: a subscription of user %d was not sealed, and not kept: %v", me.UserID, err)
+		borgo.Log(r).Error(fmt.Sprintf("push: a subscription of user %d was not sealed, and not kept", me.UserID), "err", err)
 		fail(w, http.StatusInternalServerError, "could not keep the subscription")
 		return
 	}
@@ -221,7 +220,7 @@ func forgetPushOf(ctx context.Context, me Me) {
 		return
 	}
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx), `delete from push_subscriptions where user_id = $1 and session_id = $2`, me.UserID, me.SID); err != nil {
-		log.Printf("push: the subscription of a browser signing out was not forgotten: %v", err)
+		borgo.LogContext(ctx).Error("push: the subscription of a browser signing out was not forgotten", "err", err)
 	}
 }
 
@@ -331,7 +330,7 @@ func pushNoteTo(ctx context.Context, ex interface {
 		  where s.user_id = any($1) and coalesce(cm.notify, 'all') <> 'nothing'
 		    and `+pushSessionOpen, to, channelID, workspaceID)
 	if err != nil {
-		log.Printf("push: %v", err)
+		borgo.LogContext(ctx).Error("push", "err", err)
 		return
 	}
 	type browser struct{ endpoint, code, detail string }
@@ -359,7 +358,7 @@ func pushNoteTo(ctx context.Context, ex interface {
 		// thing to keep: the key is shown to an admin
 		sum := sha256.Sum256([]byte(endpoint))
 		if err := enqueue(ctx, ex, "push", event+":"+hex.EncodeToString(sum[:8]), pushJob{Endpoint: endpoint, Note: notes[said], Until: until}); err != nil {
-			log.Printf("push: a note about %s was not written: %v", event, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("push: a note about %s was not written", event), "err", err)
 		}
 	}
 }
@@ -428,7 +427,7 @@ func runPush(ctx context.Context, j jobs.Job) error {
 	// read. A count that cannot be made leaves the icon as it is
 	badge, err := waitingCount(ctx, userID, false)
 	if err != nil {
-		log.Printf("push: what waits for user %d was not counted: %v", userID, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("push: what waits for user %d was not counted", userID), "err", err)
 		badge = 0
 	}
 	err = keys.Send(ctx, pushClient, s, wireOf(p.Note, base, badge), pushSubject(), life)

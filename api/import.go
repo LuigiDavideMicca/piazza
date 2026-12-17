@@ -88,7 +88,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 		if errors.As(err, &said) {
 			why = said.words
 		} else {
-			log.Printf("import %s: %v", t.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 		}
 		transferFailed(t.id, why)
 		removeQuietly(path)
@@ -98,7 +98,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx),
 		`update transfers set state = 'done', report = $2, workspace_id = (select id from workspaces where slug = $3), updated_at = now() where id = $1`,
 		t.id, raw, report.Workspace); err != nil {
-		log.Printf("import %s: %v", t.id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 	}
 	removeQuietly(path)
 	return nil
@@ -840,7 +840,7 @@ func (in *importer) bringEmoji() error {
 			in.skip("emoji", 1)
 			continue
 		}
-		stored, err := emojiFiles.SaveReader(in.ctx, e.Name, rc, maxEmojiBytes)
+		stored, err := emojiFiles.SaveReaderContext(in.ctx, e.Name, rc, maxEmojiBytes)
 		rc.Close()
 		if err != nil {
 			in.skip("emoji", 1)
@@ -1299,7 +1299,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(in.ctx, name, rc, live().maxUploadBytes)
+	stored, err := uploads.SaveReaderContext(in.ctx, name, rc, live().maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)

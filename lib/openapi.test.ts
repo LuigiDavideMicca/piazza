@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, parseDeclarations, parseGoFuncs, parseMounts, parseStreamable, parseTokenRoutes, parseType, routeFacts, schemaOf, summaryOf } from "./openapi";
+import { build, parseDeclarations, parseRoutes, parseStreamable, parseTokenRoutes, parseType, schemaOf, sessionOf, statusOf, summaryOf, type RouteRecord } from "./openapi";
 import { sources, written } from "../scripts/openapi";
 
 const root = join(import.meta.dir, "..");
@@ -32,7 +32,7 @@ describe("reading what borgogen writes", () => {
     expect(schemaOf(parseType("unknown"))).toEqual({});
   });
 
-  test("interfaces, routes and events", () => {
+  test("interfaces, aliases and events", () => {
     const dts = [
       "export interface Done {",
       "  ok: boolean;",
@@ -49,7 +49,7 @@ describe("reading what borgogen writes", () => {
       "  }",
       "}",
     ].join("\n");
-    const { types, routes, wsEvents } = parseDeclarations(dts);
+    const { types, aliases, wsEvents } = parseDeclarations(dts);
     expect(types.get("Done")).toEqual({
       kind: "object",
       fields: [
@@ -57,10 +57,7 @@ describe("reading what borgogen writes", () => {
         { name: "why", optional: true, type: { kind: "union", of: [{ kind: "prim", name: "string" }, { kind: "prim", name: "null" }] } },
       ],
     });
-    expect(routes).toEqual([
-      { method: "POST", path: "/api/w/{workspace}/channels", response: "Channel", request: "NewChannel$Request", multipart: false },
-      { method: "POST", path: "/api/profile/avatar", response: "Profile", request: "AvatarForm$Request", multipart: true },
-    ]);
+    expect(aliases.get("__app_Channel")).toBe("Channel");
     expect(wsEvents.get("channel/message")).toBe("Message");
   });
 
@@ -71,67 +68,36 @@ describe("reading what borgogen writes", () => {
   });
 });
 
-describe("reading what a handler does from its Go", () => {
-  const go = [
-    "func short(w http.ResponseWriter) { w.WriteHeader(http.StatusNoContent) }",
-    "",
-    "func idQuery(r *http.Request, name string) (int64, bool) {",
-    "\traw := r.URL.Query().Get(name)",
-    "\treturn 0, raw != \"\"",
-    "}",
-    "",
-    "func mine(w http.ResponseWriter, r *http.Request) (Me, bool) {",
-    "\tme, ok := borgo.GetSession[Me](r)",
-    "\tif !ok {",
-    '\t\tfail(w, http.StatusUnauthorized, "sign in to continue")',
-    "\t\treturn Me{}, false",
-    "\t}",
-    "\treturn me, true",
-    "}",
-    "",
-    "func listThings(w http.ResponseWriter, r *http.Request) {",
-    "\tif _, ok := mine(w, r); !ok {",
-    "\t\treturn",
-    "\t}",
-    '\tbefore, _ := idQuery(r, "before")',
-    "\tq := r.URL.Query()",
-    '\tif q.Get("q") == "" || r.URL.Query().Has("all") {',
-    '\t\tfail(w, http.StatusBadRequest, "no")',
-    "\t}",
-    "\tborgo.JSON(w, http.StatusOK, before)",
-    "}",
-    "",
-    "func (s *store) answer(w http.ResponseWriter, r *http.Request) {",
-    "\tborgo.JSON(w, http.StatusCreated, s)",
-    "}",
-    "",
-    "func open(w http.ResponseWriter, r *http.Request) {",
-    "\tthe.answer(w, r)",
-    "\tshort(w)",
-    "}",
-  ].join("\n");
-  const funcs = parseGoFuncs({ "x.go": go });
-
-  test("the query it reads, by name or through a helper given the name", () => {
-    expect(routeFacts(funcs, "listThings").query).toEqual(["all", "before", "q"]);
+describe("reading what borgogen recorded of each route", () => {
+  const record = (r: Partial<RouteRecord>): RouteRecord => ({
+    method: "GET",
+    path: "/api/things",
+    pattern: "GET /api/things",
+    handler: "things",
+    response: "Things",
+    query: [],
+    status: [],
+    session: "none",
+    auth: [],
+    ...r,
   });
 
-  test("the statuses it answers with when it does what was asked, a refusal's left out", () => {
-    expect(routeFacts(funcs, "listThings").success).toEqual([200]);
-    // through a method, and a function of one line
-    expect(routeFacts(funcs, "open").success).toEqual([201, 204]);
-    expect(routeFacts(funcs, "borgo.Signup(&auth, register)").success).toEqual([201]);
+  test("refuses a record of a version it does not know", () => {
+    expect(parseRoutes('{"version":1,"routes":[]}')).toEqual([]);
+    expect(() => parseRoutes('{"version":2,"routes":[]}')).toThrow();
   });
 
-  test("whether it asks for a session", () => {
-    expect(routeFacts(funcs, "listThings").session).toBe("session");
-    expect(routeFacts(funcs, "open").session).toBe("none");
+  test("who a route opens to: a session, anybody, or SCIM's token", () => {
+    expect(sessionOf(record({ session: "required", auth: ["session"] }))).toBe("session");
+    expect(sessionOf(record({ session: "optional", auth: ["session"] }))).toBe("none");
+    expect(sessionOf(record({ session: "none" }))).toBe("none");
+    expect(sessionOf(record({ session: "optional", auth: ["session", "authorization"] }))).toBe("scim");
   });
 
-  test("the handler of each route, the ones a file mounts itself among them", () => {
-    const mounts = parseMounts('\tborgo.Handle("GET /api/things", listThings)\n', { "u.go": '\tborgo.Handle("POST /api/signup", borgo.Signup(&auth, register))\n' });
-    expect(mounts.get("GET /api/things")).toBe("listThings");
-    expect(mounts.get("POST /api/signup")).toBe("borgo.Signup(&auth, register)");
+  test("its statuses: 200 where the code names none, and logout's as borgo answers it", () => {
+    expect(statusOf(record({ status: [201] }))).toEqual([201]);
+    expect(statusOf(record({ status: [] }))).toEqual([200]);
+    expect(statusOf(record({ pattern: "POST /api/logout", status: [] }))).toEqual([204]);
   });
 });
 
@@ -174,6 +140,9 @@ describe("the reference of this api", () => {
     expect(Object.keys(op("/api/w/{workspace}/channels", "post").responses)).toEqual(["201", "default"]);
     expect(Object.keys(op("/api/scim/v2/Users/{id}", "delete").responses)).toEqual(["204", "default"]);
     expect(Object.keys(op("/api/sso/start", "get").responses)).toEqual(["303", "default"]);
+    // borgo's own handlers behind piazza's, which borgogen does not follow (FRICTION.md F45)
+    expect(query(op("/api/sso/start", "get"))).toEqual(["next"]);
+    expect(Object.keys(op("/api/logout", "post").responses)).toEqual(["204", "default"]);
     // no route is left with a range where its status should be
     expect(JSON.stringify(doc.paths)).not.toContain('"2XX"');
     for (const [path, method] of [["/api/instance", "get"], ["/api/login", "post"], ["/api/hooks/{token}", "post"], ["/api/openapi.json", "get"]]) {

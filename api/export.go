@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
-	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -344,7 +344,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			return nil
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil
 		}
@@ -353,7 +353,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 			// left out, counted for the owner and named in the log (I8 of
 			// the attack round: a member's upload stopped every export)
 			p.Unreadable++
-			log.Printf("export of workspace %d: file %s left out: %v", workspaceID, key, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: file %s left out", workspaceID, key), "err", err)
 			return nil
 		}
 		if err != nil {
@@ -374,13 +374,13 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := emojiFiles.Open(ctx, key)
+		f, err := openFile(ctx, emojiFiles, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
 		if unreadable(err) {
 			p.Unreadable++
-			log.Printf("export of workspace %d: emoji %s left out: %v", workspaceID, name, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: emoji %s left out", workspaceID, name), "err", err)
 			continue
 		}
 		if err != nil {
@@ -563,12 +563,12 @@ func writeHolds(ctx context.Context, out *archive.Writer, workspaceID int64, ref
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
 		if unreadable(err) {
-			log.Printf("export of workspace %d: held file %s left out: %v", workspaceID, key, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("export of workspace %d: held file %s left out", workspaceID, key), "err", err)
 			continue
 		}
 		if err != nil {

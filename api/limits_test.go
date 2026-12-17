@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
 )
@@ -221,5 +225,44 @@ func TestThumbnailsTakeTurnsBetweenWorkspaces(t *testing.T) {
 	rows.Close()
 	if len(order) != 6 || order[0] != many[0] || order[1] != one {
 		t.Errorf("the quiet workspace's file is not second: %v (busy %v, quiet %s)", order, many, one)
+	}
+}
+
+// a route past its turn for a connection answers busy, quickly, and says
+// when to try again; any other error is left to the route
+func TestAPoolRunDryIsABusyAnswer(t *testing.T) {
+	rec := httptest.NewRecorder()
+	if !answerBusy(rec, fmt.Errorf("upload: %w", borgo.ErrPoolBusy)) || rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "1" {
+		t.Errorf("a pool run dry: %d %v", rec.Code, rec.Header())
+	}
+	if answerBusy(httptest.NewRecorder(), errors.New("something else")) {
+		t.Error("another error was answered as busy")
+	}
+}
+
+// I10: a NUL is refused with a 400, never taken to the database. A path or
+// a query is piazza's to look at, for every route at once; a body bound by
+// borgo is refused by borgo since 1.5.0, naming the field
+func TestANULIsRefusedWhereverItComes(t *testing.T) {
+	reached := false
+	h := guardAPI(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true }))
+	for _, target := range []string{"/api/w/acme/search?q=a%00b", "/api/w/acme%00/channels", "/api/scim/v2/Users?filter=a%00"} {
+		reached = false
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", target, nil))
+		if rec.Code != http.StatusBadRequest || reached {
+			t.Errorf("%s: %d, reached the route %v", target, rec.Code, reached)
+		}
+	}
+	r := httptest.NewRequest("POST", "/api/w/acme/sections", strings.NewReader(`{"name":"a\u0000b"}`))
+	r.Header.Set("Content-Type", "application/json")
+	if _, err := borgo.Bind[NewSection](r); err == nil {
+		t.Error("a body with a NUL was bound")
+	} else {
+		rec := httptest.NewRecorder()
+		borgo.BindError(rec, err)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("a body with a NUL: %d %s", rec.Code, rec.Body)
+		}
 	}
 }

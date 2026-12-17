@@ -4,7 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log"
+	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"regexp"
 
 	"piazza/db"
@@ -66,13 +67,13 @@ func takeMessageKey(ctx context.Context, userID, channelID int64, key string) (i
 // when nothing was said after all, so that the same words can be tried again
 func keepMessageKey(ctx context.Context, userID int64, key string, messageID int64) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx), `update message_keys set message_id = $3 where user_id = $1 and key = $2`, userID, key, messageID); err != nil {
-		log.Printf("outbox: the key of message %d was not kept: %v", messageID, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("outbox: the key of message %d was not kept", messageID), "err", err)
 	}
 }
 
 func dropMessageKey(ctx context.Context, userID int64, key string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx), `delete from message_keys where user_id = $1 and key = $2 and message_id is null`, userID, key); err != nil {
-		log.Printf("outbox: a key was not given back: %v", err)
+		borgo.LogContext(ctx).Error("outbox: a key was not given back", "err", err)
 	}
 }
 
@@ -83,7 +84,7 @@ func sweepMessageKeys(ctx context.Context) {
 			`delete from message_keys where ctid in (
 			   select ctid from message_keys where created_at < now() - interval '30 days' limit 5000)`)
 		if err != nil {
-			log.Printf("sweep message keys: %v", err)
+			borgo.LogContext(ctx).Error("sweep message keys", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n < 5000 {

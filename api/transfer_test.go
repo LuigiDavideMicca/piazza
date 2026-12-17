@@ -147,7 +147,7 @@ func TestTransferRoundTrip(t *testing.T) {
 	w.exec(`insert into reactions (message_id, user_id, emoji) values ($1, $2, '👍'), ($1, $3, '👍'), ($1, $3, '🎉')`, root, owner, member)
 	// a reaction that is one of the workspace's own pictures goes and comes back with it
 	pixel, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
-	parrot, err := emojiFiles.SaveReader(ctx, "ourparrot", bytes.NewReader(pixel), maxEmojiBytes)
+	parrot, err := emojiFiles.SaveReaderContext(ctx, "ourparrot", bytes.NewReader(pixel), maxEmojiBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestTransferRoundTrip(t *testing.T) {
 	w.exec(`insert into poll_options (message_id, position, label) values ($1, 1, 'no')`, poll)
 	w.exec(`insert into poll_votes (option_id, user_id) values ($1, $2)`, yes, member)
 	file := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'the file') returning id`, general, guest)
-	stored, err := uploads.SaveReader(ctx, "notes.txt", strings.NewReader("hello, file"), 1<<20)
+	stored, err := uploads.SaveReaderContext(ctx, "notes.txt", strings.NewReader("hello, file"), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestTransferRoundTrip(t *testing.T) {
 		stored.Key, file, general, guest, stored.Name, stored.Type, stored.Size)
 	// a voice message: a webm recording, its length and its shape
 	said := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, '') returning id`, general, member)
-	voice, err := uploads.SaveReader(ctx, "voice.webm", strings.NewReader("\x1a\x45\xdf\xa3 not much of a recording"), 1<<20)
+	voice, err := uploads.SaveReaderContext(ctx, "voice.webm", strings.NewReader("\x1a\x45\xdf\xa3 not much of a recording"), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

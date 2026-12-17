@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"log"
+	"github.com/LuigiDavideMicca/borgo"
 	"net/http"
 	"strconv"
 	"time"
@@ -65,7 +65,7 @@ func codeMissed(r *http.Request, userID int64) {
 		  where id = $1
 		  returning code_misses, code_misses % $2 = 0`,
 		userID, codesInARow, codesFirstSit.String(), codesLongest.String()).Scan(&misses, &held); err != nil {
-		log.Printf("codes: a wrong code was not counted: %v", err)
+		borgo.LogContext(ctx).Error("codes: a wrong code was not counted", "err", err)
 		return
 	}
 	if !held {
@@ -82,7 +82,7 @@ func codeMissed(r *http.Request, userID int64) {
 	l := codesLetter(tongueOfUser(ctx, userID), name, link("/forgot"))
 	// one letter a day, however many tens
 	if err := sendMail(ctx, db.DB, "codes:"+itoa(userID)+":"+time.Now().UTC().Format("2006-01-02"), email, l.Subject, l.Body); err != nil {
-		log.Printf("codes: the letter was not written: %v", err)
+		borgo.LogContext(ctx).Error("codes: the letter was not written", "err", err)
 		return
 	}
 	wakeWork()
@@ -92,6 +92,6 @@ func codeMissed(r *http.Request, userID int64) {
 func codeRight(ctx context.Context, userID int64) {
 	if _, err := db.DB.ExecContext(ctx,
 		`update users set code_misses = 0, code_locked_until = null where id = $1 and (code_misses > 0 or code_locked_until is not null)`, userID); err != nil {
-		log.Printf("codes: %v", err)
+		borgo.LogContext(ctx).Error("codes", "err", err)
 	}
 }

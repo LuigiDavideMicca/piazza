@@ -2,13 +2,10 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -74,14 +71,43 @@ func domainAllowed(email string) bool {
 
 const ssoCookie = "piazza_sso"
 
-// what is remembered between the two halves of a sign-in, in the browser
-// that began it and nowhere else
-type ssoTrip struct {
-	State    string `json:"s"`
-	Nonce    string `json:"n"`
-	Verifier string `json:"v"`
-	Next     string `json:"x"`
+// The sign-in through the provider is borgo's oidc.Flow: it keeps the half
+// of a sign-in in the browser that began it, checks the provider's answer,
+// and asks ssoWhoIs who that is here. ssoThen signs them in - or, where the
+// second step is piazza's, holds them for it (api/secondstep.go). A
+// provider that speaks back-channel logout tells ssoSignedOutThere whom it
+// signed out.
+var ssoFlow = newSSOFlow(sso)
+
+func newSSOFlow(p *oidc.Provider) *oidc.Flow[ssoWho] {
+	if p == nil {
+		return nil
+	}
+	return &oidc.Flow[ssoWho]{
+		Provider:   p,
+		SignIn:     ssoWhoIs,
+		Then:       ssoThen,
+		Fail:       ssoFail,
+		SignOut:    ssoSignedOutThere,
+		SeenLogout: ssoLogoutSeen,
+		Next:       "/app",
+		Cookie:     ssoCookie,
+	}
 }
+
+// who the provider vouched for, as piazza knows them
+type ssoWho struct {
+	me Me
+	// the provider's session they signed in with (the id token's sid), ""
+	// when it names none: what a logout token names, to sign out this
+	// browser and not every one of theirs
+	providerSession string
+}
+
+// a sign-in that ended without one, by the note the sign-in page shows
+type ssoNote string
+
+func (n ssoNote) Error() string { return "sso: " + ssoReasons[string(n)] }
 
 // why a sign-in through the provider ended without one, as the log says it
 var ssoReasons = map[string]string{
@@ -101,8 +127,26 @@ func ssoBack(w http.ResponseWriter, r *http.Request, note string) {
 			audit(r, Event{Kind: "signin.provider", Failed: true, Nobody: true, Reason: reason})
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 	http.Redirect(w, r, "/login?note="+note, http.StatusSeeOther)
+}
+
+// ssoFail is the flow's Fail: every failure is a note on the sign-in page
+func ssoFail(w http.ResponseWriter, r *http.Request, err error) {
+	var note ssoNote
+	var refused *oidc.ProviderError
+	switch {
+	case errors.As(err, &note):
+	case errors.Is(err, oidc.ErrUnavailable):
+		note = "sso-down"
+	default:
+		note = "sso-failed"
+		// the provider's refusals, its tokens and a callback of another
+		// browser are logged by the flow; what is left is piazza's own
+		if !errors.Is(err, oidc.ErrState) && !errors.Is(err, oidc.ErrToken) && !errors.As(err, &refused) {
+			borgo.Log(r).Error("sso", "err", err)
+		}
+	}
+	ssoBack(w, r, string(note))
 }
 
 func safeNextPath(raw string) string {
@@ -113,90 +157,60 @@ func safeNextPath(raw string) string {
 }
 
 func ssoStart(w http.ResponseWriter, r *http.Request) {
-	if sso == nil {
+	if ssoFlow == nil {
 		fail(w, http.StatusNotFound, "this server signs nobody in that way")
 		return
 	}
 	if !throttleIP(w, r, "sso", 30, time.Minute, "too many sign-ins begun") {
 		return
 	}
-	trip := ssoTrip{State: randomHex(16), Nonce: randomHex(16), Verifier: randomHex(32), Next: safeNextPath(r.URL.Query().Get("next"))}
-	to, err := sso.AuthURL(r.Context(), trip.State, trip.Nonce, trip.Verifier)
-	if err != nil {
-		borgo.Log(r).Error("sso", "err", err)
-		ssoBack(w, r, "sso-down")
-		return
-	}
-	raw, _ := json.Marshal(trip)
-	http.SetCookie(w, &http.Cookie{
-		Name: ssoCookie, Value: url.QueryEscape(string(raw)), Path: "/api/sso", MaxAge: 600,
-		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(instance.publicURL, "https://"),
-	})
-	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	ssoFlow.Start(w, r)
 }
 
 func ssoCallback(w http.ResponseWriter, r *http.Request) {
-	if sso == nil {
+	if ssoFlow == nil {
 		fail(w, http.StatusNotFound, "this server signs nobody in that way")
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	var trip ssoTrip
-	if c, err := r.Cookie(ssoCookie); err == nil {
-		if raw, err := url.QueryUnescape(c.Value); err == nil {
-			_ = json.Unmarshal([]byte(raw), &trip)
-		}
-	}
-	q := r.URL.Query()
-	// the browser that comes back must be the one that left: a link to this
-	// address carrying somebody else's code signs nobody in
-	if trip.State == "" || subtle.ConstantTimeCompare([]byte(trip.State), []byte(q.Get("state"))) != 1 || q.Get("code") == "" {
-		ssoBack(w, r, "sso-failed")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	claims, err := sso.Exchange(ctx, q.Get("code"), trip.Verifier, trip.Nonce)
-	if err != nil {
-		borgo.Log(r).Error("sso", "err", err)
-		ssoBack(w, r, "sso-failed")
-		return
-	}
+	ssoFlow.Callback(w, r)
+}
+
+// ssoWhoIs is the flow's SignIn: the account the provider's person has
+// here, by the rules of ssoAccount
+func ssoWhoIs(ctx context.Context, r *http.Request, claims oidc.Claims) (ssoWho, error) {
 	// an address the provider has not verified is whatever somebody typed
 	// there: it names no account here
 	if claims.Email == "" || !claims.EmailVerified {
-		ssoBack(w, r, "sso-unverified")
-		return
+		return ssoWho{}, ssoNote("sso-unverified")
 	}
 	person := personOfClaims(claims)
 	me, note := ssoAccount(ctx, person, lang.FromBrowser(r.Header.Get("Accept-Language")))
 	if note != "" {
-		ssoBack(w, r, note)
-		return
+		return ssoWho{}, ssoNote(note)
 	}
 	// the provider vouched for them now, and said which groups they are in:
 	// the workspaces whose rules name those groups hear of it
 	// (api/directory.go), before the browser is let in anywhere
 	directoryAtSignIn(ctx, me.UserID, person)
-	// SSO_SECOND_STEP: where the second step is piazza's and this account
-	// has one, the provider's word is half a sign-in, and the code is asked
-	held, err := ssoHeld(w, r, me, trip.Next)
-	if err != nil {
-		borgo.Log(r).Error("sso", "err", err)
-		ssoBack(w, r, "sso-failed")
-		return
+	return ssoWho{me: me, providerSession: claims.SessionID}, nil
+}
+
+// ssoThen is the flow's Then, and always answers: the session of the
+// provider's people is piazza's to set (ssoSignIn), with its row, as after
+// SAML and LDAP. SSO_SECOND_STEP: where the second step is piazza's and
+// this account has one, the provider's word is half a sign-in, and the
+// code is asked.
+func ssoThen(w http.ResponseWriter, r *http.Request, who ssoWho, next string) (bool, error) {
+	held, err := ssoHeld(w, r, who.me, next, who.providerSession)
+	if err != nil || held {
+		return held, err
 	}
-	if held {
-		return
+	if err := ssoSignIn(w, r, who.me, who.providerSession); err != nil {
+		return false, err
 	}
-	if err := ssoSignIn(w, r, me); err != nil {
-		ssoBack(w, r, "sso-failed")
-		return
-	}
-	audit(r, Event{Kind: "signin.provider", Actor: me.UserID})
-	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
-	http.Redirect(w, r, safeNextPath(trip.Next), http.StatusSeeOther)
+	audit(r, Event{Kind: "signin.provider", Actor: who.me.UserID})
+	http.Redirect(w, r, next, http.StatusSeeOther)
+	return true, nil
 }
 
 // linkableByAddress is whether an account found by its address may be
@@ -288,7 +302,7 @@ func ssoAccount(ctx context.Context, claims providerPerson, browser string) (Me,
 		// and takes from the account whatever its holder set up - and comes
 		// back
 		if linked && !linkable {
-			log.Printf("sso: an account here has the address the provider vouched for, never confirmed: not linked")
+			borgo.LogContext(ctx).Warn("sso: an account here has the address the provider vouched for, never confirmed: not linked")
 			return Me{}, "sso-unconfirmed"
 		}
 		if err == nil {
@@ -309,7 +323,7 @@ func ssoAccount(ctx context.Context, claims providerPerson, browser string) (Me,
 		}
 	}
 	if err != nil {
-		log.Printf("sso account: %v", err)
+		borgo.LogContext(ctx).Error("sso account", "err", err)
 		return Me{}, "sso-failed"
 	}
 	if suspended {

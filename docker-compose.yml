@@ -216,9 +216,13 @@ services:
       BORGO_SHUTDOWN_TIMEOUT:
       BORGO_LOGIN_ATTEMPTS:
       BORGO_MAX_INFLIGHT:
-      # a chat holds one socket for each open tab, and an office reaches it
-      # from one address: borgo's 200 is too few for that
-      BORGO_MAX_CONNECTIONS_PER_CLIENT: "${BORGO_MAX_CONNECTIONS_PER_CLIENT:-1000}"
+      # a chat holds a socket or two for each open tab, and an office reaches
+      # it from one address: borgo holds one address to 1000 since 1.5.0, as
+      # piazza had set it here. Raise the handshakes with it: after a restart
+      # every socket of the address dials again within the minute
+      BORGO_MAX_CONNECTIONS_PER_CLIENT:
+      BORGO_WS_HANDSHAKES_PER_CLIENT:
+      BORGO_WS_HANDSHAKES_PER_SESSION:
       BORGO_MAX_BODIES_PER_CLIENT:
       # the page service down this long and the app exits, for the restart
       # policy to start it again: docker never restarts a container that is

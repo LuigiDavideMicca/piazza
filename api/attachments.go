@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"time"
 
@@ -117,7 +116,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		}
 		voiceKind, voiceMs, wave = kind, form.VoiceMs, shape
 	}
-	stored, err := uploads.Save(r.Context(), form.File)
+	stored, err := uploads.SaveContext(r.Context(), form.File)
 	if errors.Is(err, borgo.ErrNoUpload) {
 		failField(w, http.StatusBadRequest, "file", "no file in the request")
 		return
@@ -144,6 +143,9 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		removeAttachments([]string{stored.Key})
 		if full {
 			failField(w, http.StatusForbidden, "storage", storageFullWords())
+			return
+		}
+		if answerBusy(w, err) {
 			return
 		}
 		fail(w, http.StatusInternalServerError, "could not record the upload")
@@ -179,7 +181,14 @@ func recordAttachment(ctx context.Context, workspaceID int64, args ...any) (full
 		_, err = db.DB.ExecContext(ctx, insert, args...)
 		return false, err
 	}
-	tx, err := db.DB.BeginTx(ctx, nil)
+	// the uploads of a workspace wait on one another's lock, each holding a
+	// connection: the wait for one is bounded
+	conn, err := heldConn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
@@ -292,7 +301,7 @@ func sweepUploads(ctx context.Context) {
 	rows, err := db.DB.QueryContext(ctx,
 		`delete from attachments where message_id is null and created_at < now() - interval '1 hour' returning id`)
 	if err != nil {
-		log.Printf("sweep uploads: %v", err)
+		borgo.LogContext(ctx).Error("sweep uploads", "err", err)
 		return
 	}
 	var ids []string

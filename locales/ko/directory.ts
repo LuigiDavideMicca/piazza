@@ -55,6 +55,7 @@ export const directory: Record<string, string> = {
   "was put away by the identity provider": "ID 공급자가 뺌",
   "was given another role by the identity provider:": "ID 공급자가 역할 변경:",
   "was signed out: the identity provider has not vouched for them lately": "로그아웃됨: ID 공급자가 최근 확인하지 않음",
+  "was signed out by the identity provider": "ID 공급자에 의해 로그아웃됨",
   "was given an account by the identity provider": "ID 공급자가 계정 만듦",
   "was found by the identity provider": "ID 공급자가 찾음",
   "was deleted by the identity provider": "ID 공급자가 삭제함",

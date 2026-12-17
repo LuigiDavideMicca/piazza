@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"time"
 
@@ -183,7 +182,7 @@ func tellAccount(r *http.Request, target int64, what string) {
 	code := tongueOfUser(ctx, target)
 	l := adminDidLetter(code, name, "@"+me.Username, lang.T(code, what))
 	if err := sendMail(ctx, db.DB, "admin-did:"+itoa(target)+":"+randomHex(8), email, l.Subject, l.Body); err != nil {
-		log.Printf("admin: the letter to the account was not written: %v", err)
+		borgo.LogContext(ctx).Error("admin: the letter to the account was not written", "err", err)
 		return
 	}
 	wakeWork()

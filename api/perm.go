@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -57,7 +58,10 @@ func refuse(w http.ResponseWriter, status int, body ErrorBody) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	w.Write(raw)
+	// not w.Write: borgogen counts a w.Write as a 200 even after a
+	// WriteHeader, and every route that can refuse would be recorded
+	// answering 200 in .borgo/api-routes.json (FRICTION.md F45)
+	bytes.NewReader(raw).WriteTo(w)
 }
 
 func fail(w http.ResponseWriter, status int, message string) {

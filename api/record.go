@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -40,7 +40,7 @@ func noted(r *http.Request, workspaceID int64, action, target string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 		`insert into workspace_actions (workspace_id, actor_id, actor_name, action, target) values ($1, $2, $3, $4, $5)`,
 		workspaceID, me.UserID, "@"+me.Username, action, cutTo(target, 300)); err != nil {
-		log.Printf("workspace record: %s %s by @%s was not written: %v", action, target, me.Username, err)
+		borgo.Log(r).Error(fmt.Sprintf("workspace record: %s %s by @%s was not written", action, target, me.Username), "err", err)
 	}
 }
 
@@ -57,7 +57,7 @@ func notedIn(r *http.Request, workspaceID int64, action, target, hidden string, 
 	if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 		`insert into workspace_actions (workspace_id, actor_id, actor_name, action, target, private_room, hidden_target) values ($1, $2, $3, $4, $5, $6, $7)`,
 		workspaceID, me.UserID, "@"+me.Username, action, cutTo(target, 300), c.ID, cutTo(hidden, 300)); err != nil {
-		log.Printf("workspace record: %s by @%s was not written: %v", action, me.Username, err)
+		borgo.Log(r).Error(fmt.Sprintf("workspace record: %s by @%s was not written", action, me.Username), "err", err)
 	}
 }
 

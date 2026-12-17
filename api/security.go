@@ -9,8 +9,8 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,7 +100,7 @@ func init() {
 				`insert into sessions (id, user_id, created_at, user_agent, ip)
 				 select $1, u.id, $3, $4, $5 from users u where u.id = $2 and u.sessions_valid_from <= $3
 				 on conflict (id) do nothing`, me.SID, me.UserID, s.IssuedAt, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
-				log.Printf("session row: %v", err)
+				borgo.Log(r).Error("session row", "err", err)
 			}
 		} else if time.Since(seen) > held.SeenEvery() && !automatic(r) {
 			// written every few minutes, not on every request; more often
@@ -108,7 +108,7 @@ func init() {
 			if _, err := db.DB.ExecContext(r.Context(),
 				`update sessions s set last_seen_at = now(), ip = $2 from users u
 				  where s.id = $1 and u.id = s.user_id and u.sessions_valid_from <= $3`, me.SID, borgo.ClientIP(r), s.IssuedAt); err != nil {
-				log.Printf("session seen: %v", err)
+				borgo.Log(r).Error("session seen", "err", err)
 			}
 		}
 		return true
@@ -429,7 +429,7 @@ func noteSession(r *http.Request, held *heldResponse) {
 	// the way in kept for the day the provider is down is used rarely, and
 	// whoever runs the server reads of each time it is
 	if providerOnly() {
-		log.Printf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username)
+		borgo.Log(r).Warn(fmt.Sprintf("sign-in: @%s signed in with a password, past SIGNIN=provider", me.Username))
 		if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 			`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, '')`,
 			me.UserID, "@"+me.Username, "signed in with a password, past SIGNIN=provider"); err != nil {
@@ -534,7 +534,7 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 	// what is kept is sealed for this account, and opens for no other
 	kept, err := sealed.Seal(sealFor(sealTOTP, me.UserID), secret)
 	if err != nil {
-		log.Printf("two-step: the secret of user %d was not sealed, and not kept: %v", me.UserID, err)
+		borgo.Log(r).Error(fmt.Sprintf("two-step: the secret of user %d was not sealed, and not kept", me.UserID), "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin")
 		return
 	}

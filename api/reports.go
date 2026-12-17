@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -607,7 +606,7 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 	if verified {
 		l := reportLetter(code, detailFor(ctx, workspaceID, reporter), name, workspace, status, removed, instance.publicURL+path)
 		if err := sendMail(ctx, db.DB, event, email, l.Subject, l.Body); err != nil {
-			log.Printf("report: the letter was not written: %v", err)
+			borgo.LogContext(ctx).Error("report: the letter was not written", "err", err)
 		}
 	}
 	wakeWork()
@@ -617,6 +616,6 @@ func tellReporter(ctx context.Context, workspaceID int64, slug string, reporter,
 func sweepReports(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from message_reports where status <> 'open' and handled_at < now() - make_interval(days => $1)`, reportDays); err != nil {
-		log.Printf("reports: sweep: %v", err)
+		borgo.LogContext(ctx).Error("reports: sweep", "err", err)
 	}
 }

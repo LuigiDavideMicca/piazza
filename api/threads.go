@@ -202,7 +202,7 @@ func unreadAmong(ctx context.Context, c Channel, userID int64, messages []Messag
 		  where tf.user_id = $1 and tf.following and tf.root_id = any($2)
 		  group by tf.root_id`, userID, roots)
 	if err != nil {
-		log.Printf("unread among: %v", err)
+		borgo.LogContext(ctx).Error("unread among", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -364,12 +364,12 @@ func pushDeleted(c Channel, msg Message) {
 func pushThreadMark(ctx context.Context, c Channel, root int64) (ThreadMark, bool) {
 	mark, err := threadMark(ctx, root)
 	if err != nil {
-		log.Printf("thread mark: %v", err)
+		borgo.LogContext(ctx).Error("thread mark", "err", err)
 		return ThreadMark{}, false
 	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "thread", mark); err != nil {
-		log.Printf("push thread: %v", err)
+		borgo.LogContext(ctx).Error("push thread", "err", err)
 	}
 	return mark, true
 }
@@ -397,7 +397,7 @@ func toldDeleted(ctx context.Context, c Channel, msg Message) {
 	if err := db.DB.QueryRowContext(ctx, `select deleted_at is not null from messages where id = $1`, msg.ThreadRoot).Scan(&gone); err == nil && gone {
 		//borgo:topic channel:{id}
 		if err := borgo.Push(topicOf("channel:", c.ID), "message-deleted", MessageRef{ID: msg.ThreadRoot}); err != nil {
-			log.Printf("push delete: %v", err)
+			borgo.LogContext(ctx).Error("push delete", "err", err)
 		}
 	}
 }
@@ -408,7 +408,7 @@ func roomLevels(ctx context.Context, channelID int64, ids []int64) map[int64]str
 	rows, err := db.DB.QueryContext(ctx,
 		`select user_id, notify, muted from channel_members where channel_id = $1 and user_id = any($2)`, channelID, ids)
 	if err != nil {
-		log.Printf("room levels: %v", err)
+		borgo.LogContext(ctx).Error("room levels", "err", err)
 		return out
 	}
 	defer rows.Close()
@@ -441,7 +441,7 @@ func roomLevels(ctx context.Context, channelID int64, ids []int64) map[int64]str
 func tellThread(ctx context.Context, c Channel, slug string, msg Message, author Me, readers map[int64]string, followers, named map[int64]bool, apart bool, rung map[int64]bool) {
 	//borgo:topic thread:{id}
 	if err := borgo.Push(topicOf("thread:", msg.ThreadRoot), "message", msg); err != nil {
-		log.Printf("push answer: %v", err)
+		borgo.LogContext(ctx).Error("push answer", "err", err)
 	}
 	pushThreadMark(ctx, c, msg.ThreadRoot)
 
@@ -465,7 +465,7 @@ func tellThread(ctx context.Context, c Channel, slug string, msg Message, author
 		}
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", id), "thread-activity", ThreadActivity{Workspace: slug, ChannelID: c.ID, RootID: msg.ThreadRoot, Mention: apart && told.Mention, Quiet: quiet[id]}); err != nil {
-			log.Printf("push thread activity: %v", err)
+			borgo.LogContext(ctx).Error("push thread activity", "err", err)
 		}
 		if told.Reaches && !rung[id] {
 			away = append(away, id)

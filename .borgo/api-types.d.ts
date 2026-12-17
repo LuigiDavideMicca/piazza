@@ -2363,6 +2363,7 @@ declare module "borgo-framework" {
     "PATCH /api/scim/v2/Users/{id}": { response: unknown };
     "PUT /api/scim/v2/Users/{id}": { response: unknown };
     "POST /api/signup": { response: Me; request: SignUp$Request };
+    "POST /api/sso/backchannel": { response: unknown };
     "GET /api/sso/callback": { response: unknown };
     "POST /api/sso/second-step": { response: SSOSignedIn; request: SSOSecondStep$Request };
     "GET /api/sso/second-step/passkey": { response: PasskeyOptions };

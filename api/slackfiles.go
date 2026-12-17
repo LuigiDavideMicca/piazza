@@ -3,8 +3,9 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -235,7 +236,7 @@ func fetchOne(ctx context.Context, client *http.Client, u *url.URL, token, path 
 		}
 		// never the error itself in the log: it holds the address, which
 		// names the file, and nothing of the request, which holds the token
-		log.Printf("import: a Slack file could not be fetched (%T)", errors.Unwrap(err))
+		borgo.LogContext(ctx).Warn(fmt.Sprintf("import: a Slack file could not be fetched (%T)", errors.Unwrap(err)))
 		return 0, "slack-files-failed"
 	}
 	defer res.Body.Close()

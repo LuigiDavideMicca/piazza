@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -365,7 +364,7 @@ func sweepGuests(ctx context.Context) {
 		 select k.workspace_id, k.user_id, w.slug, u.username
 		   from kept k join workspaces w on w.id = k.workspace_id join users u on u.id = k.user_id`)
 	if err != nil {
-		log.Printf("sweep guests: %v", err)
+		borgo.LogContext(ctx).Error("sweep guests", "err", err)
 		return
 	}
 	type ended struct {
@@ -385,7 +384,7 @@ func sweepGuests(ctx context.Context) {
 		if _, err := db.DB.ExecContext(ctx,
 			`insert into workspace_actions (workspace_id, actor_id, actor_name, action, target) values ($1, null, $2, 'guest-ended', '')`,
 			e.workspace, "@"+e.username); err != nil {
-			log.Printf("workspace record: a guest's last day was not written: %v", err)
+			borgo.LogContext(ctx).Error("workspace record: a guest's last day was not written", "err", err)
 		}
 		// nobody did it: the day came. The guest is both who and whom
 		auditFrom(ctx, Event{Kind: "member.expired", Workspace: e.workspace, Actor: e.user, ActorName: "@" + e.username, Subject: e.user})

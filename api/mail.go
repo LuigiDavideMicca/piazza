@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"log"
 	"mime"
 	"mime/quotedprintable"
@@ -214,7 +215,7 @@ func sendVerification(ctx context.Context, userID int64, email, displayName stri
 		return l.Subject, l.Body
 	})
 	if err != nil {
-		log.Printf("verification letter: %v", err)
+		borgo.LogContext(ctx).Error("verification letter", "err", err)
 	}
 }
 
@@ -230,7 +231,7 @@ func sendRescue(ctx context.Context, userID int64) {
 	}
 	var email, name string
 	if err := db.DB.QueryRowContext(ctx, `select email, display_name from users where id = $1`, userID).Scan(&email, &name); err != nil {
-		log.Printf("rescue letter: %v", err)
+		borgo.LogContext(ctx).Error("rescue letter", "err", err)
 		return
 	}
 	code := tongueOfUser(ctx, userID)
@@ -238,13 +239,13 @@ func sendRescue(ctx context.Context, userID int64) {
 		l := rescueLetter(code, name, link("/reset/"+token))
 		return l.Subject, l.Body
 	}); err != nil {
-		log.Printf("rescue letter: %v", err)
+		borgo.LogContext(ctx).Error("rescue letter", "err", err)
 	}
 }
 
 func sweepEmailTokens(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from email_tokens where expires_at < now() - interval '1 day' or used_at < now() - interval '1 day'`); err != nil {
-		log.Printf("sweep email tokens: %v", err)
+		borgo.LogContext(ctx).Error("sweep email tokens", "err", err)
 	}
 }

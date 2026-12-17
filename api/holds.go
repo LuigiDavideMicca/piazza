@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -249,7 +248,7 @@ func purgeUnheld(ctx context.Context, workspaceID int64) {
 		 gone as (delete from held_messages k using free where k.message_id = free.message_id)
 		 select id from files`, workspaceID)
 	if err != nil {
-		log.Printf("holds: purge: %v", err)
+		borgo.LogContext(ctx).Error("holds: purge", "err", err)
 		return
 	}
 	var keys []string

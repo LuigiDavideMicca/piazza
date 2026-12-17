@@ -2,7 +2,8 @@ package api
 
 import (
 	"context"
-	"log"
+	"database/sql"
+	"errors"
 	"net/http"
 	"path"
 	"strconv"
@@ -68,15 +69,15 @@ func (l *limiter) allow(key string, most int, per time.Duration) (bool, time.Dur
 	defer cancel()
 	wait, err := l.get().Take(ctx, key, most, per)
 	if err != nil {
-		log.Printf("limits: %v", err)
+		borgo.LogContext(ctx).Error("limits", "err", err)
 		return false, time.Second
 	}
 	return wait <= 0, wait
 }
 
 // The address a limit is counted against is borgo's: the peer, or behind a
-// proxy BORGO_TRUSTED_PROXIES names - loopback and the private ranges when
-// it is unset - the last address of X-Forwarded-For the proxy did not write
+// proxy BORGO_TRUSTED_PROXIES names - loopback alone when it is unset,
+// since borgo 1.5.0 - the last address of X-Forwarded-For the proxy did not write
 // for itself. A header from any other peer is that peer's own claim and is
 // not read at all.
 func clientIP(r *http.Request) string {
@@ -155,8 +156,9 @@ func guardAPI(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Postgres keeps no NUL in text: a path or a query that carries one
 		// is refused here, for every route at once, instead of failing at
-		// the database with a 500 (I10 of the attack round). Bodies are
-		// borgo's to bind, and SCIM's are read in api/scim.go
+		// the database with a 500 (I10 of the attack round). A body is
+		// refused by borgo.Bind since 1.5.0, field by field; what piazza
+		// decodes itself is its own to look at - SCIM's in api/scim.go
 		if hasNUL(r) {
 			if strings.HasPrefix(path.Clean(r.URL.Path), "/api/scim/") {
 				scimRefuse(w, http.StatusBadRequest, "invalidValue", "a NUL character is not text")
@@ -192,4 +194,27 @@ func guardAPI(next http.Handler) http.Handler {
 func hasNUL(r *http.Request) bool {
 	return strings.ContainsRune(r.URL.Path, 0) || strings.Contains(r.URL.RawQuery, "%00") ||
 		strings.Contains(r.URL.RawPath, "%00") || strings.ContainsRune(r.URL.RawQuery, 0)
+}
+
+// A route that can hold a connection of the pool while it waits - on a
+// lock others hold, on a copy to the disk - takes it through heldConn: at
+// most poolWait is spent waiting for one, and past it the route answers
+// busy (answerBusy) and leaves the pool to everybody else. Twenty uploads
+// sent together, or an import's pieces, then cost a quick 503 to the ones
+// past the pool, and not every page of the server (borgo.PoolConn).
+const poolWait = 2 * time.Second
+
+func heldConn(ctx context.Context) (*sql.Conn, error) {
+	return borgo.PoolConn(ctx, db.DB, poolWait)
+}
+
+// answerBusy is the 503 for a route heldConn refused, and false for any
+// other error, which is the caller's to answer
+func answerBusy(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, borgo.ErrPoolBusy) {
+		return false
+	}
+	w.Header().Set("Retry-After", "1")
+	fail(w, http.StatusServiceUnavailable, "the server is busy: try again in a moment")
+	return true
 }

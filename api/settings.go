@@ -474,7 +474,7 @@ func settingChanged(w http.ResponseWriter, r *http.Request, rule settingRule, wo
 	// the public pages say some of these: who may sign up, the limits, whom to write to
 	for _, tag := range []string{"stats", "instance"} {
 		if err := borgo.RevalidateTag(tag); err != nil {
-			log.Printf("revalidate %s: %v", tag, err)
+			borgo.Log(r).Error(fmt.Sprintf("revalidate %s", tag), "err", err)
 		}
 	}
 	settingAnswer(w, r, rule)

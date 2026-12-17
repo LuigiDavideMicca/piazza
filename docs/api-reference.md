@@ -98,7 +98,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/login` | no | - |  |  | `200` not JSON |  |
+| `POST` | `/api/login` | no | - |  |  | `200` not JSON | The password is borgo's to check - its limit, its hash slot, its events. |
 | `POST` | `/api/login/ldap` | no | - |  | `LDAPSignIn$Request` | `200` `LDAPSignedIn` | A sign-in with the name and password of the directory. |
 | `POST` | `/api/login/passkey` | no | - |  | `PasskeySignIn$Request` | `200` `Me` | The answer of a passkey at the door |
 | `POST` | `/api/login/passkey/begin` | no | - |  |  | `200` `PasskeyOptions` | For a sign-in by passkey alone |
@@ -107,7 +107,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/logout` | no | - |  |  | `200` not JSON |  |
+| `POST` | `/api/logout` | no | - |  |  | `204` | borgo's own, with a line in the security log for whoever was signed in. |
 
 ## me
 
@@ -180,7 +180,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/saml/acs` | no | - |  |  | `303` |  |
+| `POST` | `/api/saml/acs` | no | - |  |  | `303` | samlACS takes the provider's answer. |
 | `GET` | `/api/saml/finish` | no | - | `t` |  | `303` |  |
 | `GET` | `/api/saml/metadata` | no | - |  |  | `200` not JSON |  |
 | `GET` | `/api/saml/start` | no | - | `next` |  | `303` |  |
@@ -215,7 +215,8 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `GET` | `/api/sso/callback` | no | - | `code` `state` |  | `303` |  |
+| `POST` | `/api/sso/backchannel` | no | - |  |  | `200` not JSON | ssoBackChannel is the provider's server calling |
+| `GET` | `/api/sso/callback` | no | - | `code` `error` `error_description` `state` |  | `303` |  |
 | `POST` | `/api/sso/second-step` | no | - |  | `SSOSecondStep$Request` | `200` `SSOSignedIn` | The second half of a sign-in through the provider, where SSO_SECOND_STEP is "piazza" |
 | `GET` | `/api/sso/second-step/passkey` | no | - |  |  | `200` `PasskeyOptions` | The challenge for a passkey of somebody the identity provider has just named, where SSO_SECOND_STEP is "piazza" |
 | `GET` | `/api/sso/start` | no | - | `next` |  | `303` |  |

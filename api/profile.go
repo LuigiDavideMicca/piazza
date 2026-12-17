@@ -225,7 +225,7 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 	if filesOnDisk() && diskShort(w, form.File.Size) {
 		return
 	}
-	stored, err := avatars.Save(r.Context(), form.File)
+	stored, err := avatars.SaveContext(r.Context(), form.File)
 	switch {
 	case errors.Is(err, borgo.ErrNoUpload):
 		failField(w, http.StatusBadRequest, "file", "no picture in the request")

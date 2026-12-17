@@ -206,7 +206,7 @@ func channelChanged(ctx context.Context, c Channel, slug string) {
 	}
 	people, err := readers(ctx, c)
 	if err != nil {
-		log.Printf("channel readers: %v", err)
+		borgo.LogContext(ctx).Error("channel readers", "err", err)
 		return
 	}
 	for id := range people {

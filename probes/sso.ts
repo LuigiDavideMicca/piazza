@@ -74,7 +74,8 @@ codes.set("stolen", { iss: issuer, aud: "piazza", sub: `s-${run}-1`, email: `nor
 r = await call(thief, "GET", `/api/sso/callback?code=stolen&state=${stolenState}`);
 expect(r.location === "/login?note=sso-failed" && !thief.cookies.has("borgo_session"), `a callback in a browser that did not begin the sign-in is nobody's (${r.location})`);
 r = await call(await browser(), "GET", "/api/sso/start?next=//evil.test/x");
-const kept = decodeURIComponent((r.headers.getSetCookie().find((c) => c.startsWith("piazza_sso=")) ?? "").split(";")[0].slice(11));
+// the half of the sign-in the browser keeps is borgo's oidc.Flow's: JSON, in base64url
+const kept = Buffer.from((r.headers.getSetCookie().find((c) => c.startsWith("piazza_sso=")) ?? "").split(";")[0].slice(11), "base64url").toString();
 expect(JSON.parse(kept).x === "/app", "where to go afterwards is a path of this server, or the front page");
 
 // --- the domain rule holds for passwords too ---
@@ -148,6 +149,37 @@ if (instance.ssoSecondStep === "provider") {
   for (let i = 0; i < 4; i++) last = (await call(guesser, "POST", "/api/sso/second-step", { code: String(100000 + i) })).status;
   expect(last === 429, `guessing at the six digits after the provider is stopped after a handful (${last})`);
 }
+
+// --- signed out at the provider: back-channel logout (0.9) --------------------------------
+// the provider's server posts a logout token, with no cookie and no browser
+const backChannel = async (token: string) => {
+  const res = await fetch(`${base}/api/sso/backchannel`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ logout_token: token }) });
+  return { status: res.status, cache: res.headers.get("cache-control"), text: await res.text() };
+};
+const leaver = { sub: `s-${run}-leaver`, email: `leaver.${run}@example.test`, email_verified: true };
+const laptop = await browser();
+await walk(laptop, { ...leaver, sid: `sid-${run}-laptop` });
+const phone = await browser();
+await walk(phone, { ...leaver, sid: `sid-${run}-phone` });
+expect(laptop.cookies.has("borgo_session") && phone.cookies.has("borgo_session"), "somebody signed in through the provider in two browsers");
+const token = await provider.logoutToken({ sub: leaver.sub, sid: `sid-${run}-laptop` });
+let b = await backChannel(token);
+expect(b.status === 200 && b.cache === "no-store", `a logout token the provider signed is taken (${b.status} ${b.text})`);
+r = await call(laptop, "GET", "/api/me");
+const stays = await call(phone, "GET", "/api/me");
+expect(r.status === 401 && stays.status === 200, `the browser of that session of the provider's is signed out, and the other is not (${r.status} ${stays.status})`);
+b = await backChannel(token);
+expect(b.status === 400 && b.text.includes("invalid_request"), `the same token again is refused (${b.status})`);
+const [head, body] = (await provider.logoutToken({ sub: leaver.sub })).split(".");
+b = await backChannel(`${head}.${body}.${Buffer.from("not the provider's signature").toString("base64url")}`);
+expect(b.status === 400, `a token the provider did not sign is refused (${b.status})`);
+b = await backChannel(await provider.logoutToken({ sub: leaver.sub }, { nonce: "an id token's" }));
+expect(b.status === 400, `an id token is not a logout token (${b.status})`);
+r = await call(phone, "GET", "/api/me");
+expect(r.status === 200, `and none of them signed anybody out (${r.status})`);
+b = await backChannel(await provider.logoutToken({ sub: leaver.sub }));
+r = await call(phone, "GET", "/api/me");
+expect(b.status === 200 && r.status === 401, `a token naming the person alone signs them out everywhere (${b.status} ${r.status})`);
 
 provider.stop();
 done();

@@ -55,6 +55,7 @@ export const directory: Record<string, string> = {
   "was put away by the identity provider": "がIDプロバイダーにより外された",
   "was given another role by the identity provider:": "がIDプロバイダーにより役割変更：",
   "was signed out: the identity provider has not vouched for them lately": "がログアウトされた：IDプロバイダーが最近確認していない",
+  "was signed out by the identity provider": "がIDプロバイダーによってログアウトされた",
   "was given an account by the identity provider": "がIDプロバイダーによりアカウント作成",
   "was found by the identity provider": "がIDプロバイダーにより照合",
   "was deleted by the identity provider": "がIDプロバイダーにより削除",

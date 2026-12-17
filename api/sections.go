@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -99,7 +98,8 @@ func sectionsFor(ctx context.Context, m Membership, shown []Channel) ([]SidebarS
 }
 
 func sectionName(raw string) (string, string) {
-	name := strings.Join(strings.Fields(strings.ReplaceAll(raw, string(rune(0)), "")), " ")
+	// a NUL never comes here: borgo.Bind refuses it
+	name := strings.Join(strings.Fields(raw), " ")
 	if name == "" || utf8.RuneCountInString(name) > maxSectionNameLen {
 		return "", "a section's name is 1 to 40 characters"
 	}
@@ -430,7 +430,7 @@ func forgetLost(ctx context.Context, users ...int64) {
 		   select 1 from memberships_away a where a.workspace_id = x.workspace_id and a.user_id = x.user_id)`,
 	} {
 		if _, err := db.DB.ExecContext(ctx, q, users); err != nil {
-			log.Printf("forget lost rooms: %v", err)
+			borgo.LogContext(ctx).Error("forget lost rooms", "err", err)
 		}
 	}
 }

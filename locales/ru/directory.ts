@@ -55,6 +55,7 @@ export const directory: Record<string, string> = {
   "was put away by the identity provider": "отстранён(а) провайдером удостоверений",
   "was given another role by the identity provider:": "получает другую роль от провайдера удостоверений:",
   "was signed out: the identity provider has not vouched for them lately": "выведен(а) из системы: провайдер удостоверений давно этого не подтверждал",
+  "was signed out by the identity provider": "выведен(а) из системы провайдером удостоверений",
   "was given an account by the identity provider": "получает учётную запись от провайдера удостоверений",
   "was found by the identity provider": "найден(а) провайдером удостоверений",
   "was deleted by the identity provider": "удалён(а) провайдером удостоверений",

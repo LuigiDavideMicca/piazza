@@ -189,7 +189,7 @@ func stopOrphanHooks(ctx context.Context, q interface {
 			  where o.workspace_id = $1 and ($2 = 0 or o.channel_id = $2) and o.stopped_at is null and not `+hookMakerReads("o")+`
 			  returning o.id, o.channel_id`, workspaceID, roomID)
 		if err != nil {
-			log.Printf("hooks: not stopped: %v", err)
+			borgo.LogContext(ctx).Error("hooks: not stopped", "err", err)
 			continue
 		}
 		var stopped [][2]int64
@@ -201,7 +201,7 @@ func stopOrphanHooks(ctx context.Context, q interface {
 		}
 		rows.Close()
 		for _, h := range stopped {
-			log.Printf("hooks: %s %d of room %d stopped: whoever made it can no longer read its room", table.name, h[0], h[1])
+			borgo.LogContext(ctx).Warn(fmt.Sprintf("hooks: %s %d of room %d stopped: whoever made it can no longer read its room", table.name, h[0], h[1]))
 			auditFrom(ctx, Event{Kind: table.kind, Workspace: workspaceID, Target: "hook " + itoa(h[0]), Reason: "its maker can no longer read its room"})
 		}
 	}
@@ -906,7 +906,7 @@ func runWebhook(ctx context.Context, j jobs.Job) error {
 		`update outgoing_hooks set last_status = $2, last_at = now(),
 		        failures = case when $3 then failures + 1 when $4 then 0 else failures end where id = $1`,
 		p.Hook, status, given, err == nil); uerr != nil {
-		log.Printf("outgoing hook %d: %v", p.Hook, uerr)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("outgoing hook %d", p.Hook), "err", uerr)
 	}
 	if lasting {
 		return jobs.Permanent(err)
@@ -925,7 +925,7 @@ func runWebhook(ctx context.Context, j jobs.Job) error {
 	}
 	inRoom := msg.ThreadRoot == 0 || msg.AlsoInRoom
 	if _, no := say(ctx, c, p.Workspace, h.bot, RoleMember, saying{Body: reply, ReplyTo: msg.ID, AlsoInRoom: inRoom, FromBot: true}); no != nil {
-		log.Printf("outgoing hook %d: its answer was not said: %s", p.Hook, no.message)
+		borgo.LogContext(ctx).Warn(fmt.Sprintf("outgoing hook %d: its answer was not said: %s", p.Hook, no.message))
 	}
 	return nil
 }

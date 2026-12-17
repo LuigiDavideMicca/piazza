@@ -3,21 +3,14 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log"
-	"mime"
-	"net/http"
 	"net/url"
 	"os"
-	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -86,168 +79,58 @@ func privateHost(host string) bool {
 		strings.HasPrefix(host, "192.168.") || !strings.Contains(host, ".")
 }
 
-// an area of the store: one folder of it, and what it accepts
-type area struct {
-	// "" for attachments, which have always been at the top
-	folder string
-	// the media types a file may sniff as; empty accepts any
-	types []string
-}
-
+// Each kind of file is a borgo.Uploads in a folder of its own of the one
+// store: the sniffing, the random keys, the types a face or an emoji may
+// be, and the headers a download goes out with are borgo's. The keys of
+// files kept before 0.9 are the same shape (32 hex characters, a suffix
+// for a small copy), in the same folders, so nothing kept moves.
 var (
-	uploads    = area{}
-	avatars    = area{folder: "avatars/", types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"}}
-	emojiFiles = area{folder: "emoji/", types: []string{"image/png", "image/jpeg", "image/webp", "image/gif"}}
-	// the small copies of pictures: <attachment>.640 and <attachment>.160
-	thumbFiles = area{folder: "thumbs/"}
+	// at the top of the store, where they have always been
+	uploads    = &borgo.Uploads{Store: currentStore{}}
+	avatars    = &borgo.Uploads{Store: currentStore{}, Prefix: "avatars", Types: pictureTypes}
+	emojiFiles = &borgo.Uploads{Store: currentStore{}, Prefix: "emoji", Types: pictureTypes}
+	// the small copies of pictures, <attachment>.640 and <attachment>.160,
+	// written by SaveAs
+	thumbFiles = &borgo.Uploads{Store: currentStore{}, Prefix: "thumbs"}
 )
 
-// Save keeps a file a form sent, under a random key. What it is comes
-// from its bytes, never from what the client said; its name has any path
-// and control characters taken out.
-func (a area) Save(ctx context.Context, f borgo.File) (borgo.Stored, error) {
-	src, err := f.Open()
-	if err != nil {
-		return borgo.Stored{}, err
-	}
-	defer src.Close()
-	rs, ok := src.(io.ReadSeeker)
-	if !ok {
-		return borgo.Stored{}, errors.New("piazza: an upload that cannot be read twice")
-	}
-	head := make([]byte, 512)
-	n, err := io.ReadFull(rs, head)
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return borgo.Stored{}, err
-	}
-	kind := http.DetectContentType(head[:n])
-	if len(a.types) > 0 {
-		media, _, _ := mime.ParseMediaType(kind)
-		if !slices.Contains(a.types, media) {
-			return borgo.Stored{}, fmt.Errorf("%w: %s", borgo.ErrUploadType, media)
-		}
-	}
-	size, err := rs.Seek(0, io.SeekEnd)
-	if err != nil {
-		return borgo.Stored{}, err
-	}
-	if _, err := rs.Seek(0, io.SeekStart); err != nil {
-		return borgo.Stored{}, err
-	}
-	stored := borgo.Stored{Key: newFileKey(), Name: cleanFileName(f.Name), Type: kind, Size: size}
-	if _, err := store.Put(ctx, a.folder+stored.Key, rs, size, storage.PutOptions{ContentType: kind}); err != nil {
-		return borgo.Stored{}, err
-	}
-	return stored, nil
+// currentStore is the store as it is when a file is read or written: main
+// seals it with the files' keys (UseFileKeys, api/atrest.go) after the
+// Uploads above were made
+type currentStore struct{}
+
+func (currentStore) Put(ctx context.Context, key string, r io.Reader, size int64, opts storage.PutOptions) (storage.Info, error) {
+	return store.Put(ctx, key, r, size, opts)
 }
 
-// Put keeps bytes piazza made itself under a key it chose
-func (a area) Put(ctx context.Context, key string, b []byte) error {
-	_, err := store.Put(ctx, a.folder+key, bytes.NewReader(b), int64(len(b)), storage.PutOptions{})
+func (currentStore) Open(ctx context.Context, key string) (storage.Object, error) {
+	return store.Open(ctx, key)
+}
+
+func (currentStore) Stat(ctx context.Context, key string) (storage.Info, error) {
+	return store.Stat(ctx, key)
+}
+
+func (currentStore) Delete(ctx context.Context, key string) error { return store.Delete(ctx, key) }
+
+func (currentStore) Name() string { return store.Name() }
+
+// putFile keeps bytes piazza made itself - a small copy of a picture -
+// under a key it chose: the file's own and a suffix
+func putFile(ctx context.Context, u *borgo.Uploads, key string, b []byte) error {
+	_, err := u.SaveAs(ctx, key, "", bytes.NewReader(b), int64(len(b)))
 	return err
 }
 
-// Remove deletes the file; one already gone is not an error.
-func (a area) Remove(key string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	return store.Delete(ctx, a.folder+key)
-}
-
-// Serve answers with the file, once the caller has decided this request may
-// have it: as what it sniffed as, never sniffed again by the browser,
-// sandboxed if it is opened as a page, kept out of shared caches, and
-// inline only for the pictures a browser draws without running. The same
-// headers borgo.Uploads wrote, from either store.
-func (a area) Serve(w http.ResponseWriter, r *http.Request, s borgo.Stored) {
-	a.serve(w, r, s, false)
-}
-
-// ServePreview is Serve for a pdf the page shows in a frame of its own
-// origin, and nobody else's. Anything else goes out as Serve sends it.
-func (a area) ServePreview(w http.ResponseWriter, r *http.Request, s borgo.Stored) {
-	a.serve(w, r, s, true)
-}
-
-var (
-	inlineTypes  = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
-	previewTypes = []string{"application/pdf"}
-)
-
-func (a area) serve(w http.ResponseWriter, r *http.Request, s borgo.Stored, preview bool) {
-	if !storage.ValidKey(a.folder + s.Key) {
-		http.NotFound(w, r)
-		return
+// openFile reads a file back, for an export or the words read out of it;
+// storage.ErrNotFound when it is not there. borgo.Uploads serves a file and
+// does not open one (FRICTION.md F46): the folder is said here again
+func openFile(ctx context.Context, u *borgo.Uploads, key string) (storage.Object, error) {
+	folder := ""
+	if u.Prefix != "" {
+		folder = strings.TrimSuffix(u.Prefix, "/") + "/"
 	}
-	file, err := store.Open(r.Context(), a.folder+s.Key)
-	if errors.Is(err, storage.ErrNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	if err != nil {
-		log.Printf("files: open %s%s: %v", a.folder, s.Key, err)
-		fail(w, http.StatusBadGateway, "the file could not be read just now")
-		return
-	}
-	defer file.Close()
-	media, _, _ := mime.ParseMediaType(s.Type)
-	disposition := "attachment"
-	if slices.Contains(inlineTypes, media) {
-		disposition = "inline"
-	}
-	h := w.Header()
-	contentType := s.Type
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	h.Set("Content-Type", contentType)
-	h.Set("X-Content-Type-Options", "nosniff")
-	if preview && slices.Contains(previewTypes, media) {
-		// no sandbox: a browser's own viewer does not open inside one. What
-		// replaces it is who may frame the file, said twice, for the
-		// browsers that read one header and the ones that read the other
-		disposition = "inline"
-		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
-		h.Set("X-Frame-Options", "SAMEORIGIN")
-	} else {
-		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	}
-	h.Set("Cache-Control", "private, no-cache")
-	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": cleanFileName(s.Name)}))
-	http.ServeContent(w, r, "", file.Info().ModTime, file)
-}
-
-// 128 random bits, as borgo.Uploads made them: the keys of files already
-// kept are the same shape
-func newFileKey() string {
-	key := make([]byte, 16)
-	rand.Read(key)
-	return hex.EncodeToString(key)
-}
-
-// cleanFileName keeps the last path element of either separator, drops
-// control characters, the invisible format ones (a right-to-left override
-// shows invoice<U+202E>gnp.exe as invoiceexe.png) and invalid utf-8, and
-// caps it at 255 bytes: borgo.Uploads' rule, kept the same
-func cleanFileName(name string) string {
-	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
-		name = name[i+1:]
-	}
-	var b strings.Builder
-	for _, r := range strings.ToValidUTF8(name, "") {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || unicode.Is(unicode.Cf, r) {
-			continue
-		}
-		if b.Len()+utf8.RuneLen(r) > 255 {
-			break
-		}
-		b.WriteRune(r)
-	}
-	name = strings.TrimSpace(b.String())
-	if name == "" || name == "." || name == ".." {
-		return "file"
-	}
-	return name
+	return store.Open(ctx, folder+key)
 }
 
 // removeAttachments takes away the bytes of attachments whose rows are
