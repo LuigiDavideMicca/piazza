@@ -60,8 +60,10 @@ export function ThreadPlace({
   // closed, the thread hands the keyboard back to whatever opened it - the
   // "answers" under a message, or its menu - and not to the top of the page
   const place = useRef<HTMLElement>(null);
+  // read as the thread is first drawn, before its field can take the focus
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = opener;
     const box = place.current;
     return () => {
       const now = document.activeElement;
