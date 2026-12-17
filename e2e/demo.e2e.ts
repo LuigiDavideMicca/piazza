@@ -32,7 +32,7 @@ test("a visitor walks into the demo from the landing, is told what it is, and ta
   const choices = page.getByRole("group", { name: "Choices" });
   await choices.getByRole("button", { name: /Pizza in the studio/ }).click();
   await expect(choices.getByRole("button", { name: /Pizza in the studio/ })).toHaveAttribute("aria-pressed", "true");
-  await page.getByLabel("Message").fill("Hello from a visitor of the demo");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("Hello from a visitor of the demo");
   await page.keyboard.press("Enter");
   await expect(page.locator(".message").filter({ hasText: "Hello from a visitor of the demo" })).toBeVisible();
   await expect(banner).toBeVisible();

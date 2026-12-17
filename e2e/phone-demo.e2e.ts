@@ -30,7 +30,7 @@ test("the demo by a finger on an iPhone: the door, the banner, and writing under
   await sidewaysEverywhere(page, "a room of the demo");
 
   // the composer is not under the banner, and what is written is sent
-  const composer = page.getByLabel("Message");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
   const [b, c] = [await banner.boundingBox(), await composer.boundingBox()];
   expect(b && c && b.y + b.height <= c.y, "the banner sits above the composer, not over it").toBeTruthy();
   await composer.tap();
