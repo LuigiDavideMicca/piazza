@@ -2,7 +2,7 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
-## Unreleased
+## 0.9.0
 
 ### Eleven languages
 

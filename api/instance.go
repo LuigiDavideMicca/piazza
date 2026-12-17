@@ -25,7 +25,7 @@ var Version = func() string {
 	if v := strings.TrimPrefix(strings.TrimSpace(os.Getenv("PIAZZA_VERSION")), "v"); v != "" {
 		return v
 	}
-	return "0.8.0-dev"
+	return "0.9.0-dev"
 }()
 
 // What whoever runs this instance decided, read once. The same image serves
