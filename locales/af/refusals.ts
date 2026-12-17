@@ -164,7 +164,7 @@ export const refusals: Record<string, string> = {
   "csv or json": "csv of json",
   "each is 3 to 40 characters": "elkeen is 3 tot 40 karakters",
   "edited, but could not be read back": "gewysig, maar kon nie teruggelees word nie",
-  "enter the code your authenticator shows": "tik die kode in wat jou verifikasietoep wys",
+  "enter the code your authenticator shows": "tik die kode in wat jou waarmerktoep wys",
   "fifty integrations is the most a workspace keeps: remove one first": "vyftig bots en webhooks is die meeste wat 'n werkruimte hou: verwyder eers een",
   "fifty messages are waiting for their time already: let one go first": "vyftig boodskappe wag reeds vir hulle tyd: laat eers een vaar",
   "from must be the next of a page of this search": "from moet die volgende waarde van 'n bladsy van hierdie soektog wees",
@@ -385,5 +385,5 @@ export const refusals: Record<string, string> = {
   // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
   "the server is busy: try again in a moment": "die bediener is besig: probeer oor 'n oomblik weer",
   // the identity provider signing people out (back-channel logout), past its limit
-  "too many sign-outs": "te veel afmeldings",
+  "too many sign-outs": "te veel uittekeninge",
 };

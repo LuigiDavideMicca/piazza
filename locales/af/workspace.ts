@@ -64,7 +64,7 @@ export const workspace: Record<string, string> = {
 
   // people
   "pick at least two people: with one, write to them from their row": "kies minstens twee mense: aan net een skryf jy vanaf daardie persoon se ry",
-  "Write to several people at once": "Skryf aan verskeie mense gelyk",
+  "Write to several people at once": "Skryf aan verskeie mense tegelyk",
   "A conversation between you and up to eight others. The same people always find the same one.":
     "'n Gesprek tussen jou en tot agt ander. Dieselfde mense kry altyd dieselfde gesprek terug.",
   "Open the conversation": "Open die gesprek",

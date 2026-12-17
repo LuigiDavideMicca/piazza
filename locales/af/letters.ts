@@ -16,9 +16,9 @@ export const letters: Record<string, string> = {
 
   // an invite
   "{by} invites you to join {workspace}, a workspace on piazza, as {role}.":
-    "{by} nooi jou om as {role} by {workspace} aan te sluit, 'n werkruimte op piazza.",
+    "{by} nooi jou om as {role} by {workspace}, 'n werkruimte op piazza, aan te sluit.",
   "{by} invites you to join {workspace}, a workspace on piazza, as {role} until {date}.":
-    "{by} nooi jou om tot {date} as {role} by {workspace} aan te sluit, 'n werkruimte op piazza.",
+    "{by} nooi jou om tot {date} as {role} by {workspace}, 'n werkruimte op piazza, aan te sluit.",
   "{by} invites you to {workspace} on piazza": "{by} nooi jou na {workspace} op piazza",
   "Walk in through this link:": "Stap in deur hierdie skakel:",
   "It opens the door once, until {date}. If you do not know {by}, ignore this letter.":
@@ -31,7 +31,7 @@ export const letters: Record<string, string> = {
   "{name}, in a conversation with you:": "{name}, in 'n gesprek met jou:",
   "Read it and answer:": "Lees dit en antwoord:",
   "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.":
-    "Jy kry dit omdat jy nie hier was toe dit gesê is nie. Hoogstens een e-pos per kamer elke kwartier.",
+    "Jy kry dit omdat jy nie hier was toe dit gesê is nie. Hoogstens een e-pos per kamer per kwartier.",
   "To stop them: {link}": "Om dit te stop: {link}",
   "a conversation with you": "'n gesprek met jou",
 
@@ -40,12 +40,12 @@ export const letters: Record<string, string> = {
   "{n} messages are waiting for you": "{n} boodskappe wag vir jou",
   "Since the last letter, in the rooms you read:": "Sedert die vorige e-pos, in die kamers wat jy lees:",
   "One letter a day at most, and none when nothing waits. To stop them: {link}":
-    "Hoogstens een e-pos per dag, en geen wanneer niks wag nie. Om dit te stop: {link}",
+    "Hoogstens een e-pos per dag, en geeneen wanneer niks wag nie. Om dit te stop: {link}",
 
   // what a closed browser is told
   "{name} in #{room}": "{name} in #{room}",
-  "Open piazza to answer": "Open piazza om te antwoord",
-  "About a message you asked to be reminded of": "Oor 'n boodskap waaraan jy gevra het om herinner te word",
+  "Open piazza to answer": "Maak piazza oop om te antwoord",
+  "About a message you asked to be reminded of": "Oor 'n boodskap waaraan jy herinner wou word",
   Reminder: "Herinnering",
 
   // a date, and its months
@@ -65,7 +65,7 @@ export const letters: Record<string, string> = {
 
   // the language setting
   "Its letters, and what it tells a closed browser, are written in it too.":
-    "Sy e-posse, en wat dit vir 'n toe blaaier sê, word ook in hierdie taal geskryf.",
+    "Sy e-posse, en wat dit vir 'n geslote blaaier sê, word ook in hierdie taal geskryf.",
 
   // claiming what an import kept
   "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Wat {name} in {workspace} geskryf het voordat dit na piazza gekom het, wag daar vir jou, onder jou naam.",

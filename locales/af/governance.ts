@@ -131,10 +131,10 @@ export const governance: Record<string, string> = {
   "In your words {aside}": "In jou eie woorde {aside}",
   "(a few will do)": "('n paar is genoeg)",
   "The admins of this workspace see the message, your name and what you write here. Whoever wrote the message is not told who reported it.":
-    "Die administrateurs van hierdie werkruimte sien die boodskap, jou naam en wat jy hier skryf. Die persoon wat die boodskap geskryf het, word nie vertel wie dit gerapporteer het nie.",
+    "Die administrateurs van hierdie werkruimte sien die boodskap, jou naam en wat jy hier skryf. Die persoon wat die boodskap geskryf het, hoor nie wie dit gerapporteer het nie.",
   "If it is against the law, you can also write to whoever runs this server: {contact}.": "As dit teen die wet is, kan jy ook skryf aan die persoon wat hierdie bediener bestuur: {contact}.",
   "Send the report": "Stuur die rapport",
-  "Reported. An admin will look at it, and you will be told what was decided.": "Gerapporteer. 'n Administrateur sal daarna kyk, en jy sal vertel word wat besluit is.",
+  "Reported. An admin will look at it, and you will be told what was decided.": "Gerapporteer. 'n Administrateur sal daarna kyk, en jy sal hoor wat besluit is.",
 
   // the reports, for the admins
   Waiting: "Wagtend",
@@ -150,7 +150,7 @@ export const governance: Record<string, string> = {
   "(no words)": "(geen woorde nie)",
   "The message is no longer in its room.": "Die boodskap is nie meer in sy kamer nie.",
   "What was said around it": "Wat rondom dit gesê is",
-  "Open it in its room": "Open dit in sy kamer",
+  "Open it in its room": "Maak dit in sy kamer oop",
   "A word for whoever reported it {aside}": "'n Woord vir die persoon wat dit gerapporteer het {aside}",
   "Remove the message": "Verwyder die boodskap",
   Resolved: "Afgehandel",
@@ -245,7 +245,7 @@ export const governance: Record<string, string> = {
   "What this server aims for, where it stands, and whom to tell when something is in your way.": "Waarna hierdie bediener mik, waar dit staan, en vir wie om te sê wanneer iets in jou pad is.",
   "What it aims for": "Waarna dit mik",
   "This server runs piazza {version}. piazza is built to be used with a keyboard alone, with a screen reader, at any zoom and with motion reduced, and aims at the Web Content Accessibility Guidelines (WCAG) 2.1, level AA, which is what the European standard EN 301 549 asks of a web application.":
-    "Op hierdie bediener loop piazza {version}. piazza is gebou om met net 'n sleutelbord, met 'n skermleser, teen enige zoemvlak en met verminderde beweging gebruik te word, en mik na die riglyne vir die toeganklikheid van webinhoud (WCAG) 2.1, vlak AA, wat is wat die Europese standaard EN 301 549 van 'n webtoepassing vra.",
+    "Op hierdie bediener loop piazza {version}. piazza is gebou om met net 'n sleutelbord, met 'n skermleser, teen enige zoemvlak en met verminderde beweging gebruik te word, en mik na die Riglyne vir die Toeganklikheid van webinhoud (WCAG) 2.1, vlak AA, soos die Europese standaard EN 301 549 van 'n webtoepassing vereis.",
   "Where it stands": "Waar dit staan",
   "{operator} has not yet published an assessment of this server against WCAG 2.1. Until there is one, this page claims no level of conformance.":
     "{operator} het nog nie 'n beoordeling van hierdie bediener teen WCAG 2.1 gepubliseer nie. Totdat daar een is, maak hierdie bladsy op geen vlak van voldoening aanspraak nie.",
@@ -276,15 +276,15 @@ export const governance: Record<string, string> = {
     "'n Boodskap wat iemand rapporteer, word gelees deur die administrateurs en eienaars van sy werkruimte, soos dit was toe dit gerapporteer is, selfs al is dit in 'n private kamer of in 'n direkte gesprek gesê. Hulle sien daardie boodskap en niks anders van 'n plek waarin hulle nie is nie.",
   "A message you report": "'n Boodskap wat jy rapporteer",
   "{label}: that you reported it, what kind of thing you said is wrong and what you wrote about it, and a copy of the message as it was then. The admins and owners of the workspace read these; whoever wrote the message is not told who reported it. A report is deleted, with that copy, 180 days after an admin decided it.":
-    "{label}: dat jy dit gerapporteer het, watter soort ding jy gesê het fout is en wat jy daaroor geskryf het, en 'n kopie van die boodskap soos dit toe was. Die administrateurs en eienaars van die werkruimte lees dit; die persoon wat die boodskap geskryf het, word nie vertel wie dit gerapporteer het nie. 'n Rapport word, saam met daardie kopie, geskrap 180 dae nadat 'n administrateur dit beslis het.",
+    "{label}: dat jy dit gerapporteer het, watter soort ding jy gesê het fout is en wat jy daaroor geskryf het, en 'n kopie van die boodskap soos dit toe was. Die administrateurs en eienaars van die werkruimte lees dit; die persoon wat die boodskap geskryf het, hoor nie wie dit gerapporteer het nie. 'n Rapport word, saam met daardie kopie, geskrap 180 dae nadat 'n administrateur dit beslis het.",
   "A report that was decided is kept for 180 days, then deleted with the copy of the message it held.": "'n Rapport wat beslis is, word 180 dae lank bewaar en dan geskrap, saam met die kopie van die boodskap wat dit bevat het.",
   "Tokens of your own": "Jou eie tokens",
   "{label}, if you make one to run a script as yourself: its name, what it may do, the day it runs out and when it was last used. The token itself is not kept, only a fingerprint of it (SHA-256). An owner of the workspace sees that you have one and can withdraw it.":
     "{label}, as jy een maak om 'n skrip as jouself te laat loop: sy naam, wat dit mag doen, die dag waarop dit verval en wanneer dit laas gebruik is. Die token self word nie bewaar nie, net 'n vingerafdruk daarvan (SHA-256). 'n Eienaar van die werkruimte sien dat jy een het en kan dit terugtrek.",
   "Reporting something": "Om iets te rapporteer",
   "A message that breaks these rules can be reported to the admins of its workspace from the three dots beside it: they look at it, decide, and you are told what they decided.":
-    "'n Boodskap wat hierdie reëls oortree, kan by die administrateurs van sy werkruimte gerapporteer word vanuit die drie kolletjies langsaan: hulle kyk daarna, besluit, en jy word vertel wat hulle besluit het.",
+    "'n Boodskap wat hierdie reëls oortree, kan by die administrateurs van sy werkruimte gerapporteer word vanuit die drie kolletjies langsaan: hulle kyk daarna, besluit, en jy hoor wat hulle besluit het.",
   "A message that breaks these rules is reported to the admins of its workspace, by writing to them.": "'n Boodskap wat hierdie reëls oortree, word by die administrateurs van sy werkruimte gerapporteer deur aan hulle te skryf.",
   "For something on this server that is against the law, anybody - with an account here or without - can write to {contact}. Say where it is (the workspace and the room, or an address), why you believe it is illegal, and how to reach you. A notice is read by a person, answered, and acted on without undue delay; whoever posted what is removed is told why, where that is possible.":
-    "Oor iets op hierdie bediener wat teen die wet is, kan enigiemand - met of sonder 'n rekening hier - aan {contact} skryf. Sê waar dit is (die werkruimte en die kamer, of 'n adres), hoekom jy glo dit is onwettig, en hoe om jou te bereik. 'n Kennisgewing word deur 'n mens gelees, beantwoord, en sonder onnodige vertraging opgevolg; wie ook al geplaas het wat verwyder word, word vertel hoekom, waar dit moontlik is.",
+    "Oor iets op hierdie bediener wat teen die wet is, kan enigiemand - met of sonder 'n rekening hier - aan {contact} skryf. Sê waar dit is (die werkruimte en die kamer, of 'n adres), hoekom jy glo dit is onwettig, en hoe om jou te bereik. 'n Kennisgewing word deur 'n mens gelees, beantwoord, en sonder onnodige vertraging opgevolg; wie ook al geplaas het wat verwyder word, kry te hore hoekom, waar dit moontlik is.",
 };
