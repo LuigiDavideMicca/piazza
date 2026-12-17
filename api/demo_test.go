@@ -174,6 +174,8 @@ func TestDemoIsMadeVisitedAndMadeAgain(t *testing.T) {
 		return s
 	}
 	before := statsNow()
+	// the counts of an earlier run of this test, within its hour, are forgotten
+	db_(t, `delete from borgo_limits where key like 'demo%' returning 1`).Scan(new(int))
 
 	if err := resetDemo(ctx); err != nil {
 		t.Fatal(err)
@@ -268,6 +270,28 @@ func TestDemoIsMadeVisitedAndMadeAgain(t *testing.T) {
 		t.Errorf("past the cap: %d %s", res.Code, res.Body)
 	}
 	demoConf.visitors = 1000
+
+	// the address is counted: five visits an hour, and the sixth waits
+	if instance.rateLimits {
+		for i := 0; i < 4; i++ {
+			if res := enter(address, nil); res.Code != http.StatusCreated {
+				t.Fatalf("visit %d from one address: %d %s", i+2, res.Code, res.Body)
+			}
+		}
+		if res := enter(address, nil); res.Code != http.StatusTooManyRequests {
+			t.Errorf("a sixth visit within the hour from one address: %d", res.Code)
+		}
+	}
+	// the demo is known as the demo, where a link would be fetched
+	if !inDemo(ctx, ws) || inDemo(ctx, ws+1000000) {
+		t.Error("which workspace is the demo's")
+	}
+	// what a visitor does is not written in the security log
+	r := borgo.WithSession(httptest.NewRequest("POST", "/api/w/demo/channels/1/messages", nil), Me{UserID: in.UserID, Username: "visitor", Demo: true})
+	audit(r, Event{Kind: "demo.test", Workspace: ws})
+	if n := count(`select count(*) from security_events where kind = 'demo.test'`); n != 0 {
+		t.Error("a visitor's doing in the security log")
+	}
 
 	// counted nowhere on the instance
 	if after := statsNow(); after != before {
