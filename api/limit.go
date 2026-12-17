@@ -76,8 +76,8 @@ func (l *limiter) allow(key string, most int, per time.Duration) (bool, time.Dur
 }
 
 // The address a limit is counted against is borgo's: the peer, or behind a
-// proxy BORGO_TRUSTED_PROXIES names - loopback and the private ranges when
-// it is unset - the last address of X-Forwarded-For the proxy did not write
+// proxy BORGO_TRUSTED_PROXIES names - loopback alone when it is unset,
+// since borgo 1.5.0 - the last address of X-Forwarded-For the proxy did not write
 // for itself. A header from any other peer is that peer's own claim and is
 // not read at all.
 func clientIP(r *http.Request) string {
