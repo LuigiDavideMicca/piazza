@@ -537,11 +537,7 @@ type heard struct {
 // may like any other.
 func hearers(ctx context.Context, c Channel, author Membership, body string, apart bool) (heard, error) {
 	var h heard
-	reads, err := readers(ctx, c)
-	if err != nil {
-		return h, err
-	}
-	in, err := inside(ctx, c)
+	reads, in, err := readersAndInside(ctx, c)
 	if err != nil {
 		return h, err
 	}

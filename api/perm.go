@@ -496,6 +496,36 @@ func inside(ctx context.Context, c Channel) (map[int64]string, error) {
 	return peopleOf(ctx, c, access.InSQL)
 }
 
+// readersAndInside is both at once, in one read of the workspace's people:
+// what every message asks, twice otherwise. inside is always among readers
+func readersAndInside(ctx context.Context, c Channel) (reads, in map[int64]string, err error) {
+	rows, err := db.DB.QueryContext(ctx,
+		`select u.id, u.username, `+access.InSQL+`
+		   from channels c
+		   join memberships mem on mem.workspace_id = c.workspace_id
+		   join users u on u.id = mem.user_id
+		   left join channel_members cm on cm.channel_id = c.id and cm.user_id = mem.user_id
+		  where c.id = $1 and `+present("mem")+` and `+access.ReadableSQL, c.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	reads, in = map[int64]string{}, map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var username string
+		var isIn bool
+		if err := rows.Scan(&id, &username, &isIn); err != nil {
+			return nil, nil, err
+		}
+		reads[id] = username
+		if isIn {
+			in[id] = username
+		}
+	}
+	return reads, in, rows.Err()
+}
+
 // the render service's question, before any page under /w/{slug} renders:
 // is this user in that workspace, and as what
 //
