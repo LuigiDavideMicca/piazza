@@ -2,7 +2,7 @@
 // conversation, a workspace's own emoji as a reaction, tables in messages
 export const everyday: Record<string, string> = {
   "Mark every room read": "Alle Räume als gelesen markieren",
-  "Mark every room of the workspace read": "Alle Räume des Workspace als gelesen markieren",
+  "Mark every room of the workspace read": "Alle Räume des Workspaces als gelesen markieren",
   "Mark every room read, in every workspace": "Alle Räume als gelesen markieren, in jedem Workspace",
   "Nothing was waiting.": "Es gab nichts Ungelesenes.",
   "1 room read.": "1 Raum gelesen.",
@@ -16,7 +16,7 @@ export const everyday: Record<string, string> = {
   "This is where you talk together. Nobody else reads it: somebody added later is in a new conversation, and does not read this one.": "Hier redet ihr miteinander. Sonst liest das niemand: Wer später hinzukommt, ist in einer neuen Unterhaltung und liest diese hier nicht.",
   "A table": "Eine Tabelle",
   "pick somebody to add": "wähle jemanden zum Hinzufügen",
-  "a reaction is an emoji, or one of the workspace's own": "eine Reaktion ist ein Emoji oder eines der eigenen Emojis des Workspace",
+  "a reaction is an emoji, or one of the workspace's own": "eine Reaktion ist ein Emoji oder eines der eigenen Emojis des Workspaces",
   "could not mark the rooms read": "die Räume konnten nicht als gelesen markiert werden",
   "A conversation is read by the people in it, and by nobody who comes later: adding somebody opens a new conversation of all of you, and what was said before stays with whoever heard it.": "Eine Unterhaltung lesen die Leute, die darin sind, und niemand, der später dazukommt: Wer jemanden hinzufügt, öffnet eine neue Unterhaltung mit allen, und was vorher gesagt wurde, bleibt bei denen, die es gehört haben.",
 };

@@ -16,7 +16,7 @@ export const chat: Record<string, string> = {
   // what goes wrong, said in the same words everywhere
   "that did not work": "das hat nicht geklappt",
   "the connection dropped": "die Verbindung ist abgebrochen",
-  "looking…": "suche…",
+  "looking…": "wird gesucht…",
   "a file": "eine Datei",
   someone: "jemand",
 
@@ -39,7 +39,7 @@ export const chat: Record<string, string> = {
   "More reactions": "Weitere Reaktionen",
   Answer: "Antworten",
   Pin: "Anheften",
-  Unpin: "Lösen",
+  Unpin: "Nicht mehr anheften",
   Edit: "Bearbeiten",
   Delete: "Löschen",
   "delete it": "löschen",
@@ -64,7 +64,7 @@ export const chat: Record<string, string> = {
   Answers: "Antworten",
   "last at {time}": "zuletzt um {time}",
   "This message was deleted.": "Diese Nachricht wurde gelöscht.",
-  "also say it in the room": "auch im Raum posten",
+  "also say it in the room": "auch im Raum senden",
   download: "herunterladen",
   close: "schließen",
 
@@ -73,7 +73,7 @@ export const chat: Record<string, string> = {
   "Everyone here right now": "Alle, die gerade da sind",
   "No connection. What is said here will not reach you, and what you write will not be sent, until the connection is back.":
     "Keine Verbindung. Was hier gesagt wird, erreicht dich nicht, und was du schreibst, wird nicht gesendet, bis die Verbindung wieder da ist.",
-  "fetching…": "lade…",
+  "fetching…": "wird geladen…",
   "earlier messages": "frühere Nachrichten",
   "later messages": "spätere Nachrichten",
   "You and {name}": "Du und {name}",
@@ -94,8 +94,8 @@ export const chat: Record<string, string> = {
     "Dieser Raum ist archiviert: Man kann ihn lesen, aber nichts mehr darin schreiben.",
   "A room of announcements: its admins write here, and everybody reads and reacts.":
     "Ein Ankündigungsraum: Hier schreiben die Admins, und alle lesen und reagieren.",
-  "Write to {name}": "Schreib {name}",
-  "Say something in #{room}": "Schreib etwas in #{room}",
+  "Write to {name}": "Nachricht an {name}",
+  "Say something in #{room}": "Nachricht an #{room}",
 
   // the composer
   "up to {n} files on a message": "höchstens {n} Dateien pro Nachricht",
@@ -109,7 +109,7 @@ export const chat: Record<string, string> = {
   "Answering {name}:": "Antwort an {name}:",
   "Stop answering": "Antwort abbrechen",
   "Remove {file}": "{file} entfernen",
-  "uploading…": "lade hoch…",
+  "uploading…": "wird hochgeladen…",
   // a file on its way, one by one
   "over the {mb} MB a file may weigh": "größer als die {mb} MB, die eine Datei haben darf",
   "this workspace has no room left for files: deleting messages with files makes room": "dieser Workspace hat keinen Platz mehr für Dateien: Wer Nachrichten mit Dateien löscht, schafft Platz",
@@ -123,11 +123,11 @@ export const chat: Record<string, string> = {
   Emoji: "Emoji",
   Gif: "GIF",
   "Ask the room": "Den Raum fragen",
-  "Ask the room a question with choices": "Dem Raum eine Frage mit Antwortmöglichkeiten stellen",
+  "Ask the room a question with choices": "Dem Raum eine Frage mit Optionen stellen",
   "Send later": "Später senden",
   "Send what is written at a time you choose": "Geschriebenes zu einer gewählten Zeit senden",
   "{enter} sends · {shift}+{enter} new line · {up} edits your last · {bold} {italic} {code}":
-    "{enter} sendet · {shift}+{enter} neue Zeile · {up} bearbeitet deine letzte · {bold} {italic} {code}",
+    "{enter} sendet · {shift}+{enter} neue Zeile · {up} bearbeitet die letzte · {bold} {italic} {code}",
   Send: "Senden",
 
   // send later, ask the room
@@ -143,8 +143,8 @@ export const chat: Record<string, string> = {
     "Was unten steht, wird zur gewählten Zeit in deinem Namen gesendet. Bis dahin wartet es unter „Später“, wo du es verwerfen kannst.",
   "Keep it for then": "Bis dahin aufheben",
   "The question": "Die Frage",
-  "Choice {n}": "Antwort {n}",
-  "more than one choice may be made": "mehrere Antworten möglich",
+  "Choice {n}": "Option {n}",
+  "more than one choice may be made": "Mehrfachauswahl möglich",
   Ask: "Fragen",
 
   // more for a message
@@ -159,21 +159,21 @@ export const chat: Record<string, string> = {
   "Copy its address": "Adresse kopieren",
   "Carry to another room": "In einen anderen Raum weiterleiten",
   "Remind me of it": "Erinnere mich daran",
-  "What it said before": "Was vorher dastand",
+  "What it said before": "Frühere Fassung",
   "Where to": "Wohin",
   "A word with it {aside}": "Ein paar Worte dazu {aside}",
-  "(or none)": "(oder keine)",
+  "(or none)": "(optional)",
   "Carry it there": "Dorthin weiterleiten",
   back: "zurück",
   "Remind me then": "Dann erinnern",
-  "Nothing is kept of what it said before.": "Was vorher dastand, wurde nicht aufbewahrt.",
+  "Nothing is kept of what it said before.": "Die frühere Fassung wurde nicht aufbewahrt.",
   "until {when}": "bis {when}",
 
   // a question with choices
-  Choices: "Antworten",
+  Choices: "Optionen",
   "1 person chose": "1 Person hat gewählt",
   "{n} people chose": "{n} Personen haben gewählt",
-  "more than one choice allowed": "mehrere Antworten erlaubt",
+  "more than one choice allowed": "Mehrfachauswahl erlaubt",
   closed: "geschlossen",
   "close it": "schließen",
 
@@ -212,7 +212,7 @@ export const chat: Record<string, string> = {
   // what was found, and files
   "{name} in a conversation with {peer}": "{name} in einer Unterhaltung mit {peer}",
   "{name} in {room}": "{name} in {room}",
-  "a conversation": "einer Unterhaltung",
+  "a conversation": "eine Unterhaltung",
   "where it was said": "zur Nachricht",
 
   // shared pieces
@@ -245,7 +245,7 @@ export const chat: Record<string, string> = {
   Files: "Dateien",
   People: "Personen",
   "Workspace settings": "Workspace-Einstellungen",
-  "Kept at the top": "Oben gehalten",
+  "Kept at the top": "Oben fixiert",
   Rooms: "Räume",
   "Behind closed doors": "Hinter verschlossenen Türen",
   "Face to face": "Unter vier Augen",
@@ -279,15 +279,15 @@ export const chat: Record<string, string> = {
   "no microphone was found": "es wurde kein Mikrofon gefunden",
   "the microphone could not be opened": "das Mikrofon konnte nicht geöffnet werden",
   "voice message": "Sprachnachricht",
-  "The recording reached its {n} and stopped: it waits here to be sent.": "Die Aufnahme hat ihre {n} erreicht und wurde beendet: Sie wartet hier aufs Senden.",
+  "The recording reached its {n} and stopped: it waits here to be sent.": "Die Aufnahme hat die Höchstdauer von {n} erreicht und wurde beendet: Sie wartet hier aufs Senden.",
   "Record a voice message": "Sprachnachricht aufnehmen",
   "Record a voice message, up to {n}": "Sprachnachricht aufnehmen, bis zu {n}",
 
   // slash commands
   "Commands": "Befehle",
   "Sends what follows to {bot}": "Sendet das Folgende an {bot}",
-  "Set your status, or clear it with nothing after": "Status setzen, oder ohne Text danach löschen",
-  "Go quiet: nothing rings, and your status says away": "Ruhe: Nichts klingelt, und dein Status zeigt abwesend",
+  "Set your status, or clear it with nothing after": "Status setzen oder ohne Text danach löschen",
+  "Go quiet: nothing rings, and your status says away": "Ruhe: Nichts klingelt, und dein Status steht auf abwesend",
   "Ring again, and take the away status off": "Wieder klingeln lassen und den Abwesend-Status entfernen",
   "This room rings only when you are named": "Dieser Raum klingelt nur, wenn du erwähnt wirst",
   "This room rings for everything": "Dieser Raum klingelt bei allem",
@@ -301,7 +301,7 @@ export const chat: Record<string, string> = {
   "[for 2h]": "[for 2h]",
   "[the new topic]": "[das neue Thema]",
   "@person": "@person",
-  "\"question\" \"choice\" \"choice\"": "\"Frage\" \"Antwort\" \"Antwort\"",
+  "\"question\" \"choice\" \"choice\"": "\"Frage\" \"Option\" \"Option\"",
   "[in 30m | 2h | 1d | tomorrow] [what about]": "[in 30m | 2h | 1d | tomorrow] [woran]",
   "[words]": "[Worte]",
   "[what you do]": "[was du tust]",
@@ -321,7 +321,7 @@ export const chat: Record<string, string> = {
   "There is nobody here called @{name}.": "Hier gibt es niemanden namens @{name}.",
   "{name} is in this room now.": "{name} ist jetzt in diesem Raum.",
   "You left the room.": "Du hast den Raum verlassen.",
-  "Write the question and two choices or more: /poll \"Lunch?\" \"Pizza\" \"Sushi\"": "Schreib die Frage und mindestens zwei Antworten: /poll \"Mittagessen?\" \"Pizza\" \"Sushi\"",
+  "Write the question and two choices or more: /poll \"Lunch?\" \"Pizza\" \"Sushi\"": "Schreib die Frage und mindestens zwei Optionen: /poll \"Mittagessen?\" \"Pizza\" \"Sushi\"",
   "Write when, then what about: /remind 30m call Ada": "Schreib wann, dann woran: /remind 30m Ada anrufen",
   "Write what the reminder is about: /remind 30m call Ada": "Schreib, woran erinnert werden soll: /remind 30m Ada anrufen",
   "You will be reminded on {when}.": "Erinnerung gesetzt: {when}.",

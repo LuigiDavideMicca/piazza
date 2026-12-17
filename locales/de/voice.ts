@@ -17,8 +17,8 @@ export const voice: Record<string, string> = {
   // the stage
   "{name}'s screen": "Bildschirm von {name}",
   "muted": "stummgeschaltet",
-  "connecting…": "verbinde…",
-  "reconnecting…": "verbinde neu…",
+  "connecting…": "wird verbunden…",
+  "reconnecting…": "wird neu verbunden…",
   "could not connect": "Verbindung fehlgeschlagen",
   "What you are sending": "Was du sendest",
   "Your microphone is on": "Dein Mikrofon ist an",
@@ -42,8 +42,8 @@ export const voice: Record<string, string> = {
   "Leave the call": "Anruf verlassen",
   "Talking aloud": "Im Gespräch",
   "Make the call small": "Anruf verkleinern",
-  "Joining the call…": "Trete dem Anruf bei…",
-  "Waiting for an answer…": "Warte auf Antwort…",
+  "Joining the call…": "Beitritt zum Anruf…",
+  "Waiting for an answer…": "Wartet auf Antwort…",
   "Nobody else is here yet. Whoever reads the room can join.": "Sonst ist noch niemand da. Wer den Raum liest, kann beitreten.",
   "Your browser and theirs could not reach each other. A call goes from browser to browser, and some networks do not let that through.":
     "Dein Browser und der der anderen konnten sich nicht erreichen. Ein Anruf geht von Browser zu Browser, und manche Netzwerke lassen das nicht durch.",
@@ -79,7 +79,7 @@ export const voice: Record<string, string> = {
 
   // the privacy page
   "{label}: who started it, in which room, when it began and ended, and how many people were in it at most. It is kept with the line the call leaves in the room, and deleted with that line. Who else joined is held in memory while the call lasts and is never written down.":
-    "{label}: wer ihn gestartet hat, in welchem Raum, wann er begann und endete und wie viele Personen höchstens dabei waren. Das wird mit der Zeile gespeichert, die der Anruf im Raum hinterlässt, und mit dieser Zeile gelöscht. Wer sonst beigetreten ist, wird nur während des Anrufs im Arbeitsspeicher gehalten und nie aufgeschrieben.",
+    "{label}: wer ihn gestartet hat, in welchem Raum, wann er begann und endete und wie viele Personen höchstens dabei waren. Das wird mit der Zeile gespeichert, die der Anruf im Raum hinterlässt, und mit dieser Zeile gelöscht. Wer sonst beigetreten ist, wird nur während des Anrufs im Arbeitsspeicher gehalten und nie gespeichert.",
   "That a call took place": "Dass ein Anruf stattgefunden hat",
   "{label} never reaches this server: sound, picture and a shared screen go from browser to browser, encrypted between them (DTLS-SRTP). Nothing is recorded.":
     "{label} erreicht nie diesen Server: Ton, Bild und ein geteilter Bildschirm gehen von Browser zu Browser, verschlüsselt zwischen ihnen (DTLS-SRTP). Nichts wird aufgezeichnet.",

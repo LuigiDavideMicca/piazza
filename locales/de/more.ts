@@ -12,8 +12,8 @@ export const more: Record<string, string> = {
   "thread must be a number": "thread muss eine Zahl sein",
   "the message answered is not in this room": "die Nachricht, auf die geantwortet wird, ist nicht in diesem Raum",
   "could not read the statistics": "die Statistiken konnten nicht gelesen werden",
-  '"day" or "week"': '"day" oder "week"',
-  '"periods" or "rooms"': '"periods" oder "rooms"',
+  '"day" or "week"': '„day“ oder „week“',
+  '"periods" or "rooms"': '„periods“ oder „rooms“',
   "a day written as 2026-12-31": "ein Datum im Format 2026-12-31",
   "a range of up to two years, its first day before its last": "ein Zeitraum von höchstens zwei Jahren, der erste Tag vor dem letzten",
 
@@ -22,7 +22,7 @@ export const more: Record<string, string> = {
   "Options of the section {section}": "Optionen des Abschnitts {section}",
   "Move up": "Nach oben",
   "Move down": "Nach unten",
-  "yes, delete it: its rooms go back where they were": "ja, löschen: Seine Räume kommen zurück, wo sie waren",
+  "yes, delete it: its rooms go back where they were": "ja, löschen: Seine Räume kommen dorthin zurück, wo sie waren",
   "Delete the section": "Abschnitt löschen",
   "Drag a room here, or move it from its header.": "Zieh einen Raum hierher oder verschieb ihn über seine Kopfzeile.",
   "Move a room here from its header.": "Verschieb einen Raum über seine Kopfzeile hierher.",
@@ -36,9 +36,9 @@ export const more: Record<string, string> = {
   // drafts
   "Keep drafts on this device only": "Entwürfe nur auf diesem Gerät behalten",
   "What you start writing stays in the browser you write it in, and nowhere else. Another device does not see it.":
-    "Was du anfängst zu schreiben, bleibt in dem Browser, in dem du schreibst, und nirgends sonst. Ein anderes Gerät sieht es nicht.",
+    "Was du zu schreiben beginnst, bleibt in dem Browser, in dem du schreibst, und nirgends sonst. Ein anderes Gerät sieht es nicht.",
   "What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.":
-    "Was du anfängst zu schreiben, wird für dich auf diesem Server gespeichert, damit du es auf einem anderen Gerät fertig schreiben kannst. Nur du kannst es lesen; es verschwindet, wenn du es sendest, und nach {n} Tagen ohne Änderung.",
+    "Was du zu schreiben beginnst, wird für dich auf diesem Server gespeichert, damit du es auf einem anderen Gerät fertig schreiben kannst. Nur du kannst es lesen; es verschwindet, wenn du es sendest, und nach {n} Tagen ohne Änderung.",
   "Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.":
     "Dein Profil, die Workspaces, in denen du bist, jede Nachricht, die du geschrieben hast, die Abschnitte deiner Seitenleiste und deine Entwürfe, als eine JSON-Datei.",
 
@@ -95,7 +95,7 @@ export const more: Record<string, string> = {
   "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
     "Eine Kopie eines Entwurfs wird auch auf diesem Server gespeichert, für deine anderen Geräte, außer du wählst in deinen Einstellungen etwas anderes; beim Abmelden vergisst dieser Browser die Entwürfe, die er gespeichert hat.",
   "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
-    "Die Inhaber und Admins eines Workspace sehen seine Statistiken, und das sind Zahlen: Nachrichten, Dateien, Anrufe und Mitglieder pro Tag oder Woche und pro öffentlichem Raum. Sie sagen nie, wer was geschrieben hat oder wie viel eine einzelne Person geschrieben hat, und eine Zahl, die weniger als {n} Leute betrifft, wird zurückgehalten und fehlt in jeder Summe.",
+    "Die Inhaber und Admins eines Workspaces sehen seine Statistiken, und das sind Zahlen: Nachrichten, Dateien, Anrufe und Mitglieder pro Tag oder Woche und pro öffentlichem Raum. Sie sagen nie, wer was geschrieben hat oder wie viel eine einzelne Person geschrieben hat, und eine Zahl, die weniger als {n} Leute betrifft, wird zurückgehalten und fehlt in jeder Summe.",
 
   // the security log
   "downloaded the statistics": "hat die Statistiken heruntergeladen",
