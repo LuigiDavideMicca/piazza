@@ -67,4 +67,6 @@ export const roles: Record<string, string> = {
   "a moderator is somebody who reads the room: add them to it first": "モデレーターはルームを閲覧できる人です：先にルームに追加してください",
   "could not remove the moderator": "モデレーターの任命を取り消せませんでした",
   "a message is taken away only from a room you read: dismiss the report, or leave it to an admin": "メッセージを削除できるのは閲覧できるルームだけです：報告を却下するか、管理者に任せてください",
+  "gives them {roles}": "{roles} を付与",
+  "And are given the roles of the workspace": "さらにワークスペースのロールを付与",
 };

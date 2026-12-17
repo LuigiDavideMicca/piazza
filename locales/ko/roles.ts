@@ -67,4 +67,6 @@ export const roles: Record<string, string> = {
   "a moderator is somebody who reads the room: add them to it first": "모더레이터는 이 채널을 읽는 사람이어야 해요: 먼저 채널에 추가해 주세요",
   "could not remove the moderator": "모더레이터 지정을 취소할 수 없어요",
   "a message is taken away only from a room you read: dismiss the report, or leave it to an admin": "메시지는 읽을 수 있는 채널에서만 삭제할 수 있어요: 신고를 기각하거나 관리자에게 맡겨 주세요",
+  "gives them {roles}": "{roles} 역할을 줘요",
+  "And are given the roles of the workspace": "그리고 워크스페이스 역할을 받아요",
 };

@@ -67,4 +67,6 @@ export const roles: Record<string, string> = {
   "a moderator is somebody who reads the room: add them to it first": "'n moderator is iemand wat die kamer lees: voeg hulle eers daarby",
   "could not remove the moderator": "kon nie die moderator verwyder nie",
   "a message is taken away only from a room you read: dismiss the report, or leave it to an admin": "'n boodskap word net verwyder uit 'n kamer wat jy lees: wys die rapport af, of laat dit vir 'n administrateur",
+  "gives them {roles}": "gee hulle {roles}",
+  "And are given the roles of the workspace": "En kry die rolle van die werkruimte",
 };

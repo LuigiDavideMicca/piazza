@@ -67,4 +67,6 @@ export const roles: Record<string, string> = {
   "a moderator is somebody who reads the room: add them to it first": "版主必须是能阅读此频道的人：请先把对方加入频道",
   "could not remove the moderator": "无法撤销版主",
   "a message is taken away only from a room you read: dismiss the report, or leave it to an admin": "只能从你可以阅读的频道中移除消息：请驳回该举报，或交给管理员处理",
+  "gives them {roles}": "授予其 {roles}",
+  "And are given the roles of the workspace": "并获得工作区角色",
 };
