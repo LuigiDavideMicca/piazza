@@ -993,7 +993,7 @@ the flow.
 
 ### F35 — MISSING · `Uploads` serves only the keys `Save` made, at the root of its store
 
-**Resolved by borgo 1.5.0** (`Uploads.Prefix`, `SaveAs`, `SaveContext`, `SaveReaderContext`, suffixed keys in `Serve`/`Remove`): piazza's `area` and `api/transfer_store.go` are gone; each kind of file is a `borgo.Uploads` of the one store. Reading a file back is still piazza's: F44.
+**Resolved by borgo 1.5.0** (`Uploads.Prefix`, `SaveAs`, `SaveContext`, `SaveReaderContext`, suffixed keys in `Serve`/`Remove`): piazza's `area` and `api/transfer_store.go` are gone; each kind of file is a `borgo.Uploads` of the one store. Reading a file back is still piazza's: F46.
 
 piazza keeps faces, emoji and the small copies of pictures in folders of
 one store (`avatars/`, `emoji/`, `thumbs/`), and a copy's key is the
@@ -1299,3 +1299,36 @@ place the prefix is said outside the `Uploads`.
 **Shape of a fix:** `Uploads.Open(ctx, key) (storage.Object, error)`, with
 the same key rule as `Serve`.
 
+
+## On borgo 1.4.2 · piazza 0.9 on a desk
+
+### F47 — MISSING · `pwa init` writes a manifest for a phone, and nothing a desk reads
+
+piazza 0.9 installs on a desk as an app of its own (docs/desktop.md). What
+that takes is the manifest's and a little of the page's, and borgo has
+none of it: `bunx borgo pwa init` writes `name`, colours, `display:
+standalone` and icons, and docs/pwa.md stops there. piazza wrote by hand,
+in `public/manifest.webmanifest`: `display_override` with
+`window-controls-overlay`, `launch_handler` (`focus-existing`),
+`protocol_handlers` for `web+piazza`, `shortcuts` with 96 px pictures it
+draws itself (`scripts/icons.ts`), and `share_target`. Then, around them:
+a route that reads a `web+piazza:` link and opens only paths of its own
+(`pages/open.tsx`, `lib/protocol.ts` - the part any app gets wrong first:
+`//host`, `/\host`, a scheme in the fragment); a `launchQueue` consumer
+that takes the link into the open window through `navigate()`, so a call
+is not cut by a reload (`lib/desktop.ts`); the `beforeinstallprompt`
+offer, kept from the head script because it often fires before hydration
+(`public/phase.js`); the title bar's room (`env(titlebar-area-*)`,
+`app-region: drag`) in `style.scss`; and the theme colour moved with the
+sky so the window's buttons stand on it. Every borgo site that installs
+would write the same, and the shortcuts' and the protocol's urls are the
+ones a site breaks by renaming a route.
+**Shape of a fix:** `pwa` in `borgo.config`, typed - `protocols:
+{ "web+app": "/open" }`, `shortcuts: [{ name, route, icon }]` checked
+against the routes at build like `href()`, `launch: "focus-existing"`,
+`titleBar: true` - written into the manifest by `borgo build`; a
+`openLink(link, { allow: [routes] })` helper beside `href()` that reads a
+protocol link to a same-origin path; `useLaunch()` in the client, the
+consumer above; `useInstall()`, the offer kept by borgo's own head script
+under the CSP nonce; and `--titlebar` set by borgo's base stylesheet, so a
+site only places its header under it.

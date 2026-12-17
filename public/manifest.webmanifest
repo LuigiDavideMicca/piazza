@@ -7,11 +7,24 @@
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
   "orientation": "any",
   "background_color": "#f6efe1",
   "theme_color": "#7fb9d6",
   "categories": ["business", "productivity", "social"],
+  "protocol_handlers": [{ "protocol": "web+piazza", "url": "/open?link=%s" }],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "shortcuts": [
+    { "name": "Search", "short_name": "Search", "description": "Search the workspace you opened last", "url": "/open?go=search", "icons": [{ "src": "/shortcuts/search.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Waiting for you", "short_name": "Waiting", "description": "Where you were named, and what was written to you", "url": "/open?go=mentions", "icons": [{ "src": "/shortcuts/mentions.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Threads", "short_name": "Threads", "description": "The threads you follow", "url": "/open?go=threads", "icons": [{ "src": "/shortcuts/threads.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Your workspaces", "short_name": "Workspaces", "description": "Every workspace you are in", "url": "/app", "icons": [{ "src": "/shortcuts/workspaces.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

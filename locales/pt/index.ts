@@ -22,5 +22,7 @@ import { moving } from "./moving";
 import { look } from "./look";
 import { roles } from "./roles";
 import { demo } from "./demo";
+import { desktop } from "./desktop";
+import { front } from "./front";
 
-export const pt: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...demo };
+export const pt: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...demo, ...desktop, ...front };

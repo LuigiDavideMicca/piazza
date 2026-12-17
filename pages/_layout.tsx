@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LoaderContext } from "borgo-framework";
 import { LocaleProvider, isLocale, provideTables, translator, type Locale } from "@/lib/i18n";
+import { useLaunchQueue } from "@/lib/desktop";
 import { OFFLINE_WORDS, useLaunch, type Launched } from "@/lib/launch";
 import { DEFAULT_LOOK, LookProvider, lookAttributes, lookOf, useLookEvents, type Look } from "@/lib/look";
 
@@ -28,6 +29,8 @@ export default function RootLayout({ children, locale, launched, look: drawn }: 
   const [look, setLook] = useState(() => lookOf(drawn));
   useEffect(() => setLook(lookOf(drawn)), [drawn?.theme, drawn?.density, drawn?.contrast]);
   useLookEvents(useCallback((next: Look) => setLook(next), []));
+  // opened again from outside on a desk: a link, a shortcut, a shared page (lib/desktop.ts)
+  useLaunchQueue();
   const [offered, dismiss] = useLaunch(launched ?? null, { "@lang": locale, ...Object.fromEntries(OFFLINE_WORDS.map((words) => [words, t(words)])) });
   useEffect(() => {
     // the document says which language it is in, for whoever reads it aloud
@@ -41,6 +44,10 @@ export default function RootLayout({ children, locale, launched, look: drawn }: 
       {/* this language's words, before the page's own script runs. English is in the code */}
       {locale !== "en" && <script src={`/locales/${locale}.js`} />}
       <LookProvider value={look}>
+        {/* the title bar of the installed app on a desk, where it draws its own
+            (window-controls-overlay): a strip that moves the window, over the
+            sky of the page, and nothing to press under the window's buttons */}
+        <div className="titlebar" aria-hidden="true" />
         <div className="piazza" {...lookAttributes(look)}>
           {children}
         </div>

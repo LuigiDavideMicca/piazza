@@ -11,7 +11,7 @@ import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { LOCALES, pickLocale, refused, useT } from "@/lib/i18n";
 import { subscribePush, unsubscribePush } from "@/lib/push";
-import { InstallSteps } from "@/components/Install";
+import { DesktopInstall, InstallSteps } from "@/components/Install";
 import { iosBrowser, notifyWay, type IosBrowser } from "@/lib/device";
 import { chime, setSound, wantsSound } from "@/lib/sound";
 import { lookOf, showLook } from "@/lib/look";
@@ -483,6 +483,7 @@ export default function Settings({
                 <InstallSteps browser={install} />
               </div>
             )}
+            <DesktopInstall />
           </div>
           {!install && <button type="button" className={notify ? "switch on" : "switch"} role="switch" aria-checked={notify} onClick={toggleNotify} aria-label={t("Notifications")} />}
         </div>
