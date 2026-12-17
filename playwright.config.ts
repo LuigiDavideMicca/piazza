@@ -47,6 +47,8 @@ export default defineConfig({
       // the instance admin the admin page's tests sign in as (e2e/kit.ts's
       // instanceAdmin), whoever was the first account of this database
       INSTANCE_ADMINS: [process.env.INSTANCE_ADMINS, "e2eadmin"].filter(Boolean).join(","),
+      // the demo, as the public instance may run it: e2e/demo.e2e.ts walks in
+      DEMO: process.env.DEMO ?? "on",
     },
   },
 });
