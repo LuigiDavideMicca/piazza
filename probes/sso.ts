@@ -36,14 +36,18 @@ w = await walk(second, { sub: `s-${run}-1`, email: `nora.renamed.${run}@example.
 r = await call(second, "GET", "/api/me");
 expect(w.end.location === "/app" && r.body.userId === nora, "the same person at the provider is the same account, whatever address they carry now");
 
-// --- an account that already exists is found by its verified address ---
+// --- an account that already exists is found by its address only once it is confirmed ---
+// ada signed up with a password and never opened the letter that confirms
+// her address: whoever typed it into the form is not handed the sign-ins of
+// the provider's person who has it (attack round A1). The Go tests
+// (api/whomay_test.go) link one whose address was confirmed, and sign its
+// other browsers out
 const ada = await user("ada"); // signed up with a password: ada<run>@example.test
 const third = await browser();
 w = await walk(third, { sub: `s-${run}-ada`, email: `${ada.username}@example.test`, email_verified: true });
-r = await call(third, "GET", "/api/me");
-expect(r.body.userId === ada.id, "somebody with a password account signs into it through the provider");
-r = await call(await browser(), "POST", "/api/login", { username: ada.username, password: "correct horse battery staple" });
-expect(r.status === 200, `and their password still opens it (${r.status})`);
+expect(w.end.status === 303 && w.end.location === "/login?note=sso-unconfirmed" && !third.cookies.has("borgo_session"), `an account whose address was never confirmed is not linked to the provider's person (${w.end.location})`);
+r = await call(ada, "GET", "/api/me");
+expect(r.status === 200 && r.body.userId === ada.id, `and whoever holds it is still signed in to it, and to nothing else (${r.status})`);
 
 // --- what does not sign anybody in ---
 for (const [what, who, note, tamper] of [
@@ -83,14 +87,15 @@ expect(r.status === 403 && r.body.field === "email", `an address at another doma
 const instance = (await call(await browser(), "GET", "/api/instance")).body;
 expect(instance.ssoSecondStep === "provider" || instance.ssoSecondStep === "piazza", `the server says whose the second step is after the provider (${instance.ssoSecondStep})`);
 expect(instance.requireTwoStep === "off", `this probe is for a server that asks nobody for a second step: probes/owed.ts is for one that does (${instance.requireTwoStep})`);
-// ada has a password, and now a second step
-const { secret, codes: recovery } = await enrol(ada);
-const adaClaims = { sub: `s-${run}-ada`, email: `${ada.username}@example.test`, email_verified: true };
+// nora, whom the provider made, has a second step now: she has no password,
+// and her sign-in of a minute ago is what setting it up asks of her
+const { secret, codes: recovery } = await enrol(first);
+const adaClaims = { sub: `s-${run}-1`, email: `nora.${run}@example.test`, email_verified: true };
 if (instance.ssoSecondStep === "provider") {
   const through = await browser();
   w = await walk(through, adaClaims);
   r = await call(through, "GET", "/api/me");
-  expect(w.end.location === "/app" && r.status === 200 && r.body.userId === ada.id, `the provider's word is the whole sign-in: an account with a second step here is asked no code after it (${w.end.location})`);
+  expect(w.end.location === "/app" && r.status === 200 && r.body.userId === nora, `the provider's word is the whole sign-in: an account with a second step here is asked no code after it (${w.end.location})`);
   r = await call(through, "GET", "/api/workspaces");
   expect(r.status === 200, `and is held nowhere (${r.status})`);
   r = await call(await browser(), "POST", "/api/sso/second-step", { code: totp(secret) });
@@ -117,7 +122,7 @@ if (instance.ssoSecondStep === "provider") {
   r = await call(held, "POST", "/api/sso/second-step", { code });
   expect(r.status === 200 && r.body.next === "/app" && held.cookies.has("borgo_session"), `the right one finishes the sign-in, and says where they were going (${r.status})`);
   r = await call(held, "GET", "/api/me");
-  expect(r.status === 200 && r.body.userId === ada.id, `as herself (${r.status})`);
+  expect(r.status === 200 && r.body.userId === nora, `as herself (${r.status})`);
   // the place is taken once: the same cookie, with the digits of the next thirty seconds
   const again = await browser();
   again.cookies.set("piazza_sso_step", place);
@@ -132,11 +137,11 @@ if (instance.ssoSecondStep === "provider") {
   await walk(twice, adaClaims);
   r = await call(twice, "POST", "/api/sso/second-step", { code: recovery[0] });
   expect(r.status === 401 && r.body.field === "code", `once (${r.status})`);
-  // nora has no second step: the provider's word is still enough for her
+  // somebody with no second step: the provider's word is still enough
   const plain = await browser();
-  w = await walk(plain, { sub: `s-${run}-1`, email: `nora.${run}@example.test`, email_verified: true });
+  w = await walk(plain, { sub: `s-${run}-plain`, email: `plain.${run}@example.test`, email_verified: true });
   expect(w.end.location === "/app" && plain.cookies.has("borgo_session"), `an account with no second step is signed in by the provider alone (${w.end.location})`);
-  // the limit on guesses is the account's, shared with the password's door: ada has used five here
+  // the limit on guesses is the account's, shared with the password's door: nora has used five here
   const guesser = await browser();
   await walk(guesser, adaClaims);
   let last = 0;

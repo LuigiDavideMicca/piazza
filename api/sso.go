@@ -90,6 +90,7 @@ var ssoReasons = map[string]string{
 	"sso-unverified": "address not verified",
 	"sso-domain":     "address not allowed",
 	"sso-no-account": "no such account",
+	"sso-unconfirmed": "the account's address not confirmed",
 }
 
 func ssoBack(w http.ResponseWriter, r *http.Request, note string) {
@@ -197,6 +198,33 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, safeNextPath(trip.Next), http.StatusSeeOther)
 }
 
+// linkableByAddress is whether an account found by its address may be
+// linked to the provider's person who has that address: the address was
+// confirmed here, or the account is a shell nobody has used - no password,
+// no second step, never signed in, linked to nobody - as SCIM and an
+// import make them.
+const linkableByAddress = `(email_verified_at is not null or (
+	hash = '!' and totp_enabled_at is null
+	and not exists (select 1 from passkeys p where p.user_id = users.id)
+	and not exists (select 1 from sessions s where s.user_id = users.id)
+	and not exists (select 1 from user_identities i where i.user_id = users.id)))`
+
+// signOutEverywhere ends every session of an account: the line moves past
+// now, and the rows say so. The browser about to be signed in is signed in
+// past the line.
+func signOutEverywhere(ctx context.Context, userID int64) error {
+	line := time.Now().Truncate(time.Millisecond).Add(time.Millisecond)
+	if _, err := db.DB.ExecContext(ctx, `update users set sessions_valid_from = $1 where id = $2`, line, userID); err != nil {
+		return err
+	}
+	if _, err := db.DB.ExecContext(ctx, `update sessions set revoked_at = now() where user_id = $1 and revoked_at is null`, userID); err != nil {
+		return err
+	}
+	recheckSockets(userID)
+	time.Sleep(time.Until(line))
+	return nil
+}
+
 var notUsername = regexp.MustCompile(`[^a-z0-9._-]+`)
 
 // ssoAccount finds the account a provider's person has here, or makes one:
@@ -218,13 +246,26 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 		if !domainAllowed(claims.Email) {
 			return Me{}, "sso-domain"
 		}
-		err = scan(db.DB.QueryRowContext(ctx,
-			`select id, username, display_name, suspended_at is not null, language from users where email = $1`, claims.Email))
+		var linkable bool
+		err = db.DB.QueryRowContext(ctx,
+			`select id, username, display_name, suspended_at is not null, language, `+linkableByAddress+`
+			   from users where email = $1`, claims.Email).Scan(&me.UserID, &me.Username, &me.DisplayName, &suspended, &me.Lang, &linkable)
+		linked := err == nil
 		if errors.Is(err, sql.ErrNoRows) {
 			if live().signups != "open" && !instanceEmpty(ctx) {
 				return Me{}, "sso-no-account"
 			}
 			me, err = ssoCreate(ctx, claims, browser)
+		}
+		// an address typed into a form here and never confirmed is anybody's:
+		// somebody who signed up with it, or moved an account to it, before
+		// its owner came through the provider is not handed that owner's
+		// sign-ins. The owner confirms it - a reset link to the address does,
+		// and takes from the account whatever its holder set up - and comes
+		// back
+		if linked && !linkable {
+			log.Printf("sso: an account here has the address the provider vouched for, never confirmed: not linked")
+			return Me{}, "sso-unconfirmed"
 		}
 		if err == nil {
 			// the provider vouched for the address: from now on this person
@@ -233,6 +274,13 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 				`insert into user_identities (issuer, subject, user_id) values ($1, $2, $3) on conflict do nothing`, sso.Issuer, claims.Subject, me.UserID)
 			if err == nil {
 				_, err = db.DB.ExecContext(ctx, `update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1`, me.UserID)
+			}
+			// an account that was here before is a way in more from now on:
+			// the browsers signed in before it are signed out, and the
+			// account's security log says so
+			if err == nil && linked {
+				err = signOutEverywhere(ctx, me.UserID)
+				auditFrom(ctx, Event{Kind: "signin.linked", Subject: me.UserID, Nobody: true})
 			}
 		}
 	}

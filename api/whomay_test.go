@@ -1,13 +1,182 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/LuigiDavideMicca/borgo"
+	"github.com/LuigiDavideMicca/borgo/oidc"
+
+	"piazza/db"
+	"piazza/sealed"
 	"piazza/secondstep"
+	"piazza/totp"
 )
+
+// a request to a handler whose route has values in its path
+func callAt(t *testing.T, handler http.HandlerFunc, pattern, path string, me Me, body any) *httptest.ResponseRecorder {
+	t.Helper()
+	var raw []byte
+	if body != nil {
+		raw, _ = json.Marshal(body)
+	}
+	method, _, _ := bytes.Cut([]byte(pattern), []byte(" "))
+	r := httptest.NewRequest(string(method), path, bytes.NewReader(raw))
+	r.Header.Set("Content-Type", "application/json")
+	r.RemoteAddr = "198.51.100.200:4000"
+	if me.UserID != 0 {
+		r = borgo.WithSession(r, me)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc(pattern, handler)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	return w
+}
+
+func emailOf(t *testing.T, id int64) string {
+	var email string
+	db_(t, `select email from users where id = $1`, id).Scan(&email)
+	return email
+}
+
+// a keyring for the secrets and the letters a test keeps
+func withKeys(t *testing.T) {
+	source, err := sealed.SessionSecret("a session secret of the tests, long enough to be one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring, err := sealed.New(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := sealed.Ring()
+	sealed.Use(ring)
+	t.Cleanup(func() { sealed.Use(was) })
+}
+
+// with a relay to send through: the letters are written as jobs, and no
+// worker sends them in a test
+func withMail(t *testing.T) {
+	was := outbox
+	outbox = &mailer{host: "127.0.0.1", port: 1}
+	t.Cleanup(func() { outbox = was })
+}
+
+// A1: the provider's person is linked to an account found by its address
+// only when that address was confirmed here, or the account is a shell
+// nobody ever used; linking signs the account's other browsers out. A reset
+// link to an address never confirmed is the first proof of whose the
+// account is, and takes away whatever its holder set up.
+func TestWhoMaySSOLinksOnlyAConfirmedAddress(t *testing.T) {
+	passkeyServer(t)
+	withProvider(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	squat := w.withPassword("Squatter")
+	address := emailOf(t, squat.UserID)
+	claims := oidc.Claims{Subject: "newhire-" + randomHex(4), Issuer: sso.Issuer, Email: address, EmailVerified: true}
+
+	if _, note := ssoAccount(w.ctx, claims, ""); note != "sso-unconfirmed" {
+		t.Errorf("an address typed into a form and never confirmed was linked: %q", note)
+	}
+	if n := countOf(t, `select count(*) from user_identities where user_id = $1`, squat.UserID); n != 0 {
+		t.Error("the squatted account was linked to the provider's person")
+	}
+
+	// confirmed, it is the person's own: linked, the other browsers out
+	w.exec(`update users set email_verified_at = now() where id = $1`, squat.UserID)
+	me, note := ssoAccount(w.ctx, claims, "")
+	if note != "" || me.UserID != squat.UserID {
+		t.Fatalf("a confirmed address was not linked: %q %d", note, me.UserID)
+	}
+	if n := countOf(t, `select count(*) from sessions where id = $1 and revoked_at is null`, squat.SID); n != 0 {
+		t.Error("the browsers signed in before the link are still signed in")
+	}
+
+	// a shell SCIM or an import made, never used, is linked as it is
+	shell := w.user("Shell", false)
+	shellClaims := oidc.Claims{Subject: "shell-" + randomHex(4), Issuer: sso.Issuer, Email: emailOf(t, shell), EmailVerified: true}
+	if me, note := ssoAccount(w.ctx, shellClaims, ""); note != "" || me.UserID != shell {
+		t.Errorf("an account nobody ever used was not linked: %q", note)
+	}
+
+	// the owner of the address confirms it with a reset link: the second
+	// step and the passkeys its holder set up go with the old password
+	other := w.withPassword("Holder")
+	w.exec(`update users set totp_secret = 'x', totp_enabled_at = now() where id = $1`, other.UserID)
+	w.exec(`insert into recovery_codes (user_id, hash) values ($1, 'h')`, other.UserID)
+	token, err := newEmailToken(w.ctx, other.UserID, "reset", emailOf(t, other.UserID), resetLife, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := callAt(t, resetPassword, "POST /api/password/reset/{token}", "/api/password/reset/"+token, Me{}, NewPassword{Password: "a brand new passphrase 42"})
+	if out.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", out.Code, out.Body)
+	}
+	if n := countOf(t, `select count(*) from users where id = $1 and totp_enabled_at is null and email_verified_at is not null`, other.UserID); n != 1 {
+		t.Error("the first proof of the address left the holder's second step on, or the address unconfirmed")
+	}
+}
+
+// A3: setting a second step up asks for the password; the owner is sent a
+// letter with a link that takes the step away. A reset by mail keeps the
+// step of an account whose address was confirmed; the link of that letter
+// takes it away.
+func TestWhoMayTurnOnASecondStep(t *testing.T) {
+	passkeyServer(t)
+	withKeys(t)
+	withMail(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	ada := w.withPassword("Ada")
+	w.exec(`update users set email_verified_at = now() where id = $1`, ada.UserID)
+	t.Cleanup(func() { db_(t, `delete from borgo_jobs where kind = 'mail'`) })
+
+	if out := call(t, beginTwoStep, "POST", "/api/profile/two-step/begin", ada, TwoStepStart{Password: "not it"}); out.Code != http.StatusForbidden {
+		t.Errorf("a session alone began a second step: %d", out.Code)
+	}
+	begun := call(t, beginTwoStep, "POST", "/api/profile/two-step/begin", ada, TwoStepStart{Password: testPassword})
+	if begun.Code != http.StatusOK {
+		t.Fatalf("begin: %d %s", begun.Code, begun.Body)
+	}
+	secret := decode[TwoStepBegin](t, begun).Secret
+	code := totpNow(t, secret)
+	if out := call(t, confirmTwoStep, "POST", "/api/profile/two-step/confirm", ada, TwoStepCode{Code: code}); out.Code != http.StatusOK {
+		t.Fatalf("confirm: %d %s", out.Code, out.Body)
+	}
+	if n := countOf(t, `select count(*) from email_tokens where user_id = $1 and kind = 'rescue'`, ada.UserID); n != 1 {
+		t.Error("turning the step on wrote no letter with the way back")
+	}
+
+	// a reset asked at /forgot keeps the step
+	token, _ := newEmailToken(w.ctx, ada.UserID, "reset", emailOf(t, ada.UserID), resetLife, nil)
+	if out := callAt(t, resetPassword, "POST /api/password/reset/{token}", "/api/password/reset/"+token, Me{}, NewPassword{Password: "a brand new passphrase 42"}); out.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", out.Code, out.Body)
+	}
+	if n := countOf(t, `select count(*) from users where id = $1 and totp_enabled_at is not null`, ada.UserID); n != 1 {
+		t.Error("a reset by mail took a confirmed account's second step away")
+	}
+	// the rescue link takes it away
+	rescue, _ := newEmailToken(w.ctx, ada.UserID, "rescue", emailOf(t, ada.UserID), rescueLife, nil)
+	info := callAt(t, readReset, "GET /api/password/reset/{token}", "/api/password/reset/"+rescue, Me{}, nil)
+	if !decode[ResetInfo](t, info).Rescue {
+		t.Error("the page is not told the link takes the step away")
+	}
+	if out := callAt(t, resetPassword, "POST /api/password/reset/{token}", "/api/password/reset/"+rescue, Me{}, NewPassword{Password: "another new passphrase 43"}); out.Code != http.StatusOK {
+		t.Fatalf("rescue: %d %s", out.Code, out.Body)
+	}
+	if n := countOf(t, `select count(*) from users where id = $1 and totp_enabled_at is null`, ada.UserID); n != 1 {
+		t.Error("the rescue link left the second step on")
+	}
+}
+
 
 // The attack round on 0.8 (December 2026): who may do what. Each test is one
 // finding of the round's report, A1 to A16, as it was reproduced there, and
@@ -94,4 +263,18 @@ func TestWhoMaySSOSecondStepFailsClosed(t *testing.T) {
 	if !held || rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login/code" {
 		t.Errorf("an unreadable secret let the provider's sign-in through: held %v, %d %s", held, rec.Code, rec.Header().Get("Location"))
 	}
+}
+
+func db_(t *testing.T, q string, args ...any) *sql.Row {
+	t.Helper()
+	return db.DB.QueryRowContext(context.Background(), q, args...)
+}
+
+// the six digits an app shows now for a secret
+func totpNow(t *testing.T, secret string) string {
+	code, err := totp.Code(secret, time.Now().Unix()/30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code
 }

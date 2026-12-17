@@ -13,6 +13,7 @@ const DID: Record<string, string> = {
   "signin.provider": "signed in through the sign-in service",
   "signin.second-step": "signed in with the second step",
   "signin.passkey": "signed in with a passkey",
+  "signin.linked": "was linked to the sign-in service, and every browser signed in before was signed out",
   signout: "signed out",
   "session.closed": "signed a browser out",
   "session.revoked-all": "signed every other browser out",

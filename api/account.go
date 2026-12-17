@@ -70,6 +70,24 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 type ResetInfo struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
+	// the link came in the letter that said a second step was turned on:
+	// setting the password here also takes that step, and every passkey,
+	// away (rescueLetter)
+	Rescue bool `json:"rescue"`
+}
+
+// the links that set a new password: one asked for at /forgot, or written
+// by an instance admin, and one sent when a second step was turned on, for
+// whoever did not turn it on (rescueLetter)
+func resetToken(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, token string, lock bool) (emailToken, bool, error) {
+	t, err := liveToken(ctx, q, token, "reset", lock)
+	if err == nil {
+		return t, false, nil
+	}
+	t, err = liveToken(ctx, q, token, "rescue", lock)
+	return t, err == nil, err
 }
 
 type emailToken struct {
@@ -97,12 +115,12 @@ func readReset(w http.ResponseWriter, r *http.Request) {
 	if !throttleIP(w, r, "token", 30, time.Minute, "too many attempts") {
 		return
 	}
-	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	t, rescue, err := resetToken(r.Context(), db.DB, r.PathValue("token"), false)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
-	var info ResetInfo
+	info := ResetInfo{Rescue: rescue}
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select username, display_name from users where id = $1 and suspended_at is null`, t.UserID,
 	).Scan(&info.Username, &info.DisplayName); err != nil {
@@ -133,14 +151,15 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// the link is checked before the hash is paid for, and the password
 	// against the account it is for
-	live, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "reset", false)
+	live, _, err := resetToken(r.Context(), db.DB, r.PathValue("token"), false)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
 	var username, email string
+	var confirmed bool
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select username, email from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email); err != nil {
+		`select username, email, email_verified_at is not null from users where id = $1 and suspended_at is null`, live.UserID).Scan(&username, &email, &confirmed); err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
@@ -169,11 +188,21 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	// read again under a lock: two tabs with one link, and the second loses
-	t, err := liveToken(r.Context(), tx, r.PathValue("token"), "reset", true)
+	t, rescue, err := resetToken(r.Context(), tx, r.PathValue("token"), true)
 	if err != nil {
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
+	// The second step stays as it is through a reset: a reset needs only
+	// the inbox, and the step is there for the day the inbox is not only
+	// its owner's. Two links take it away with the password. The rescue
+	// link, sent when the step was turned on, is for whoever did not turn
+	// it on. And a link to an address the account never confirmed is the
+	// first proof of whose the account is: whatever was set up in it before
+	// - a second step, passkeys - was set up by somebody nobody knows
+	// (attack round A1, A3).
+	firstProof := !confirmed && t.Email != "" && t.Email == email
+	strip := rescue || firstProof
 	// every browser signed in with the old password is signed out; and
 	// whoever opened a link sent to an address has shown the address is theirs
 	_, err = tx.ExecContext(r.Context(),
@@ -181,7 +210,12 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 		        email_verified_at = case when email = $3 then coalesce(email_verified_at, now()) else email_verified_at end
 		  where id = $2`, hash, t.UserID, t.Email)
 	if err == nil {
-		_, err = tx.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'reset'`, t.UserID)
+		_, err = tx.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind in ('reset', 'rescue')`, t.UserID)
+	}
+	// and the wrong codes counted against the account start again: the
+	// guesses were made with the old password (api/codes.go)
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(), `update users set code_misses = 0, code_locked_until = null where id = $1`, t.UserID)
 	}
 	if err != nil || tx.Commit() != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -189,6 +223,18 @@ func resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// whoever opened the link is nobody yet: the account is the subject
 	audit(r, Event{Kind: "password.reset", Nobody: true, Subject: t.UserID})
+	if strip {
+		if err := clearTwoStep(r.Context(), t.UserID, true); err != nil {
+			borgo.Log(r).Error("reset: the second step was not taken away", "err", err)
+		} else {
+			why := "rescue link"
+			if !rescue {
+				why = "first confirmed address"
+			}
+			audit(r, Event{Kind: "twostep.off", Nobody: true, Subject: t.UserID, Reason: why})
+		}
+	}
+	recheckSockets(t.UserID)
 	// and the tokens cut under the old password with them
 	dropEveryPersonalToken(r, t.UserID)
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
