@@ -200,14 +200,21 @@ try {
   // --- changing the address ---------------------------------------------------------
   const moved = `moved${run}@example.test`;
   expect((await call(ada, "POST", "/api/profile/email", { email: moved, password: "wrong" })).status === 403, "the address does not change without the password");
+  const was = (await call(ada, "GET", "/api/profile")).body?.email;
   const changed = await call(ada, "POST", "/api/profile/email", { email: moved, password: next });
-  expect(changed.status === 200 && changed.body?.email === moved && changed.body?.emailVerified === false, "it changes with it, and is unconfirmed again");
-  expect(Boolean(linkIn(await letterTo(moved), "verify")), "a confirmation goes to the new address");
+  expect(changed.status === 200 && changed.body?.email === was, "with it, the account keeps its address until the new one has opened the link sent to it");
+  expect(Boolean(linkIn(await letterTo(moved), "verify")), "a link goes to the new address");
   // the admin may be an account from an earlier run, with that run's address
   const taken = await signup("taken");
-  expect((await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next })).status === 409, "somebody else's address is refused");
+  const takenMark = letters.length;
+  const tried = await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next });
+  expect(tried.status === 200 && tried.body?.email === was, `somebody else's address is answered as any other, and changes nothing (${tried.status})`);
+  const ownerTold = await letterTo(taken.email, takenMark);
+  expect(Boolean(ownerTold) && !linkIn(ownerTold, "verify"), "its owner is told, and is sent no link");
   ada.email = moved;
-  await confirm(ada);
+  expect((await confirm(ada)).status === 200, "the link opened, the account moves");
+  const movedTo = (await call(ada, "GET", "/api/profile")).body;
+  expect(movedTo?.email === moved && movedTo?.emailVerified === true, "to the new address, confirmed by the opening");
 
   // --- the caps ------------------------------------------------------------------------
   expect((await call(ada, "POST", "/api/workspaces", { slug: `inst2-${run}`, name: "Second" })).status === 201, "a second workspace is within the cap");
@@ -384,22 +391,27 @@ try {
   expect((await call(admin, "GET", "/api/admin/workspaces?before=nope")).status === 400, "and a page that is not an id is refused");
   expect((await call(dan, "GET", "/api/profile")).status === 401, "whose session is gone");
 
-  // --- two admins taking the flag from each other at once ---------------------------------
+  // --- one admin does not take the flag, or anything else, from another ----------------
+  // only an admin INSTANCE_ADMINS names acts on another instance admin's
+  // account (attack round A7): a stolen admin cookie is not every admin's
   const flag = (by: Client, who: Client, to: boolean) => call(by, "POST", `/api/admin/users/${who.id}/admin`, { admin: to });
   const isAdmin = async (who: Client) => (await call(who, "GET", "/api/admin/overview")).status === 200;
   const uma = await signup("uma");
   const vito = await signup("vito");
-  let flagged = 0;
-  for (; flagged < 10; flagged++) {
-    await flag(admin, uma, true);
-    await flag(admin, vito, true);
-    const [a, b] = await Promise.all([flag(uma, vito, false), flag(vito, uma, false)]);
-    const left = [await isAdmin(uma), await isAdmin(vito)].filter(Boolean).length;
-    if (left !== 1 || [a.status, b.status].sort().join() !== "200,404") break;
+  expect((await flag(admin, uma, true)).status === 200 && (await flag(admin, vito, true)).status === 200, "the admin .env names makes two admins");
+  const [a, b] = await Promise.all([flag(uma, vito, false), flag(vito, uma, false)]);
+  expect(a.status === 403 && b.status === 403 && (await isAdmin(uma)) && (await isAdmin(vito)), `neither takes the flag from the other (${a.status} ${b.status})`);
+  for (const [what, method, path, body] of [
+    ["suspend", "POST", `/api/admin/users/${vito.id}/suspend`, { suspended: true }],
+    ["write a reset link for", "POST", `/api/admin/users/${vito.id}/reset-link`, undefined],
+    ["take the second step off", "POST", `/api/admin/users/${vito.id}/two-step-off`, undefined],
+    ["delete", "DELETE", `/api/admin/users/${vito.id}`, undefined],
+    ["suspend the admin .env names", "POST", `/api/admin/users/${admin.id}/suspend`, { suspended: true }],
+  ] as const) {
+    const r = await call(uma, method, path, body);
+    expect(r.status === 403, `nor does one ${what} the other (${r.status})`);
   }
-  expect(flagged === 10, `ten times over, two admins take the flag from each other at once, and one of them keeps it (${flagged} held)`);
-  await flag(admin, uma, false);
-  await flag(admin, vito, false);
+  expect((await flag(admin, uma, false)).status === 200 && (await flag(admin, vito, false)).status === 200, "the admin .env names takes the flag back from both");
 
   // --- an owner's account deleted as the other owner steps down ---------------------------
   // each alone would be allowed; together they would leave the people inside to nobody

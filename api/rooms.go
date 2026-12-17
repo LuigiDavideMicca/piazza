@@ -261,6 +261,29 @@ func groupsFor(ctx context.Context, workspaceID int64) ([]UserGroup, error) {
 	return out, rows.Err()
 }
 
+// groupsSeenBy is the groups as somebody who sees only these people sees
+// them: each with those of its people, and none that has nobody of them
+func groupsSeenBy(groups []UserGroup, people []Person) []UserGroup {
+	seen := make(map[int64]bool, len(people))
+	for _, p := range people {
+		seen[p.ID] = true
+	}
+	out := []UserGroup{}
+	for _, g := range groups {
+		var ids []int64
+		for _, id := range g.UserIDs {
+			if seen[id] {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			g.UserIDs = ids
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // groupMentioned is who a message calls through a group's name, among the
 // people in the room: a group is a way to name them, not a way in
 func groupMentioned(ctx context.Context, workspaceID int64, body string, readers map[int64]string) map[int64]bool {
@@ -379,6 +402,23 @@ func createGroup(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusCreated, UserGroup{ID: id, Handle: in.Handle, Name: in.Name, UserIDs: in.UserIDs})
 }
 
+// keptBySCIM refuses a change by hand to a group the identity provider
+// keeps over SCIM: its members are the provider's word, which rules read
+// to name admins and to take them back. An admin who could add somebody to
+// it would name an admin by the back door (attack round A4). True having
+// answered.
+func keptBySCIM(w http.ResponseWriter, r *http.Request, groupID int64) bool {
+	var kept bool
+	if err := db.DB.QueryRowContext(r.Context(), `select exists (select 1 from scim_groups where group_id = $1)`, groupID).Scan(&kept); err != nil {
+		fail(w, http.StatusInternalServerError, "could not change the group")
+		return true
+	}
+	if kept {
+		fail(w, http.StatusConflict, "the identity provider keeps this group: change it there")
+	}
+	return kept
+}
+
 //borgo:route PUT /api/w/{workspace}/groups/{id}
 func changeGroup(w http.ResponseWriter, r *http.Request) {
 	_, m, ok := require(w, r, RoleAdmin)
@@ -390,6 +430,9 @@ func changeGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if keptBySCIM(w, r, id) {
+		return
+	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not change the group")
@@ -422,6 +465,9 @@ func removeGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if keptBySCIM(w, r, id) {
+		return
+	}
 	res, err := db.DB.ExecContext(r.Context(), `delete from user_groups where id = $1 and workspace_id = $2`, id, m.WorkspaceID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not remove the group")

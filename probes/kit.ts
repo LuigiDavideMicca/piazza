@@ -78,8 +78,10 @@ export function totp(secret: string, at = Date.now()): string {
 // seconds before this one, which the server still takes when a second step
 // begins: the digits of now, and of the thirty seconds after, are then left
 // for two sign-ins without waiting for the clock.
-export async function enrol(c: Client) {
-  const begun = await call(c, "POST", "/api/profile/two-step/begin");
+// Setting it up asks for the password - or, of an account the provider
+// made, a sign-in of the last ten minutes.
+export async function enrol(c: Client, password = "correct horse battery staple") {
+  const begun = await call(c, "POST", "/api/profile/two-step/begin", { password });
   if (begun.status !== 200) throw new Error(`two-step begin: ${begun.status} ${JSON.stringify(begun.body)}`);
   const secret = begun.body.secret as string;
   const confirmed = await call(c, "POST", "/api/profile/two-step/confirm", { code: totp(secret, Date.now() - 30_000) });

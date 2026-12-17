@@ -345,11 +345,16 @@ func login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
 	}
+	if codesHeldBack(w, r, probe.userID, "password") {
+		return
+	}
 	if !secondStep(r.Context(), probe) {
 		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: probe.userID})
+		codeMissed(r, probe.userID)
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 		return
 	}
+	codeRight(r.Context(), probe.userID)
 	noteSession(r, held)
 	signedInWithCode(r, probe, "password")
 	held.send(w)
@@ -465,6 +470,14 @@ type TwoStepBegin struct {
 	URI    string `json:"uri"`
 }
 
+// what setting a second step up begins with: the password, or for an
+// account the provider made, a sign-in of the last ten minutes (confirmed).
+// A browser left open, or a stolen cookie, does not put a step of its own
+// in front of the owner
+type TwoStepStart struct {
+	Password string `json:"password"`
+}
+
 type TwoStepCode struct {
 	Code string `json:"code"`
 }
@@ -485,6 +498,14 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !throttleUser(w, me.UserID, "two-step", 20, time.Hour, "too many attempts") {
+		return
+	}
+	in, err := borgo.Bind[TwoStepStart](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !confirmed(w, r, me, in.Password, "twostep.on") {
 		return
 	}
 	secret, err := totp.NewSecret()
@@ -573,6 +594,8 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 		borgo.Log(r).Error("two-step: other sessions were not closed", "err", err)
 	}
 	audit(r, Event{Kind: "twostep.on"})
+	// and the owner is told, with the way back for one who did not do it
+	sendRescue(r.Context(), me.UserID)
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
 }
 
@@ -648,7 +671,7 @@ func clearTwoStep(ctx context.Context, userID int64, everything bool) error {
 //borgo:route POST /api/admin/users/{user}/two-step-off
 func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	if err := clearTwoStep(r.Context(), id, true); err != nil {
@@ -658,5 +681,6 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
 	audit(r, Event{Kind: "twostep.off", Subject: id})
+	tellAccount(r, id, "took your second step at sign-in off, and every passkey: your password alone signs you in until you set it up again")
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

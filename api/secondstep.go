@@ -26,7 +26,11 @@ const secondStepOwed = "this server asks for a second step at sign-in: set yours
 // step is set up. Read per request, like a role and for the same reason: an
 // admin made today is asked today, and a step turned off is owed again.
 func secondStepPending(ctx context.Context, me Me) bool {
-	who := secondstep.Account{ThroughProvider: me.SSO, Script: me.Script}
+	// a person's own token is the person, and owes what they owe: only a
+	// bot's is a script with no phone. Which door the person came through
+	// is not in a token; it is read below, from whether the account has a
+	// password at all
+	who := secondstep.Account{ThroughProvider: me.SSO, Script: me.Script && !me.Personal}
 	// the database is asked only where its answer could be yes: with the
 	// policy off, or for the provider's people where the step is the
 	// provider's, nothing is read
@@ -35,14 +39,21 @@ func secondStepPending(ctx context.Context, me Me) bool {
 		return false
 	}
 	var username string
+	var providerOnly bool
 	if err := db.DB.QueryRowContext(ctx,
-		`select totp_enabled_at is not null or exists (select 1 from passkeys p where p.user_id = users.id), instance_admin, username
+		`select totp_enabled_at is not null or exists (select 1 from passkeys p where p.user_id = users.id), instance_admin, username,
+		        hash = '!' and exists (select 1 from user_identities i where i.user_id = users.id)
 		   from users where id = $1`, me.UserID,
-	).Scan(&who.Enrolled, &who.Admin, &username); err != nil {
+	).Scan(&who.Enrolled, &who.Admin, &username, &providerOnly); err != nil {
 		// a database that does not answer opens no door
 		return true
 	}
 	who.Admin = who.Admin || instance.admins[username]
+	// a person's token, of an account that has no password and signs in
+	// through the provider alone: the provider's people, as in a browser
+	if me.Personal && providerOnly {
+		who.ThroughProvider = true
+	}
 	return secondstep.MustEnrol(instance.requireTwoStep, instance.ssoSecondStep, who)
 }
 
@@ -160,7 +171,10 @@ func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, 
 	if err != nil {
 		return false, err
 	}
-	if !secondstep.AsksAfterProvider(instance.ssoSecondStep, probe.secret != "" || probe.passkey) {
+	// wanted, not "has a secret that opened": a secret that no longer opens
+	// leaves the step wanted and answerable by a recovery code only - the
+	// door stays shut, as after a password
+	if !secondstep.AsksAfterProvider(instance.ssoSecondStep, probe.wanted) {
 		return false, nil
 	}
 	ssoStepSet(w, ssoWait(me, next), int(ssoStepWait/time.Second))
@@ -232,7 +246,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 	// read again now: suspended since, and there is no account; the second
 	// step taken off since by an admin, and there is no code to ask
 	probe, err := twoStepOf(r.Context(), waiting.me.Username)
-	if err != nil || ((probe.secret != "" || probe.passkey) && probe.userID != waiting.me.UserID) {
+	if err != nil || (probe.wanted && probe.userID != waiting.me.UserID) {
 		ssoWaitOver(token)
 		ssoStepSet(w, "", -1)
 		fail(w, http.StatusUnauthorized, "that sign-in ran out of time: begin it again")
@@ -247,13 +261,20 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		viaPasskey = true
-	} else if probe.secret != "" || probe.passkey {
+	} else if probe.wanted {
 		probe.code = strings.TrimSpace(in.Code)
+		if codesHeldBack(w, r, waiting.me.UserID, "provider") {
+			return
+		}
 		if probe.code == "" || !secondStep(r.Context(), probe) {
 			audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
+			if probe.code != "" {
+				codeMissed(r, waiting.me.UserID)
+			}
 			refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 			return
 		}
+		codeRight(r.Context(), waiting.me.UserID)
 	}
 	if !ssoWaitOver(token) {
 		fail(w, http.StatusUnauthorized, "that sign-in ran out of time: begin it again")

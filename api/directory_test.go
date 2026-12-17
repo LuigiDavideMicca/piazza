@@ -102,6 +102,15 @@ func (d *directoryWorld) in(room, user int64) bool {
 	return in
 }
 
+// an invite by the owner, waiting for somebody's address, which they have
+// confirmed: a rule lets in nobody the workspace did not ask for
+func (d *directoryWorld) invite(user int64) {
+	d.exec(`update users set email_verified_at = now() where id = $1`, user)
+	d.exec(`insert into invites (token, workspace_id, role, email, created_by, expires_at, hashed)
+	        select $1, $2, 'member', email, $3, now() + interval '1 day', true from users where id = $4`,
+		tokenHash(randomHex(16)), d.ws, d.owner, user)
+}
+
 // somebody who signs in through the provider, in these groups
 func (d *directoryWorld) signIn(user int64, subject string, groups ...string) {
 	d.exec(`insert into user_identities (issuer, subject, user_id) values ($1, $2, $3) on conflict do nothing`, sso.Issuer, subject, user)
@@ -123,6 +132,8 @@ func TestDirectoryRulesLetInAndPutAway(t *testing.T) {
 	          ($1, 'Engineering', 'member', $2, $4), ($1, 'eng-leads', 'admin', '{}', $4), ($1, 'Vault keepers', null, $3, $4)`,
 		d.ws, []int64{d.eng}, []int64{d.vault, 999999}, d.owner)
 	ada, bob, cyd := d.user("Ada", false), d.user("Bob", false), d.user("Cyd", false)
+	d.invite(ada)
+	d.invite(cyd)
 	// Bob joined the vault by himself before any rule named it
 	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, bob)
 	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, d.vault, bob)
@@ -387,7 +398,14 @@ func TestSCIMAsEntraSpeaksIt(t *testing.T) {
 	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, member)
 	var mia string
 	db.DB.QueryRow(`select email from users where id = $1`, member).Scan(&mia)
+	// not while the address is one nobody confirmed: whoever typed it may
+	// not be its owner
 	status, out := c.do("GET", `/api/scim/v2/Users?filter=userName+eq+%22`+mia+`%22`, "")
+	if status != 200 || len(listed(out)) != 0 {
+		t.Fatalf("Mia, adopted at an address she never confirmed: %d %v", status, out)
+	}
+	d.exec(`update users set email_verified_at = now() where id = $1`, member)
+	status, out = c.do("GET", `/api/scim/v2/Users?filter=userName+eq+%22`+mia+`%22`, "")
 	if status != 200 || len(listed(out)) != 1 || listed(out)[0]["active"] != true {
 		t.Fatalf("Mia, adopted: %d %v", status, out)
 	}
@@ -516,6 +534,8 @@ func TestARuleSkipsTheRoomsItNoLongerOpens(t *testing.T) {
 	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, 'Engineering', 'member', $2, $3)`,
 		d.ws, []int64{d.eng, d.vault, lounge}, admin)
 	ada, bea := d.user("Ada", false), d.user("Bea", false)
+	d.invite(ada)
+	d.invite(bea)
 
 	d.signIn(ada, "ada", "Engineering")
 	if !d.in(d.eng, ada) || !d.in(d.vault, ada) || !d.in(lounge, ada) {

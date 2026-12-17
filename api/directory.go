@@ -219,9 +219,12 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 		            select g.external_id from scim_groups g join user_group_members m on m.group_id = g.group_id
 		             where g.workspace_id = w.id and m.user_id = $2 and g.external_id <> '') names),
 		        (select count(*) from memberships where workspace_id = w.id and role = 'owner' and user_id <> $2),
-		        coalesce((select role from directory_roles where workspace_id = w.id and user_id = $2), '')
+		        coalesce((select role from directory_roles where workspace_id = w.id and user_id = $2), ''),
+		        coalesce((select role from memberships_away where workspace_id = w.id and user_id = $2), ''),
+		        exists (select 1 from invites i join users u on u.id = $2
+		                 where i.workspace_id = w.id and lower(i.email) = u.email and u.email_verified_at is not null and `+inviteAlive+`)
 		   from workspaces w where w.id = $1`, workspaceID, userID, directoryIssuer()).Scan(
-		&slug, &f.Decides, &f.Role, &f.Away, &f.Linked, &providerGroups, &scimActive, &scimGroups, &f.OtherOwners, &f.Granted)
+		&slug, &f.Decides, &f.Role, &f.Away, &f.Linked, &providerGroups, &scimActive, &scimGroups, &f.OtherOwners, &f.Granted, &f.AwayRole, &f.Invited)
 	if err != nil {
 		return f, "", err
 	}
@@ -507,6 +510,7 @@ func dropTokensFrom(ctx context.Context, workspaceID, userID int64) {
 	if n, _ := res.RowsAffected(); n > 0 {
 		auditFrom(ctx, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
+	stopOrphanHooks(ctx, db.DB, workspaceID, 0)
 }
 
 // ---------------------------------------------------------------------------

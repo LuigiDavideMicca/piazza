@@ -44,7 +44,7 @@ for (const [what, method, path, body] of [
   ["read the record", "GET", `${W}/actions`, undefined],
   ["open a workspace", "POST", "/api/workspaces", { slug: "x-x", name: "x" }],
   ["change a profile", "PATCH", "/api/profile", { displayName: "x", statusEmoji: "", statusText: "", bio: "" }],
-  ["turn on a second step", "POST", "/api/profile/two-step/begin", undefined],
+  ["turn on a second step", "POST", "/api/profile/two-step/begin", { password: "x" }],
   ["read the instance's admin page", "GET", "/api/admin/overview", undefined],
 ] as const) {
   t = await asToken(token, method, path, body);

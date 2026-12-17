@@ -38,7 +38,9 @@ function QrCode({ text, label }: { text: string; label: string }) {
 // so beside the way to turn it off. kept: where "I have kept them" leads,
 // on the page somebody is held at until they have set it up.
 // passkeys: how many the account keeps, each a second step of its own.
-export function TwoStep({ on, asked = false, kept, passkeys = 0 }: { on: boolean; asked?: boolean; kept?: string; passkeys?: number }) {
+// password: the account has one, and setting the step up asks for it; one
+// the identity provider made is asked for a sign-in of the last ten minutes.
+export function TwoStep({ on, asked = false, kept, passkeys = 0, password: hasPassword = true }: { on: boolean; asked?: boolean; kept?: string; passkeys?: number; password?: boolean }) {
   const t = useT();
   const [enabled, setEnabled] = useState(on);
   const [setup, setSetup] = useState<TwoStepBegin | null>(null);
@@ -47,8 +49,11 @@ export function TwoStep({ on, asked = false, kept, passkeys = 0 }: { on: boolean
   const [password, setPassword] = useState("");
   const [said, setSaid] = useState("");
   const begin = async () => {
-    const r = await post("/api/profile/two-step/begin").catch(() => null);
-    if (r?.ok) setSetup(r.data as TwoStepBegin);
+    const r = await post("/api/profile/two-step/begin", { password }).catch(() => null);
+    if (r?.ok) {
+      setSetup(r.data as TwoStepBegin);
+      setPassword("");
+    }
     setSaid(r ? r.error : "the connection dropped");
   };
   const confirm = async () => {
@@ -138,9 +143,17 @@ export function TwoStep({ on, asked = false, kept, passkeys = 0 }: { on: boolean
               ? t("Off: your passkeys are your second step. An authenticator app's six digits can be one too, for a device without a passkey.")
               : t("Off: your password alone signs you in. With a second step, whoever learns the password still needs your phone. It works with any authenticator app.")}
           </p>
-          <button type="button" className="button small" onClick={begin}>
-            {t("Set it up")}
-          </button>
+          <div className="stack inline">
+            {hasPassword && (
+              <label className="field">
+                <span>{t("Your password")}</span>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              </label>
+            )}
+            <button type="button" className="button small" onClick={begin} disabled={hasPassword && !password}>
+              {t("Set it up")}
+            </button>
+          </div>
         </>
       )}
       {said && (

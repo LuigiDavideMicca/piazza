@@ -19,13 +19,14 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | Kind | When |
 | --- | --- |
 | `signin.password`, `signin.provider` | a sign-in with the password or through the identity provider, and each that failed, with why |
-| `signin.second-step` | the code after the password or the provider: right, wrong, or too many tried |
+| `signin.second-step` | the code after the password or the provider: right, wrong, or too many tried; from 0.9, *codes held* when ten wrong codes in a row hold the account's codes back, and every code refused while they are |
+| `signin.linked` | an account here linked to the identity provider's person by its confirmed address, at their first sign-in through it (0.9): every browser signed in before was signed out |
 | `recovery.used` | a code kept for a lost phone signed somebody in |
 | `signin.passkey` | a sign-in with a passkey (0.8): by itself, or as the second step after the password or the provider, which the line says; and each that failed, with why - it ran out of time, a passkey the server does not keep or another account's, a signature that is not right, a copy caught by its counter going back, too many tries, a passkey alone where `PASSKEYS=second-step` lets one be only the step after the password. Never the key, the credential's id, or the account's handle |
 | `passkey.added`, `passkey.removed` | a passkey made or taken away by its person (0.8), by the name they gave it; and each refused for a wrong password |
 | `signout`, `session.closed`, `session.revoked-all` | signing out, closing one browser, signing every other browser out |
-| `password.changed`, `password.reset`, `email.changed` | a change, and one refused for a wrong password; a new password from a reset link. The addresses are not written |
-| `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin |
+| `password.changed`, `password.reset`, `email.changed`, `email.change-asked` | a change, and one refused for a wrong password; a new password from a reset link; from 0.9, where the server sends mail, a move to another address asked for, and the move once the new address opened its link. The addresses are not written |
+| `twostep.on`, `twostep.off` | turned on or off, by its person or by an instance admin; from 0.9, taken off by the link of the letter sent when it was turned on (*rescue link*), or by the first reset link to an address the account had never confirmed (*first confirmed address*) |
 | `token.created`, `token.rotated`, `token.revoked`, `token.used` | a bot's token. *Used* is written once a day per token, the first time it opens something that day, not on every call |
 | `token.personal-created`, `token.personal-revoked`, `token.personal-used` | a member's own token (0.8): made, with its name, what it may do and its last day; withdrawn, by its person, by an owner, or because its person left; used, once a day as a bot's |
 | `message.deleted` | an admin or an owner deleted somebody else's message (0.8): who, whose, in which room, when. Never what it said. A message deleted by its own author is not written. Taken away through a report, the target says so, and names the room only if the admin could read it |
@@ -35,6 +36,7 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `report.made`, `report.resolved`, `report.dismissed` | a message reported and what an admin decided (0.8): the kind of thing reported and where - a public room by name, otherwise *a private room* or *a conversation* - never the reason written, nor the message |
 | `instance.setting` | an instance admin decided a setting from the admin page, or gave it back to `.env` (0.8): the variable and its new value; for a notice's text, the variable alone |
 | `webhook.created`, `webhook.removed`, `outgoing.created`, `outgoing.removed` | incoming and outgoing webhooks |
+| `webhook.stopped`, `outgoing.stopped` | a hook stopped because whoever made it can no longer read its room (0.9), with nobody as who did it |
 | `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken (for a workspace: asked for, since 0.6 an export is prepared and then downloaded once) |
 | `import.workspace` | a workspace brought in from an archive, piazza's own or Slack's; the target says which |
 | `member.claimed` | what an import kept for somebody, claimed through an invite written for it |
@@ -45,6 +47,7 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `directory.lapsed` | an account signed out because the provider had not vouched for it within `OIDC_RECHECK` (0.8). The instance's, not a workspace's |
 | `files.sealing-on`, `files.key-changed`, `files.sealed`, `files.sealing-off`, `files.unsealed` | what seals the files the server keeps (0.9), with nobody as who did it: a start that seals files from then on, with the key's eight-digit name; a start with another key than the last, from which to which; the pass through every kind of file for a key, with how many it sealed, sealed again and could not open - from then on the previous key may go; a start without a `DATA_KEY` after files were sealed; `piazza unseal-files` through, with how many files and words it wrote back as they came. Never a key, only its name. The instance's, not a workspace's |
 | `admin.suspended`, `admin.let-back-in`, `admin.granted`, `admin.revoked`, `admin.reset-link`, `admin.account-deleted`, `account.deleted` | what an instance admin did to an account, and an account deleted by its own person |
+| `admin.confirmed` | an instance admin showed again, with the password and the code, that it is them, before acting on other accounts (0.9); and each time it failed |
 
 Each line has the time, the kind, *ok* or *failed* and why, who did it and to whom (by username, as it was then: an account can be deleted, the line stays), the workspace when it is a workspace's, what it was done to by name, the network and the browser's family.
 

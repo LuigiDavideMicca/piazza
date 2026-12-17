@@ -67,6 +67,7 @@ export default function Reset({ who, instance, closed, actionData }: { who: Rese
       <p className="eyebrow">@{who.username}</p>
       <h1>{t("Choose a new password")}</h1>
       <p className="lead">{t("Ciao {name}. Every browser signed in with the old one will be signed out.", { name: who.displayName })}</p>
+      {who.rescue && <p>{t("This link came with the letter that said a second step was turned on. Choosing a password here also takes that second step away, and every passkey: set them up again once you are back in.")}</p>}
       <form method="post" className="stack">
         <CsrfField />
         {/* a password manager files the new password under the right name */}

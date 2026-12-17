@@ -13,6 +13,19 @@ export interface AdminActions {
   hasMore: boolean;
 }
 
+// AdminConfirm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface AdminConfirm$Request {
+  password?: string | null;
+  code?: string | null;
+}
+
+export interface AdminConfirmed {
+  until: string;
+}
+
 export interface WorkCount {
   kind: string;
   state: string;
@@ -73,6 +86,9 @@ export interface AdminOverview {
   stricterWorkspaces: number;
   passwordMin: number;
   commonRefused: number;
+  confirmedUntil: string | null;
+  confirmPassword: boolean;
+  confirmCode: boolean;
 }
 
 export interface SecurityEvent {
@@ -431,6 +447,7 @@ export interface ForgotPassword$Request {
 export interface ResetInfo {
   username: string;
   displayName: string;
+  rescue: boolean;
 }
 
 // NewPassword as encoding/json reads it, which is not
@@ -656,6 +673,14 @@ export interface SessionEntry {
 
 export interface SessionList {
   sessions: Array<SessionEntry> | null;
+}
+
+// TwoStepStart as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface TwoStepStart$Request {
+  password?: string | null;
 }
 
 export interface TwoStepBegin {
@@ -1524,6 +1549,8 @@ export interface Webhook {
   channelId: number;
   channelName: string;
   lastUsed: string | null;
+  maker: string;
+  stopped: boolean;
 }
 
 export interface Outgoing {
@@ -1536,6 +1563,8 @@ export interface Outgoing {
   lastStatus: number;
   lastAt: string | null;
   stopped: boolean;
+  stoppedBecause: string;
+  maker: string;
 }
 
 export interface Integrations {
@@ -2117,6 +2146,7 @@ type __app_Channel = Channel;
 declare module "borgo-framework" {
   interface ApiRoutes {
     "GET /api/admin/actions": { response: AdminActions };
+    "POST /api/admin/confirm": { response: AdminConfirmed; request: AdminConfirm$Request };
     "GET /api/admin/jobs": { response: AdminWork };
     "DELETE /api/admin/jobs/{id}": { response: Done };
     "POST /api/admin/jobs/{id}/retry": { response: Done };
@@ -2185,7 +2215,7 @@ declare module "borgo-framework" {
     "GET /api/profile/sessions": { response: SessionList };
     "POST /api/profile/sessions/revoke": { response: Done };
     "DELETE /api/profile/sessions/{id}": { response: Done };
-    "POST /api/profile/two-step/begin": { response: TwoStepBegin };
+    "POST /api/profile/two-step/begin": { response: TwoStepBegin; request: TwoStepStart$Request };
     "POST /api/profile/two-step/confirm": { response: RecoveryCodes; request: TwoStepCode$Request };
     "POST /api/profile/two-step/off": { response: Done; request: TwoStepOff$Request };
     "POST /api/profile/verify": { response: Done };

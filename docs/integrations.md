@@ -48,6 +48,7 @@ From 0.8 a member can also cut a token for themselves, under *Your tokens* in th
 - **It is its person, in one workspace.** It reads the rooms they read and writes as them, with their name. Another workspace they are in answers `404`, a file kept in another too.
 - **It is less than its person.** An admin's or an owner's token keeps nothing of the workspace: no people, invites, roles, settings, retention, holds, reports, record, security log or export, and it deletes nobody else's message. Those are done in a browser, by a person.
 - **It is listed and withdrawn.** By its person; and an owner sees everybody's - never the tokens - and can withdraw any. Leaving the workspace, being removed, deactivated or made a guest withdraws them all: brought back, a member cuts new ones. And so does what a person does when another hand may have been on their account - changing or resetting the password, *sign out everywhere else* - in every workspace: a token cut by that hand would otherwise read for up to a year.
+- **It owes what its person owes.** Where `REQUIRE_TWO_STEP` asks the account for a second step it has not set up, the token is answered `403` with the words the browser gets, until it has (from 0.9; before, a token cut earlier read on).
 - **It is in the security log**: made, withdrawn, and the first time each day it opens something (`token.personal-created`, `token.personal-revoked`, `token.personal-used`).
 - 120 requests a minute, no cookie and no CSRF token, as a bot's.
 
@@ -113,6 +114,12 @@ Besides them, `ready` first, `missed` when the stream fell behind (below) and `c
 - **Only a token opens it.** A person in a browser has the page's own socket, and is answered `403` here. A token that only writes is answered `403` too: listening is reading.
 
 Why not the socket the pages use: it reads a cookie, not a token, asks for an `Origin` a script does not send, and decides once, when it opens, what it may hear. A token is a key that can be withdrawn at any moment, so its stream asks event by event.
+
+## Hooks act with their maker's rights
+
+From 0.9 an incoming or an outgoing webhook acts for whoever made it: an outgoing one reads its room for them, an incoming one writes in it. Once its maker can no longer read the room - taken out of a private room, out of the workspace, suspended, deleted - the hook is **stopped**: the outgoing one is handed no more messages, the incoming one answers `403`, and both say so in *Integrations* and in the security log (`outgoing.stopped`, `webhook.stopped`). A stopped hook stays stopped; an admin removes it, and somebody who reads the room makes it again if it is still wanted. Before 0.9, somebody taken out of a private room went on reading it at an address of theirs (attack round A6).
+
+*Integrations* says who made each hook. A hook on a private room the reading admin is not in is listed without the room's name, as *a private room you are not in*.
 
 ## An address that writes in a room
 

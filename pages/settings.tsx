@@ -353,7 +353,7 @@ export default function Settings({
             </button>
           </form>
         </details>
-        <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
+        <Saved when={actionData?.done === "email"}>{instance.mail ? t("A letter went to the new address: the account moves there when the link in it is opened.") : t("Changed.")}</Saved>
       </section>
 
       <section className="settings-block" id="password">
@@ -566,6 +566,7 @@ export default function Settings({
           on={profile.twoStep}
           asked={profile.passkeys === 0 && (instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin))}
           passkeys={profile.passkeys}
+          password={passkeys.password}
         />
         <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} alone={instance.passkeySignIn} />
         <Browsers initial={sessions} />

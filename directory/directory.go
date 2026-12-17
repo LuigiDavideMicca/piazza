@@ -48,6 +48,11 @@ type Facts struct {
 	// why they are away from it, "" when they are not: "deactivated" (by an
 	// admin), "expired" (a guest's last day), "unclaimed", or "directory"
 	Away string
+	// the role they held when they were put away, "" when they are not
+	AwayRole string
+	// an invite to this workspace waits for their address, which they have
+	// confirmed: the workspace asked for them, as it does over SCIM
+	Invited bool
 	// they have signed in through the provider
 	Linked bool
 	// the groups the provider's last sign-in said, and whether it said any:
@@ -156,8 +161,17 @@ func Highest(rules []Rule) string {
 // and no rule lets in is put away. An admin's own decision stands against
 // the directory both ways: somebody an admin deactivated is not brought
 // back by it, and somebody a guest's last day put away neither. An owner's
-// role is never the directory's to change, and the last owner is never put
-// away: a workspace keeps one, as everywhere else.
+// role is never the directory's to change - nor after the directory put
+// them away and brought them back -, and the last owner is never put away:
+// a workspace keeps one, as everywhere else. An admin an owner named by
+// hand is not lowered by a rule either: only a role a rule gave, a rule
+// takes back, and a rule an admin writes does not undo an owner's word.
+//
+// A rule lets in only somebody the workspace already holds or asked for:
+// inside, put away by the directory, held over its own SCIM, or invited at
+// a confirmed address. On a server where anybody opens a workspace, a
+// provider's group is not a way for a stranger's workspace to pull the
+// provider's people in (attack round A8).
 func Decide(f Facts) Decision {
 	matched := Matching(f.Rules, f.Groups())
 	role := Highest(matched)
@@ -200,6 +214,11 @@ func Decide(f Facts) Decision {
 	}
 
 	inside := f.Role != ""
+	// the role held now, or held when the directory put them away
+	held := f.Role
+	if !inside && f.Away == "directory" {
+		held = f.AwayRole
+	}
 	switch d.Move {
 	case Join:
 		switch {
@@ -210,6 +229,9 @@ func Decide(f Facts) Decision {
 		case f.Away != "":
 			// an admin's decision, or a guest's day: theirs stands
 			return Decision{Move: Stay, Why: "away by an admin's decision"}
+		case !f.SCIM && !f.Invited:
+			// a stranger to this workspace: its rules are not theirs
+			return Decision{Move: Stay, Why: "not of this workspace"}
 		}
 	case Leave:
 		if !inside {
@@ -220,7 +242,10 @@ func Decide(f Facts) Decision {
 			return Decision{Move: Stay, Why: "the last owner"}
 		}
 	}
-	if f.Role == Owner {
+	if held == Owner {
+		d.Role = ""
+	}
+	if held == Admin && f.Granted != Admin && d.Role != "" && rank[d.Role] < rank[Admin] {
 		d.Role = ""
 	}
 	if d.Role == f.Role {

@@ -25,6 +25,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 	"github.com/LuigiDavideMicca/borgo/jobs"
 
+	"piazza/access"
 	"piazza/db"
 	"piazza/env"
 	"piazza/linkpreview"
@@ -50,11 +51,17 @@ type Bot struct {
 }
 
 type Webhook struct {
-	ID          int64      `json:"id"`
-	Name        string     `json:"name"`
-	ChannelID   int64      `json:"channelId"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	ChannelID int64  `json:"channelId"`
+	// "" for a private room the reader is not in: its name is not theirs to
+	// read here either (attack round A13)
 	ChannelName string     `json:"channelName"`
 	LastUsed    *time.Time `json:"lastUsed"`
+	// who made it, "" for an account gone; and stopped because they can no
+	// longer read its room
+	Maker   string `json:"maker"`
+	Stopped bool   `json:"stopped"`
 }
 
 type Outgoing struct {
@@ -66,8 +73,11 @@ type Outgoing struct {
 	Trigger     string     `json:"trigger"`
 	LastStatus  int        `json:"lastStatus"`
 	LastAt      *time.Time `json:"lastAt"`
-	// stopped after too many deliveries in a row that failed
-	Stopped bool `json:"stopped"`
+	// stopped after too many deliveries in a row that failed, or because
+	// whoever made it can no longer read its room: "failures" or "maker"
+	Stopped        bool   `json:"stopped"`
+	StoppedBecause string `json:"stoppedBecause"`
+	Maker          string `json:"maker"`
 }
 
 type Integrations struct {
@@ -152,12 +162,60 @@ func integrationsFull(ctx context.Context, workspaceID int64) bool {
 	return n >= maxIntegrations
 }
 
+// A hook acts with the rights of whoever made it: an outgoing one reads its
+// room for them, an incoming one writes in it. Before 0.9 a hook outlived
+// its maker's access, and somebody taken out of a private room, or out of
+// the workspace, went on reading it at an address of theirs (attack round
+// A6). A hook whose maker can no longer read its room - out of it, out of
+// the workspace, suspended, deleted - is stopped: it posts nothing, takes
+// nothing, and stays stopped until an admin removes it. Asked where the
+// hook acts, and swept wherever somebody loses a workspace.
+func hookMakerReads(alias string) string {
+	return `exists (select 1 from channels c
+	   join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = ` + alias + `.created_by
+	   join users maker on maker.id = mem.user_id and maker.suspended_at is null
+	   left join channel_members cm on cm.channel_id = c.id and cm.user_id = mem.user_id
+	  where c.id = ` + alias + `.channel_id and ` + presentMem + ` and ` + access.ReadableSQL + `)`
+}
+
+// stopOrphanHooks stops the hooks whose makers can no longer read their
+// rooms: of one room, or (room 0) of a whole workspace
+func stopOrphanHooks(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, workspaceID, roomID int64) {
+	for _, table := range []struct{ name, kind string }{{"outgoing_hooks", "outgoing.stopped"}, {"webhooks", "webhook.stopped"}} {
+		rows, err := q.QueryContext(ctx,
+			`update `+table.name+` o set stopped_at = now()
+			  where o.workspace_id = $1 and ($2 = 0 or o.channel_id = $2) and o.stopped_at is null and not `+hookMakerReads("o")+`
+			  returning o.id, o.channel_id`, workspaceID, roomID)
+		if err != nil {
+			log.Printf("hooks: not stopped: %v", err)
+			continue
+		}
+		var stopped [][2]int64
+		for rows.Next() {
+			var id, room int64
+			if rows.Scan(&id, &room) == nil {
+				stopped = append(stopped, [2]int64{id, room})
+			}
+		}
+		rows.Close()
+		for _, h := range stopped {
+			log.Printf("hooks: %s %d of room %d stopped: whoever made it can no longer read its room", table.name, h[0], h[1])
+			auditFrom(ctx, Event{Kind: table.kind, Workspace: workspaceID, Target: "hook " + itoa(h[0]), Reason: "its maker can no longer read its room"})
+		}
+	}
+}
+
 //borgo:route GET /api/w/{workspace}/integrations
 func listIntegrations(w http.ResponseWriter, r *http.Request) {
 	_, m, ok := require(w, r, RoleAdmin)
 	if !ok {
 		return
 	}
+	stopOrphanHooks(r.Context(), db.DB, m.WorkspaceID, 0)
+	// the name of a private room is said only to whoever is in it
+	const roomName = `case when c.kind = 'public' or exists (select 1 from channel_members x where x.channel_id = c.id and x.user_id = $2) then c.name else '' end`
 	out := Integrations{Bots: []Bot{}, Webhooks: []Webhook{}, Outgoing: []Outgoing{}, OutgoingTo: outgoingTo()}
 	const broke = "could not list the integrations"
 	bots, err := db.DB.QueryContext(r.Context(),
@@ -177,9 +235,9 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 		out.Bots = append(out.Bots, b)
 	}
 	hooks, err := db.DB.QueryContext(r.Context(),
-		`select h.id, u.display_name, h.channel_id, c.name, h.last_used_at
-		   from webhooks h join users u on u.id = h.user_id join channels c on c.id = h.channel_id
-		  where h.workspace_id = $1 order by u.display_name`, m.WorkspaceID)
+		`select h.id, u.display_name, h.channel_id, `+roomName+`, h.last_used_at, coalesce(mk.display_name, ''), h.stopped_at is not null
+		   from webhooks h join users u on u.id = h.user_id join channels c on c.id = h.channel_id left join users mk on mk.id = h.created_by
+		  where h.workspace_id = $1 order by u.display_name`, m.WorkspaceID, m.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
@@ -187,16 +245,17 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 	defer hooks.Close()
 	for hooks.Next() {
 		var h Webhook
-		if err := hooks.Scan(&h.ID, &h.Name, &h.ChannelID, &h.ChannelName, &h.LastUsed); err != nil {
+		if err := hooks.Scan(&h.ID, &h.Name, &h.ChannelID, &h.ChannelName, &h.LastUsed, &h.Maker, &h.Stopped); err != nil {
 			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
 		out.Webhooks = append(out.Webhooks, h)
 	}
 	outs, err := db.DB.QueryContext(r.Context(),
-		`select o.id, u.display_name, o.channel_id, c.name, o.url, o.trigger, o.last_status, o.last_at, o.failures >= $2
-		   from outgoing_hooks o join users u on u.id = o.user_id join channels c on c.id = o.channel_id
-		  where o.workspace_id = $1 order by u.display_name`, m.WorkspaceID, outgoingGiveUp)
+		`select o.id, u.display_name, o.channel_id, `+strings.ReplaceAll(roomName, "$2", "$3")+`, o.url, o.trigger, o.last_status, o.last_at,
+		        case when o.stopped_at is not null then 'maker' when o.failures >= $2 then 'failures' else '' end, coalesce(mk.display_name, '')
+		   from outgoing_hooks o join users u on u.id = o.user_id join channels c on c.id = o.channel_id left join users mk on mk.id = o.created_by
+		  where o.workspace_id = $1 order by u.display_name`, m.WorkspaceID, outgoingGiveUp, m.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
@@ -204,10 +263,11 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 	defer outs.Close()
 	for outs.Next() {
 		var o Outgoing
-		if err := outs.Scan(&o.ID, &o.Name, &o.ChannelID, &o.ChannelName, &o.URL, &o.Trigger, &o.LastStatus, &o.LastAt, &o.Stopped); err != nil {
+		if err := outs.Scan(&o.ID, &o.Name, &o.ChannelID, &o.ChannelName, &o.URL, &o.Trigger, &o.LastStatus, &o.LastAt, &o.StoppedBecause, &o.Maker); err != nil {
 			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
+		o.Stopped = o.StoppedBecause != ""
 		out.Outgoing = append(out.Outgoing, o)
 	}
 	borgo.JSON(w, http.StatusOK, out)
@@ -384,7 +444,7 @@ func createWebhook(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	noted(r, m.WorkspaceID, "webhook-made", name+" into #"+c.Name)
+	notedIn(r, m.WorkspaceID, "webhook-made", name+" into #"+c.Name, name+" into "+unnamedRoom, c)
 	audit(r, Event{Kind: "webhook.created", Workspace: m.WorkspaceID, Target: name + " into #" + c.Name})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: token, URL: instance.publicURL + "/api/hooks/" + token})
@@ -421,12 +481,18 @@ func postWebhook(w http.ResponseWriter, r *http.Request) {
 	var c Channel
 	var hookID int64
 	var slug string
+	var reads bool
 	err := scanChannel(db.DB.QueryRowContext(r.Context(),
-		`select `+channelColumns+`, h.id, u.id, u.username, u.display_name, w.slug
+		`select `+channelColumns+`, h.id, u.id, u.username, u.display_name, w.slug, h.stopped_at is null and `+hookMakerReads("h")+`
 		   from webhooks h join channels c on c.id = h.channel_id join users u on u.id = h.user_id join workspaces w on w.id = h.workspace_id
-		  where h.token_hash = $1`, tokenHash(token)), &c, &hookID, &bot.UserID, &bot.Username, &bot.DisplayName, &slug)
+		  where h.token_hash = $1`, tokenHash(token)), &c, &hookID, &bot.UserID, &bot.Username, &bot.DisplayName, &slug, &reads)
 	if err != nil {
 		fail(w, http.StatusNotFound, "no such webhook")
+		return
+	}
+	if !reads {
+		stopOrphanHooks(r.Context(), db.DB, c.WorkspaceID, c.ID)
+		fail(w, http.StatusForbidden, "this webhook is stopped: whoever made it can no longer read its room")
 		return
 	}
 	if ok, wait := limits.allow("hook|"+strconv.FormatInt(hookID, 10), 60, time.Minute); !ok {
@@ -656,7 +722,7 @@ func createOutgoing(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
-	noted(r, m.WorkspaceID, "outgoing-hook-made", name+" from #"+c.Name+" to "+target.Host)
+	notedIn(r, m.WorkspaceID, "outgoing-hook-made", name+" from #"+c.Name+" to "+target.Host, name+" from "+unnamedRoom+" to "+target.Host, c)
 	audit(r, Event{Kind: "outgoing.created", Workspace: m.WorkspaceID, Target: name + " from #" + c.Name + " to " + target.Host})
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	borgo.JSON(w, http.StatusCreated, Secret{ID: id, Name: name, Secret: secret})
@@ -697,8 +763,10 @@ func queueHooks(ctx context.Context, tx *sql.Tx, c Channel, slug string, message
 	if outgoingTo() == "off" {
 		return nil
 	}
+	// a hook whose maker can no longer read the room hears nothing of it
+	stopOrphanHooks(ctx, tx, c.WorkspaceID, c.ID)
 	rows, err := tx.QueryContext(ctx,
-		`select id, trigger from outgoing_hooks where channel_id = $1 and failures < $2`, c.ID, outgoingGiveUp)
+		`select id, trigger from outgoing_hooks where channel_id = $1 and failures < $2 and stopped_at is null`, c.ID, outgoingGiveUp)
 	if err != nil {
 		return err
 	}
@@ -754,13 +822,22 @@ func runWebhook(ctx context.Context, j jobs.Job) error {
 		url, secret, trigger string
 		failures             int
 		bot                  Me
+		reads                bool
 	}
 	err := db.DB.QueryRowContext(ctx,
-		`select o.url, o.secret, o.trigger, o.failures, u.id, u.username, u.display_name
+		`select o.url, o.secret, o.trigger, o.failures, u.id, u.username, u.display_name,
+		        o.stopped_at is null and `+hookMakerReads("o")+`
 		   from outgoing_hooks o join users u on u.id = o.user_id where o.id = $1`, p.Hook,
-	).Scan(&h.url, &h.secret, &h.trigger, &h.failures, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName)
+	).Scan(&h.url, &h.secret, &h.trigger, &h.failures, &h.bot.UserID, &h.bot.Username, &h.bot.DisplayName, &h.reads)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && h.failures >= outgoingGiveUp) {
 		// removed, or stopped after too many deliveries that failed
+		return nil
+	}
+	if err == nil && !h.reads {
+		// its maker lost the room between the message and the post
+		var workspaceID int64
+		db.DB.QueryRowContext(ctx, `select workspace_id from outgoing_hooks where id = $1`, p.Hook).Scan(&workspaceID)
+		stopOrphanHooks(ctx, db.DB, workspaceID, p.Channel)
 		return nil
 	}
 	if err != nil {

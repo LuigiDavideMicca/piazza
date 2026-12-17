@@ -11,6 +11,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GET` | `/api/admin/actions` | yes | - | `before` |  | `200` `AdminActions` | What was done from this page, newest first. |
+| `POST` | `/api/admin/confirm` | yes | - |  | `AdminConfirm$Request` | `200` `AdminConfirmed` |  |
 | `GET` | `/api/admin/jobs` | yes | - |  |  | `200` `AdminWork` | The work waiting, running, done and given up, by kind, and what gave up with the reason. |
 | `DELETE` | `/api/admin/jobs/{id}` | yes | - |  |  | `200` `Done` |  |
 | `POST` | `/api/admin/jobs/{id}/retry` | yes | - |  |  | `200` `Done` | a dead job is given all its attempts again, from now |
@@ -154,7 +155,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `GET` | `/api/profile/sessions` | yes | - |  |  | `200` `SessionList` |  |
 | `DELETE` | `/api/profile/sessions/{id}` | yes | - |  |  | `200` `Done` |  |
 | `POST` | `/api/profile/sessions/revoke` | yes | - |  |  | `200` `Done` |  |
-| `POST` | `/api/profile/two-step/begin` | yes | - |  |  | `200` `TwoStepBegin` |  |
+| `POST` | `/api/profile/two-step/begin` | yes | - |  | `TwoStepStart$Request` | `200` `TwoStepBegin` |  |
 | `POST` | `/api/profile/two-step/confirm` | yes | - |  | `TwoStepCode$Request` | `200` `RecoveryCodes` |  |
 | `POST` | `/api/profile/two-step/off` | yes | - |  | `TwoStepOff$Request` | `200` `Done` |  |
 | `POST` | `/api/profile/verify` | yes | - |  |  | `200` `Done` | a letter with a new confirmation link, for whoever lost the first |
@@ -597,8 +598,10 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Activity`: `workspace` string, `channelId` number, `mention` boolean, `quiet` boolean
 - `AdminAction`: `id` number, `admin` string, `action` string, `target` string, `createdAt` string
 - `AdminActions`: `actions` AdminAction[] | null, `hasMore` boolean
+- `AdminConfirm$Request`: `password?` string | null, `code?` string | null
+- `AdminConfirmed`: `until` string
 - `AdminGrant$Request`: `admin?` boolean | null
-- `AdminOverview`: `version` string, `people` number, `suspended` number, `workspaces` number, `messages` number, `files` number, `storageBytes` number, `signups` string, `mail` boolean, `rateLimits` boolean, `filesAtRest` RestReport, `requireTwoStep` string, `ssoSecondStep` string, `sso` string, `withoutTwoStep` number, `passkeys` string, `securityLogDays` number, `signin` string, `breakGlass` number, `sessionLifetimeMinutes` number, `sessionIdleMinutes` number, `stricterWorkspaces` number, `passwordMin` number, `commonRefused` number
+- `AdminOverview`: `version` string, `people` number, `suspended` number, `workspaces` number, `messages` number, `files` number, `storageBytes` number, `signups` string, `mail` boolean, `rateLimits` boolean, `filesAtRest` RestReport, `requireTwoStep` string, `ssoSecondStep` string, `sso` string, `withoutTwoStep` number, `passkeys` string, `securityLogDays` number, `signin` string, `breakGlass` number, `sessionLifetimeMinutes` number, `sessionIdleMinutes` number, `stricterWorkspaces` number, `passwordMin` number, `commonRefused` number, `confirmedUntil` string | null, `confirmPassword` boolean, `confirmCode` boolean
 - `AdminUser`: `id` number, `username` string, `displayName` string, `email` string, `emailVerified` boolean, `admin` boolean, `suspended` boolean, `createdAt` string, `workspaces` number, `messages` number, `twoStep` boolean, `bot` boolean
 - `AdminUsers`: `users` AdminUser[] | null, `total` number
 - `AdminWork`: `counts` WorkCount[] | null, `dead` DeadJob[] | null
@@ -700,7 +703,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `NotifyDetail$Request`: `detail?` string | null, `most?` string | null
 - `NotifyLevel`: `level` string
 - `NotifyLevel$Request`: `level?` string | null
-- `Outgoing`: `id` number, `name` string, `channelId` number, `channelName` string, `url` string, `trigger` string, `lastStatus` number, `lastAt` string | null, `stopped` boolean
+- `Outgoing`: `id` number, `name` string, `channelId` number, `channelName` string, `url` string, `trigger` string, `lastStatus` number, `lastAt` string | null, `stopped` boolean, `stoppedBecause` string, `maker` string
 - `OwnReport`: `id` number, `at` string, `category` string, `reason` string, `status` string, `removed` boolean, `handledAt` string | null, `note` string
 - `OwnReports`: `reports` OwnReport[] | null
 - `PasskeyAdded`: `passkey` PasskeyEntry, `codes` string[] | null
@@ -751,7 +754,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `ReportDecision$Request`: `status?` string | null, `remove?` boolean | null, `note?` string | null
 - `ReportLine`: `id` number, `author` string, `body` string, `at` string, `reported` boolean
 - `ReportList`: `reports` Report[] | null, `hasMore` boolean, `open` number
-- `ResetInfo`: `username` string, `displayName` string
+- `ResetInfo`: `username` string, `displayName` string, `rescue` boolean
 - `ResetLink`: `path` string, `expiresAt` string
 - `RestReport`: `sealing` boolean, `keyId` string, `done` string[] | null, `pending` string[] | null, `sealed` number, `resealed` number, `unreadable` number
 - `Retention`: `days` number, `dmDays` number | null, `fileDays` number | null, `voiceDays` number | null, `rooms` RoomRetention[] | null
@@ -816,6 +819,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `TwoStepBegin`: `secret` string, `uri` string
 - `TwoStepCode$Request`: `code?` string | null
 - `TwoStepOff$Request`: `password?` string | null
+- `TwoStepStart$Request`: `password?` string | null
 - `Typing`: `userId` number, `displayName` string
 - `Usage`: `storageBytes` number, `storageMax` number, `members` number, `maxMembers` number, `rooms` number, `messages` number, `files` number
 - `UserGroup`: `id` number, `handle` string, `name` string, `userIds` number[] | null
@@ -839,7 +843,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Vote$Request`: `optionId?` number | null, `on?` boolean | null
 - `Waiting`: `count` number, `latest?` WaitingNote | null
 - `WaitingNote`: `title` string, `url` string, `at` string
-- `Webhook`: `id` number, `name` string, `channelId` number, `channelName` string, `lastUsed` string | null
+- `Webhook`: `id` number, `name` string, `channelId` number, `channelName` string, `lastUsed` string | null, `maker` string, `stopped` boolean
 - `WorkCount`: `kind` string, `state` string, `n` number
 - `Workspace`: `id` number, `slug` string, `name` string, `role` "owner" | "admin" | "member" | "guest"
 - `WorkspaceDeletion$Request`: `confirm?` string | null

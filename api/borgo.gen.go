@@ -128,6 +128,7 @@ func init() {
 	borgo.Handle("PATCH /api/w/{workspace}/channels/{channel}", patchChannel)
 	borgo.Handle("PATCH /api/w/{workspace}/channels/{channel}/messages/{message}", editMessage)
 	borgo.Handle("PATCH /api/w/{workspace}/sections/{id}", patchSection)
+	borgo.Handle("POST /api/admin/confirm", adminConfirm)
 	borgo.Handle("POST /api/admin/jobs/{id}/retry", adminRetryJob)
 	borgo.Handle("POST /api/admin/users/{user}/admin", adminGrant)
 	borgo.Handle("POST /api/admin/users/{user}/reset-link", adminResetLink)

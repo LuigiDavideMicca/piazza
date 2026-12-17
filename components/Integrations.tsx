@@ -148,10 +148,15 @@ export function Integrations({ list }: { list: List }) {
       </p>
       <ul className="later-list">
         {(list.webhooks ?? []).map((h) => (
-          <li key={h.id}>
+          <li key={h.id} className={h.stopped ? "rang" : undefined}>
             <div>
-              {parts(t("{name} writes in #{room}", { room: h.channelName }), { name: <strong>{h.name}</strong> })}
-              <p className="quiet">{used(h.lastUsed)}</p>
+              {parts(t("{name} writes in #{room}", { room: h.channelName || "…" }), { name: <strong>{h.name}</strong> })}
+              <p className="quiet">
+                {used(h.lastUsed)}
+                {!h.channelName && ` · ${t("a private room you are not in")}`}
+                {h.maker ? ` · ${t("made by {name}", { name: h.maker })}` : ""}
+                {h.stopped && ` · ${t("stopped: whoever made it can no longer read its room. Remove it, and make it again if it is still wanted")}`}
+              </p>
             </div>
             <form
               onSubmit={(e) => {
@@ -191,7 +196,7 @@ export function Integrations({ list }: { list: List }) {
             {(list.outgoing ?? []).map((o) => (
               <li key={o.id} className={o.stopped ? "rang" : undefined}>
                 <div>
-                  {parts(o.trigger ? t("{name} hears {word} in #{room}", { room: o.channelName }) : t("{name} hears everything in #{room}", { room: o.channelName }), {
+                  {parts(o.trigger ? t("{name} hears {word} in #{room}", { room: o.channelName || "…" }) : t("{name} hears everything in #{room}", { room: o.channelName || "…" }), {
                     name: <strong>{o.name}</strong>,
                     word: <code>{o.trigger}</code>,
                   })}
@@ -201,7 +206,10 @@ export function Integrations({ list }: { list: List }) {
                         ? t("last answered {status}, {when}", { status: o.lastStatus, when: dateTime(o.lastAt, local) })
                         : t("last answered nothing, {when}", { when: dateTime(o.lastAt, local) })
                       : t("not called yet")}
-                    {o.stopped && ` · ${t("stopped after twenty failures in a row: remove it and make it again once the address answers")}`}
+                    {!o.channelName && ` · ${t("a private room you are not in")}`}
+                    {o.maker ? ` · ${t("made by {name}", { name: o.maker })}` : ""}
+                    {o.stoppedBecause === "failures" && ` · ${t("stopped after twenty failures in a row: remove it and make it again once the address answers")}`}
+                    {o.stoppedBecause === "maker" && ` · ${t("stopped: whoever made it can no longer read its room. Remove it, and make it again if it is still wanted")}`}
                   </p>
                 </div>
                 <form

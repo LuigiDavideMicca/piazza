@@ -38,6 +38,75 @@ func resetLetter(code, name, url string) letter {
 	}
 }
 
+// sent when a second step is turned on: the one way back in for an owner
+// who did not turn it on and so has neither the phone nor the codes
+func rescueLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "A second step was turned on for your piazza account"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "a second step at sign-in was just turned on for your piazza account: from now on a code, or a passkey, is asked after the password. If it was you, there is nothing to do."),
+			lang.T(code, "If it was not you, somebody else has your password. This link takes that second step away, signs every browser out and lets you choose a new password:"),
+			url,
+			lang.T(code, "It works once, for three days."),
+		),
+	}
+}
+
+// sent when wrong second-step codes held the account's sign-in back
+func codesLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Wrong codes were tried at your piazza sign-in"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "the right password of your piazza account was typed, followed by many wrong codes in a row: for a while no code is taken, the right one included."),
+			lang.T(code, "If it was not you, somebody else has your password. Choose a new one here; it also ends the wait:"),
+			url,
+		),
+	}
+}
+
+// sent when an instance admin did something to the account: what, and who
+func adminDidLetter(code, name, admin, what string) letter {
+	return letter{
+		Subject: lang.T(code, "An admin of piazza changed your account"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "{admin}, an admin of this piazza, {what}.", "admin", admin, "what", what),
+			lang.T(code, "If you did not ask for it, write to whoever runs this server."),
+		),
+	}
+}
+
+// sent to a new address an account asked to move to: the move happens
+// when the link is opened
+func changeLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Move your piazza account to this address"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "your piazza account asked to have this address from now on. It moves here when you open this link:"),
+			url,
+			lang.T(code, "It works for three days. If you did not ask for it, ignore this letter: the account keeps the address it has."),
+		),
+	}
+}
+
+// sent to an address somebody tried to sign up with, or to move another
+// account to, when it has an account already: its owner is told, and the
+// form that asked says nothing of it
+func addressTakenLetter(code, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Somebody tried to use your address on piazza"),
+		Body: paragraphs(
+			lang.T(code, "Ciao,"),
+			lang.T(code, "somebody tried to make a piazza account with this address, or to move another account to it. This address has an account already, and nothing changed."),
+			lang.T(code, "If it was you, sign in with the account you have. If you have lost its password, choose a new one here:"),
+			url,
+		),
+	}
+}
+
 func verifyLetter(code, name, url string) letter {
 	return letter{
 		Subject: lang.T(code, "Confirm your address on piazza"),
