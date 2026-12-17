@@ -15,7 +15,7 @@ export const letters: Record<string, string> = {
   "(a file)": "(파일)",
   "{name} mentioned you in #{room}": "{name} 님이 #{room}에서 회원님을 멘션했어요",
   "{name}, in #{room}:": "#{room}의 {name} 님:",
-  "{name}, in a conversation with you:": "회원님과의 대화에서 {name} 님:",
+  "{name}, in a conversation with you:": "{name} 님과의 대화에서:",
   "Read it and answer:": "읽고 답장하기:",
   "You are getting this because you were not around when it was said. One letter per room every quarter of an hour, at most.": "메시지가 올라왔을 때 자리에 없어서 이 메일을 보내 드렸어요. 메일은 채널마다 15분에 최대 한 통이에요.",
   "To stop them: {link}": "그만 받으려면: {link}",
@@ -41,8 +41,8 @@ export const letters: Record<string, string> = {
   "October": "10월",
   "November": "11월",
   "December": "12월",
-  "Its letters, and what it tells a closed browser, are written in it too.": "piazza가 보내는 이메일과 닫힌 브라우저에 보내는 알림도 이 언어로 쓰여요.",
+  "Its letters, and what it tells a closed browser, are written in it too.": "piazza가 보내는 이메일과 닫힌 브라우저로 보내는 알림도 이 언어로 쓰여요.",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{workspace}이(가) piazza로 옮겨 오기 전에 {name} 님이 쓴 글이 그곳에서 회원님 이름으로 기다리고 있어요.",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "{workspace} 워크스페이스가 piazza로 옮겨 오기 전에 {name} 님이 쓴 글이 회원님 이름으로 그곳에서 기다리고 있어요.",
 };

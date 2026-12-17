@@ -26,8 +26,8 @@ export const governance: Record<string, string> = {
   "personal tokens are switched off on this server": "이 서버에서는 개인 토큰이 꺼져 있어요",
   "reporting a message is switched off on this server": "이 서버에서는 메시지 신고가 꺼져 있어요",
   "say in a few words what is wrong with it": "무엇이 문제인지 몇 마디로 적어 주세요",
-  "say what kind of thing is wrong: spam, abuse, against the law, or something else": "어떤 문제인지 알려 주세요: 스팸, 욕설, 법 위반, 기타 중 하나예요",
-  "say what the token may do: read, write, or both": "토큰이 할 수 있는 일을 정해 주세요: 읽기, 쓰기, 또는 둘 다예요",
+  "say what kind of thing is wrong: spam, abuse, against the law, or something else": "어떤 문제인지 골라 주세요. 스팸, 욕설, 법 위반, 기타 중 하나예요",
+  "say what the token may do: read, write, or both": "토큰이 할 수 있는 일을 정해 주세요. 읽기, 쓰기, 또는 둘 다예요",
   "that is a lot of holds": "법적 보존 요청이 너무 많아요",
   "that is a lot of previews": "미리 보기 요청이 너무 많아요",
   "that is a lot of reports": "신고가 너무 많아요",
@@ -263,7 +263,7 @@ export const governance: Record<string, string> = {
     "답변으로 해결되지 않으면 접근성 법규를 집행하는 기관에 문의할 수 있습니다(국가: {country}).",
   "If the answer does not settle it, you may turn to the body that enforces accessibility law where this server is run.":
     "답변으로 해결되지 않으면 이 서버가 운영되는 곳에서 접근성 법규를 집행하는 기관에 문의할 수 있습니다.",
-  "A fault in piazza itself, on any server, can also be reported where its {source} is kept.": "piazza 자체의 결함은 어느 서버에서 발견했든 piazza의 {source}이(가) 보관된 곳에도 알릴 수 있습니다.",
+  "A fault in piazza itself, on any server, can also be reported where its {source} is kept.": "piazza 자체의 결함은 어느 서버에서 발견했든 piazza의 {source}가 있는 곳에도 알릴 수 있습니다.",
 
   // Privacy and Terms
   "A workspace's owner may set how long things are kept: one time for the rooms, another for a single room, another for conversations face to face, and shorter ones for files and for voice messages. Past its time a message is deleted for everybody, with its files; a pinned message stays. Ask the owners of your workspace what they set.":

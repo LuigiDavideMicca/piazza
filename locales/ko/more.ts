@@ -30,7 +30,7 @@ export const more: Record<string, string> = {
   "New section": "새 섹션",
   "Clients, Team…": "고객, 팀…",
   Cancel: "취소",
-  "The section of your sidebar {room} is in": "{room}이(가) 들어 있는 사이드바 섹션",
+  "The section of your sidebar {room} is in": "{room} 채널이 속한 사이드바 섹션",
   "in no section": "섹션 없음",
 
   // drafts
@@ -45,7 +45,7 @@ export const more: Record<string, string> = {
   // statistics
   Statistics: "통계",
   "How {workspace} is used, in counts: what was written and sent, by how many people, and how it grows.":
-    "{workspace}이(가) 얼마나 쓰이는지 숫자로 보여 줘요. 무엇을 쓰고 보냈는지, 몇 명이 참여했는지, 얼마나 성장하는지.",
+    "{workspace} 워크스페이스가 얼마나 쓰이는지 숫자로 보여 줘요. 무엇을 쓰고 보냈는지, 몇 명이 참여했는지, 얼마나 커 가는지요.",
   "{title}: {last} at the end of the range, at most {most}.": "{title}: 기간 마지막 값 {last}, 최대 {most}.",
   "{title}: {sum} over {n} periods, at most {most} in one.": "{title}: {n}개 구간 합계 {sum}, 구간당 최대 {most}.",
   "fewer than {n}": "{n} 미만",

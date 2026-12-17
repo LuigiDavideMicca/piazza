@@ -181,7 +181,7 @@ export const pages: Record<string, string> = {
   "Sound, picture and screen go from one browser to the other, encrypted between them. No relay is contacted unless you name one of your own.": "소리, 영상, 화면은 브라우저에서 브라우저로 곧장 오가고, 그 사이에서 암호화돼요. 직접 지정한 릴레이가 아니면 어떤 릴레이에도 연결하지 않아요.",
   "A second step, or your own sign-in": "2단계 인증 또는 자체 로그인",
   "Codes from any authenticator app, asked of everyone or of the admins only, and sign-in through your identity provider over OpenID Connect.": "어떤 인증 앱의 코드든 쓸 수 있고, 모두에게 또는 관리자에게만 요구할 수 있어요. OpenID Connect로 자체 ID 공급자를 통해 로그인할 수도 있어요.",
-  "Secrets sealed in the database": "데이터베이스 안에 봉인된 비밀",
+  "Secrets sealed in the database": "데이터베이스 안에서 암호화되는 비밀 값",
   "What piazza must read back - second-step keys, webhook signatures, push keys - is sealed with AES-256-GCM under a key the database does not hold. A dump alone opens none of it.": "piazza가 다시 읽어야 하는 값(2단계 인증 키, 웹훅 서명, 푸시 키)은 데이터베이스에 없는 키로 AES-256-GCM 암호화돼요. 덤프만으로는 아무것도 열 수 없어요.",
   "A security log that keeps little": "적게 남기는 보안 로그",
   "Sign-ins, keys and changes to the doors, each with its network cut to a /24 and the browser's family. Never a password, a token or a message.": "로그인, 키, 출입 권한 변경을 기록하고, 네트워크는 /24까지만, 브라우저는 종류만 남겨요. 비밀번호, 토큰, 메시지는 절대 기록하지 않아요.",

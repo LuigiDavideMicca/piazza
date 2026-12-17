@@ -379,11 +379,11 @@ export const refusals: Record<string, string> = {
   // slash commands
   "could not read the room's commands": "채널의 명령어를 불러오지 못했어요",
   // signing in with the directory (LDAP)
-  "the directory could not be reached: try again in a moment": "디렉터리에 연결할 수 없습니다. 잠시 후 다시 시도하세요",
-  "too many tries for that name: wait a few minutes": "그 이름으로 너무 많이 시도했습니다. 몇 분 기다리세요",
-  "the directory holds no email address for you: ask whoever runs it to add one": "디렉터리에 이메일 주소가 없습니다. 관리자에게 추가를 요청하세요",
+  "the directory could not be reached: try again in a moment": "디렉터리에 연결할 수 없어요. 잠시 후 다시 시도해 주세요",
+  "too many tries for that name: wait a few minutes": "그 이름으로 너무 많이 시도했어요. 몇 분 기다려 주세요",
+  "the directory holds no email address for you: ask whoever runs it to add one": "디렉터리에 내 이메일 주소가 없어요. 디렉터리 관리자에게 추가해 달라고 요청해 주세요",
   // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
-  "the server is busy: try again in a moment": "서버가 바쁩니다: 잠시 후 다시 시도하세요",
+  "the server is busy: try again in a moment": "서버가 바빠요. 잠시 후 다시 시도해 주세요",
   // the identity provider signing people out (back-channel logout), past its limit
-  "too many sign-outs": "로그아웃이 너무 많습니다",
+  "too many sign-outs": "로그아웃 요청이 너무 많아요",
 };
