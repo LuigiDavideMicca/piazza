@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync/atomic"
 	"testing"
 )
 
@@ -61,6 +63,14 @@ func drain(t *testing.T, src Source) {
 	_ = src.Skipped()
 }
 
+// spoolIn is a spool's name of its own in a folder made once: a folder a
+// run is slow on Windows
+var spools atomic.Int64
+
+func spoolIn(dir string) string {
+	return filepath.Join(dir, "spool-"+strconv.FormatInt(spools.Add(1), 10))
+}
+
 func readZip(t *testing.T, data []byte, read func(*Zip) (Source, error)) {
 	z, err := newZip(bytes.NewReader(data), int64(len(data)), fuzzLimits)
 	if err != nil {
@@ -80,8 +90,9 @@ func FuzzMattermostZip(f *testing.F) {
 	if raw, err := dirZipBytes("mattermost", nil); err == nil {
 		f.Add(raw)
 	}
+	dir := f.TempDir()
 	f.Fuzz(func(t *testing.T, data []byte) {
-		spool := filepath.Join(t.TempDir(), "spool")
+		spool := spoolIn(dir)
 		readZip(t, data, func(z *Zip) (Source, error) {
 			if !IsMattermost(z) {
 				return nil, ErrMissing
@@ -97,9 +108,10 @@ func FuzzMattermostLines(f *testing.F) {
 		f.Add(raw)
 	}
 	f.Add([]byte(`{"type":"post","post":{"team":"a","channel":"b","user":"c","message":"@c hi","create_at":1,"replies":[{"user":"c","create_at":0}],"attachments":[{"path":"../x"}]}}`))
+	dir := f.TempDir()
 	f.Fuzz(func(t *testing.T, lines []byte) {
 		data := zipBytes(map[string][]byte{"import.jsonl": lines, "data/x": []byte("x")})
-		spool := filepath.Join(t.TempDir(), "spool")
+		spool := spoolIn(dir)
 		readZip(t, data, func(z *Zip) (Source, error) { return ReadMattermost(z, "", spool) })
 	})
 }
