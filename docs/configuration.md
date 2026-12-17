@@ -319,6 +319,16 @@ From 0.8, on borgo 1.4, it also passes on:
 
 `PIAZZA_VERSION` is not for `.env`: the Dockerfile sets it in the image - to the tag in a released image, to `dev` in one built by hand - and the app reports it on `/admin` and `/api/instance`. Unset, the app says `0.5.0-dev`.
 
+## The demo
+
+A workspace of a made-up company anybody may walk into from the landing, with no address and no password, wiped and made again every night: [the demo](demo.md) says what a visitor finds, what they may and may not do, and what the real instance sees of it. Decided in `.env` alone, never from the admin page.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DEMO` | `off` | `on` makes the demo at the start and every night at 03:00 UTC, and puts *Try the demo* on the landing. Turned off, what an earlier run left is taken away at the next start. Anything but `on` or `off` stops the server at start. It stays off, with a line in the log, where `SIGNIN=provider` or `REQUIRE_TWO_STEP` would keep a visitor out. |
+| `DEMO_VISITORS` | `100` | Visitors in the demo at once, 1 to 1000. Past it, the demo says it is full. A visitor nobody has used for two hours is let go. |
+| `DEMO_UPLOAD_KB` | `512` | The largest file a visitor may send, in KB, 0 to 10240, and never more than `MAX_UPLOAD_MB`; `0` sends none. Ten an hour at most. |
+
 ## The installer
 
 Read by `deploy/install.sh` from the shell that runs it, not from `.env`.

@@ -168,6 +168,10 @@ services:
       REPORT_CONTACT:
       ACCESSIBILITY_STATUS:
       ACCESSIBILITY_NOTES:
+      # 0.9: the demo, off as shipped (docs/demo.md)
+      DEMO:
+      DEMO_VISITORS:
+      DEMO_UPLOAD_KB:
       # only piazza's own pages may ask for the microphone, the camera and
       # the screen; nothing embedded in them can
       BORGO_PERMISSIONS_POLICY: "${BORGO_PERMISSIONS_POLICY:-camera=(self), microphone=(self), display-capture=(self)}"
