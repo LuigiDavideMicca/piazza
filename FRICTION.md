@@ -978,6 +978,8 @@ did not fit, or cost a detour:
 
 ### F34 — MISSING · `oidc.Flow` cannot hold a sign-in for a second step
 
+**Resolved by borgo 1.5.0** (`oidc.Flow.Then`, `Finish`): piazza signs in on `Flow` - `Start`, `Callback`, the state cookie and the exchange are borgo's - and its `Then` holds the account for piazza's second step or signs it in. `Finish` is not used: piazza's second step answers a page's `fetch` with `{next}`, not a redirect, and the session of the provider's people is set by piazza with its row (and the provider's `sid`), as after SAML and LDAP; so `Then` always answers. See below.
+
 `SignIn` returns the session to set, and `Callback` sets it and redirects.
 piazza asks its own second step after the provider (`SSO_SECOND_STEP`):
 the provider's word is half a sign-in, a short cookie is set instead of the
@@ -991,6 +993,8 @@ the flow.
 
 ### F35 — MISSING · `Uploads` serves only the keys `Save` made, at the root of its store
 
+**Resolved by borgo 1.5.0** (`Uploads.Prefix`, `SaveAs`, `SaveContext`, `SaveReaderContext`, suffixed keys in `Serve`/`Remove`): piazza's `area` and `api/transfer_store.go` are gone; each kind of file is a `borgo.Uploads` of the one store. Reading a file back is still piazza's: F44.
+
 piazza keeps faces, emoji and the small copies of pictures in folders of
 one store (`avatars/`, `emoji/`, `thumbs/`), and a copy's key is the
 picture's with a suffix (`<key>.640`). `Uploads.Store` has no folder, and
@@ -1003,6 +1007,8 @@ that leaves mid-upload is not a cancelled write to a bucket.)
 
 ### F36 — BUG (docs) · `cron.NewStore` in `init` captures a nil database
 
+**Resolved by borgo 1.5.0**: `cron.NewStore(nil, …)` panics where it is called, and docs/cron.md registers the job from `main`, as piazza does. Nothing changed in piazza.
+
 docs/cron.md registers a job in `init` with
 `j.Store = cron.NewStore(reportDB, cron.Postgres)` and says "the `*sql.DB`
 is read when serving starts, so a pool opened in `main` before
@@ -1014,6 +1020,8 @@ job from `main`.
 
 ### F37 — FRICTION · 200 connections per address is small for a chat behind an office's NAT
 
+**Resolved by borgo 1.5.0**: one address holds 1000 sockets by default. piazza's compose file passes the variable on without a value of its own, beside the new handshake limits.
+
 1.4.1's `BORGO_MAX_CONNECTIONS_PER_CLIENT` holds one client address to 200
 sockets and streams. For a chat every open tab is a socket, and a company
 reaches its own server from one public address: past about 200 tabs the
@@ -1023,6 +1031,8 @@ in its configuration and CHANGELOG; the default is right for a site and
 worth a line for an app of the realtime kind.
 
 ### F38 — FRICTION · The bucket's request signing has no test against AWS's own example
+
+**Resolved by borgo 1.5.0**: the signing is tested byte for byte against AWS's SigV4 examples. piazza keeps its own test that a bucket's redirect is not followed, through its own settings.
 
 borgo's storage tests check a presigned URL against AWS's documented
 example; the `Authorization` header every Put, Get and Delete carries is
@@ -1034,6 +1044,8 @@ code it tested.
 ## On the way to piazza 0.9 · what 0.8 left open
 
 ### F39 — MISSING · `oidc` verifies id tokens and not logout tokens
+
+**Resolved by borgo 1.5.0** (`Flow.BackChannel`, `Provider.VerifyLogout`, `Claims.SessionID`, `SeenLogout`): piazza takes back-channel logout at `POST /api/sso/backchannel` (api/backchannel.go, docs/directory.md). `Provider.Refresh` is there too; piazza does not use it yet: docs/directory.md#not-yet says why.
 
 **Doing:** letting the identity provider sign somebody out of piazza the
 moment it signs them out, or disables them - OpenID Connect Back-Channel
@@ -1101,6 +1113,8 @@ can do it at all.
 
 ### F40 — MISSING · borgogen records what a route binds and answers, not its query, its status or its door
 
+**Resolved by borgo 1.5.0** (`.borgo/api-routes.json`): lib/openapi.ts reads the record; its reader of the handlers' Go is gone. Two things borgogen does not get right are F43.
+
 piazza's OpenAPI document is written from borgogen's output, and 0.8
 shipped it with three holes: no query parameters, every success typed
 `2XX`, and nothing to tell a route that needs a session from one anybody
@@ -1118,6 +1132,8 @@ the reader would go, and every borgo app would have the facts an OpenAPI
 writer, or a typed client's query string, needs.
 
 ### F41 — FRICTION · `borgo.Log` takes a request, and most of an app's logging has none
+
+**Resolved by borgo 1.5.0** (`borgo.LogContext`): 147 lines moved, 130 onto `LogContext(ctx)` and 17 onto `Log(r)`. The instance's own announcements (`piazza: …`) and the few helpers that hold no context stay on `log`.
 
 0.9 moved piazza's own error lines inside handlers - ninety of them, the
 plain `log.Printf("what: %v", err)` ones - to `borgo.Log(r).Error`, so
@@ -1176,3 +1192,44 @@ nothing) - would say it in the route table, where a reviewer sees it.
 The other half - the answer kept a few minutes under a token, and the
 browser bounced to a GET where its SameSite=Lax cookie is sent, to bind the
 answer to the browser that asked - would move with the package.
+
+## On borgo 1.5.0 · piazza moves onto what borgo now does
+
+F34, F35, F36, F37, F38, F39, F40 and F41 are answered by 1.5.0 (each says
+how, above). piazza moved onto `oidc.Flow` with `Then` and back-channel
+logout, `Auth.OnLogout`, `Uploads` in folders, `api-routes.json`,
+`LogContext`, `PoolConn` where a route waits on a lock or the disk, and
+borgo's refusal of a NUL at binding. F42 stays open: the SAML ACS is still
+served from piazza's middleware, in front of the CSRF check. What the move
+found:
+
+### F43 — BUG · borgogen records a 200 for a body written after a WriteHeader, and nothing for a borgo handler a wrapper calls
+
+**Doing:** writing piazza's OpenAPI document from `.borgo/api-routes.json`.
+**Found:** two things, both in the status list. (1) piazza's refusals go
+through one helper that writes `w.WriteHeader(status)` and then
+`w.Write(raw)`; the status is a constant at each call (401, 403), and
+correctly left out as an error, but the `w.Write` is recorded as a 200 -
+so every route that can refuse "answers 200", and a route that answers 201
+reads `[200, 201]`. (2) `LogoutHandler` is recorded as 204 only when it is
+mounted itself; piazza's `logout` sets a cookie and calls
+`auth.LogoutHandler(w, r)`, and its record has no status at all.
+**Cost:** piazza's `refuse` and `scimSend` write with
+`bytes.NewReader(raw).WriteTo(w)`, which borgogen does not see, and
+lib/openapi.ts holds logout's 204 by hand.
+**Shape of a fix:** a write in a function that has already called
+`WriteHeader` with a status (constant or not) adds nothing; and borgo's
+own handlers called as a method of a package-level `Auth` are followed as
+when mounted.
+
+### F44 — MISSING · `Uploads` serves a file and cannot open one
+
+**Doing:** an export, which writes every file of a workspace into an
+archive, and the words read out of a file for search.
+**Found:** `Uploads` saves, serves, signs and removes, all below `Prefix`,
+but has no way to read a file back: the app opens it through the store
+and writes the folder again itself (`openFile` in api/storage.go), the one
+place the prefix is said outside the `Uploads`.
+**Shape of a fix:** `Uploads.Open(ctx, key) (storage.Object, error)`, with
+the same key rule as `Serve`.
+
