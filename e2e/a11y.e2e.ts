@@ -3,7 +3,7 @@
 // layers that open over them - in light and in dark. The phone's half is
 // e2e/phone-a11y.e2e.ts. Zero violations is the bar.
 import { expect, type Page } from "@playwright/test";
-import { ADMIN_TABS, PUBLIC_PAGES, audit, furnish, paint, summary, workspacePages, type Found, type Theme } from "./axe";
+import { ADMIN_TABS, auditPublic, audit, furnish, paint, summary, workspacePages, type Found, type PublicTheme, type Theme } from "./axe";
 import { instanceAdmin, person, test } from "./kit";
 
 const THEMES: Theme[] = ["light", "dark"];
@@ -18,17 +18,17 @@ async function layer(page: Page, open: () => Promise<unknown>, name: string, sta
   await expect(dialog).toHaveCount(0);
 }
 
-for (const theme of THEMES) {
+// signed out, the hour's paper too: dark at night, light by day
+const PUBLIC_THEMES: PublicTheme[] = [...THEMES, "hour"];
+
+for (const theme of PUBLIC_THEMES) {
   test(`the public pages meet WCAG 2.1 AA on a desk, in ${theme}`, { tag: "@axe" }, async ({ browser }) => {
     test.setTimeout(180_000);
     const found: Found[] = [];
     const context = await browser.newContext();
     const page = await context.newPage();
     await paint({ context }, theme, false);
-    for (const path of PUBLIC_PAGES) {
-      await page.goto(path);
-      await audit(page, `${theme} ${path}`, found);
-    }
+    await auditPublic(page, `${theme}`, found);
     // a password that is not right: the error is said, and tied to the form
     await page.goto("/login");
     await page.getByLabel("Username or email").fill("nobody-at-all");
@@ -38,7 +38,9 @@ for (const theme of THEMES) {
     await audit(page, `${theme} /login, refused`, found);
     console.log(summary(found));
   });
+}
 
+for (const theme of THEMES) {
   test(`a workspace, an account and their layers meet WCAG 2.1 AA on a desk, in ${theme}`, { tag: "@axe" }, async ({ browser }) => {
     test.setTimeout(300_000);
     const found: Found[] = [];

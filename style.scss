@@ -7143,7 +7143,9 @@ html {
       padding: 0.1em 0.6em;
       border-radius: 999px;
       background: color-mix(in srgb, var(--sage) 16%, transparent);
-      color: var(--sage);
+      // the sage alone is 3.9:1 on its own tint over the stone of the
+      // evening: a third of the ink makes it 5:1 at every hour
+      color: color-mix(in srgb, var(--sage) 70%, var(--ink));
       font-style: normal;
       font-size: 0.74rem;
       font-weight: 700;

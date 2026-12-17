@@ -16,10 +16,20 @@ export const WCAG_21_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const EXCLUDED: string[] = [];
 
 export type Theme = "light" | "dark";
+// the public pages' themes: light, dark, and the hour's - no cookie, the
+// paper dark at night and light by day (public/phase.js)
+export type PublicTheme = Theme | "hour";
+
+// the hours of the sky the public pages are drawn in (public/phase.js): each
+// one pinned in turn, so that what is checked is not the hour CI runs at
+export const PHASES = ["alba", "giorno", "tramonto", "notte"] as const;
+export type Phase = (typeof PHASES)[number];
 
 // the theme a test is seen in: borgo's cookie for whoever is signed out, and
 // the account's own look for whoever is signed in (lib/look.ts)
-export async function paint(person: Pick<Person, "context">, theme: Theme, signedIn: boolean) {
+// (the hour's is no cookie at all, and only for whoever is signed out)
+export async function paint(person: Pick<Person, "context">, theme: PublicTheme, signedIn: boolean) {
+  if (theme === "hour") return;
   await person.context.addCookies([{ name: "borgo_theme", value: theme, url: BASE }]);
   if (signedIn) await api(person, "PUT", "/api/profile/look", { theme, density: "comfortable", contrast: "system" });
 }
@@ -32,6 +42,7 @@ export async function audit(page: Page, state: string, found: Found[]) {
   // what is still being drawn - a font, a transition - is not what a person reads
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(150);
+  await settle(page);
   let builder = new AxeBuilder({ page }).withTags(WCAG_21_AA);
   for (const selector of EXCLUDED) builder = builder.exclude(selector);
   const result = await builder.analyze();
@@ -40,6 +51,49 @@ export async function audit(page: Page, state: string, found: Found[]) {
   );
   found.push({ state, count: result.violations.reduce((sum, v) => sum + v.nodes.length, 0), lines });
   expect.soft(lines, `axe, WCAG 2.1 AA: ${state}`).toEqual([]);
+}
+
+// A page as a person reads it once it has stopped moving: every part of the
+// landing that rises into view as it is reached (public/landing.js) reached,
+// and every animation and transition with an end - the app rising in the
+// sky, a part rising, the sky turning to another hour - at its end. Caught
+// half-way, a word is half-transparent, and axe measures it so: a slower
+// machine read words at 5% of their colour, a faster one never did.
+export async function settle(page: Page) {
+  await page.evaluate(async () => {
+    for (const part of document.querySelectorAll("[data-reveal]")) part.setAttribute("data-seen", "");
+    // a frame for the transitions that starts to begin
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    for (const animation of document.getAnimations()) {
+      const end = animation.effect?.getComputedTiming().endTime;
+      if (typeof end === "number" && Number.isFinite(end)) animation.finish();
+    }
+  });
+}
+
+// the sky of one hour, pinned the way a person pins it (public/phase.js),
+// and the page settled in it
+export async function pinPhase(page: Page, phase: Phase | "auto") {
+  await page.evaluate((p) => window.piazzaPhase!.set(p), phase);
+  await expect(page.locator("html")).toHaveAttribute("data-phase", phase === "auto" ? /./ : phase);
+}
+
+// every public page, signed out, in every hour of the sky, and the front
+// page with more contrast asked for too: the colours of these pages are the
+// hour's and the theme's together
+export async function auditPublic(page: Page, label: string, found: Found[]) {
+  for (const path of PUBLIC_PAGES) {
+    await page.goto(path);
+    for (const phase of PHASES) {
+      await pinPhase(page, phase);
+      await audit(page, `${label} ${phase} ${path}`, found);
+      if (path === "/") {
+        await page.emulateMedia({ contrast: "more" });
+        await audit(page, `${label} ${phase} ${path}, more contrast`, found);
+        await page.emulateMedia({ contrast: "no-preference" });
+      }
+    }
+  }
 }
 
 export function summary(found: Found[]) {
