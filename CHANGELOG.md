@@ -2,6 +2,15 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## Unreleased
+
+### What 0.8 left open
+
+- **The api's reference names each route's query, its statuses and who it opens to.** `api/openapi.json` and [docs/api-reference.md](docs/api-reference.md) now list the query parameters each route reads (`?before=`, `?after=`, `?q=`, `?events=` and the rest), give each route the statuses it answers with when it does what was asked (`200`, `201` for what it made, `204` for nothing, `303` for a page to go to) instead of `2XX`, and mark the routes that need no session (signing in, an invitation, a webhook's address, the instance's description, the document itself) and the ones only the directory's SCIM token opens, as `x-piazza-session` and in each route's `security`. All of it is read from the handlers' Go, as the shapes are read from borgogen's output, and a test fails when the document is older than the code.
+- **A bot's stream on more than one process.** An event is now copied to the bots' streams where it comes into a process, by the same door as to the pages' sockets, so that with several processes on a shared bus a stream hears what every process says, once. piazza still runs as one process: this is the place a bus plugs into.
+- **What a bot's stream costs, counted.** Each event costs each stream that could want it two reads of the database - its token, then the room - and an answer in a thread now costs the same as a message, where it cost three. A message heard by 50 streams is 100 small reads. [docs/integrations.md](docs/integrations.md#listening-the-stream-of-events) has the figures and how they were counted.
+- **`read-all` on the stream.** A token's stream now carries `read-all`, said when its account marks a whole workspace read from somewhere else, and the events table of [docs/integrations.md](docs/integrations.md) lists it.
+
 ## 0.8.0
 
 ### A phone that rings
