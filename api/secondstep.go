@@ -263,11 +263,18 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		viaPasskey = true
 	} else if probe.wanted {
 		probe.code = strings.TrimSpace(in.Code)
+		if codesHeldBack(w, r, waiting.me.UserID, "provider") {
+			return
+		}
 		if probe.code == "" || !secondStep(r.Context(), probe) {
 			audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: waiting.me.UserID, Target: "provider"})
+			if probe.code != "" {
+				codeMissed(r, waiting.me.UserID)
+			}
 			refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 			return
 		}
+		codeRight(r.Context(), waiting.me.UserID)
 	}
 	if !ssoWaitOver(token) {
 		fail(w, http.StatusUnauthorized, "that sign-in ran out of time: begin it again")

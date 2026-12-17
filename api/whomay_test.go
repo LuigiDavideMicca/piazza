@@ -278,3 +278,47 @@ func totpNow(t *testing.T, secret string) string {
 	}
 	return code
 }
+
+// A16: ten wrong codes in a row hold the account's codes back for a
+// quarter of an hour, twenty for half an hour, and its owner is written to
+// once a day; a right code, or a new password by mail, starts again.
+func TestWhoMayGuessCodes(t *testing.T) {
+	passkeyServer(t)
+	withKeys(t)
+	withMail(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	t.Cleanup(func() { db_(t, `delete from borgo_jobs where kind = 'mail'`) })
+	ada := w.withPassword("Ada")
+	r := httptest.NewRequest("POST", "/api/login", nil)
+	for range 9 {
+		codeMissed(r, ada.UserID)
+	}
+	if codesWait(w.ctx, ada.UserID) > 0 {
+		t.Error("nine wrong codes held the account back")
+	}
+	codeMissed(r, ada.UserID)
+	if wait := codesWait(w.ctx, ada.UserID); wait < 14*time.Minute || wait > 15*time.Minute {
+		t.Errorf("ten wrong codes hold it back for %v", wait)
+	}
+	rec := httptest.NewRecorder()
+	if !codesHeldBack(rec, r, ada.UserID, "password") || rec.Code != http.StatusTooManyRequests {
+		t.Errorf("a held account took a code: %d", rec.Code)
+	}
+	if n := countOf(t, `select count(*) from borgo_jobs where kind = 'mail' and key like 'mail:codes:' || $1 || ':%'`, itoa(ada.UserID)); n != 1 {
+		t.Errorf("%d letters to the owner", n)
+	}
+	for range 10 {
+		codeMissed(r, ada.UserID)
+	}
+	if wait := codesWait(w.ctx, ada.UserID); wait < 29*time.Minute {
+		t.Errorf("twenty hold it back for only %v", wait)
+	}
+	if n := countOf(t, `select count(*) from borgo_jobs where kind = 'mail' and key like 'mail:codes:' || $1 || ':%'`, itoa(ada.UserID)); n != 1 {
+		t.Errorf("%d letters to the owner in a day", n)
+	}
+	codeRight(w.ctx, ada.UserID)
+	if codesWait(w.ctx, ada.UserID) > 0 || countOf(t, `select code_misses from users where id = $1`, ada.UserID) != 0 {
+		t.Error("a right code did not start the count again")
+	}
+}

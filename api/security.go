@@ -345,11 +345,16 @@ func login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "too many codes tried: wait a few minutes")
 		return
 	}
+	if codesHeldBack(w, r, probe.userID, "password") {
+		return
+	}
 	if !secondStep(r.Context(), probe) {
 		audit(r, Event{Kind: "signin.second-step", Failed: true, Reason: "wrong code", Nobody: true, Subject: probe.userID})
+		codeMissed(r, probe.userID)
 		refuse(w, http.StatusUnauthorized, ErrorBody{Error: "that code is not right, or was already used", Field: "code"})
 		return
 	}
+	codeRight(r.Context(), probe.userID)
 	noteSession(r, held)
 	signedInWithCode(r, probe, "password")
 	held.send(w)

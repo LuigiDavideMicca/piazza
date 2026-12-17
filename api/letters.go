@@ -53,6 +53,19 @@ func rescueLetter(code, name, url string) letter {
 	}
 }
 
+// sent when wrong second-step codes held the account's sign-in back
+func codesLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Wrong codes were tried at your piazza sign-in"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "the right password of your piazza account was typed, followed by many wrong codes in a row: for a while no code is taken, the right one included."),
+			lang.T(code, "If it was not you, somebody else has your password. Choose a new one here; it also ends the wait:"),
+			url,
+		),
+	}
+}
+
 func verifyLetter(code, name, url string) letter {
 	return letter{
 		Subject: lang.T(code, "Confirm your address on piazza"),
