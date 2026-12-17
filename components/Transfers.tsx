@@ -198,6 +198,9 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
         if (!put?.ok) {
           // a dropped connection: ask where it stands, and go on from there
           if (++tries > 5) throw new Error("the connection dropped");
+          // a piece that is still arriving from the try before is answered 409
+          // until it has landed: a moment longer each time
+          await new Promise((done) => setTimeout(done, 1000 * tries));
           const now = await apiFetch(`/api/transfers/${made.id}`).catch(() => null);
           if (now?.ok) at = (await now.json()).bytes;
           continue;

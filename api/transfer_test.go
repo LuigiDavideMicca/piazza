@@ -1,11 +1,15 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
+
 	"archive/zip"
 	"bytes"
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"os"
 	"path/filepath"
@@ -424,5 +428,62 @@ func TestTransferCarriesTheDirectory(t *testing.T) {
 	w.wss = append(w.wss, plain)
 	if d, err := exportDirectory(ctx, plain, func(sql.NullInt64) string { return "" }); err != nil || d != nil {
 		t.Errorf("a workspace without a directory exports %+v %v", d, err)
+	}
+}
+
+// I2 of the attack round: a piece that arrives slowly holds no connection of
+// the pool while it arrives, and a second piece of the same import is
+// answered at once instead of waiting behind it
+func TestASlowPieceHoldsNoConnection(t *testing.T) {
+	openForLog(t)
+	useStore(t)
+	w := &world{t: t, ctx: context.Background()}
+	defer w.cleanup()
+	user := w.user("Slow Sender", false)
+	if err := os.MkdirAll(transferDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := newTransfer(w.ctx, db.DB, "import", user, 0, "receiving", "slow"+randomHex(3), "Slow", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.DB.Exec(`delete from transfers where id = $1`, tr.ID)
+	f, err := os.Create(transferPath(tr.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	defer os.Remove(transferPath(tr.ID))
+
+	body, feed := io.Pipe()
+	put := func(r io.Reader) *httptest.ResponseRecorder {
+		req := borgo.WithSession(httptest.NewRequest("PUT", "/api/imports/"+tr.ID+"?at=0", r), Me{UserID: user})
+		req.SetPathValue("id", tr.ID)
+		rec := httptest.NewRecorder()
+		receiveImport(rec, req)
+		return rec
+	}
+	done := make(chan *httptest.ResponseRecorder)
+	go func() { done <- put(body) }()
+	feed.Write([]byte("12345"))
+	// the first half has arrived, the rest has not: nothing of the pool is held
+	if inUse := db.DB.Stats().InUse; inUse != 0 {
+		t.Errorf("%d connections held while a piece arrives", inUse)
+	}
+	if rec := put(strings.NewReader("abcdefghij")); rec.Code != http.StatusConflict {
+		t.Errorf("a second piece while the first arrives: %d %s", rec.Code, rec.Body)
+	}
+	feed.Write([]byte("67890"))
+	feed.Close()
+	rec := <-done
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"bytes":10`) {
+		t.Fatalf("the piece: %d %s", rec.Code, rec.Body)
+	}
+	got, _ := os.ReadFile(transferPath(tr.ID))
+	if string(got) != "1234567890" {
+		t.Errorf("the archive holds %q", got)
+	}
+	if left, _ := filepath.Glob(transferPath(tr.ID) + "*.piece-*"); len(left) > 0 {
+		t.Errorf("pieces left behind: %v", left)
 	}
 }
