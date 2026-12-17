@@ -45,6 +45,9 @@
   --danger: #ff9580;
   --danger-high: #ffbdb0;
   --on-danger: #1b1a22;
+  // at night the sun is laid thinner: the ink is light, and must stay
+  // 4.5:1 on it
+  --mark: rgba(234, 193, 94, 0.28);
   --hover: rgba(240, 160, 122, 0.1);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
@@ -105,6 +108,8 @@
   --accent-high: #7a3519;
   --sage: #4f6f45;
   --sun: #eac15e;
+  // the sun laid under a word found, or your own name in a message
+  --mark: rgba(234, 193, 94, 0.6);
   --danger: #a3341f;
   --danger-high: #7e2413;
   --on-danger: #fff8ee;
@@ -291,6 +296,32 @@ img {
   border-radius: 6px;
 }
 
+// where the skip link and the frame send the keyboard: focused to be read
+// from, not to be pressed, so no ring is drawn around the whole page
+#content:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 25%, transparent);
+  transform: translateY(-200%);
+
+  &:focus,
+  &:focus-visible {
+    transform: none;
+  }
+}
+
 ::selection {
   background: color-mix(in srgb, var(--sun) 55%, transparent);
 }
@@ -311,7 +342,7 @@ kbd {
 }
 
 mark {
-  background: color-mix(in srgb, var(--sun) 60%, transparent);
+  background: var(--mark);
   color: inherit;
   border-radius: 3px;
   padding: 0 0.1em;
@@ -691,6 +722,10 @@ select {
 
 .tile-letters {
   position: relative;
+
+  &::before {
+    content: attr(data-letters);
+  }
 }
 
 .lamp {
@@ -1984,7 +2019,7 @@ span.row {
   font-weight: 650;
 
   &.me {
-    background: color-mix(in srgb, var(--sun) 60%, transparent);
+    background: var(--mark);
     color: var(--ink);
   }
 }
@@ -3573,13 +3608,20 @@ a.me {
     z-index: 20;
     width: min(88vw, 320px);
     translate: -102% 0;
-    transition: translate 0.25s ease;
+    // put away, it is out of the keyboard's way too: nothing in it takes the
+    // focus where nobody can see it (once it has slid out)
+    visibility: hidden;
+    transition:
+      translate 0.25s ease,
+      visibility 0s linear 0.25s;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
   }
 
   .nav-open {
     .portico {
       translate: 0 0;
+      visibility: visible;
+      transition: translate 0.25s ease;
     }
 
     .scrim {
@@ -8264,6 +8306,10 @@ html {
 
     .lang-code {
       display: inline;
+
+      &::before {
+        content: attr(data-code);
+      }
     }
   }
 }
@@ -9238,6 +9284,26 @@ html {
   .ghost:hover {
     outline: 1px solid Highlight;
     outline-offset: -1px;
+  }
+
+  // what only a tint said - the page you are on, the reaction that is
+  // yours, the room the arrows are on - is said by an edge
+  .row.current,
+  [aria-current="page"],
+  .reaction.mine,
+  [role="option"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  // the layers over a page: an edge where a shadow was all that set them apart
+  .sheet-frame,
+  .lightbox .panel,
+  .profile-card,
+  .switcher,
+  .thread-place,
+  .skip-link {
+    border: 1px solid CanvasText;
   }
 }
 

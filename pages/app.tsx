@@ -107,7 +107,7 @@ export default function AppHome({
             {instance.workspaceCreation === "anyone"
               ? t("A letter went to {email} with a link: it is how you get back in if the password is lost, and it is asked before you open a workspace.", { email: profile.email })
               : t("A letter went to {email} with a link: it is how you get back in if the password is lost.", { email: profile.email })}
-            {actionData?.resent && <span className="saved"> {t("Sent again: look in the spam folder too.")}</span>}
+            {actionData?.resent && <span className="saved" role="status"> {t("Sent again: look in the spam folder too.")}</span>}
           </div>
           <form method="post">
             <CsrfField />

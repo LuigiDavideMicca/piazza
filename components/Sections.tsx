@@ -158,18 +158,27 @@ export function RoomLists({ slug, live, sections, setSections, active, online, a
             setDragging(0);
             setOver(null);
           }}
+          aria-current={active === c.id ? "page" : undefined}
           className={`row${active === c.id ? " current" : ""}${c.muted ? (c.mentions > 0 ? " unread muted" : " muted") : c.unread > 0 ? " unread" : ""}${dragging === c.id ? " dragged" : ""}`}
         >
           {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={online.has(c.peerId)} away={away?.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
           <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
+          {/* what a badge counts is said in words to whoever cannot see it */}
           {c.mentions > 0 ? (
-            <span className="badge mention">@{c.mentions}</span>
+            <span className="badge mention">
+              @{c.mentions}
+              <span className="sr-only"> {t("naming you")}</span>
+            </span>
           ) : c.muted ? (
             <span className="row-mark" title={c.notify === "nothing" ? t("Never rings") : t("Rings only when you are named")}>
               <Icon name="mute" size={14} />
+              <span className="sr-only">{c.notify === "nothing" ? t("Never rings") : t("Rings only when you are named")}</span>
             </span>
           ) : c.unread > 0 ? (
-            <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>
+            <span className="badge">
+              {c.unread > 99 ? "99+" : c.unread}
+              <span className="sr-only"> {t("unread")}</span>
+            </span>
           ) : null}
         </a>
       </li>

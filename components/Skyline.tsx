@@ -25,15 +25,16 @@ export function Skyline({ people, ringing = false }: { people: Villager[]; ringi
     const roof = 10 + (next() % 10);
     return { i, x: Math.round(center - w / 2), w: Math.round(w), h, roof, tone: next() % 3, tree: next() % 4 === 0, person: people[i] };
   });
-  const here = people.filter((p) => p.online).length;
 
   return (
     <svg
       className={ringing ? "skyline ringing" : "skyline"}
       viewBox={`0 0 ${WIDTH} 160`}
       preserveAspectRatio="xMidYMax meet"
-      role="img"
-      aria-label={`The square: ${here} of ${people.length} here now`}
+      // a picture of what the page says in words beside it ("{n} in the
+      // square"): a screen reader is not read a village of houses
+      aria-hidden="true"
+      focusable="false"
     >
       {/* wider than the viewBox on purpose: on a screen wider than the village the land goes on */}
       <ellipse className="hill hill-far" cx="-900" cy="182" rx="700" ry="80" />

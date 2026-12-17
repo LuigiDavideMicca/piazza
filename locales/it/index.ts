@@ -24,5 +24,6 @@ import { roles } from "./roles";
 import { demo } from "./demo";
 import { desktop } from "./desktop";
 import { front } from "./front";
+import { a11y } from "./a11y";
 
-export const it: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...demo, ...desktop, ...front };
+export const it: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...demo, ...desktop, ...front, ...a11y };

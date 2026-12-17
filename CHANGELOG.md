@@ -42,6 +42,25 @@ The landing page at `/` says more, sooner, and shows what came since 0.6. It sti
 - **Where piazza is not there yet**: no end-to-end encryption and message bodies not sealed at rest, one server with no published capacity, no federation, calls up to twelve with no recording, no app in a store and no test on a real iPhone, one maker and no outside audit - said plainly, before anybody moves in.
 - The rest is as it was: threads and search, the everyday things (six, now that roles and calls have their own place), privacy and protection, the four hours, the command, who makes it. Every new sentence is in the nine languages; the eight translations wait for a native speaker's pass.
 
+### For everyone: WCAG 2.1 AA
+
+piazza is checked against the Web Content Accessibility Guidelines 2.1, level AA, in every release, by axe-core in a real browser, and what it found is fixed. As measured, piazza is *partially conformant*: everything the tests reach passes, and four things are known not to yet. [docs/accessibility.md](docs/accessibility.md)
+
+- **axe in the suite.** `e2e/a11y.e2e.ts` (a desk) and `e2e/phone-a11y.e2e.ts` (the phone a release is checked on) read every public page, every page of a workspace and of an account, every tab of the admin, and the layers over a room - the emoji picker, a message's menu, the pinned messages, the keys, *Go to…*, *Send later*, a poll being written, a picture closer, the drawer and every sheet - in light and in dark, against every rule of WCAG 2.0 and 2.1 A and AA. Zero violations, no rule switched off. CI runs them in a step of their own (`bunx playwright test --grep @axe`), and checks nothing scrolls sideways at 320 CSS pixels.
+- **Skip to the content**, the first thing a keyboard reaches on every page; the room and the page you are on are marked `aria-current`.
+- **Messages read out as they arrive, and only them.** The log is around the list of messages, not the list itself, so a screen reader still hears a list, with a new day and *new since you were here* as items of it; a count of reactions changing is not announced. The same in a thread.
+- **Names that match what is seen** (2.5.3). A face no longer has its initials as a second name beside *Olga's profile*; nor do the two letters of the language picker on a phone beside *Language: English*; a room's badge says *3 unread* or *@2 naming you*, and its muted mark says how it rings.
+- **Go to… is a combobox**: the arrows move through rooms and people and a screen reader is told which one; Tab stays inside, Escape closes it and the focus goes back.
+- **The drawer of a phone** takes the focus when it opens, closes with Escape and gives the focus back to its button; closed, nothing in it can be reached by Tab where nobody sees it. A thread closed gives the focus back to what opened it.
+- **A refused sign-in** marks the username and the password as wrong and is read with them (`aria-invalid`, `aria-describedby`).
+- **Reactions say whether one is yours** (`aria-pressed`). The call's buttons say what pressing them does, and are no longer also toggles that contradict their own name.
+- **Your name in a message, and a word found**, at night: the sun under them is laid thinner, so the light ink is 4.5:1 on it (it was 3:1). `lib/look.test.ts` checks it in every look.
+- **Less motion** when the system asks: a jump to a message no longer glides. **Windows' high contrast**: the page you are on, a reaction of yours, the room the arrows are on, sheets, cards and the thread keep an edge.
+- The village on the horizon is a picture of what the page says in words beside it, and is no longer read out (it was, in English, on every page).
+- **The accessibility page** says what piazza itself was checked for, how, its status as measured, what it is known not to do yet with the criterion each misses, and when it was assessed - above what the operator says of their own server, which is unchanged.
+
+**For whoever runs piazza:** nothing to do. A statement of your own still starts from [the template](docs/legal/accessibility-statement-template.md), now from [docs/accessibility.md](docs/accessibility.md) too.
+
 ### Links at the top of a room, and a look of your own
 
 A room keeps the few links everybody in it needs at hand in a bar under its head, and each person chooses how piazza looks: dark at night and light by day as it always was, light, dark or as the system says, roomy or compact, and with more contrast. Migrations `0190`, `0191` and `0210` run by themselves; no new setting. [docs/using-piazza.md](docs/using-piazza.md#how-piazza-looks)

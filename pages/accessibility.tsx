@@ -2,7 +2,7 @@ import type { LoaderContext } from "borgo-framework";
 import type { Instance } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
-import { SPOKEN, parts, useT } from "@/lib/i18n";
+import { SPOKEN, parts, useLocale, useT } from "@/lib/i18n";
 import { REPO } from "@/lib/links";
 import { instanceOf } from "@/lib/server";
 
@@ -11,6 +11,20 @@ import { instanceOf } from "@/lib/server";
 // .env or on the admin page - and until they have said it, the page says
 // that nobody has: piazza claims nothing for a server it has not seen.
 // docs/legal/accessibility-statement-template.md is the longer form.
+// What piazza itself, as made, was last checked for: by its own tests in
+// every release (e2e/a11y.e2e.ts, e2e/phone-a11y.e2e.ts, lib/look.test.ts),
+// and written out in docs/accessibility.md. Moved when that is assessed again
+const ASSESSED = "2026-12-17";
+
+// what piazza, on any server, is known not to do yet - each with the
+// criterion of WCAG 2.1 it misses. docs/accessibility.md says the same
+const NOT_YET: Array<[string, string]> = [
+  ["1.2.4", "Calls have no captions: what is said aloud reaches only whoever hears it."],
+  ["1.2.1", "A voice message has no written version, unless whoever sent it writes one beside it."],
+  ["1.1.1", "A picture sent in a room is described by its file name alone: there is no way yet to write a description for it."],
+  ["3.1.2", "What people write is read as written in the language of the page, whatever language it is in: a screen reader may read it with the wrong voice."],
+];
+
 export const revalidate = 3600;
 export const languages = SPOKEN;
 export const tags = ["instance"];
@@ -25,6 +39,9 @@ export default function Accessibility({ instance }: { instance: Instance }) {
   const operator = instance.operatorName || t("whoever runs this server");
   const email = instance.operatorEmail && <a href={`mailto:${instance.operatorEmail}`}>{instance.operatorEmail}</a>;
   const status = instance.accessibilityStatus;
+  const locale = useLocale();
+  // a fixed day, written the same by the server and the browser
+  const assessed = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${ASSESSED}T12:00:00Z`));
   return (
     <Plaza wide>
       <article className="prose">
@@ -38,6 +55,26 @@ export default function Accessibility({ instance }: { instance: Instance }) {
             { version: instance.version },
           )}
         </p>
+
+        <h2>{t("How piazza is checked")}</h2>
+        <p>
+          {t(
+            "Before every release, piazza is checked in a real browser, on a desk and on a phone, in light and in dark: every page, and every layer that opens over one, is read by axe-core against WCAG 2.1 levels A and AA; its colours are measured against the contrast the guidelines ask, at every hour of the square and with more contrast; and its keys, its focus and the names a screen reader is told are tested step by step.",
+          )}
+        </p>
+        <p>
+          {t(
+            "Automated checks find only part of what can stand in somebody's way, and nobody has yet used every part of this release with a screen reader. So piazza, as it is made, partly conforms to WCAG 2.1, level AA: most of it meets the guidelines, and what follows does not yet.",
+          )}
+        </p>
+        <ul>
+          {NOT_YET.map(([criterion, what]) => (
+            <li key={criterion}>
+              {t(what)} <span className="quiet">({t("WCAG {criterion}", { criterion })})</span>
+            </li>
+          ))}
+        </ul>
+        <p className="quiet">{t("Last assessed on {date}, for piazza {version}.", { date: assessed, version: instance.version })}</p>
 
         <h2>{t("Where it stands")}</h2>
         <p>

@@ -748,7 +748,7 @@ function AwayList({ away, owner, local, actionData, origin }: { away: AwayMember
                 {actionData.token ? (
                   <CopyField value={`${origin}/invite/${actionData.token}`} label={t("The link that hands it over: it works once, for a week")} />
                 ) : (
-                  <span className="saved">{t("Sent to {email}.", { email: actionData.sentTo ?? "" })}</span>
+                  <span className="saved" role="status">{t("Sent to {email}.", { email: actionData.sentTo ?? "" })}</span>
                 )}
               </div>
             )}

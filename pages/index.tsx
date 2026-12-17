@@ -1,7 +1,7 @@
 import { Image, type Head, type HeadContext, type LoaderContext } from "borgo-framework";
 import type { CSSProperties, ReactNode } from "react";
 import type { Instance } from "@/.borgo/api-types";
-import { Icon, Tile } from "@/components/bits";
+import { Icon, SkipLink, Tile } from "@/components/bits";
 import { SiteFooter, SiteHeader, TOWNSFOLK } from "@/components/Site";
 import { Sky, Skyline } from "@/components/Skyline";
 import { landingCard } from "@/lib/card";
@@ -431,6 +431,7 @@ export default function Landing({ instance }: { instance: Instance }) {
 
   return (
     <div className="landing">
+      <SkipLink />
       {/* copies the command, and shows each section as it is reached: nothing else */}
       <script src="/landing.js" defer />
       <section className="hero">
@@ -449,7 +450,7 @@ export default function Landing({ instance }: { instance: Instance }) {
             </a>
           )}
         </SiteHeader>
-        <div className="hero-words">
+        <div className="hero-words" id="content" tabIndex={-1}>
           <a className="hero-new" href="#new">
             <b>{t("New")}</b>
             <span>{t("Passkeys, your company's sign-in for free, and an app for your desk")}</span>
@@ -677,7 +678,8 @@ export default function Landing({ instance }: { instance: Instance }) {
                   </span>
                 </button>
               </div>
-              <pre>
+              {/* a block that scrolls sideways on a phone is reached by the keyboard (WCAG 2.1.1) */}
+              <pre tabIndex={0}>
                 <code>
                   <span className="prompt" aria-hidden="true">
                     ${" "}
