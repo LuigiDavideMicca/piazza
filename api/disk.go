@@ -99,6 +99,6 @@ func uploadDayWords() string {
 // the days before yesterday are no longer counted against anybody
 func sweepUploadDays(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx, `delete from upload_days where day < current_date - 1`); err != nil {
-		log.Printf("sweep upload days: %v", err)
+		borgo.LogContext(ctx).Error("sweep upload days", "err", err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"log"
 	"mime"
@@ -675,7 +676,7 @@ func scimCreateUser(w http.ResponseWriter, r *http.Request) {
 		auditFrom(ctx, Event{Kind: "directory.linked", Workspace: c.workspace, Subject: userID, Target: "SCIM"})
 	}
 	if _, err := settle(ctx, c.workspace, userID, false); err != nil && !errors.Is(err, errFull) {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	u, err := personJSON(ctx, c.workspace, s, true)
 	if err != nil {
@@ -730,7 +731,7 @@ func (c scimCaller) change(ctx context.Context, s scimPerson, p scim.Person) (sc
 		return s, err
 	}
 	if _, err := settle(ctx, c.workspace, s.userID, false); err != nil && !errors.Is(err, errFull) {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	return out, nil
 }
@@ -836,7 +837,7 @@ func scimDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from user_group_members m using scim_groups g where g.group_id = m.group_id and g.workspace_id = $1 and m.user_id = $2`,
 		c.workspace, s.userID); err != nil {
-		log.Printf("scim: %v", err)
+		borgo.LogContext(ctx).Error("scim", "err", err)
 	}
 	auditFrom(ctx, Event{Kind: "directory.deleted", Workspace: c.workspace, Subject: s.userID, Target: "SCIM"})
 	w.WriteHeader(http.StatusNoContent)
@@ -1191,7 +1192,7 @@ func regrouped(c scimCaller, people []int64) {
 		defer cancel()
 		for _, id := range people {
 			if _, err := settle(ctx, c.workspace, id, false); err != nil && !errors.Is(err, errFull) {
-				log.Printf("scim: %v", err)
+				borgo.LogContext(ctx).Error("scim", "err", err)
 			}
 		}
 	}()

@@ -118,7 +118,7 @@ func fairLater(ctx context.Context, kind, attachment string, slot time.Duration)
 		  where j.kind = $1 and j.key = $1 || ':' || $2 and j.state = 'ready' and q.waiting > 0`,
 		kind, attachment, slot.Seconds())
 	if err != nil {
-		log.Printf("%s: %s: in its turn: %v", kind, attachment, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("%s: %s: in its turn", kind, attachment), "err", err)
 	}
 }
 

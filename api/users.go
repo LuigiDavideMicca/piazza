@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -177,7 +176,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment this row lands
 	if err := borgo.RevalidateTag("stats"); err != nil {
-		log.Printf("revalidate stats: %v", err)
+		borgo.LogContext(ctx).Error("revalidate stats", "err", err)
 	}
 	sendVerification(ctx, user.ID, user.Email, user.DisplayName)
 	return user, nil
@@ -288,7 +287,7 @@ func tellAddressTaken(ctx context.Context, address string) {
 	db.DB.QueryRowContext(ctx, `select `+tongueOf("users")+` from users where email = $1`, address).Scan(&code)
 	l := addressTakenLetter(code, link("/forgot"))
 	if err := sendMail(ctx, db.DB, "email-taken:"+tokenHash(address)[:16]+":"+time.Now().UTC().Format("2006-01-02"), address, l.Subject, l.Body); err != nil {
-		log.Printf("signup: the letter to the address's owner was not written: %v", err)
+		borgo.LogContext(ctx).Error("signup: the letter to the address's owner was not written", "err", err)
 		return
 	}
 	wakeWork()

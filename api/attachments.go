@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"time"
 
@@ -292,7 +291,7 @@ func sweepUploads(ctx context.Context) {
 	rows, err := db.DB.QueryContext(ctx,
 		`delete from attachments where message_id is null and created_at < now() - interval '1 hour' returning id`)
 	if err != nil {
-		log.Printf("sweep uploads: %v", err)
+		borgo.LogContext(ctx).Error("sweep uploads", "err", err)
 		return
 	}
 	var ids []string

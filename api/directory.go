@@ -151,12 +151,12 @@ func directoryAtSignIn(ctx context.Context, userID int64, p providerPerson) {
 		groups = []string{}
 	}
 	if p.Issuer == directoryIssuer() && directoryConf.groupsClaim != "" && !known {
-		log.Printf("directory: a token of the provider had no %q claim: the groups it said before are kept", directoryConf.groupsClaim)
+		borgo.LogContext(ctx).Warn(fmt.Sprintf("directory: a token of the provider had no %q claim: the groups it said before are kept", directoryConf.groupsClaim))
 	}
 	if _, err := db.DB.ExecContext(ctx,
 		`update user_identities set vouched_at = now(), groups = case when $4 then $3::text[] else groups end
 		  where issuer = $1 and subject = $2`, p.Issuer, p.Subject, groups, known); err != nil {
-		log.Printf("directory: %v", err)
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	settlePerson(ctx, userID)
@@ -172,7 +172,7 @@ func settlePerson(ctx context.Context, userID int64) {
 		     or exists (select 1 from scim_users s where s.workspace_id = w.id and s.user_id = $1)
 		  order by w.id`, userID)
 	if err != nil {
-		log.Printf("directory: %v", err)
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	var spaces []int64
@@ -185,7 +185,7 @@ func settlePerson(ctx context.Context, userID int64) {
 	rows.Close()
 	for _, ws := range spaces {
 		if _, err := settle(ctx, ws, userID, false); err != nil {
-			log.Printf("directory: workspace %d: %v", ws, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", ws), "err", err)
 		}
 	}
 }
@@ -505,7 +505,7 @@ func recordFrom(ctx context.Context, workspaceID int64, action, target string) {
 	if _, err := db.DB.ExecContext(ctx,
 		`insert into workspace_actions (workspace_id, actor_id, actor_name, action, target) values ($1, null, '', $2, $3)`,
 		workspaceID, action, cutTo(target, 300)); err != nil {
-		log.Printf("workspace record: %s was not written: %v", action, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("workspace record: %s was not written", action), "err", err)
 	}
 }
 
@@ -556,7 +556,7 @@ func concerned(ctx context.Context, workspaceID int64) ([]int64, error) {
 func settleWorkspace(ctx context.Context, workspaceID int64) {
 	people, err := concerned(ctx, workspaceID)
 	if err != nil {
-		log.Printf("directory: workspace %d: %v", workspaceID, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", workspaceID), "err", err)
 		return
 	}
 	for _, id := range people {
@@ -564,7 +564,7 @@ func settleWorkspace(ctx context.Context, workspaceID int64) {
 			return
 		}
 		if _, err := settle(ctx, workspaceID, id, false); err != nil && !errors.Is(err, errFull) {
-			log.Printf("directory: workspace %d: %v", workspaceID, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("directory: workspace %d", workspaceID), "err", err)
 		}
 	}
 }
@@ -642,7 +642,7 @@ func sweepUnvouched(ctx context.Context) {
 		  where u.id = s.user_id and s.revoked_at is null and `+lapsed("u")+`
 		 returning s.id, s.user_id`)
 	if err != nil {
-		log.Printf("directory: %v", err)
+		borgo.LogContext(ctx).Error("directory", "err", err)
 		return
 	}
 	ended := map[string]bool{}

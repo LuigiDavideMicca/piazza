@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -107,7 +107,7 @@ func writeEvent(ctx context.Context, r *http.Request, e Event) {
 		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		logrule.Clean(e.Kind, 40), outcome, logrule.Clean(e.Reason, 100), nullID(e.Actor), logrule.Clean(e.ActorName, 100),
 		nullID(e.Subject), logrule.Clean(e.SubjectName, 100), nullID(e.Workspace), logrule.Clean(e.Target, 300), network, agent); err != nil {
-		log.Printf("security log: %s was not written: %v", e.Kind, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("security log: %s was not written", e.Kind), "err", err)
 	}
 }
 
@@ -381,7 +381,7 @@ func sweepSecurityLog(ctx context.Context) {
 			`delete from security_events where id in (
 			   select id from security_events where at < now() - make_interval(days => $1) order by at limit 5000)`, days)
 		if err != nil {
-			log.Printf("security log: sweep: %v", err)
+			borgo.LogContext(ctx).Error("security log: sweep", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n < 5000 {

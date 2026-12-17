@@ -200,7 +200,7 @@ func clearDraft(ctx context.Context, userID, channelID, thread int64, slug strin
 	res, err := db.DB.ExecContext(ctx,
 		`delete from drafts where user_id = $1 and channel_id = $2 and thread_root = $3`, userID, channelID, thread)
 	if err != nil {
-		log.Printf("clear draft: %v", err)
+		borgo.LogContext(ctx).Error("clear draft", "err", err)
 		return
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
@@ -255,7 +255,7 @@ func sweepDrafts(ctx context.Context) {
 			`delete from drafts where ctid in (
 			   select ctid from drafts where updated_at < now() - make_interval(days => $1) limit 5000)`, live().draftDays)
 		if err != nil {
-			log.Printf("sweep drafts: %v", err)
+			borgo.LogContext(ctx).Error("sweep drafts", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n < 5000 {

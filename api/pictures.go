@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"slices"
 	"time"
@@ -151,7 +150,7 @@ const backfillBatch = 50
 // thumbsLater asks for an attachment's copies
 func thumbsLater(ctx context.Context, id string) {
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "thumb", id, thumbJob{Attachment: id}); err != nil {
-		log.Printf("thumb: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("thumb: %s", id), "err", err)
 		return
 	}
 	fairLater(context.WithoutCancel(ctx), "thumb", id, time.Second)
@@ -165,7 +164,7 @@ func backfillThumbs() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := enqueue(ctx, db.DB, "thumb", "backfill", thumbJob{Backfill: true}); err != nil {
-		log.Printf("thumb: backfill: %v", err)
+		borgo.LogContext(ctx).Error("thumb: backfill", "err", err)
 	}
 }
 
@@ -296,7 +295,7 @@ func settleThumb(ctx context.Context, id, thumb string, width, height int) bool 
 		`update attachments set thumb = $2, width = coalesce($3::integer, width), height = coalesce($4::integer, height)
 		  where id = $1 and thumb = ''`, id, thumb, w, h)
 	if err != nil {
-		log.Printf("thumb: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("thumb: %s", id), "err", err)
 		return false
 	}
 	n, _ := res.RowsAffected()

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"time"
 	"unicode/utf8"
@@ -31,7 +30,7 @@ func savedAmong(ctx context.Context, userID int64, messages []Message) []int64 {
 	}
 	rows, err := db.DB.QueryContext(ctx, `select message_id from saved where user_id = $1 and message_id = any($2)`, userID, ids)
 	if err != nil {
-		log.Printf("saved among: %v", err)
+		borgo.LogContext(ctx).Error("saved among", "err", err)
 		return out
 	}
 	defer rows.Close()

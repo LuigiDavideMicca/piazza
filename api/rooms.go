@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -118,7 +117,7 @@ func quietAmong(ctx context.Context, ids []int64) map[int64]bool {
 		         case when dnd_from < dnd_to then minute >= dnd_from and minute < dnd_to
 		              else minute >= dnd_from or minute < dnd_to end)`, ids)
 	if err != nil {
-		log.Printf("quiet among: %v", err)
+		borgo.LogContext(ctx).Error("quiet among", "err", err)
 		return out
 	}
 	defer rows.Close()

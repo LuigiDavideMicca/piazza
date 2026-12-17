@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"path"
 	"strconv"
@@ -68,7 +67,7 @@ func (l *limiter) allow(key string, most int, per time.Duration) (bool, time.Dur
 	defer cancel()
 	wait, err := l.get().Take(ctx, key, most, per)
 	if err != nil {
-		log.Printf("limits: %v", err)
+		borgo.LogContext(ctx).Error("limits", "err", err)
 		return false, time.Second
 	}
 	return wait <= 0, wait

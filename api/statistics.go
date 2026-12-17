@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -48,7 +48,7 @@ const statsRoomKey = `(case c.kind when 'public' then c.id when 'private' then -
 func rollUpStats(ctx context.Context) {
 	for _, period := range []string{"day", "week"} {
 		if err := rollUp(ctx, period, time.Now()); err != nil {
-			log.Printf("statistics: %s: %v", period, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("statistics: %s", period), "err", err)
 		}
 	}
 }

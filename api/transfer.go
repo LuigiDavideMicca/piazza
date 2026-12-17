@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -181,7 +181,7 @@ func progressed(id string, p TransferProgress) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if _, err := db.DB.ExecContext(ctx, `update transfers set progress = $2, updated_at = now() where id = $1`, id, raw); err != nil {
-		log.Printf("transfer %s: progress: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("transfer %s: progress", id), "err", err)
 	}
 }
 
@@ -190,7 +190,7 @@ func transferFailed(id string, why string) {
 	defer cancel()
 	if _, err := db.DB.ExecContext(ctx,
 		`update transfers set state = 'failed', error = $2, updated_at = now() where id = $1`, id, cutTo(why, 500)); err != nil {
-		log.Printf("transfer %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("transfer %s", id), "err", err)
 	}
 }
 
@@ -422,7 +422,7 @@ func downloadExport(w http.ResponseWriter, r *http.Request) {
 	}
 	f.Close()
 	if err := os.Remove(path); err != nil {
-		log.Printf("export %s: %v", t.ID, err)
+		borgo.Log(r).Error(fmt.Sprintf("export %s", t.ID), "err", err)
 	}
 }
 
@@ -849,7 +849,7 @@ func sweepTransfers(ctx context.Context) {
 	rows, err := db.DB.QueryContext(ctx,
 		`delete from transfers where expires_at < now() or (kind = 'export' and downloaded_at < now() - interval '1 hour') returning id`)
 	if err != nil {
-		log.Printf("sweep transfers: %v", err)
+		borgo.LogContext(ctx).Error("sweep transfers", "err", err)
 		return
 	}
 	for rows.Next() {

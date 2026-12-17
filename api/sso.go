@@ -302,7 +302,7 @@ func ssoAccount(ctx context.Context, claims providerPerson, browser string) (Me,
 		// and takes from the account whatever its holder set up - and comes
 		// back
 		if linked && !linkable {
-			log.Printf("sso: an account here has the address the provider vouched for, never confirmed: not linked")
+			borgo.LogContext(ctx).Warn("sso: an account here has the address the provider vouched for, never confirmed: not linked")
 			return Me{}, "sso-unconfirmed"
 		}
 		if err == nil {
@@ -323,7 +323,7 @@ func ssoAccount(ctx context.Context, claims providerPerson, browser string) (Me,
 		}
 	}
 	if err != nil {
-		log.Printf("sso account: %v", err)
+		borgo.LogContext(ctx).Error("sso account", "err", err)
 		return Me{}, "sso-failed"
 	}
 	if suspended {

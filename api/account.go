@@ -562,7 +562,7 @@ func deleteAccount(ctx context.Context, userID int64) ([]string, error) {
 	}
 	if avatar != "" {
 		if err := avatars.Remove(avatar); err != nil {
-			log.Printf("remove avatar: %v", err)
+			borgo.LogContext(ctx).Error("remove avatar", "err", err)
 		}
 	}
 	for _, p := range places {

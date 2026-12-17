@@ -88,7 +88,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 		if errors.As(err, &said) {
 			why = said.words
 		} else {
-			log.Printf("import %s: %v", t.id, err)
+			borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 		}
 		transferFailed(t.id, why)
 		removeQuietly(path)
@@ -98,7 +98,7 @@ func runImport(ctx context.Context, j jobs.Job) error {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx),
 		`update transfers set state = 'done', report = $2, workspace_id = (select id from workspaces where slug = $3), updated_at = now() where id = $1`,
 		t.id, raw, report.Workspace); err != nil {
-		log.Printf("import %s: %v", t.id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("import %s", t.id), "err", err)
 	}
 	removeQuietly(path)
 	return nil

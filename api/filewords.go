@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"log"
 	"strconv"
@@ -57,7 +58,7 @@ func wordsLater(ctx context.Context, id string) {
 		return
 	}
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "words", id, wordsJob{Attachment: id}); err != nil {
-		log.Printf("words: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("words: %s", id), "err", err)
 		return
 	}
 	fairLater(context.WithoutCancel(ctx), "words", id, 3*time.Second)
@@ -74,7 +75,7 @@ func startWords() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := enqueue(ctx, db.DB, "words", "backfill", wordsJob{Backfill: true}); err != nil {
-		log.Printf("words: backfill: %v", err)
+		borgo.LogContext(ctx).Error("words: backfill", "err", err)
 	}
 }
 
@@ -91,7 +92,7 @@ func forgetWords() {
 			   returning attachment_id)
 			 update attachments set words = '' where id in (select attachment_id from gone)`)
 		if err != nil {
-			log.Printf("words: forgetting: %v", err)
+			borgo.LogContext(ctx).Error("words: forgetting", "err", err)
 			return
 		}
 		n, _ := res.RowsAffected()
@@ -385,7 +386,7 @@ func sealWordsBatch(ctx context.Context, p restProgress) (bool, error) {
 func settleWords(ctx context.Context, id, state string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(ctx),
 		`update attachments set words = $2 where id = $1 and words = ''`, id, state); err != nil {
-		log.Printf("words: %s: %v", id, err)
+		borgo.LogContext(ctx).Error(fmt.Sprintf("words: %s", id), "err", err)
 	}
 }
 

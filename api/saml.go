@@ -146,10 +146,10 @@ func sweepSAML(ctx context.Context) {
 		return
 	}
 	if _, err := db.DB.ExecContext(ctx, `delete from saml_assertions_seen where until < now()`); err != nil {
-		log.Printf("saml: %v", err)
+		borgo.LogContext(ctx).Error("saml", "err", err)
 	}
 	if _, err := db.DB.ExecContext(ctx, `delete from saml_pending where expires_at < now()`); err != nil {
-		log.Printf("saml: %v", err)
+		borgo.LogContext(ctx).Error("saml", "err", err)
 	}
 }
 
@@ -238,13 +238,13 @@ func samlACS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.InResponseTo == "" && !samlConf.idpInitiated {
-		log.Printf("saml: a sign-in the provider began, refused: SAML_IDP_INITIATED is off")
+		borgo.LogContext(ctx).Warn("saml: a sign-in the provider began, refused: SAML_IDP_INITIATED is off")
 		samlBack(w, r, "sso-failed")
 		return
 	}
 	// a transient name is a new one at every sign-in: it names nobody twice
 	if a.NameIDFormat == "urn:oasis:names:tc:SAML:2.0:nameid-format:transient" {
-		log.Printf("saml: the provider sent a transient NameID: set it to send a persistent one, or the address")
+		borgo.LogContext(ctx).Warn("saml: the provider sent a transient NameID: set it to send a persistent one, or the address")
 		samlBack(w, r, "sso-failed")
 		return
 	}
@@ -341,7 +341,7 @@ func samlFinish(w http.ResponseWriter, r *http.Request) {
 	// the answer is for the request this browser made, or - where the
 	// operator allowed it - for none
 	if request != "" && (trip.Request == "" || subtle.ConstantTimeCompare([]byte(trip.Request), []byte(request)) != 1) {
-		log.Printf("saml: an answer came back to a browser that did not ask for it: refused")
+		borgo.Log(r).Warn("saml: an answer came back to a browser that did not ask for it: refused")
 		samlBack(w, r, "sso-failed")
 		return
 	}

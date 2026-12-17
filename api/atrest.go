@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/LuigiDavideMicca/borgo"
 	"io"
 	"log"
 	"strconv"
@@ -126,7 +127,7 @@ func startSealFiles() {
 		// is no longer, and the next start with a key looks at every file again
 		res, err := db.DB.ExecContext(ctx, `delete from files_at_rest`)
 		if err != nil {
-			log.Printf("seal-files: %v", err)
+			borgo.LogContext(ctx).Error("seal-files", "err", err)
 			return
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
@@ -139,7 +140,7 @@ func startSealFiles() {
 	noteFilesKey(ctx, sealed.Ring().Files().KeyID())
 	report, err := restReport(ctx)
 	if err != nil {
-		log.Printf("seal-files: %v", err)
+		borgo.LogContext(ctx).Error("seal-files", "err", err)
 		return
 	}
 	if len(report.Pending) == 0 {
@@ -148,7 +149,7 @@ func startSealFiles() {
 	// a key of this start's own: the queue keeps a job that is done for a
 	// while, and a key it holds is not enqueued again
 	if err := enqueue(ctx, db.DB, "seal-files", "start:"+strconv.FormatInt(time.Now().UnixNano(), 36), sealFilesJob{}); err != nil {
-		log.Printf("seal-files: %v", err)
+		borgo.LogContext(ctx).Error("seal-files", "err", err)
 	}
 }
 
@@ -162,7 +163,7 @@ func startSealFiles() {
 func noteFilesKey(ctx context.Context, keyID string) {
 	rows, err := db.DB.QueryContext(ctx, `select distinct key_id from files_at_rest where area <> 'words' order by key_id`)
 	if err != nil {
-		log.Printf("seal-files: %v", err)
+		borgo.LogContext(ctx).Error("seal-files", "err", err)
 		return
 	}
 	var before []string
@@ -182,7 +183,7 @@ func noteFilesKey(ctx context.Context, keyID string) {
 		}
 		if _, err := db.DB.ExecContext(ctx,
 			`insert into files_at_rest (area, key_id) select unnest($1::text[]), $2 on conflict (area) do nothing`, areas, keyID); err != nil {
-			log.Printf("seal-files: %v", err)
+			borgo.LogContext(ctx).Error("seal-files", "err", err)
 			return
 		}
 		auditFrom(ctx, Event{Kind: "files.sealing-on", Target: keyID})
@@ -201,7 +202,7 @@ func noteFilesKey(ctx context.Context, keyID string) {
 	if _, err := db.DB.ExecContext(ctx,
 		`update files_at_rest set key_id = $1, after = '', sealed = 0, resealed = 0, unreadable = 0, started_at = now(), finished_at = null
 		  where area <> 'words' and key_id <> $1`, keyID); err != nil {
-		log.Printf("seal-files: %v", err)
+		borgo.LogContext(ctx).Error("seal-files", "err", err)
 		return
 	}
 	log.Printf("piazza: files at rest: the key changed from %s to %s: every file is sealed again with the new one", old, keyID)
@@ -398,7 +399,7 @@ func sealFilesBatch(ctx context.Context, a restArea, p restProgress) (bool, erro
 				var still bool
 				if err := db.DB.QueryRowContext(ctx, a.still, r.key).Scan(&still); err == nil && !still {
 					if err := store.Delete(ctx, key); err != nil {
-						log.Printf("seal-files: %s: %v", key, err)
+						borgo.LogContext(ctx).Error(fmt.Sprintf("seal-files: %s", key), "err", err)
 					}
 				}
 			}
@@ -560,7 +561,7 @@ func UnsealFiles(out io.Writer) error {
 						var still bool
 						if err := db.DB.QueryRowContext(ctx, a.still, r.key).Scan(&still); err == nil && !still {
 							if err := store.Delete(ctx, key); err != nil {
-								log.Printf("unseal-files: %s: %v", key, err)
+								borgo.LogContext(ctx).Error(fmt.Sprintf("unseal-files: %s", key), "err", err)
 							}
 						}
 					case "plain":

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"database/sql"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -816,7 +815,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// both or neither
 	if !in.FromBot {
 		if err := queueHooks(ctx, tx, c, slug, id, body); err != nil {
-			log.Printf("outgoing hooks: %v", err)
+			borgo.LogContext(ctx).Error("outgoing hooks", "err", err)
 			return no(http.StatusInternalServerError, "", broke)
 		}
 	}
@@ -828,7 +827,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// read the thread, which joinThread has noted, and maybe not the room
 	if !apart {
 		if err := touchRead(ctx, c.ID, me.UserID); err != nil {
-			log.Printf("touch read: %v", err)
+			borgo.LogContext(ctx).Error("touch read", "err", err)
 		}
 	}
 	msg, err := loadMessage(ctx, c.ID, id)
@@ -867,7 +866,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 	// is api/realtime.go's answer
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
-		log.Printf("push message: %v", err)
+		borgo.LogContext(ctx).Error("push message", "err", err)
 	}
 	// whoever is in the room, and whoever it names: nobody else is told
 	ids := make([]int64, 0, len(hear))
@@ -881,7 +880,7 @@ func say(ctx context.Context, c Channel, slug string, me Me, role Role, in sayin
 		}
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Mention: who[reader], Quiet: quiet[reader]}); err != nil {
-			log.Printf("push activity: %v", err)
+			borgo.LogContext(ctx).Error("push activity", "err", err)
 		}
 	}
 	// no letter to whoever asked for quiet: it would ring a phone at night

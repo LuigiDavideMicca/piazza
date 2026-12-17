@@ -386,20 +386,20 @@ func joinVoice(w http.ResponseWriter, r *http.Request) {
 func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID int64) {
 	msg, err := loadMessage(ctx, c.ID, messageID)
 	if err != nil {
-		log.Printf("voice: announce: %v", err)
+		borgo.LogContext(ctx).Error("voice: announce", "err", err)
 		return
 	}
 	if err := touchRead(ctx, c.ID, me.UserID); err != nil {
-		log.Printf("touch read: %v", err)
+		borgo.LogContext(ctx).Error("touch read", "err", err)
 	}
 	//borgo:topic channel:{id}
 	if err := borgo.Push(topicOf("channel:", c.ID), "message", msg); err != nil {
-		log.Printf("push message: %v", err)
+		borgo.LogContext(ctx).Error("push message", "err", err)
 	}
 	// told to the people in the room: whoever left it hears of no call there
 	readers, err := inside(ctx, c)
 	if err != nil {
-		log.Printf("voice: who is in the room: %v", err)
+		borgo.LogContext(ctx).Error("voice: who is in the room", "err", err)
 		return
 	}
 	ids := make([]int64, 0, len(readers))
@@ -416,7 +416,7 @@ func announceVoice(ctx context.Context, c Channel, slug string, me Me, messageID
 		rings := c.Kind == "dm" && !quiet[reader]
 		//borgo:topic user:{id}
 		if err := borgo.Push(topicOf("user:", reader), "activity", Activity{Workspace: slug, ChannelID: c.ID, Quiet: !rings}); err != nil {
-			log.Printf("push activity: %v", err)
+			borgo.LogContext(ctx).Error("push activity", "err", err)
 		}
 		if !rings {
 			continue
@@ -458,12 +458,12 @@ func closeVoice(e voice.Ended) {
 		if msg, err := loadMessage(ctx, e.ChannelID, messageID); err == nil {
 			//borgo:topic channel:{id}
 			if err := borgo.Push(topicOf("channel:", e.ChannelID), "message-edited", msg); err != nil {
-				log.Printf("push message edited: %v", err)
+				borgo.LogContext(ctx).Error("push message edited", "err", err)
 			}
 		}
 	}
 	if err != nil {
-		log.Printf("voice: close: %v", err)
+		borgo.LogContext(ctx).Error("voice: close", "err", err)
 	}
 	// a conversation that was ringing stops: there is nothing to answer
 	var kind, slug string

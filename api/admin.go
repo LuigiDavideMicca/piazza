@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -316,7 +316,7 @@ func record(r *http.Request, action, target string) {
 	if _, err := db.DB.ExecContext(context.WithoutCancel(r.Context()),
 		`insert into admin_actions (admin_id, admin_name, action, target) values ($1, $2, $3, $4)`,
 		me.UserID, "@"+me.Username, action, target); err != nil {
-		log.Printf("admin log: %s %s by @%s was not recorded: %v", action, target, me.Username, err)
+		borgo.Log(r).Error(fmt.Sprintf("admin log: %s %s by @%s was not recorded", action, target, me.Username), "err", err)
 	}
 }
 
