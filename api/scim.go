@@ -72,7 +72,8 @@ func scimSend(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", scim.ContentType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	w.Write(raw)
+	// not w.Write, which borgogen records as a 200 (FRICTION.md F43)
+	bytes.NewReader(raw).WriteTo(w)
 }
 
 func scimFail(w http.ResponseWriter, err error) {

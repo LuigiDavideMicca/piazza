@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "description": "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.\n\n`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.\n\n`x-piazza-session` says who a route opens to: `session` (a person signed in, and a token where `x-piazza-token` lets one in), `none` (anybody: signing in, an invitation, a webhook's own address, the instance's description, this document), or `scim` (the directory's SCIM token, and nothing else). Its `security` says the same.\n\nThe query a route reads, each answer it gives on success with its own status, and whether it needs a session are read from the handlers' Go, as borgogen reads their bodies. A query parameter's meaning is in the route's description."
+    "description": "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.\n\n`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.\n\n`x-piazza-session` says who a route opens to: `session` (a person signed in, and a token where `x-piazza-token` lets one in), `none` (anybody: signing in, an invitation, a webhook's own address, the instance's description, this document), or `scim` (the directory's SCIM token, and nothing else). Its `security` says the same.\n\nThe query a route reads, each answer it gives on success with its own status, and whether it needs a session are what borgogen recorded of the handlers' Go. A query parameter's meaning is in the route's description."
   },
   "servers": [
     {
@@ -2115,8 +2115,9 @@
     },
     "/api/login": {
       "post": {
-        "operationId": "post_api_login",
-        "description": "No token reaches it: it is for a person, in a browser.",
+        "operationId": "login",
+        "summary": "The password is borgo's to check - its limit, its hash slot, its events.",
+        "description": "The password is borgo's to check - its limit, its hash slot, its events. What it answers is held: for an account with a second step, a right password is not yet a sign-in, and the cookie it earned is sent only with the right code. Without one the answer says a code is needed; the session borgo wrote goes nowhere.\n\nNo token reaches it: it is for a person, in a browser.",
         "tags": [
           "login"
         ],
@@ -2267,8 +2268,9 @@
     },
     "/api/logout": {
       "post": {
-        "operationId": "post_api_logout",
-        "description": "No token reaches it: it is for a person, in a browser.",
+        "operationId": "logout",
+        "summary": "borgo's own, with a line in the security log for whoever was signed in",
+        "description": "borgo's own, with a line in the security log for whoever was signed in\n\nNo token reaches it: it is for a person, in a browser.",
         "tags": [
           "logout"
         ],
@@ -2276,8 +2278,8 @@
         "x-piazza-session": "none",
         "security": [],
         "responses": {
-          "200": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "204": {
+            "description": "Nothing: it is done."
           },
           "default": {
             "description": "A refusal.",
@@ -3926,8 +3928,9 @@
     },
     "/api/saml/acs": {
       "post": {
-        "operationId": "post_api_saml_acs",
-        "description": "No token reaches it: it is for a person, in a browser.",
+        "operationId": "samlACS",
+        "summary": "samlACS takes the provider's answer.",
+        "description": "samlACS takes the provider's answer. It is served by the api's middleware itself, before borgo's check that a post comes from this site: this one comes from the provider's, by design, and carries nothing a session could lend it - the answer's signature is what it is worth.\n\nNo token reaches it: it is for a person, in a browser.",
         "tags": [
           "saml"
         ],
@@ -3953,7 +3956,7 @@
     },
     "/api/saml/finish": {
       "get": {
-        "operationId": "get_api_saml_finish",
+        "operationId": "samlFinish",
         "description": "No token reaches it: it is for a person, in a browser.",
         "tags": [
           "saml"
@@ -3990,7 +3993,7 @@
     },
     "/api/saml/metadata": {
       "get": {
-        "operationId": "get_api_saml_metadata",
+        "operationId": "samlMetadata",
         "description": "No token reaches it: it is for a person, in a browser.",
         "tags": [
           "saml"
@@ -4017,7 +4020,7 @@
     },
     "/api/saml/start": {
       "get": {
-        "operationId": "get_api_saml_start",
+        "operationId": "samlStart",
         "description": "No token reaches it: it is for a person, in a browser.",
         "tags": [
           "saml"
@@ -4698,7 +4701,7 @@
     },
     "/api/sso/callback": {
       "get": {
-        "operationId": "get_api_sso_callback",
+        "operationId": "ssoCallback",
         "description": "No token reaches it: it is for a person, in a browser.",
         "tags": [
           "sso"
@@ -4823,7 +4826,7 @@
     },
     "/api/sso/start": {
       "get": {
-        "operationId": "get_api_sso_start",
+        "operationId": "ssoStart",
         "description": "No token reaches it: it is for a person, in a browser.",
         "tags": [
           "sso"

@@ -5,22 +5,17 @@
 //
 //   bun scripts/openapi.ts           write both
 //   bun scripts/openapi.ts --check   say whether both are as the code is
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build, markdown, type Sources } from "../lib/openapi";
 
 export function sources(root: string): Sources {
   const read = (p: string) => readFileSync(join(root, p), "utf8").replace(/\r\n/g, "\n");
-  const handlers: Record<string, string> = {};
-  for (const name of readdirSync(join(root, "api"))) {
-    if (name.endsWith(".go") && !name.endsWith("_test.go") && !name.endsWith(".gen.go")) handlers[name] = read(`api/${name}`);
-  }
   return {
     dts: read(".borgo/api-types.d.ts"),
-    gen: read("api/borgo.gen.go"),
+    routes: read(".borgo/api-routes.json"),
     tokenRoutes: read("api/tokenroutes.go"),
     events: read("api/events.go"),
-    handlers,
     version: JSON.parse(read("package.json")).version,
   };
 }

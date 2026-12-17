@@ -1,8 +1,9 @@
 // The api's reference, written from what is already true of it: the routes
-// and shapes borgogen read of the handlers (.borgo/api-types.d.ts and
-// api/borgo.gen.go), the words above each handler, what a token may call
-// (api/tokenroutes.go) and what a stream of events carries (api/events.go).
-// borgo has no OpenAPI of its own, so this reads its output; nothing here is
+// borgogen recorded of the handlers (.borgo/api-routes.json: each one's
+// query, statuses, session and the words above it), the shapes it wrote
+// (.borgo/api-types.d.ts), what a token may call (api/tokenroutes.go) and
+// what a stream of events carries (api/events.go). borgo has no OpenAPI of
+// its own, so this reads its output; nothing here is
 // written by hand that the code could contradict. scripts/openapi.ts writes
 // api/openapi.json and docs/api-reference.md with it, and lib/openapi.test.ts
 // fails when either is older than the code.
@@ -19,14 +20,11 @@ export type Type =
 
 export type Field = { name: string; optional: boolean; type: Type };
 
-export type Route = { method: string; path: string; response: string; request?: string; multipart: boolean };
-
 export type Sources = {
   dts: string; // .borgo/api-types.d.ts
-  gen: string; // api/borgo.gen.go
+  routes: string; // .borgo/api-routes.json
   tokenRoutes: string; // api/tokenroutes.go
   events: string; // api/events.go
-  handlers: Record<string, string>; // api/*.go by file name
   version: string;
 };
 
@@ -147,19 +145,12 @@ export function parseDeclarations(dts: string) {
       else types.set(alias[1], t);
     }
   }
-  const routes: Route[] = [];
   const wsEvents = new Map<string, string>();
   for (const line of lines) {
-    const r = /^    "([A-Z]+) (\/\S+)": \{ response: ([\w$]+)(?:; request: ([\w$]+))?(; multipart: true)? \};$/.exec(line);
-    if (r) {
-      const named = (s: string | undefined) => (s === undefined ? undefined : (aliases.get(s) ?? s));
-      routes.push({ method: r[1], path: r[2], response: named(r[3])!, request: named(r[4]), multipart: !!r[5] });
-      continue;
-    }
     const e = /^    \[k: `(\w+):\$\{string\}\/([\w-]+)`\]: ([\w$]+);$/.exec(line);
     if (e) wsEvents.set(`${e[1]}/${e[2]}`, aliases.get(e[3]) ?? e[3]);
   }
-  return { types, routes, wsEvents };
+  return { types, aliases, wsEvents };
 }
 
 // --- the Go side -----------------------------------------------------------------------
@@ -172,186 +163,56 @@ export function parseTokenRoutes(go: string): Map<string, Need> {
   return out;
 }
 
-export function parseHandlers(gen: string): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const m of gen.matchAll(/borgo\.Handle\("([A-Z]+ \/\S+)", (\w+)\)/g)) out.set(m[1], m[2]);
-  return out;
-}
-
-// the words written above each handler, the //borgo:route line left out
-export function parseRouteWords(files: Record<string, string>): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const src of Object.values(files)) {
-    const lines = src.replace(/\r\n/g, "\n").split("\n");
-    lines.forEach((line, n) => {
-      const m = /^\/\/borgo:route ([A-Z]+ \/\S+)\s*$/.exec(line);
-      if (!m) return;
-      const words: string[] = [];
-      for (let k = n - 1; k >= 0 && lines[k].startsWith("//"); k--) {
-        if (/^\/\/(borgo|go):/.test(lines[k])) continue;
-        words.unshift(lines[k].replace(/^\/\/ ?/, ""));
-      }
-      const text = words.join("\n").trim();
-      if (text) out.set(m[1], text);
-    });
-  }
-  return out;
-}
-
-// --- what each handler does, read from its Go -----------------------------------------
+// --- what borgogen records of each route ----------------------------------------------
 //
-// borgogen records what a route binds and answers, not the query it reads,
-// the status it answers with, or whether it asks for a session (FRICTION.md
-// F40). Those are read here from the handlers' own source, the way borgogen
-// reads a body: from the handler and every function of the package it calls
-// that takes the request or the writer, so that a helper reading ?before=
-// for three routes is read once for each. gofmt's layout is what makes a
-// reader this small enough: a function begins at "func name(" at the start
-// of a line and ends at the first "}" alone on one.
+// .borgo/api-routes.json, borgo 1.5.0's answer to FRICTION.md F40: for each
+// route the handler that serves it, the words above it, the query it reads,
+// the statuses it answers with on success, and whether it needs a session.
+// What borgo cannot know is said here and nowhere else: that a route reading
+// the Authorization header itself is the directory's SCIM door, and the
+// status of a route whose handler hands the answer to one of borgo's own
+// (F43).
 
 export type Session = "session" | "none" | "scim";
-export type RouteFacts = { query: string[]; success: number[]; session: Session };
 
-type GoFunc = { params: string[]; body: string; http: boolean };
-
-const STATUS: Record<string, number> = {
-  OK: 200,
-  Created: 201,
-  Accepted: 202,
-  NoContent: 204,
-  PartialContent: 206,
-  MovedPermanently: 301,
-  Found: 302,
-  SeeOther: 303,
-  NotModified: 304,
-  TemporaryRedirect: 307,
-  PermanentRedirect: 308,
+export type RouteRecord = {
+  method: string;
+  path: string;
+  pattern: string;
+  handler: string;
+  doc?: string;
+  response: string;
+  request?: string;
+  multipart?: boolean;
+  query: string[];
+  status: number[];
+  session: "required" | "optional" | "none";
+  auth: ("session" | "authorization")[];
 };
 
-// what borgo's own handlers answer, for a route mounted on one of them
-const BORGO_HANDLERS: Record<string, number> = { "borgo.Signup": 201 };
-
-// the text inside the parenthesis that opens at `from`, which is just past it
-function inside(src: string, from: number): string {
-  let depth = 1;
-  let quote = "";
-  for (let i = from; i < src.length; i++) {
-    const c = src[i];
-    if (quote) {
-      if (c === "\\" && quote !== "`") i++;
-      else if (c === quote) quote = "";
-      continue;
-    }
-    if (c === '"' || c === "`" || c === "'") quote = c;
-    else if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) return src.slice(from, i);
-  }
-  return src.slice(from);
+export function parseRoutes(json: string): RouteRecord[] {
+  const doc = JSON.parse(json) as { version: number; routes: RouteRecord[] };
+  if (doc.version !== 1) throw new Error(`.borgo/api-routes.json is version ${doc.version}, and this reader knows version 1`);
+  return doc.routes;
 }
 
-// a list split at its top-level commas
-function topLevel(list: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let quote = "";
-  let start = 0;
-  for (let i = 0; i < list.length; i++) {
-    const c = list[i];
-    if (quote) {
-      if (c === "\\" && quote !== "`") i++;
-      else if (c === quote) quote = "";
-      continue;
-    }
-    if (c === '"' || c === "`" || c === "'") quote = c;
-    else if ("([{".includes(c)) depth++;
-    else if (")]}".includes(c)) depth--;
-    else if (c === "," && depth === 0) {
-      out.push(list.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  if (list.slice(start).trim()) out.push(list.slice(start).trim());
-  return out;
+// a route whose handler ends in one of borgo's, which borgogen follows only
+// when it is mounted itself: piazza's logout sets the language cookie first
+const OWN_HANDLER_STATUS: Record<string, number[]> = { "POST /api/logout": [204] };
+
+export function sessionOf(r: RouteRecord): Session {
+  // the only routes that read Authorization themselves are SCIM's: a token
+  // of the app's (pz_…) is turned into a session by api/middleware.go
+  if (r.auth.includes("authorization")) return "scim";
+  return r.session === "required" ? "session" : "none";
 }
 
-export function parseGoFuncs(files: Record<string, string>): Map<string, GoFunc> {
-  const out = new Map<string, GoFunc>();
-  for (const src of Object.values(files)) {
-    const lines = src.replace(/\r\n/g, "\n").split("\n");
-    for (let n = 0; n < lines.length; n++) {
-      // a method is kept under ".name", and a call of x.name( finds it
-      const head = /^func (?:\(\w+ \*?(\w+)\) )?(\w+)\(/.exec(lines[n]);
-      if (!head) continue;
-      const name = head[1] ? `.${head[2]}` : head[2];
-      const header = lines[n];
-      const params = topLevel(inside(header, head[0].length)).map((p) => p.split(/\s+/)[0]);
-      const body: string[] = [];
-      // a function of one line ends on it
-      if (!header.endsWith("}")) for (n++; n < lines.length && lines[n] !== "}"; n++) body.push(lines[n]);
-      else body.push(header);
-      out.set(name, { params, body: body.join("\n"), http: /http\.ResponseWriter|\*http\.Request/.test(header) });
-    }
-  }
-  return out;
-}
-
-// the handler each route is served by: borgo.gen.go's, and the few a file
-// mounts itself; a route on one of borgo's own handlers is named by it
-export function parseMounts(gen: string, files: Record<string, string>): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const src of [gen, ...Object.values(files)]) {
-    for (const m of src.matchAll(/borgo\.Handle\("([A-Z]+ \/\S+)", (.+)\)\s*$/gm)) out.set(m[1], m[2].trim());
-  }
-  return out;
-}
-
-export function routeFacts(funcs: Map<string, GoFunc>, mounted: string): RouteFacts {
-  const query = new Set<string>();
-  const success = new Set<number>();
-  let session: Session = "none";
-  const own = /^(borgo\.\w+)\(.*?(\w+)\)$/.exec(mounted);
-  if (own && BORGO_HANDLERS[own[1]]) success.add(BORGO_HANDLERS[own[1]]);
-  const start = own ? own[2] : mounted;
-  const seen = new Set<string>();
-  const todo = [start];
-  while (todo.length) {
-    const name = todo.pop()!;
-    if (seen.has(name)) continue;
-    seen.add(name);
-    const f = funcs.get(name);
-    if (!f) continue;
-    const body = f.body;
-    for (const m of body.matchAll(/\.Query\(\)\.(?:Get|Has)\("([^"]+)"\)/g)) query.add(m[1]);
-    for (const v of body.matchAll(/(\w+) := r\.URL\.Query\(\)/g)) {
-      for (const m of body.matchAll(new RegExp(`\\b${v[1]}\\.(?:Get|Has)\\("([^"]+)"\\)|\\b${v[1]}\\["([^"]+)"\\]`, "g"))) query.add(m[1] ?? m[2]);
-    }
-    for (const m of body.matchAll(/\(w, http\.Status(\w+)|WriteHeader\(http\.Status(\w+)\)|http\.Redirect\(w, r, .*http\.Status(\w+)\)/g)) {
-      const code = STATUS[m[1] ?? m[2] ?? m[3]];
-      if (code) success.add(code);
-    }
-    // a file, a stream or a page: 200 as Go answers one written without a status
-    if (/\bServeContent\(|\.Serve(?:Preview)?\(w, r|borgo\.SSE\(w, r|\.(?:Login|Logout)Handler\(w, r/.test(body)) success.add(200);
-    // the session read, and refused when there is none: "sign in to
-    // continue", or the 404 the instance's admin pages answer a stranger
-    if (/GetSession\[Me\]\(r\)(?:\n\s*if !ok(?: \|\|[^\n]*)?|; !ok) \{\n\s*(?:fail|borgo\.JSON)\(w, http\.Status(?:Unauthorized|NotFound)/.test(body)) session = "session";
-    else if (body.includes('Bearer realm="piazza SCIM"') && session === "none") session = "scim";
-    // the functions of the package it calls with the request or the writer
-    for (const m of body.matchAll(/(\.)?\b([A-Za-z_]\w*)\(/g)) {
-      const called = (m[1] ?? "") + m[2];
-      const callee = funcs.get(called);
-      if (!callee?.http) continue;
-      todo.push(called);
-      // a helper that reads the query by a name it is given: the name is
-      // what this call gives it
-      const at = callee.params.findIndex((p) => new RegExp(`\\.(?:Get|Has)\\(${p}\\)`).test(callee.body));
-      if (at >= 0) {
-        const arg = topLevel(inside(body, m.index! + m[0].length))[at];
-        const lit = arg && /^"([^"]+)"$/.exec(arg);
-        if (lit) query.add(lit[1]);
-      }
-    }
-  }
-  return { query: [...query].sort(), success: [...success].sort((a, b) => a - b), session };
+export function statusOf(r: RouteRecord): number[] {
+  const own = OWN_HANDLER_STATUS[r.pattern];
+  const codes = own ?? r.status;
+  // a handler that names no status answers 200, as Go answers a body
+  // written without one
+  return codes.length ? [...codes].sort((a, b) => a - b) : [200];
 }
 
 // the events a stream may carry, by kind of topic, and the ones sent only when asked
@@ -436,13 +297,11 @@ const NOT_JSON: Record<string, { type: string; words: string }> = {
 };
 
 export function build(src: Sources) {
-  const { types, routes, wsEvents } = parseDeclarations(src.dts);
+  const { types, aliases, wsEvents } = parseDeclarations(src.dts);
+  const named = (s: string) => aliases.get(s) ?? s;
+  const routes = parseRoutes(src.routes);
   const needs = parseTokenRoutes(src.tokenRoutes);
-  const handlers = parseHandlers(src.gen);
-  const words = parseRouteWords(src.handlers);
   const stream = parseStreamable(src.events);
-  const funcs = parseGoFuncs(src.handlers);
-  const mounts = parseMounts(src.gen, src.handlers);
 
   const schemas: Record<string, Schema> = {};
   for (const name of [...types.keys()].sort()) schemas[name] = schemaOf(types.get(name)!);
@@ -474,37 +333,36 @@ export function build(src: Sources) {
 
   const paths: Record<string, Record<string, unknown>> = {};
   for (const r of [...routes].sort((a, b) => (a.path === b.path ? a.method.localeCompare(b.method) : a.path.localeCompare(b.path)))) {
-    const key = `${r.method} ${r.path}`;
+    const key = r.pattern;
     const need: Need = needs.get(key) ?? "never";
-    const facts = routeFacts(funcs, mounts.get(key) ?? "");
+    const session = sessionOf(r);
+    const words = r.doc ?? "";
     const params = [
       ...[...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } })),
-      ...facts.query.map((name) => ({ name, in: "query", required: false, schema: { type: "string" } })),
+      ...[...r.query].sort().map((name) => ({ name, in: "query", required: false, schema: { type: "string" } })),
     ];
-    // a handler that names no status answers 200, as Go answers a body
-    // written without one
-    const codes = facts.success.length ? facts.success : [200];
+    const codes = statusOf(r);
     const odd = NOT_JSON[key];
     const answer =
       odd !== undefined
         ? { description: odd.words, content: { [odd.type]: { schema: { $ref: "#/components/schemas/StreamEvent" } } } }
         : r.response === "unknown"
           ? { description: "Not JSON: a file, a page to go to, or a download." }
-          : { description: "What it answers.", content: { "application/json": { schema: { $ref: `#/components/schemas/${r.response}` } } } };
+          : { description: "What it answers.", content: { "application/json": { schema: schemaOf(parseType(named(r.response))) } } };
     const op: Record<string, unknown> = {
-      operationId: handlers.get(key) ?? `${r.method.toLowerCase()}${r.path.replace(/\W+/g, "_")}`,
-      summary: summaryOf(words.get(key) ?? "") || undefined,
-      description: [unwrap(words.get(key) ?? ""), TOKEN_WORDS[need]].filter(Boolean).join("\n\n"),
+      operationId: r.handler || `${r.method.toLowerCase()}${r.path.replace(/\W+/g, "_")}`,
+      summary: summaryOf(words) || undefined,
+      description: [unwrap(words), TOKEN_WORDS[need]].filter(Boolean).join("\n\n"),
       tags: [tagOf(r.path)],
       "x-piazza-token": need,
-      "x-piazza-session": facts.session,
-      security: SECURITY[facts.session](need),
+      "x-piazza-session": session,
+      security: SECURITY[session](need),
       ...(params.length ? { parameters: params } : {}),
       ...(r.request
         ? {
             requestBody: {
               required: true,
-              content: { [r.multipart ? "multipart/form-data" : "application/json"]: { schema: { $ref: `#/components/schemas/${r.request}` } } },
+              content: { [r.multipart ? "multipart/form-data" : "application/json"]: { schema: schemaOf(parseType(named(r.request))) } },
             },
           }
         : {}),
@@ -529,7 +387,7 @@ export function build(src: Sources) {
         "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.",
         "`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.",
         "`x-piazza-session` says who a route opens to: `session` (a person signed in, and a token where `x-piazza-token` lets one in), `none` (anybody: signing in, an invitation, a webhook's own address, the instance's description, this document), or `scim` (the directory's SCIM token, and nothing else). Its `security` says the same.",
-        "The query a route reads, each answer it gives on success with its own status, and whether it needs a session are read from the handlers' Go, as borgogen reads their bodies. A query parameter's meaning is in the route's description.",
+        "The query a route reads, each answer it gives on success with its own status, and whether it needs a session are what borgogen recorded of the handlers' Go. A query parameter's meaning is in the route's description.",
       ].join("\n\n"),
     },
     servers: [{ url: "/", description: "the instance that serves this document" }],
