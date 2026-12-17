@@ -1637,6 +1637,7 @@ export interface Bot {
   name: string;
   username: string;
   lastUsed: string | null;
+  rekey: boolean;
 }
 
 export interface Webhook {
