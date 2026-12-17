@@ -1549,6 +1549,8 @@ export interface Webhook {
   channelId: number;
   channelName: string;
   lastUsed: string | null;
+  maker: string;
+  stopped: boolean;
 }
 
 export interface Outgoing {
@@ -1561,6 +1563,8 @@ export interface Outgoing {
   lastStatus: number;
   lastAt: string | null;
   stopped: boolean;
+  stoppedBecause: string;
+  maker: string;
 }
 
 export interface Integrations {

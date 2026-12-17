@@ -259,6 +259,54 @@
         }
       }
     },
+    "/api/admin/confirm": {
+      "post": {
+        "operationId": "adminConfirm",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "admin"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminConfirm$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminConfirmed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/jobs": {
       "get": {
         "operationId": "adminJobs",
@@ -3488,6 +3536,16 @@
             "session": []
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepStart$Request"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "What it answers.",
@@ -13244,6 +13302,36 @@
         ],
         "additionalProperties": false
       },
+      "AdminConfirm$Request": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdminConfirmed": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "additionalProperties": false
+      },
       "AdminGrant$Request": {
         "type": "object",
         "properties": {
@@ -13330,6 +13418,18 @@
           },
           "commonRefused": {
             "type": "number"
+          },
+          "confirmedUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmPassword": {
+            "type": "boolean"
+          },
+          "confirmCode": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -13356,7 +13456,10 @@
           "sessionIdleMinutes",
           "stricterWorkspaces",
           "passwordMin",
-          "commonRefused"
+          "commonRefused",
+          "confirmedUntil",
+          "confirmPassword",
+          "confirmCode"
         ],
         "additionalProperties": false
       },
@@ -16410,6 +16513,12 @@
           },
           "stopped": {
             "type": "boolean"
+          },
+          "stoppedBecause": {
+            "type": "string"
+          },
+          "maker": {
+            "type": "string"
           }
         },
         "required": [
@@ -16421,7 +16530,9 @@
           "trigger",
           "lastStatus",
           "lastAt",
-          "stopped"
+          "stopped",
+          "stoppedBecause",
+          "maker"
         ],
         "additionalProperties": false
       },
@@ -17863,11 +17974,15 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "rescue": {
+            "type": "boolean"
           }
         },
         "required": [
           "username",
-          "displayName"
+          "displayName",
+          "rescue"
         ],
         "additionalProperties": false
       },
@@ -19701,6 +19816,18 @@
         },
         "additionalProperties": false
       },
+      "TwoStepStart$Request": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "Typing": {
         "type": "object",
         "properties": {
@@ -20370,6 +20497,12 @@
               "string",
               "null"
             ]
+          },
+          "maker": {
+            "type": "string"
+          },
+          "stopped": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -20377,7 +20510,9 @@
           "name",
           "channelId",
           "channelName",
-          "lastUsed"
+          "lastUsed",
+          "maker",
+          "stopped"
         ],
         "additionalProperties": false
       },
