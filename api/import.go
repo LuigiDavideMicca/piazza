@@ -9,10 +9,12 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/LuigiDavideMicca/borgo"
@@ -353,6 +355,9 @@ func (in *importer) fill() error {
 	if err := in.bringRooms(); err != nil {
 		return err
 	}
+	if err := in.bringDirectory(); err != nil {
+		return err
+	}
 	for i := range in.m.Rooms {
 		if err := in.bringMessages(&in.m.Rooms[i]); err != nil {
 			return err
@@ -446,7 +451,9 @@ func (in *importer) seat(userID int64, role Role, until *time.Time, away string)
 		return in.exec(`insert into memberships (workspace_id, user_id, role, until) values ($1, $2, $3, $4) on conflict do nothing`,
 			in.ws, userID, string(role), until)
 	}
-	if away != "expired" {
+	// put away by the identity provider: the directory brought with the
+	// workspace may bring them back, as it would have where it was
+	if away != "expired" && !(away == "directory" && in.m.Directory != nil) {
 		away = "deactivated"
 	}
 	return in.awayAs(userID, role, until, away)
@@ -532,6 +539,131 @@ func clean(s string) string {
 		s = strings.ToValidUTF8(s, "�")
 	}
 	return strings.ReplaceAll(s, "\x00", "")
+}
+
+// ---------------------------------------------------------------------------
+// the identity provider's
+
+// a SCIM id as piazza makes them (scimID): 32 hex digits
+var scimIDRe = regexp.MustCompile(`^[a-f0-9]{32}$`)
+
+// bringDirectory takes what the identity provider decided where the
+// workspace was: the rules, with their rooms and writers as they are here;
+// the owner's word; what the directory gave whom; and the people and groups
+// it holds over SCIM, under the ids the provider knows, so that once an
+// owner makes a SCIM token here and the provider is pointed at it, it goes
+// on where it was. Each is taken only as piazza would have made it, and
+// what is not is passed over and counted. No token comes with it: the
+// report says how many the workspace had, to be made again.
+func (in *importer) bringDirectory() error {
+	d := in.m.Directory
+	if d == nil {
+		return nil
+	}
+	if d.Tokens > 0 {
+		in.skip("scim-tokens", min(d.Tokens, maxSCIMTokens))
+	}
+	if d.Decides {
+		if err := in.exec(`update workspaces set directory_decides = true where id = $1`, in.ws); err != nil {
+			return err
+		}
+	}
+	rules := 0
+	for _, r := range d.Rules {
+		group := strings.TrimSpace(r.Group)
+		role := Role(r.Role)
+		if rules >= maxRules || group == "" || len(group) > maxGroupName || strings.ContainsFunc(group, unicode.IsControl) ||
+			(role != "" && role != RoleAdmin && role != RoleMember && role != RoleGuest) {
+			in.skip("directory", 1)
+			continue
+		}
+		rooms := []int64{}
+		for _, ref := range r.Rooms {
+			if id, ok := in.rooms[ref]; ok && !slices.Contains(rooms, id) && len(rooms) < maxInviteRooms {
+				rooms = append(rooms, id)
+			}
+		}
+		// the rooms are checked by the hand that wrote the rule when it is
+		// applied: its writer, where the archive names them, or the owner
+		// who brings the workspace in
+		by := in.task.userID
+		if id, ok := in.people[r.CreatedBy]; ok {
+			by = id
+		}
+		var id int64
+		err := in.tx.QueryRowContext(in.ctx,
+			`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, $2, nullif($3, ''), $4, $5)
+			 on conflict (workspace_id, lower(group_name)) do nothing returning id`, in.ws, group, string(role), rooms, by).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			in.skip("directory", 1)
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		rules++
+	}
+	for _, g := range d.Granted {
+		user, ok := in.people[g.Person]
+		if !ok || (g.Role != "admin" && g.Role != "member" && g.Role != "guest") {
+			continue
+		}
+		if err := in.exec(`insert into directory_roles (workspace_id, user_id, role) values ($1, $2, $3) on conflict do nothing`, in.ws, user, g.Role); err != nil {
+			return err
+		}
+	}
+	for _, r := range d.Rooms {
+		room, okRoom := in.rooms[r.Room]
+		user, okUser := in.people[r.Person]
+		if !okRoom || !okUser {
+			continue
+		}
+		if err := in.exec(`insert into directory_rooms (channel_id, user_id) values ($1, $2) on conflict do nothing`, room, user); err != nil {
+			return err
+		}
+	}
+	// what the provider holds: under its own ids, each person once and each
+	// name once, as the tables keep them
+	fits := func(s string, least int) bool { return len(s) >= least && len(s) <= 256 }
+	for _, p := range d.People {
+		user, ok := in.people[p.Person]
+		if !ok || !scimIDRe.MatchString(p.ID) || !fits(p.UserName, 1) || !fits(p.ExternalID, 0) || !fits(p.Email, 0) ||
+			!fits(p.GivenName, 0) || !fits(p.FamilyName, 0) || !fits(p.DisplayName, 0) {
+			in.skip("directory", 1)
+			continue
+		}
+		var kept bool
+		if err := in.tx.QueryRowContext(in.ctx,
+			`with kept as (
+			   insert into scim_users (workspace_id, id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made)
+			   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing returning 1)
+			 select exists (select 1 from kept)`,
+			in.ws, p.ID, user, p.ExternalID, p.UserName, p.Email, p.GivenName, p.FamilyName, p.DisplayName, p.Active, p.Made).Scan(&kept); err != nil {
+			return err
+		}
+		if !kept {
+			in.skip("directory", 1)
+		}
+	}
+	for _, g := range d.Groups {
+		if !scimIDRe.MatchString(g.ID) || !fits(g.DisplayName, 1) || !fits(g.ExternalID, 0) {
+			in.skip("directory", 1)
+			continue
+		}
+		var kept bool
+		if err := in.tx.QueryRowContext(in.ctx,
+			`with kept as (
+			   insert into scim_groups (workspace_id, id, group_id, external_id, display_name)
+			   select $1, $2, g.id, $4, $5 from user_groups g where g.workspace_id = $1 and g.handle = $3
+			   on conflict do nothing returning 1)
+			 select exists (select 1 from kept)`, in.ws, g.ID, strings.ToLower(strings.TrimSpace(g.Group)), g.ExternalID, g.DisplayName).Scan(&kept); err != nil {
+			return err
+		}
+		if !kept {
+			in.skip("directory", 1)
+		}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

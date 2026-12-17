@@ -83,6 +83,7 @@ Twelve hundred requests a minute per token; thirty a minute per address with a t
 - The groups the provider said somebody is in at their last sign-in are kept with their account (`user_identities.groups`), to apply the rules of a workspace when they change; the next sign-in replaces them. What SCIM sends of a person is kept for that workspace alone, and goes when the provider deletes them or the workspace closes. The privacy page says both, where they apply.
 - Every change the provider's word makes is a line of the security log with nobody as who did it (`directory.*`, [security-log.md](security-log.md)), and of the workspace's record.
 - No token, a bot's or a person's, reaches any of it; a SCIM token reaches SCIM and nothing else.
+- The workspace's export (from 0.9) carries the rules, the owner's word, the roles and rooms the directory gave, and the people and groups SCIM holds, under the ids the provider knows; an import brings them back, each checked as piazza would have made it. It carries no SCIM token, nor a token's hash, only how many there were: an owner makes a new one where the workspace lands and gives it to the provider with the new address, and the provider goes on where it was.
 
 ## Not yet
 

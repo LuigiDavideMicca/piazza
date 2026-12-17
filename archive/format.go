@@ -51,6 +51,74 @@ type Manifest struct {
 	Groups      []Group           `json:"groups"`
 	Emoji       []Emoji           `json:"emoji"`
 	Rooms       []Room            `json:"rooms"`
+	// from 0.9, what the identity provider decided here: absent where it
+	// decided nothing, and in an archive of an older piazza or of Slack
+	Directory *Directory `json:"directory,omitempty"`
+}
+
+// Directory is what a workspace's identity provider decided in it: the
+// rules its admins wrote, the owner's word that it decides who is in, what
+// it gave whom, and the people and groups it holds over SCIM, under the ids
+// the provider knows them by - so that a provider pointed at the workspace
+// on another server goes on where it was. Never a SCIM token, nor its hash:
+// a token opens one workspace on one server, and an owner makes a new one
+// where the workspace lands, as for a bot's token or a webhook's address.
+type Directory struct {
+	Decides bool            `json:"decides"`
+	Rules   []DirectoryRule `json:"rules"`
+	// the role a rule last gave somebody, and the rooms the directory let
+	// somebody into: what it takes back, and nothing anybody did by hand
+	Granted []DirectoryGrant `json:"granted"`
+	Rooms   []DirectoryRoom  `json:"rooms"`
+	People  []SCIMPerson     `json:"scimPeople"`
+	Groups  []SCIMGroup      `json:"scimGroups"`
+	// how many SCIM tokens it had where it was exported: none is in here
+	Tokens int `json:"scimTokens"`
+}
+
+// DirectoryRule is a rule: a group as the provider writes it, the role its
+// people hold ("" for none), the rooms they are let into, and whose hand
+// wrote it - which the rooms are checked by when it is applied.
+type DirectoryRule struct {
+	Group     string   `json:"group"`
+	Role      string   `json:"role,omitempty"`
+	Rooms     []string `json:"rooms"`
+	CreatedBy string   `json:"createdBy,omitempty"`
+}
+
+type DirectoryGrant struct {
+	Person string `json:"person"`
+	Role   string `json:"role"`
+}
+
+type DirectoryRoom struct {
+	Room   string `json:"room"`
+	Person string `json:"person"`
+}
+
+// SCIMPerson is somebody the provider holds here, as it sent them.
+type SCIMPerson struct {
+	// the id piazza gave them, which the provider keeps and asks by
+	ID          string `json:"id"`
+	Person      string `json:"person"`
+	ExternalID  string `json:"externalId,omitempty"`
+	UserName    string `json:"userName"`
+	Email       string `json:"email,omitempty"`
+	GivenName   string `json:"givenName,omitempty"`
+	FamilyName  string `json:"familyName,omitempty"`
+	DisplayName string `json:"displayName,omitempty"`
+	Active      bool   `json:"active"`
+	// the provider made the account: its shown name is the provider's
+	Made bool `json:"made,omitempty"`
+}
+
+// SCIMGroup is a group the provider holds here, the workspace's group of
+// that handle.
+type SCIMGroup struct {
+	ID          string `json:"id"`
+	Group       string `json:"group"`
+	ExternalID  string `json:"externalId,omitempty"`
+	DisplayName string `json:"displayName"`
 }
 
 // Person is somebody of the workspace, named in the archive by Ref.
