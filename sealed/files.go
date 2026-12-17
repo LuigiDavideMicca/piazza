@@ -178,6 +178,39 @@ func SealedFile(head []byte) (keyID string, ok bool) {
 	return hex.EncodeToString(head[len(fileMagic)+1 : len(fileMagic)+5]), true
 }
 
+// A file kept as it came that itself begins with the magic - somebody can
+// upload one, on purpose or because it is a sealed file of another server -
+// would be taken for a sealed one by SealedFile, and not open. So a file
+// written plain whose first bytes are the magic is written behind a short
+// head that says it is plain: the magic and version 0, nine bytes, which
+// PlainFile reads and the store takes off again. Whether a file is sealed
+// is then never guessed from what somebody uploaded: every file piazza
+// writes from 0.9 that begins with the magic is either sealed (version 1),
+// written by the sealer, or marked plain (version 0), written by the store.
+// One written plain before 0.9 that begins with the magic cannot be told
+// from a sealed one, as it could not then: it is the only file it breaks.
+const plainVersion = 0
+
+// PlainHeaderSize is the bytes of the head a marked plain file begins with.
+const PlainHeaderSize = len(fileMagic) + 1
+
+// PlainHeader is the head of a file written plain that begins with the
+// magic: NeedsPlainHeader says which.
+func PlainHeader() []byte { return []byte(fileMagic + string(rune(plainVersion))) }
+
+// NeedsPlainHeader reports whether a file about to be written plain begins
+// as a sealed file does, and must be written behind PlainHeader. head is its
+// first bytes, as many as there are up to len(fileMagic).
+func NeedsPlainHeader(head []byte) bool {
+	return len(head) >= len(fileMagic) && string(head[:len(fileMagic)]) == fileMagic
+}
+
+// PlainFile reports whether the first bytes of a file are the head of a
+// marked plain file: its own bytes follow, from PlainHeaderSize on.
+func PlainFile(head []byte) bool {
+	return len(head) >= PlainHeaderSize && string(head[:len(fileMagic)]) == fileMagic && head[len(fileMagic)] == plainVersion
+}
+
 // the nonce of segment n
 func segmentNonce(n uint64, last bool) []byte {
 	nonce := make([]byte, 12)

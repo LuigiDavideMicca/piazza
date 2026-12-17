@@ -24,6 +24,8 @@ Envelope encryption, with the constructions age and Tink use, and the key deriva
 
 A file kept as it came, from before 0.8, is read as it is: the two kinds sit side by side while one becomes the other. `sealed/files.go` is the whole format, `storage/sealed.go` the store in front of the disk or the bucket.
 
+**A plain file is never taken for a sealed one.** A sealed file begins with eight bytes of its own, and anybody can upload a file that begins with them too - a sealed file copied from another server, or one made to. From 0.9, a file written plain that begins with them is written behind a head of nine bytes that says it is plain, and read back without it: whether a file is sealed is decided by what the store wrote, never guessed from what somebody sent. Such a file reads, downloads and plays as it was sent on a server without a key, and is sealed by the pass like any other when a key is set. One written plain by 0.8 that happened to begin with those bytes cannot be told from a sealed one, as it could not then, and is the only file it breaks.
+
 **Only a `DATA_KEY` seals files**, set in `.env` or read from a file (below). The key piazza derives from `SESSION_SECRET` on an instance without one seals the database's secrets and never a file: it is replaced when the cookies' key is, and the files would go with it. Such an instance keeps its files as they come and says so in the log at each start, and in `/admin`.
 
 ## Turning it on
