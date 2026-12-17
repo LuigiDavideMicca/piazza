@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LoaderContext } from "borgo-framework";
 import { LocaleProvider, isLocale, provideTables, translator, type Locale } from "@/lib/i18n";
 import { OFFLINE_WORDS, useLaunch, type Launched } from "@/lib/launch";
+import { DEFAULT_LOOK, LookProvider, lookAttributes, lookOf, useLookEvents, type Look } from "@/lib/look";
 
 // the language of every page under this layout, as borgo's front decided it
 // (i18n.ts): what the person chose, what this browser was told, or what it
@@ -14,11 +15,19 @@ export async function loader({ lang, session }: LoaderContext) {
   provideTables((await import("@/locales")).tables);
   // and who is signed in, for what every launch does in the browser (lib/launch.ts)
   const launched: Launched = session ? { userId: session.userId, sid: session.sid ?? "" } : null;
-  return { locale: isLocale(lang) ? lang : "en", launched };
+  // and how they want piazza to look, drawn by the server so that the first
+  // paint is already theirs (api/look.go). The theme is borgo's, and is on
+  // <html> already; the density and the contrast are written here
+  const look = session ? lookOf(await (await import("@/.borgo/go")).go.lookOf(session.userId).catch(() => null)) : DEFAULT_LOOK;
+  return { locale: isLocale(lang) ? lang : "en", launched, look };
 }
 
-export default function RootLayout({ children, locale, launched }: { children: ReactNode; locale: Locale; launched?: Launched }) {
+export default function RootLayout({ children, locale, launched, look: drawn }: { children: ReactNode; locale: Locale; launched?: Launched; look?: Look }) {
   const t = translator(locale);
+  // what the settings, or another tab or device of the same person, chose since
+  const [look, setLook] = useState(() => lookOf(drawn));
+  useEffect(() => setLook(lookOf(drawn)), [drawn?.theme, drawn?.density, drawn?.contrast]);
+  useLookEvents(useCallback((next: Look) => setLook(next), []));
   const [offered, dismiss] = useLaunch(launched ?? null, { "@lang": locale, ...Object.fromEntries(OFFLINE_WORDS.map((words) => [words, t(words)])) });
   useEffect(() => {
     // the document says which language it is in, for whoever reads it aloud
@@ -31,7 +40,11 @@ export default function RootLayout({ children, locale, launched }: { children: R
     <LocaleProvider locale={locale}>
       {/* this language's words, before the page's own script runs. English is in the code */}
       {locale !== "en" && <script src={`/locales/${locale}.js`} />}
-      <div className="piazza">{children}</div>
+      <LookProvider value={look}>
+        <div className="piazza" {...lookAttributes(look)}>
+          {children}
+        </div>
+      </LookProvider>
       {/* an iPhone tapped on a notification and opened nothing: what it was about, one touch away */}
       {offered && (
         <div className="offered" role="status">

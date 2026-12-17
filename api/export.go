@@ -204,6 +204,21 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 			return err
 		}
 	}
+	for i, id := range roomIDs {
+		// the links at its top: a message's by its ref, which is its id here
+		if err := eachRow(ctx, `select l.title, l.url, coalesce(l.message_id, 0) from room_links l
+		                        left join messages msg on msg.id = l.message_id
+		                        where l.channel_id = $1 and (l.message_id is null or msg.deleted_at is null) order by l.position`, []any{id}, func(rows *sql.Rows) error {
+			var l archive.RoomLink
+			if err := rows.Scan(&l.Title, &l.URL, &l.Message); err != nil {
+				return err
+			}
+			m.Rooms[i].Links = append(m.Rooms[i].Links, l)
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
 	if m.Directory, err = exportDirectory(ctx, workspaceID, ref); err != nil {
 		return err
 	}

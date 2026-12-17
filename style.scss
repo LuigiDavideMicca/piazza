@@ -1,6 +1,19 @@
 // la piazza: a village square that keeps the hour of whoever looks at it.
-// Every colour is a custom property, and the four hours of the day - alba,
-// giorno, tramonto, notte - are four sets of them on <html data-phase>.
+// Every colour is a custom property. Two things choose them, and each
+// chooses its own:
+//
+// - the hour of the day - alba, giorno, tramonto, notte - on <html
+//   data-phase> (public/phase.js): the sky, the sun or the moon, the
+//   houses and their lamps, and a tint of the paper by day;
+// - the person's theme - light, dark, or what their system says - on <html
+//   data-theme>, as borgo paints it from the borgo_theme cookie before the
+//   first byte (theme.ts): the paper, the ink and everything read on them.
+//
+// More contrast, when the person asks for it in their settings or their
+// system does, makes what is read stronger in either theme: the tokens in
+// "more contrast" at the end of this block. lib/look.test.ts reads these
+// blocks and checks every pair that carries words against WCAG AA, in both
+// themes, at every hour, with more contrast and without.
 
 @property --sky-top {
   syntax: "<color>";
@@ -11,6 +24,39 @@
   syntax: "<color>";
   inherits: true;
   initial-value: #d9ecee;
+}
+
+// the dark theme: the paper of the night, whatever the hour of the sky
+@mixin dark-paper {
+  --paper: #1b1a22;
+  --paper-2: #24232d;
+  --stone: #15151c;
+  --ink: #efe6d6;
+  --ink-soft: #b5ab9b;
+  --line: rgba(239, 230, 214, 0.13);
+  --accent: #f0a07a;
+  --accent-strong: #b4572f;
+  --on-accent: #fff8ee;
+  --accent-high: #ffc4a6;
+  --sage: #a3c296;
+  --danger: #ff9580;
+  --danger-high: #ffbdb0;
+  --on-danger: #1b1a22;
+  --hover: rgba(240, 160, 122, 0.1);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+}
+
+// dark when the person chose it, or chose their system's and it is dark
+@mixin when-dark {
+  &[data-theme="dark"] {
+    @content;
+  }
+  @media (prefers-color-scheme: dark) {
+    &[data-theme="system"] {
+      @content;
+    }
+  }
 }
 
 :root {
@@ -34,6 +80,9 @@
   --orb-y: 24%;
   --stars: 0;
   --cloud: rgba(255, 255, 255, 0.82);
+  // words written straight on the sky, on the pages outside a workspace
+  --sky-ink: #3a2d23;
+  --sky-accent: #a44f2b;
 
   --paper: #f6efe1;
   --paper-2: #fffcf5;
@@ -41,12 +90,17 @@
   --ink: #3a2d23;
   --ink-soft: #6b5a4c;
   --line: rgba(58, 45, 35, 0.14);
-  --accent: #a44f2b;
+  // a shade deeper than the buttons' for words: 4.5:1 on the stone of every hour
+  --accent: #954422;
   --accent-strong: #a44f2b;
   --on-accent: #fff8ee;
+  // the accent, and the danger, with more contrast asked for
+  --accent-high: #7a3519;
   --sage: #4f6f45;
   --sun: #eac15e;
   --danger: #a3341f;
+  --danger-high: #7e2413;
+  --on-danger: #fff8ee;
   --hover: rgba(164, 79, 43, 0.09);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 34px -18px rgba(58, 45, 35, 0.45);
 
@@ -90,6 +144,8 @@
   --orb-glow: rgba(255, 138, 74, 0.65);
   --stars: 0.25;
   --cloud: rgba(255, 214, 170, 0.6);
+  --sky-ink: #fff8ee;
+  --sky-accent: #ffc59e;
   --paper: #f5ead8;
   --paper-2: #fff9ee;
   --stone: #ecdcc4;
@@ -104,6 +160,8 @@
   --window-lit: #ffd98a;
 }
 
+// the night is the sky's and the houses': the paper is the theme's, and a
+// light theme stays light at midnight under the stars
 [data-phase="notte"] {
   --sky-top: #0f1430;
   --sky-bottom: #2a3157;
@@ -111,19 +169,8 @@
   --orb-glow: rgba(244, 236, 216, 0.35);
   --stars: 1;
   --cloud: rgba(150, 160, 200, 0.16);
-  --paper: #1b1a22;
-  --paper-2: #24232d;
-  --stone: #15151c;
-  --ink: #efe6d6;
-  --ink-soft: #b5ab9b;
-  --line: rgba(239, 230, 214, 0.13);
-  --accent: #f0a07a;
-  --accent-strong: #b4572f;
-  --on-accent: #fff8ee;
-  --sage: #a3c296;
-  --danger: #ff9580;
-  --hover: rgba(240, 160, 122, 0.1);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
+  --sky-ink: #fff8ee;
+  --sky-accent: #ffc59e;
   --wall-0: #3d3a4d;
   --wall-1: #454158;
   --wall-2: #363345;
@@ -136,7 +183,35 @@
   --window-empty: #2c2a38;
   --window-lit: #ffd67a;
   --cypress: #16261f;
-  color-scheme: dark;
+}
+
+:root {
+  @include when-dark {
+    @include dark-paper;
+  }
+}
+
+// more contrast: the soft words nearly as strong as the rest, the lines
+// drawn, the accent deeper. Asked for in the settings (data-contrast on the
+// frame, from the account) or by the system (prefers-contrast). After the
+// themes, so that it wins over either of them
+@mixin more-contrast {
+  --ink-soft: color-mix(in srgb, var(--ink) 86%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 58%, transparent);
+  --accent: var(--accent-high);
+  --danger: var(--danger-high);
+  --hover: color-mix(in srgb, var(--accent-high) 16%, transparent);
+}
+
+:root:has(.piazza[data-contrast="more"]) {
+  @include more-contrast;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    @include more-contrast;
+  }
 }
 
 *,
@@ -861,7 +936,7 @@ select {
     font-size: 1.35rem;
     font-weight: 700;
     letter-spacing: 0.01em;
-    color: var(--ink);
+    color: var(--sky-ink);
     text-decoration: none;
 
     img {
@@ -876,7 +951,7 @@ select {
     gap: clamp(0.6rem, 2vw, 1.3rem);
 
     a:not(.button) {
-      color: var(--ink);
+      color: var(--sky-ink);
       font-weight: 600;
       text-decoration: none;
 
@@ -886,13 +961,9 @@ select {
     }
   }
 
-  [data-phase="notte"] &,
-  [data-phase="tramonto"] & {
-    .brand,
-    nav a:not(.button),
-    .ghost {
-      color: #fff8ee;
-    }
+  .ghost,
+  .lang-pick summary {
+    color: var(--sky-ink);
   }
 }
 
@@ -3111,12 +3182,8 @@ a.me {
 
 .danger-button {
   background: var(--danger);
-  color: #fff8ee;
+  color: var(--on-danger);
   box-shadow: 0 6px 14px -8px var(--danger);
-
-  [data-phase="notte"] & {
-    color: #1b1a22;
-  }
 }
 
 .danger-panel {
@@ -6010,21 +6077,21 @@ html {
     }
   }
 
-  [data-phase="notte"] & .hero-words,
-  [data-phase="tramonto"] & .hero-words {
+  // written on the sky: in the sky's ink, whatever the theme of the paper
+  .hero-words {
     h1,
     .lead,
     .hero-note {
-      color: #fff8ee;
+      color: var(--sky-ink);
     }
 
     h1 em,
     .eyebrow {
-      color: #ffc59e;
+      color: var(--sky-accent);
     }
 
     .quiet-button {
-      color: #fff8ee;
+      color: var(--sky-ink);
     }
   }
 
@@ -6063,13 +6130,16 @@ html {
     display: none;
   }
 
-  [data-phase="notte"] & .window {
-    img.by-day {
-      display: none;
-    }
+  // the app as it looks in the visitor's theme
+  @at-root :root {
+    @include when-dark {
+      .window img.by-day {
+        display: none;
+      }
 
-    img.by-night {
-      display: block;
+      .window img.by-night {
+        display: block;
+      }
     }
   }
 
@@ -7924,5 +7994,407 @@ html {
 
   .copy-field {
     max-width: 100%;
+  }
+}
+
+// ---- the links at the top of a room -----------------------------------------------
+// A bar under the room's head (components/RoomLinks.tsx): each link a name
+// and the domain it goes to, a message of the room a name alone. On a desk
+// it is one line that scrolls sideways when it is full; on a phone it is
+// folded into one button, and opens as a list.
+
+.room-links {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem clamp(1rem, 3vw, 2.2rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+  transition: background-color 0.8s ease;
+
+  > ul {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  li {
+    flex: none;
+  }
+}
+
+// nothing kept yet: only the editor, opened from the pinned messages
+.room-links.empty {
+  padding: 0;
+  border: 0;
+}
+
+.room-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 18rem;
+  padding: 0.28rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  .icon {
+    color: var(--accent);
+  }
+
+  &:hover {
+    background: var(--hover);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .link-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .link-host {
+    flex: none;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+}
+
+.room-links-fold {
+  display: none;
+}
+
+.room-links-editor {
+  top: calc(100% + 0.4rem);
+  left: clamp(1rem, 3vw, 2.2rem);
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 1.2rem 1.3rem;
+
+  h2 {
+    font-size: 1.05rem;
+    margin-bottom: 0.3rem;
+  }
+
+  > p {
+    margin: 0 0 0.6rem;
+    font-size: 0.88rem;
+  }
+
+  ol {
+    margin: 0;
+  }
+
+  .link-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.6rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .link-fields {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .link-host {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
+  .link-message {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding-bottom: 0.55rem;
+    font-size: 0.88rem;
+  }
+
+  .link-moves {
+    display: flex;
+    gap: 0.1rem;
+    padding-bottom: 0.15rem;
+  }
+
+  .add-link {
+    margin-top: 0.3rem;
+  }
+
+  .error {
+    margin: 0.6rem 0 0;
+  }
+
+  .link-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+}
+
+.pins-links {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+
+@media (max-width: 820px) {
+  // folded: one button, a finger's height, that says how many
+  .room-links {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0 0.6rem;
+
+    > ul {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.3rem;
+      padding: 0 0 0.5rem;
+      overflow: visible;
+    }
+
+    &.open > ul {
+      display: flex;
+    }
+
+    .room-link {
+      width: 100%;
+      max-width: none;
+      min-height: 44px;
+      padding: 0.4rem 0.85rem;
+      border-radius: 12px;
+    }
+
+    .room-links-edit {
+      align-self: flex-end;
+
+      .ghost {
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+      }
+    }
+  }
+
+  .room-links-fold {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 0 0.5rem;
+
+    .icon:last-child {
+      transition: rotate 0.15s ease;
+    }
+
+    .open > & .icon:last-child {
+      rotate: 90deg;
+    }
+  }
+
+  .keyboard-open .room-links {
+    display: none;
+  }
+
+  .room-links-editor {
+    .link-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .link-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .link-moves {
+      justify-content: flex-end;
+    }
+
+    input,
+    .button,
+    .ghost {
+      min-height: 44px;
+    }
+
+    .link-moves .ghost {
+      justify-content: center;
+      min-width: 44px;
+    }
+  }
+
+  .pins-links {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-links-fold .icon:last-child {
+    transition: none;
+  }
+}
+
+// ---- how piazza looks: the settings -----------------------------------------------
+
+.look-form {
+  margin: 0;
+
+  + .switch-row {
+    border-top: 1px solid var(--line);
+  }
+}
+
+// ---- compact: more messages on a screen ---------------------------------------------
+// Smaller faces, tighter lines, less air between what was said. What a
+// finger presses keeps its 44 points on a phone: a face drawn smaller is
+// still that big to the touch.
+
+.piazza[data-density="compact"] {
+  .message {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 0 0.7rem;
+    padding-top: 0.34rem;
+    padding-bottom: 0.06rem;
+    line-height: 1.45;
+
+    &.compact {
+      padding-top: 0;
+    }
+
+    .gutter time {
+      font-size: 0.6rem;
+    }
+
+    .face {
+      position: relative;
+      border-radius: 8px;
+
+      .tile {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        font-size: 0.62rem;
+      }
+
+      // a finger's 44 points around a face drawn at 30
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+      }
+    }
+  }
+
+  .byline {
+    gap: 0.55rem;
+    margin: 0;
+
+    .name {
+      font-size: 0.95rem;
+    }
+
+    time {
+      font-size: 0.72rem;
+    }
+  }
+
+  .day {
+    margin-top: 0.9rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .beginning {
+    padding-top: 1.4rem;
+    padding-bottom: 1.1rem;
+  }
+}
+
+@media (max-width: 820px) {
+  // a face's 44 points and a name's, side by side and not over each other
+  .piazza[data-density="compact"] {
+    .message {
+      gap: 0 0.9rem;
+    }
+
+    .byline .name::after {
+      left: -8px;
+    }
+  }
+}
+
+// ---- forced colours: Windows' high contrast, and its like ------------------------------
+// The system paints every colour. What only a colour said is given a line
+// to say it with; the village, the faces and the lamps keep their own
+// colours, which are pictures and say nothing that is not said in words.
+
+@media (forced-colors: active) {
+  .sky,
+  .skyline,
+  .tile,
+  .lamp {
+    forced-color-adjust: none;
+  }
+
+  .switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 2px solid ButtonText;
+
+    &::after {
+      top: 2px;
+      left: 2px;
+      background: ButtonText;
+      box-shadow: none;
+    }
+
+    &.on {
+      background: Highlight;
+      border-color: Highlight;
+
+      &::after {
+        background: HighlightText;
+      }
+    }
+  }
+
+  .button,
+  .room-link,
+  .to-latest,
+  .badge,
+  .mention,
+  .popover {
+    border: 1px solid ButtonText;
+  }
+
+  .message:hover,
+  .message:focus-within,
+  .ghost:hover {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }

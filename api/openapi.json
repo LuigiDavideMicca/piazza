@@ -3003,6 +3003,54 @@
         }
       }
     },
+    "/api/profile/look": {
+      "put": {
+        "operationId": "setLook",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "profile"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Look$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Look"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/profile/notifications": {
       "put": {
         "operationId": "setNotifications",
@@ -6033,6 +6081,137 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/channels/{channel}/links": {
+      "get": {
+        "operationId": "listRoomLinks",
+        "description": "A token with `read` reaches it.",
+        "tags": [
+          "workspace: channels"
+        ],
+        "x-piazza-token": "read",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomLinkList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setRoomLinks",
+        "summary": "the bar is written whole",
+        "description": "the bar is written whole: added, renamed, put in order and taken away in one request, by whoever may pin here\n\nA token with `write` reaches it.",
+        "tags": [
+          "workspace: channels"
+        ],
+        "x-piazza-token": "write",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomLinksChange$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomLinkList"
                 }
               }
             }
@@ -14200,6 +14379,19 @@
           },
           "canPin": {
             "type": "boolean"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RoomLink"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14207,7 +14399,8 @@
           "members",
           "canManage",
           "canCall",
-          "canPin"
+          "canPin",
+          "links"
         ],
         "additionalProperties": false
       },
@@ -15765,6 +15958,64 @@
         "required": [
           "holds"
         ],
+        "additionalProperties": false
+      },
+      "Look": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ]
+          },
+          "contrast": {
+            "enum": [
+              "system",
+              "more"
+            ]
+          }
+        },
+        "required": [
+          "theme",
+          "density",
+          "contrast"
+        ],
+        "additionalProperties": false
+      },
+      "Look$Request": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system",
+              null
+            ]
+          },
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact",
+              null
+            ]
+          },
+          "contrast": {
+            "enum": [
+              "system",
+              "more",
+              null
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "Me": {
@@ -17596,6 +17847,9 @@
           },
           "notifyDetailMax": {
             "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look"
           }
         },
         "required": [
@@ -17619,7 +17873,8 @@
           "language",
           "draftsLocal",
           "notifyDetail",
-          "notifyDetailMax"
+          "notifyDetailMax",
+          "look"
         ],
         "additionalProperties": false
       },
@@ -18529,6 +18784,99 @@
         "required": [
           "commands"
         ],
+        "additionalProperties": false
+      },
+      "RoomLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "host",
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "RoomLinkInput$Request": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageId": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoomLinkList": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RoomLink"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "RoomLinksChange$Request": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RoomLinkInput$Request"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "RoomPlacement": {

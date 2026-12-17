@@ -82,6 +82,7 @@ func init() {
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}", viewChannel)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/commands", roomCommands)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/draft", readDraft)
+	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/links", listRoomLinks)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages", listMessages)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/edits", listEdits)
 	borgo.Handle("GET /api/w/{workspace}/channels/{channel}/messages/{message}/thread", viewThread)
@@ -222,12 +223,14 @@ func init() {
 	borgo.Handle("PUT /api/profile/digest", setDigest)
 	borgo.Handle("PUT /api/profile/drafts", setDraftsLocal)
 	borgo.Handle("PUT /api/profile/language", setLanguage)
+	borgo.Handle("PUT /api/profile/look", setLook)
 	borgo.Handle("PUT /api/profile/notifications", setNotifications)
 	borgo.Handle("PUT /api/profile/notify-detail", setNotifyDetail)
 	borgo.Handle("PUT /api/profile/quiet", setQuiet)
 	borgo.Handle("PUT /api/scim/v2/Groups/{id}", scimReplaceGroup)
 	borgo.Handle("PUT /api/scim/v2/Users/{id}", scimReplaceUser)
 	borgo.Handle("PUT /api/w/{workspace}/channels/{channel}/draft", saveDraft)
+	borgo.Handle("PUT /api/w/{workspace}/channels/{channel}/links", setRoomLinks)
 	borgo.Handle("PUT /api/w/{workspace}/channels/{channel}/retention", setRoomRetention)
 	borgo.Handle("PUT /api/w/{workspace}/channels/{channel}/section", placeRoom)
 	borgo.Handle("PUT /api/w/{workspace}/directory/decides", setDirectoryDecides)
@@ -241,6 +244,16 @@ func init() {
 	borgo.Handle("PUT /api/w/{workspace}/sections", orderSections)
 	borgo.Handle("PUT /api/w/{workspace}/sessions", setSessionPolicy)
 	borgo.UseMiddleware(Middleware, Matcher)
+	borgo.Export("LookOf", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
+		if len(borgoArgs) != 1 {
+			return nil, borgo.ExportArity("LookOf", 1, len(borgoArgs))
+		}
+		var borgoA0 int64
+		if borgoErr := borgojson.Unmarshal(borgoArgs[0], &borgoA0); borgoErr != nil {
+			return nil, borgo.ExportArgument("LookOf", 0, borgoErr)
+		}
+		return LookOf(borgoCtx, borgoA0)
+	})
 	borgo.Export("WorkspaceRole", func(borgoCtx borgoctx.Context, borgoArgs []borgojson.RawMessage) (any, error) {
 		if len(borgoArgs) != 2 {
 			return nil, borgo.ExportArity("WorkspaceRole", 2, len(borgoArgs))

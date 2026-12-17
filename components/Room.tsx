@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, CsrfField, subscribe } from "borgo-framework";
 import { MessageMore } from "@/components/MessageMore";
+import { RoomLinks, saveLinks } from "@/components/RoomLinks";
+import { MAX_ROOM_LINKS, titleFromWords } from "@/lib/roomlinks";
 import { PollView } from "@/components/Poll";
 import { highlight } from "@/lib/highlight";
 import type { Attachment, ChannelDetail, Message, MessageList, Person, ThreadUnread } from "@/.borgo/api-types";
@@ -184,6 +186,9 @@ export type Shared = {
   // what the reader kept for later, among the messages on the page
   saved: Set<number>;
   onSaved: (id: number, saved: boolean) => void;
+  // puts a message among the links at the top of the room, for whoever may
+  // pin there; what it answers is said under the menu
+  onTopLink?: (message: Message) => Promise<string>;
 };
 
 // what the room shows of a thread under one of its messages: whose faces,
@@ -534,14 +539,24 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
             <Icon name="more" />
           </button>
           {picking && <EmojiPicker align="right" onPick={react} onClose={() => setPicking(false)} ours={frame.view.emoji ?? []} reacting />}
-          {more && <MessageMore base={base} message={message} saved={kept} local={local} onSaved={shared.onSaved} onClose={() => setMore(false)} />}
+          {more && (
+            <MessageMore
+              base={base}
+              message={message}
+              saved={kept}
+              local={local}
+              onSaved={shared.onSaved}
+              onTopLink={shared.onTopLink && !message.deleted && (!message.threadRoot || message.alsoInRoom) ? () => shared.onTopLink!(message) : undefined}
+              onClose={() => setMore(false)}
+            />
+          )}
         </div>
       )}
     </li>
   );
 }
 
-function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void }) {
+function Pins({ base, local, onJump, onClose, onLinks }: { base: string; local: boolean; onJump: (id: number) => void; onClose: () => void; onLinks?: () => void }) {
   const t = useT();
   const ref = usePopover(onClose);
   const [pins, setPins] = useState<Message[] | null>(null);
@@ -574,6 +589,11 @@ function Pins({ base, local, onJump, onClose }: { base: string; local: boolean; 
             </li>
           ))}
         </ul>
+      )}
+      {onLinks && (
+        <button type="button" className="ghost pins-links" onClick={() => (onClose(), onLinks())}>
+          <Icon name="link" size={16} /> {t("Keep a link at the top of this room")}
+        </button>
       )}
     </div>
     </Sheet>
@@ -677,6 +697,12 @@ export function Room({
   const [typing, setTyping] = useState<Record<number, { name: string; until: number }>>({});
   const [flash, setFlash] = useState(0);
   const [showPins, setShowPins] = useState(false);
+  // the links at the top of the room, as the api last said them, and whether
+  // they are being changed here
+  const [links, setLinks] = useState(detail.links ?? []);
+  const [editingLinks, setEditingLinks] = useState(false);
+  const linksRef = useRef(links);
+  linksRef.current = links;
   // the thread open beside the room: asked of any message of it, and at
   // that message when a link led there
   const [thread, setThread] = useState<{ id: number; at: number; tick: number } | null>(null);
@@ -794,6 +820,9 @@ export function Room({
       } else if (event === "voice") {
         // a call began here, somebody joined it, it ended
         noteRoom(data);
+      } else if (event === "links") {
+        // somebody changed the links at the top of the room
+        setLinks(data.links ?? []);
       } else if (event === "typing") {
         if (data.userId !== me.userId) setTyping((now) => ({ ...now, [data.userId]: { name: data.displayName, until: Date.now() + TYPING_FOR } }));
       } else {
@@ -1024,6 +1053,7 @@ export function Room({
     locked: channel.archived || channel.left,
     canPin: detail.canPin,
     canManage: detail.canManage,
+    onTopLink: detail.canPin ? topLink : undefined,
     // an answer is written in the thread of what it answers
     onReply: (message) => openThread(message.threadRoot || message.id),
     onProfile,
@@ -1042,6 +1072,19 @@ export function Room({
         return next;
       }),
   };
+  // a message put among the links at the top, after those already there
+  async function topLink(message: Message): Promise<string> {
+    const now = linksRef.current;
+    if (now.some((l) => l.messageId === message.id)) return t("It is at the top of this room already.");
+    if (now.length >= MAX_ROOM_LINKS) return t("A room keeps ten links at its top, at most.");
+    const said = await saveLinks(base, [
+      ...now.map((l) => ({ title: l.title, url: l.url, messageId: l.messageId })),
+      { title: titleFromWords(plain(message.body), t("A message")), url: "", messageId: message.id },
+    ]);
+    if (said.error) return refused(t, said.error);
+    setLinks(said.links ?? []);
+    return t("It is at the top of the room now.");
+  }
   // the up arrow in an empty composer reaches for the last thing you said
   const editLast = () => {
     const last = [...messages].reverse().find((m) => m.userId === me.userId && m.body);
@@ -1061,8 +1104,19 @@ export function Room({
         <button type="button" className="ghost" onClick={() => setShowPins(!showPins)} aria-expanded={showPins} aria-label={t("Pinned messages")}>
           <Icon name="pin" size={16} /> <span className="wide-only">{t("Pinned")}</span>
         </button>
-        {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} />}
+        {showPins && <Pins base={base} local={local} onJump={jump} onClose={() => setShowPins(false)} onLinks={detail.canPin && links.length === 0 ? () => setEditingLinks(true) : undefined} />}
       </div>
+      <RoomLinks
+        base={base}
+        links={links}
+        canEdit={detail.canPin}
+        editing={editingLinks}
+        onEditing={setEditingLinks}
+        onSaved={setLinks}
+        onJump={jump}
+        slug={slug}
+        channelId={channel.id}
+      />
       {thread && (
         <ThreadPlace
           key={thread.id}

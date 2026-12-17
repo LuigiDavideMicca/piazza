@@ -15,6 +15,7 @@ import { ProfileCard } from "@/components/ProfileCard";
 import { RoomLists } from "@/components/Sections";
 import { heardDraft } from "@/lib/drafts";
 import { Sky, Skyline } from "@/components/Skyline";
+import { lookOf, showLook } from "@/lib/look";
 import { VoiceBar, VoiceDock } from "@/components/Voice";
 import { heardRing } from "@/lib/voice";
 
@@ -318,6 +319,8 @@ export function Shell({
       // a draft changed on another device or tab, or where drafts are kept:
       // the composers on this page hear it from here, on this socket
       if (event === "draft" || event === "drafts") heardDraft(event, data);
+      // how piazza looks was chosen in another tab or on another device: here too, now
+      if (event === "look") showLook(lookOf(data));
       if (event === "reminder" && data.workspace === slug) {
         ring();
         setRung((n) => n + 1);

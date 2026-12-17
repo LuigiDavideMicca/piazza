@@ -144,6 +144,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `POST` | `/api/profile/email` | yes | - |  | `EmailChange$Request` | `200` `Profile` | the password is asked again |
 | `GET` | `/api/profile/export` | yes | - |  |  | `200` not JSON | everything the server holds that this person wrote or set, as one file |
 | `PUT` | `/api/profile/language` | yes | - |  | `LanguageChoice$Request` | `200` `LanguageChoice` |  |
+| `PUT` | `/api/profile/look` | yes | - |  | `Look$Request` | `200` `Look` |  |
 | `PUT` | `/api/profile/notifications` | yes | - |  | `NotificationChoice$Request` | `200` `NotificationChoice` |  |
 | `PUT` | `/api/profile/notify-detail` | yes | - |  | `NotifyDetail$Request` | `200` `NotifyDetail` |  |
 | `GET` | `/api/profile/passkeys` | yes | - |  |  | `200` `PasskeyList` |  |
@@ -280,6 +281,8 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `GET` | `/api/w/{workspace}/channels/{channel}/draft` | yes | `read` | `thread` |  | `200` `Draft` |  |
 | `PUT` | `/api/w/{workspace}/channels/{channel}/draft` | yes | `write` |  | `DraftSave$Request` | `200` `Draft` | The draft as it is now |
 | `POST` | `/api/w/{workspace}/channels/{channel}/join` | yes | `write` |  |  | `200` `Channel` | Back into a public room one had left, or was never in. |
+| `GET` | `/api/w/{workspace}/channels/{channel}/links` | yes | `read` |  |  | `200` `RoomLinkList` |  |
+| `PUT` | `/api/w/{workspace}/channels/{channel}/links` | yes | `write` |  | `RoomLinksChange$Request` | `200` `RoomLinkList` | the bar is written whole |
 | `POST` | `/api/w/{workspace}/channels/{channel}/members` | yes | - |  | `ChannelInvite$Request` | `200` `Person` | how a private room gains a member, and how a guest gains a room at all |
 | `DELETE` | `/api/w/{workspace}/channels/{channel}/members/{user}` | yes | - |  |  | `200` `Done` | Walking out of a room, or being shown out of it. |
 | `GET` | `/api/w/{workspace}/channels/{channel}/messages` | yes | `read` | `after` `around` `before` `limit` |  | `200` `MessageList` | ?before=<id> pages back through history |
@@ -626,7 +629,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Can`: `openPublicRoom` boolean, `openPrivateRoom` boolean, `invite` boolean, `callRoom` boolean, `pin` boolean, `addEmoji` boolean
 - `Changed`: `workspace` string
 - `Channel`: `id` number, `workspaceId` number, `slug` string, `name` string, `kind` string, `topic` string, `archived` boolean, `unread` number, `mentions` number, `muted` boolean, `peerId` number, `peerName` string, `peerAvatar` string, `group` boolean, `posting` string, `calling` string, `default` boolean, `left` boolean, `starred` boolean, `notify` string
-- `ChannelDetail`: `channel` Channel, `members` Person[] | null, `canManage` boolean, `canCall` boolean, `canPin` boolean
+- `ChannelDetail`: `channel` Channel, `members` Person[] | null, `canManage` boolean, `canCall` boolean, `canPin` boolean, `links` RoomLink[] | null
 - `ChannelInvite$Request`: `userId?` number | null
 - `ChannelList`: `channels` Channel[] | null
 - `ChannelPatch$Request`: `name?` string | null, `topic?` string | null, `archived?` boolean | null, `posting?` string | null, `kind?` string | null, `calling?` string | null, `default?` boolean | null
@@ -683,6 +686,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `LanguageChoice$Request`: `language?` string | null, `browser?` string | null
 - `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number
 - `LegalHolds`: `holds` LegalHold[] | null
+- `Look`: `theme` "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
+- `Look$Request`: `theme?` "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
 - `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
 - `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"
 - `Message`: `id` number, `channelId` number, `userId` number, `username` string, `displayName` string, `avatar` string, `body` string, `createdAt` string, `editedAt` string | null, `pinned` boolean, `replyTo` Quote | null, `threadRoot` number, `alsoInRoom` boolean, `deleted` boolean, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null, `attachments` Attachment[] | null, `reactions` Reaction[] | null, `forward` Forwarded | null, `poll` Poll | null, `previews` Preview[] | null, `callRefused` boolean, `voice` VoiceNote | null
@@ -743,7 +748,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `PollOption`: `id` number, `label` string, `userIds` number[] | null
 - `Presence`: `online` number[] | null, `away` number[] | null
 - `Preview`: `url` string, `title` string, `description` string, `site` string
-- `Profile`: `userId` number, `username` string, `email` string, `displayName` string, `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `emailVerified` boolean, `instanceAdmin` boolean, `notifyEmail` boolean, `statusUntil` string | null, `quiet` Quiet, `twoStep` boolean, `passkeys` number, `mustTwoStep` boolean, `digest` boolean, `language` string, `draftsLocal` boolean, `notifyDetail` string, `notifyDetailMax` string
+- `Profile`: `userId` number, `username` string, `email` string, `displayName` string, `avatar` string, `statusEmoji` string, `statusText` string, `bio` string, `emailVerified` boolean, `instanceAdmin` boolean, `notifyEmail` boolean, `statusUntil` string | null, `quiet` Quiet, `twoStep` boolean, `passkeys` number, `mustTwoStep` boolean, `digest` boolean, `language` string, `draftsLocal` boolean, `notifyDetail` string, `notifyDetailMax` string, `look` Look
 - `ProfilePatch$Request`: `displayName?` string | null, `statusEmoji?` string | null, `statusText?` string | null, `bio?` string | null, `statusUntil?` string | null
 - `PushGone$Request`: `endpoint?` string | null
 - `PushKey`: `key` string
@@ -776,6 +781,10 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `RoleChange$Request`: `username?` string | null, `role?` "owner" | "admin" | "member" | "guest" | null
 - `RoomCommand`: `command` string, `bot` string
 - `RoomCommands`: `commands` RoomCommand[] | null
+- `RoomLink`: `id` number, `title` string, `url` string, `host` string, `messageId` number
+- `RoomLinkInput$Request`: `title?` string | null, `url?` string | null, `messageId?` number | null
+- `RoomLinkList`: `links` RoomLink[] | null
+- `RoomLinksChange$Request`: `links?` RoomLinkInput$Request[] | null
 - `RoomPlacement`: `section` number, `before` number
 - `RoomPlacement$Request`: `section?` number | null, `before?` number | null
 - `RoomRetention`: `channelId` number, `name` string, `days` number

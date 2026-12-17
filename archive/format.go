@@ -180,6 +180,17 @@ type Room struct {
 	// whoever brings it in. Never in piazza's own archive, where the sidebar
 	// is each person's
 	Section string `json:"-"`
+	// from 0.9, the links kept at its top, in their order. An older piazza
+	// reads none of them
+	Links []RoomLink `json:"links,omitempty"`
+}
+
+// RoomLink is a link at the top of a room: a named address, or a message of
+// the room (its Ref, among the room's messages)
+type RoomLink struct {
+	Title   string `json:"title"`
+	URL     string `json:"url,omitempty"`
+	Message int64  `json:"message,omitempty"`
 }
 
 // Message is one line of a room. Refs to other messages name messages of
