@@ -160,6 +160,8 @@ type ChannelDetail struct {
 	// whether this person may call the room with @channel and @here, and pin
 	CanCall bool `json:"canCall"`
 	CanPin  bool `json:"canPin"`
+	// the links kept at the top of the room, in their order (api/roomlinks.go)
+	Links []RoomLink `json:"links"`
 }
 
 type Changed struct {
@@ -823,7 +825,12 @@ func viewChannel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not read the channel")
 		return
 	}
-	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c),
+	links, err := roomLinks(r.Context(), db.DB, c.ID)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the channel")
+		return
+	}
+	borgo.JSON(w, http.StatusOK, ChannelDetail{Channel: c, Members: people, CanManage: canManage(m, c), Links: links,
 		// from outside a room nothing is added to it, whatever the role
 		CanCall: !c.Left && access.Allowed(string(m.Role), access.CallRoom, levels, c.Calling),
 		CanPin:  !c.Left && !c.Archived && access.Allowed(string(m.Role), access.Pin, levels, "")})

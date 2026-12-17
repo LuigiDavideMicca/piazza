@@ -176,6 +176,17 @@ type Room struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// the entry its messages are in
 	Messages string `json:"messages"`
+	// from 0.9, the links kept at its top, in their order. An older piazza
+	// reads none of them
+	Links []RoomLink `json:"links,omitempty"`
+}
+
+// RoomLink is a link at the top of a room: a named address, or a message of
+// the room (its Ref, among the room's messages)
+type RoomLink struct {
+	Title   string `json:"title"`
+	URL     string `json:"url,omitempty"`
+	Message int64  `json:"message,omitempty"`
 }
 
 // Message is one line of a room. Refs to other messages name messages of

@@ -903,6 +903,9 @@ func (in *importer) bringMessages(r *archive.Room) error {
 	if err != nil {
 		return err
 	}
+	if err := in.bringLinks(channelID, r.Links, ids); err != nil {
+		return err
+	}
 	// whoever started a thread, and whoever answered in it, follows it -
 	// with everything in it already read
 	return in.exec(`insert into thread_follows (root_id, user_id, read_upto)
@@ -911,6 +914,48 @@ func (in *importer) bringMessages(r *archive.Room) error {
 	                         where channel_id = $1 and user_id is not null
 	                           and (thread_root is not null or exists (select 1 from messages a where a.thread_root = messages.id))) t
 	                on conflict do nothing`, channelID)
+}
+
+// bringLinks puts the links at the top of a room back, in their order: each
+// taken as the bar would take it (api/roomlinks.go), a message's only when
+// the message came in, the rest left out and counted
+func (in *importer) bringLinks(channelID int64, links []archive.RoomLink, ids map[int64]int64) error {
+	position := 0
+	seen := map[string]bool{}
+	for _, l := range links {
+		title, err := linkTitle(clean(l.Title))
+		if err != nil || position >= maxRoomLinks || (l.URL == "") == (l.Message == 0) {
+			in.skip("links", 1)
+			continue
+		}
+		var message *int64
+		key, address := "", ""
+		if l.Message != 0 {
+			id, ok := ids[l.Message]
+			if !ok {
+				in.skip("links", 1)
+				continue
+			}
+			message, key = &id, "m"+strconv.FormatInt(id, 10)
+		} else {
+			if address, _, err = linkURL(clean(l.URL)); err != nil {
+				in.skip("links", 1)
+				continue
+			}
+			key = address
+		}
+		if seen[key] {
+			in.skip("links", 1)
+			continue
+		}
+		seen[key] = true
+		if err := in.exec(`insert into room_links (channel_id, position, title, url, message_id, created_by) values ($1, $2, $3, $4, $5, $6)`,
+			channelID, position, title, address, message, in.task.userID); err != nil {
+			return err
+		}
+		position++
+	}
+	return nil
 }
 
 // message writes one message and what hangs from it; false when there is
