@@ -199,12 +199,28 @@ async function signInWith(options: PasskeyOptions, next: string): Promise<{ why:
   return sendAnswer(credential, next);
 }
 
+// One answer goes to the api at a time, whichever way it came: the button
+// and the name field's suggestions each hold a request, and a browser that
+// answers both - or answers the field's while the button is pressed - would
+// otherwise sign in twice, or send the second after the first was spent.
+// The second is given the first's outcome; after one that signed in,
+// nothing more is sent from this page
+let answering: Promise<{ why: string; spent: boolean }> | null = null;
+
 async function sendAnswer(credential: PasskeyCredential, next: string): Promise<{ why: string; spent: boolean }> {
-  const res = await apiFetch("/api/login/passkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential }) }).catch(() => null);
-  if (!res) return { why: "the connection dropped", spent: true };
-  if (!res.ok) return { why: ((await res.json().catch(() => null))?.error as string) ?? "that passkey did not sign you in", spent: true };
-  window.location.assign(safeNext(next));
-  return { why: "", spent: true };
+  if (answering) return answering;
+  const mine = (async () => {
+    const res = await apiFetch("/api/login/passkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential }) }).catch(() => null);
+    if (!res) return { why: "the connection dropped", spent: true };
+    if (!res.ok) return { why: ((await res.json().catch(() => null))?.error as string) ?? "that passkey did not sign you in", spent: true };
+    window.location.assign(safeNext(next));
+    return { why: "", spent: true };
+  })();
+  answering = mine;
+  const out = await mine;
+  // refused: another answer may be tried
+  if (out.why && answering === mine) answering = null;
+  return out;
 }
 
 // A sign-in by passkey alone. The challenge is asked for when the page is
