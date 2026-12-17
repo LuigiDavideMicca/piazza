@@ -206,10 +206,14 @@ try {
   expect(Boolean(linkIn(await letterTo(moved), "verify")), "a link goes to the new address");
   // the admin may be an account from an earlier run, with that run's address
   const taken = await signup("taken");
+  // its own letter - the link that confirms the new account - comes first: the letter
+  // looked for below is the one after it, or that one would be taken for it
+  await letterTo(taken.email);
   const takenMark = letters.length;
   const tried = await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next });
   expect(tried.status === 200 && tried.body?.email === was, `somebody else's address is answered as any other, and changes nothing (${tried.status})`);
   const ownerTold = await letterTo(taken.email, takenMark);
+  // (the only letter to that address after the mark is the one telling its owner)
   expect(Boolean(ownerTold) && !linkIn(ownerTold, "verify"), "its owner is told, and is sent no link");
   ada.email = moved;
   expect((await confirm(ada)).status === 200, "the link opened, the account moves");
