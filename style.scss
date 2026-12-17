@@ -5375,6 +5375,51 @@ html {
   }
 }
 
+// a visitor of the demo is told what it is, above every page of it
+.demo-banner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  padding: 0.45rem clamp(1rem, 3vw, 2.2rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper-2));
+  color: var(--ink);
+  font-size: 0.92rem;
+
+  span {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  a {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.demo-rules {
+  list-style: none;
+  margin: 0 0 1.6rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+
+  li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+  }
+
+  svg {
+    flex: none;
+    position: relative;
+    top: 0.15em;
+  }
+}
+
 .voice-banner {
   display: flex;
   align-items: center;
