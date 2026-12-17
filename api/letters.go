@@ -38,6 +38,21 @@ func resetLetter(code, name, url string) letter {
 	}
 }
 
+// sent when a second step is turned on: the one way back in for an owner
+// who did not turn it on and so has neither the phone nor the codes
+func rescueLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "A second step was turned on for your piazza account"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "a second step at sign-in was just turned on for your piazza account: from now on a code, or a passkey, is asked after the password. If it was you, there is nothing to do."),
+			lang.T(code, "If it was not you, somebody else has your password. This link takes that second step away, signs every browser out and lets you choose a new password:"),
+			url,
+			lang.T(code, "It works once, for three days."),
+		),
+	}
+}
+
 func verifyLetter(code, name, url string) letter {
 	return letter{
 		Subject: lang.T(code, "Confirm your address on piazza"),

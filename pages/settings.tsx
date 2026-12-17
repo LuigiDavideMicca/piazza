@@ -566,6 +566,7 @@ export default function Settings({
           on={profile.twoStep}
           asked={profile.passkeys === 0 && (instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin))}
           passkeys={profile.passkeys}
+          password={passkeys.password}
         />
         <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} alone={instance.passkeySignIn} />
         <Browsers initial={sessions} />

@@ -508,6 +508,8 @@ func addPasskey(w http.ResponseWriter, r *http.Request) {
 		if err := revokeSessions(w, r, me, ""); err != nil {
 			log.Printf("passkeys: other sessions were not closed: %v", err)
 		}
+		// and the owner is told, as when the app's code is turned on
+		sendRescue(r.Context(), me.UserID)
 	}
 	audit(r, Event{Kind: "passkey.added", Target: name})
 	borgo.JSON(w, http.StatusCreated, PasskeyAdded{Passkey: entry, Codes: codes})

@@ -465,6 +465,14 @@ type TwoStepBegin struct {
 	URI    string `json:"uri"`
 }
 
+// what setting a second step up begins with: the password, or for an
+// account the provider made, a sign-in of the last ten minutes (confirmed).
+// A browser left open, or a stolen cookie, does not put a step of its own
+// in front of the owner
+type TwoStepStart struct {
+	Password string `json:"password"`
+}
+
 type TwoStepCode struct {
 	Code string `json:"code"`
 }
@@ -485,6 +493,14 @@ func beginTwoStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !throttleUser(w, me.UserID, "two-step", 20, time.Hour, "too many attempts") {
+		return
+	}
+	in, err := borgo.Bind[TwoStepStart](r)
+	if err != nil {
+		borgo.BindError(w, err)
+		return
+	}
+	if !confirmed(w, r, me, in.Password, "twostep.on") {
 		return
 	}
 	secret, err := totp.NewSecret()
@@ -573,6 +589,8 @@ func confirmTwoStep(w http.ResponseWriter, r *http.Request) {
 		borgo.Log(r).Error("two-step: other sessions were not closed", "err", err)
 	}
 	audit(r, Event{Kind: "twostep.on"})
+	// and the owner is told, with the way back for one who did not do it
+	sendRescue(r.Context(), me.UserID)
 	borgo.JSON(w, http.StatusOK, RecoveryCodes{Codes: codes})
 }
 

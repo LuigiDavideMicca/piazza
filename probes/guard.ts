@@ -52,7 +52,9 @@ expect(r.status === 404, `closed twice is closed once (${r.status})`);
 // --- the second step ------------------------------------------------------------------
 r = await call(ada, "POST", "/api/profile/two-step/confirm", { code: "123456" });
 expect(r.status === 409, `nothing is confirmed that was not begun (${r.status})`);
-r = await call(ada, "POST", "/api/profile/two-step/begin");
+r = await call(ada, "POST", "/api/profile/two-step/begin", { password: "not it" });
+expect(r.status === 403 && r.body.field === "password", `a browser left open, without the password, sets no second step of its own (${r.status})`);
+r = await call(ada, "POST", "/api/profile/two-step/begin", { password });
 expect(r.status === 200 && /^[A-Z2-7]{32}$/.test(r.body.secret) && r.body.uri.startsWith("otpauth://totp/piazza:"), `a secret is given to put in the app (${r.status})`);
 const secret = r.body.secret as string;
 r = await call(await fresh(), "POST", "/api/login", { username: ada.username, password });
@@ -74,7 +76,7 @@ expect(r.status === 200 && r.body.twoStep === true, `this one stays, and the pro
 r = await call(ada, "GET", "/api/profile/sessions");
 expect(r.body.sessions.length === 1 && r.body.sessions[0].current === true, `and it is on its own list of browsers, alone: the ones signed out are not (${r.body.sessions?.length})`);
 const turnedOn = r.body.sessions[0]?.id as string;
-r = await call(ada, "POST", "/api/profile/two-step/begin");
+r = await call(ada, "POST", "/api/profile/two-step/begin", { password });
 expect(r.status === 409, `a second secret is not written over one in use (${r.status})`);
 
 // --- what is kept sealed is not handed back -------------------------------------------

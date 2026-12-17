@@ -218,6 +218,30 @@ func sendVerification(ctx context.Context, userID int64, email, displayName stri
 	}
 }
 
+// rescueLife is how long the link sent with a new second step works: long
+// enough for an owner who reads their mail on Mondays
+const rescueLife = 3 * 24 * time.Hour
+
+// sendRescue writes the letter of a second step turned on, to the account's
+// address, with the link for whoever did not turn it on
+func sendRescue(ctx context.Context, userID int64) {
+	if !mailEnabled() {
+		return
+	}
+	var email, name string
+	if err := db.DB.QueryRowContext(ctx, `select email, display_name from users where id = $1`, userID).Scan(&email, &name); err != nil {
+		log.Printf("rescue letter: %v", err)
+		return
+	}
+	code := tongueOfUser(ctx, userID)
+	if _, err := newEmailToken(ctx, userID, "rescue", email, rescueLife, func(token string) (string, string) {
+		l := rescueLetter(code, name, link("/reset/"+token))
+		return l.Subject, l.Body
+	}); err != nil {
+		log.Printf("rescue letter: %v", err)
+	}
+}
+
 func sweepEmailTokens(ctx context.Context) {
 	if _, err := db.DB.ExecContext(ctx,
 		`delete from email_tokens where expires_at < now() - interval '1 day' or used_at < now() - interval '1 day'`); err != nil {
