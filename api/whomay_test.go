@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,7 +195,7 @@ func TestWhoMaySignOutEndsTheSession(t *testing.T) {
 	other := Me{UserID: bob.UserID, Username: bob.Username, SID: randomHex(16)}
 	w.exec(`insert into sessions (id, user_id) values ($1, $2)`, other.SID, bob.UserID)
 
-	if out := call(t, logout, "POST", "/api/logout", bob, nil); out.Code >= 300 {
+	if out := signOut(t, bob, context.Background()); out.Code != http.StatusNoContent {
 		t.Fatalf("sign out: %d %s", out.Code, out.Body)
 	}
 	if n := countOf(t, `select count(*) from sessions where id = $1 and revoked_at is not null`, bob.SID); n != 1 {
@@ -206,12 +207,43 @@ func TestWhoMaySignOutEndsTheSession(t *testing.T) {
 
 	// a cookie whose row was never written is written closed
 	ghost := Me{UserID: bob.UserID, Username: bob.Username, SID: randomHex(16)}
-	if out := call(t, logout, "POST", "/api/logout", ghost, nil); out.Code >= 300 {
+	if out := signOut(t, ghost, context.Background()); out.Code != http.StatusNoContent {
 		t.Fatalf("sign out: %d", out.Code)
 	}
 	if n := countOf(t, `select count(*) from sessions where id = $1 and revoked_at is not null`, ghost.SID); n != 1 {
 		t.Error("a browser with no row is not closed on the server")
 	}
+
+	// a sign-out whose row could not be written has not happened: borgo
+	// answers 503 and keeps the cookie, and the browser asks again
+	stuck := Me{UserID: bob.UserID, Username: bob.Username, SID: randomHex(16)}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	out := signOut(t, stuck, gone)
+	if out.Code != http.StatusServiceUnavailable || strings.Contains(out.Header().Get("Set-Cookie"), "borgo_session=;") {
+		t.Errorf("a sign-out the server could not write: %d, cookie %q", out.Code, out.Header().Get("Set-Cookie"))
+	}
+	if n := countOf(t, `select count(*) from sessions where id = $1`, stuck.SID); n != 0 {
+		t.Error("the row of a sign-out that failed was written")
+	}
+}
+
+// signOut posts /api/logout as a browser does: with the signed cookie,
+// which is what borgo hands auth.OnLogout
+func signOut(t *testing.T, me Me, ctx context.Context) *httptest.ResponseRecorder {
+	t.Helper()
+	set := httptest.NewRecorder()
+	if err := borgo.SetSession(set, me, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", "/api/logout", nil).WithContext(ctx)
+	r.RemoteAddr = "198.51.100.9:4000"
+	for _, c := range set.Result().Cookies() {
+		r.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	logout(rec, r)
+	return rec
 }
 
 // A11: a person's own token is held by REQUIRE_TWO_STEP as its person is;
