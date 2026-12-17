@@ -68,6 +68,7 @@ func TestRoomBatchKeepsOrderAndWaitsNoLongerThanTheWindow(t *testing.T) {
 	if f := frames(); len(f) != 2 || f[1].event != "messages" || fmt.Sprint(f[1].ids) != "[2 3 4]" {
 		t.Fatalf("the batch: %+v", f)
 	}
+	time.Sleep(2 * roomBatchWindow)
 	// quiet again: the next goes at once; one more waits, and an edit sends
 	// it before itself
 	say("message", 5)
