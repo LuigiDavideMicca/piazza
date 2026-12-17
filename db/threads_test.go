@@ -81,6 +81,12 @@ func TestRepliesBecomeThreads(t *testing.T) {
 				parts = statements(string(body))
 			}
 			for _, part := range parts {
+				// the index a file drops first is this schema's: unqualified,
+				// one this schema has not built yet is looked for in public,
+				// and the database's own search index went with it
+				if name, ok := strings.CutPrefix(part, "drop index concurrently if exists "); ok {
+					part = "drop index concurrently if exists " + schema + "." + name
+				}
 				if _, err := conn.ExecContext(ctx, part); err != nil {
 					t.Fatalf("migration %s: %v", name, err)
 				}
