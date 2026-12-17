@@ -625,7 +625,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `DigestChoice$Request`: `on?` boolean | null
 - `DirectoryDecides$Request`: `decides?` boolean | null
 - `DirectoryPreview`: `leaving` string[] | null, `count` number
-- `DirectoryRoom`: `id` number, `name` string, `kind` string
+- `DirectoryRoom`: `id` number, `name` string, `kind` string, `opens` boolean
 - `DirectoryRule`: `id` number, `group` string, `role` string, `rooms` DirectoryRoom[] | null
 - `DirectoryView`: `provider` boolean, `providerName` string, `groupsClaim` string, `recheckHours` number, `decides` boolean, `rules` DirectoryRule[] | null, `scim` boolean, `scimUrl` string, `tokens` SCIMToken[] | null, `people` number, `groups` number
 - `Done`: `ok` boolean

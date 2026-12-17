@@ -1365,6 +1365,7 @@ export interface DirectoryRoom {
   id: number;
   name: string;
   kind: string;
+  opens: boolean;
 }
 
 export interface DirectoryRule {
