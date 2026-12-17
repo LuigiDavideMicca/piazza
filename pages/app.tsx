@@ -1,4 +1,4 @@
-import { InstallHint } from "@/components/Install";
+import { DesktopInstall, InstallHint } from "@/components/Install";
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session, href } from "borgo-framework";
 import type { Instance, Profile, Workspace } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
@@ -123,6 +123,7 @@ export default function AppHome({
       )}
 
       <InstallHint />
+      <DesktopInstall hint />
       {workspaces.length > 0 && (
         <form method="post" className="read-everywhere">
           <CsrfField />

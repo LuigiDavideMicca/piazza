@@ -70,7 +70,29 @@
     root.style.setProperty("--clock-h", (((hour % 12) / 12) * 360).toFixed(1) + "deg");
     root.style.setProperty("--clock-m", ((now.getMinutes() / 60) * 360).toFixed(1) + "deg");
     paper(phase);
+    titlebar(phase);
   }
+
+  // The installed app on a desk that draws its own title bar
+  // (window-controls-overlay, Chrome and Edge): <html data-titlebar> while
+  // it does, which style.scss reads to keep the bar's room, and the theme
+  // colour - the corner of the window's buttons - the top of the sky of the
+  // hour, so that the buttons stand on the sky like the rest of the bar.
+  // Only there: a phone's bars keep the colour index.html gives them
+  var SKY_TOP = { alba: "#e3a39c", giorno: "#7fb9d6", tramonto: "#76507f", notte: "#0f1430" };
+  var overlay = navigator.windowControlsOverlay;
+  function titlebar(phase) {
+    var drawn = !!(overlay && overlay.visible);
+    if (drawn) root.dataset.titlebar = "";
+    else delete root.dataset.titlebar;
+    if (!drawn) return;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && SKY_TOP[phase]) meta.setAttribute("content", SKY_TOP[phase]);
+  }
+  // the person hides the bar, or gives it back, with the chevron in it
+  if (overlay && overlay.addEventListener) overlay.addEventListener("geometrychange", function () {
+    titlebar(root.dataset.phase);
+  });
 
   apply();
   setInterval(apply, 30000);
@@ -93,3 +115,16 @@
     paint: apply,
   };
 })();
+
+// And one thing more, because this is the only script of piazza's that runs
+// before the page is drawn: a browser on a desk that offers to install the
+// app says so once, often before the page's own script has run. The offer
+// is kept here for lib/desktop.ts, which shows its own button for it. On a
+// phone the browser's own bar is left to say it.
+if (window.addEventListener) {
+  window.addEventListener("beforeinstallprompt", function (event) {
+    if (/Android|Mobile/.test(navigator.userAgent)) return;
+    event.preventDefault();
+    window.__piazzaInstall = event;
+  });
+}

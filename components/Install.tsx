@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDesktopInstall } from "@/lib/desktop";
 import { INSTALL_WORDS, installSteps, iosBrowser, isStandalone, type IosBrowser } from "@/lib/device";
 import { useT } from "@/lib/i18n";
 
@@ -58,6 +59,75 @@ export function InstallHint() {
       </div>
       <p className="quiet">{t("On an iPhone or an iPad, piazza can notify you and show how much waits on its icon only once it is on the Home Screen. It takes a moment:")}</p>
       <InstallSteps browser={browser} />
+    </aside>
+  );
+}
+
+// ---- on a desk --------------------------------------------------------------
+// Chrome and Edge offer to install piazza as an app of its own, with a
+// window, an icon in the taskbar or the Dock and a number on it; Safari on a
+// Mac adds it to the Dock from its File menu. Said where it can be done, by
+// the browser it is done in (lib/desktop.ts), and nowhere else.
+
+const DESK_HINT = "piazza-desk-hint";
+
+export function DesktopInstall({ hint = false }: { hint?: boolean }) {
+  const t = useT();
+  const { way, install } = useDesktopInstall();
+  const [put, setPut] = useState(false);
+  const [away, setAway] = useState(true);
+  useEffect(() => {
+    if (!hint) return setAway(false);
+    try {
+      setAway(localStorage.getItem(DESK_HINT) === "off");
+    } catch {
+      setAway(false);
+    }
+  }, [hint]);
+  if (way === "none" || away || put) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(DESK_HINT, "off");
+    } catch {}
+    setAway(true);
+  };
+  const words = (
+    <p className="quiet">
+      {t("A window of its own, an icon in the taskbar or the Dock with a number on it, and web+piazza links that open in it. Notifications reach it through your browser's push service, sealed for this browser alone.")}
+    </p>
+  );
+  const action =
+    way === "prompt" ? (
+      <button type="button" className="button small" onClick={() => void install().then((done) => done && setPut(true))}>
+        {t("Install piazza")}
+      </button>
+    ) : (
+      <ol className="desk-steps">
+        <li>{t("In Safari's menu bar, choose File, then Add to Dock.")}</li>
+        <li>{t("Keep the name, and choose Add.")}</li>
+      </ol>
+    );
+  if (!hint) {
+    return (
+      <div className="install-here" id="desktop">
+        <p>
+          <strong>{t("piazza on this computer")}</strong>
+        </p>
+        {words}
+        {action}
+      </div>
+    );
+  }
+  return (
+    <aside className="install-hint" aria-label={t("piazza on this computer")}>
+      <div className="install-hint-head">
+        <strong>{t("piazza on this computer")}</strong>
+        <button type="button" className="ghost" onClick={close} aria-label={t("Close")}>
+          ×
+        </button>
+      </div>
+      {words}
+      {action}
     </aside>
   );
 }
