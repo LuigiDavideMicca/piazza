@@ -48,17 +48,17 @@ func TestRoomLinksTakeOnlyAddressesThatSayWhereTheyGo(t *testing.T) {
 	}
 }
 
-func TestRoomLinksPunycodeIsRFC3492s(t *testing.T) {
-	// RFC 3492's own samples, and two every browser shows the same
+func TestRoomLinksHostsAreInTheirXnForm(t *testing.T) {
+	// RFC 3492's own samples, and the look-alike a bar must not pass off
 	for in, want := range map[string]string{
-		"münchen":   "mnchen-3ya",
-		"bücher":    "bcher-kva",
-		"例え":        "r8jz45g",
-		"пример":    "e1afmkfd",
-		"испытание": "80akhbyknj4f",
-		"他们为什么不说中文": "ihqwcrb4cv8a8dqg056pqjye",
+		"münchen.de":     "xn--mnchen-3ya.de",
+		"bücher.example": "xn--bcher-kva.example",
+		"例え.jp":          "xn--r8jz45g.jp",
+		"пример.рф":      "xn--e1afmkfd.xn--p1ai",
+		"аpple.com":      "xn--pple-43d.com",
+		"Example.COM.":   "example.com",
 	} {
-		if got, err := punycode(in); err != nil || got != want {
+		if got, err := asciiHost(in); err != nil || got != want {
 			t.Errorf("%q: %q, %v; want %q", in, got, err, want)
 		}
 	}

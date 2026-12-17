@@ -17,6 +17,7 @@ require (
 	github.com/russellhaering/gosaml2 v0.12.0
 	github.com/russellhaering/goxmldsig v1.6.1
 	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
 )
 
 require (

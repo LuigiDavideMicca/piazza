@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"golang.org/x/net/idna"
 	"log"
 	"net/http"
 	"net/url"
@@ -145,8 +146,9 @@ func linkTitle(raw string) (string, error) {
 }
 
 // asciiHost is a host as a browser sends it: lower case, and a name in
-// another alphabet in its xn-- form (RFC 3492). An address of numbers is
-// kept as it is
+// another alphabet in its xn-- form, by IDNA's lookup rules (UTS #46, the
+// mapping browsers apply) through golang.org/x/net/idna - never by an
+// encoder of piazza's own. An address of numbers is kept as it is
 func asciiHost(host string) (string, error) {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if host == "" || len(host) > 253 {
@@ -156,24 +158,13 @@ func asciiHost(host string) (string, error) {
 		// an IPv6 address: url.Hostname took its brackets off
 		return host, nil
 	}
-	labels := strings.Split(host, ".")
-	for i, label := range labels {
+	ascii, err := hostNames.ToASCII(host)
+	if err != nil {
+		return "", err
+	}
+	for _, label := range strings.Split(ascii, ".") {
 		if label == "" {
 			return "", errors.New("an empty label")
-		}
-		ascii := true
-		for _, r := range label {
-			if r >= 0x80 {
-				ascii = false
-				break
-			}
-		}
-		if !ascii {
-			encoded, err := punycode(label)
-			if err != nil {
-				return "", err
-			}
-			label = "xn--" + encoded
 		}
 		for _, r := range label {
 			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
@@ -183,97 +174,14 @@ func asciiHost(host string) (string, error) {
 		if len(label) > 63 {
 			return "", errors.New("a label too long")
 		}
-		labels[i] = label
 	}
-	return strings.Join(labels, "."), nil
+	return ascii, nil
 }
 
-// punycode is RFC 3492's encoding of one label, without its xn-- prefix
-func punycode(label string) (string, error) {
-	const (
-		base        = 36
-		tmin        = 1
-		tmax        = 26
-		skew        = 38
-		damp        = 700
-		initialBias = 72
-		initialN    = 128
-	)
-	adapt := func(delta, points int, first bool) int {
-		if first {
-			delta /= damp
-		} else {
-			delta /= 2
-		}
-		delta += delta / points
-		k := 0
-		for delta > ((base-tmin)*tmax)/2 {
-			delta /= base - tmin
-			k += base
-		}
-		return k + (base-tmin+1)*delta/(delta+skew)
-	}
-	digit := func(d int) byte {
-		if d < 26 {
-			return byte('a' + d)
-		}
-		return byte('0' + d - 26)
-	}
-	runes := []rune(label)
-	var out []byte
-	for _, r := range runes {
-		if r < 0x80 {
-			out = append(out, byte(r))
-		}
-	}
-	basic := len(out)
-	handled := basic
-	if basic > 0 {
-		out = append(out, '-')
-	}
-	n, delta, bias := initialN, 0, initialBias
-	for handled < len(runes) {
-		m := int(unicode.MaxRune) + 1
-		for _, r := range runes {
-			if int(r) >= n && int(r) < m {
-				m = int(r)
-			}
-		}
-		if (m-n)*(handled+1) > 1<<30 {
-			return "", errors.New("overflow")
-		}
-		delta += (m - n) * (handled + 1)
-		n = m
-		for _, r := range runes {
-			if int(r) < n {
-				delta++
-			}
-			if int(r) == n {
-				q := delta
-				for k := base; ; k += base {
-					t := k - bias
-					if t < tmin {
-						t = tmin
-					} else if t > tmax {
-						t = tmax
-					}
-					if q < t {
-						break
-					}
-					out = append(out, digit(t+(q-t)%(base-t)))
-					q = (q - t) / (base - t)
-				}
-				out = append(out, digit(q))
-				bias = adapt(delta, handled+1, handled == basic)
-				delta = 0
-				handled++
-			}
-		}
-		delta++
-		n++
-	}
-	return string(out), nil
-}
+// hostNames is IDNA's lookup profile, as browsers use it, except that an
+// underscore - which some hosts of an office's own network carry - is not
+// refused: the letters check above still holds every other character
+var hostNames = idna.New(idna.MapForLookup(), idna.BidiRule(), idna.ValidateLabels(true), idna.StrictDomainName(false))
 
 // roomLinks is the bar of a room, in its order. A link to a message that
 // was deleted, or that the retention took, is not on it
