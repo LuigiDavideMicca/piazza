@@ -130,8 +130,8 @@ func saveDraft(w http.ResponseWriter, r *http.Request) {
 	if len(in.Tab) > 64 {
 		in.Tab = in.Tab[:64]
 	}
-	// a NUL is no letter, and the database takes no text with one in it
-	body := strings.ReplaceAll(in.Body, string(rune(0)), "")
+	// a NUL is refused by borgo.Bind (400), before anything here
+	body := in.Body
 	if strings.TrimSpace(body) == "" {
 		body = ""
 	}

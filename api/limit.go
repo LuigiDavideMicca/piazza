@@ -155,8 +155,9 @@ func guardAPI(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Postgres keeps no NUL in text: a path or a query that carries one
 		// is refused here, for every route at once, instead of failing at
-		// the database with a 500 (I10 of the attack round). Bodies are
-		// borgo's to bind, and SCIM's are read in api/scim.go
+		// the database with a 500 (I10 of the attack round). A body is
+		// refused by borgo.Bind since 1.5.0, field by field; what piazza
+		// decodes itself is its own to look at - SCIM's in api/scim.go
 		if hasNUL(r) {
 			if strings.HasPrefix(path.Clean(r.URL.Path), "/api/scim/") {
 				scimRefuse(w, http.StatusBadRequest, "invalidValue", "a NUL character is not text")

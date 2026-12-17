@@ -98,7 +98,8 @@ func sectionsFor(ctx context.Context, m Membership, shown []Channel) ([]SidebarS
 }
 
 func sectionName(raw string) (string, string) {
-	name := strings.Join(strings.Fields(strings.ReplaceAll(raw, string(rune(0)), "")), " ")
+	// a NUL never comes here: borgo.Bind refuses it
+	name := strings.Join(strings.Fields(raw), " ")
 	if name == "" || utf8.RuneCountInString(name) > maxSectionNameLen {
 		return "", "a section's name is 1 to 40 characters"
 	}
