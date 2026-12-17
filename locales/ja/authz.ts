@@ -5,7 +5,7 @@ export const authz: Record<string, string> = {
   "sign out and in again with your passkey, then do this within ten minutes": "いったんログアウトしてパスキーでログインし直し、10分以内にこの操作を行ってください",
   "that account is an admin because INSTANCE_ADMINS names it: whoever runs the server changes it there": "そのアカウントは INSTANCE_ADMINS で指定されているため管理者です。変更はサーバーの運営者がそちらで行います",
   "that is another instance admin: only an admin INSTANCE_ADMINS names may do this to them": "相手もインスタンス管理者です。この操作ができるのは INSTANCE_ADMINS で指定された管理者だけです",
-  "the identity provider keeps this group: change it there": "このグループは IDプロバイダーが管理しています。変更はそちらで行ってください",
+  "the identity provider keeps this group: change it there": "このグループは ID プロバイダーが管理しています。変更はそちらで行ってください",
   "this webhook is stopped: whoever made it can no longer read its room": "この Webhook は停止しています。作成した人がそのルームを読めなくなりました",
   "too many wrong codes in a row: this account takes none for a while, and its owner has been told": "間違ったコードが続けて入力されすぎました。このアカウントはしばらくコードを受け付けません。持ち主には通知済みです",
   "An account here has your address, but the address was never confirmed, so the sign-in service does not open it. If the account is yours, ask for a new password with that address: the link confirms it. Then sign in this way again.": "ここにはあなたのメールアドレスのアカウントがありますが、アドレスが一度も確認されていないため、ログインサービスからは開けません。ご自身のアカウントであれば、そのアドレスで新しいパスワードを依頼してください。リンクを開くとアドレスが確認されます。そのあと、もう一度この方法でログインしてください。",

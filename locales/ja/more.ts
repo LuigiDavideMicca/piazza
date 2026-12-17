@@ -40,14 +40,14 @@ export const more: Record<string, string> = {
   "What you start writing is kept for you on this server, so that you can finish it on another device. Only you can read it; it goes when you send it, and after {n} days untouched.":
     "書きかけのメッセージはこのサーバーに保存されるので、別のデバイスで続きを書けます。読めるのはあなただけです。送信したとき、または{n}日間変更がないと削除されます。",
   "Your profile, the workspaces you are in, every message you wrote, the sections of your sidebar and your drafts, as one JSON file.":
-    "プロフィール、参加しているワークスペース、書いたすべてのメッセージ、サイドバーのセクション、下書きを1つのJSONファイルにまとめます。",
+    "プロフィール、参加しているワークスペース、書いたすべてのメッセージ、サイドバーのセクション、下書きを、1つの JSON ファイルにまとめます。",
 
   // statistics
   Statistics: "統計",
   "How {workspace} is used, in counts: what was written and sent, by how many people, and how it grows.":
     "{workspace} の利用状況を数で示します。書かれたもの・送られたもの、関わった人数、そしてその推移。",
   "{title}: {last} at the end of the range, at most {most}.": "{title}：期間の終わりに {last}、最大 {most}。",
-  "{title}: {sum} over {n} periods, at most {most} in one.": "{title}：{n} 期間で合計 {sum}、1期間の最大 {most}。",
+  "{title}: {sum} over {n} periods, at most {most} in one.": "{title}：{n}期間で合計 {sum}、1期間の最大 {most}。",
   "fewer than {n}": "{n}未満",
   "Dashed: fewer than {n}, held back so that nobody can be picked out.": "破線：{n}未満のため、個人が特定されないよう非表示にしています。",
   "30 days": "30日",
@@ -64,7 +64,7 @@ export const more: Record<string, string> = {
   day: "日",
   week: "週",
   "Counts only: nobody's own messages, no list of who wrote most, nothing that was said. Where fewer than {n} people wrote in a room on a day, nothing of what happened there is shown, and it is left out of every total. Days are in UTC, and counted every hour.":
-    "示すのは数だけです。個々のメッセージも、誰が最も多く書いたかの一覧も、話された内容もありません。ある日にあるルームで書き込んだ人が{n}人未満の場合、そこで起きたことは何も表示されず、どの合計にも含まれません。日付はUTC基準で、1時間ごとに集計されます。",
+    "示すのは数だけです。個々のメッセージも、誰が最も多く書いたかの一覧も、話された内容もありません。ある日にあるルームで書き込んだ人が{n}人未満の場合、そこで起きたことは何も表示されず、どの合計にも含まれません。日付は UTC 基準で、1時間ごとに集計されます。",
   "Nothing counted in this range yet. The first count is made within an hour of the start.": "この期間にはまだ集計がありません。最初の集計は起動から1時間以内に行われます。",
   "The same numbers as a table": "同じ数字を表で見る",
   "By {period}": "{period}ごと",
@@ -81,9 +81,9 @@ export const more: Record<string, string> = {
   "a room since deleted": "削除されたルーム",
   "Private rooms, together": "プライベートルーム（合計）",
   "Conversations, together": "ダイレクトメッセージ（合計）",
-  "Download as CSV": "CSVでダウンロード",
-  "The workspaces as CSV": "ワークスペースをCSVで",
-  "The rooms as CSV": "ルームをCSVで",
+  "Download as CSV": "CSV でダウンロード",
+  "The workspaces as CSV": "ワークスペース別（CSV）",
+  "The rooms as CSV": "ルーム別（CSV）",
 
   // the privacy page
   "Your drafts": "下書き",
@@ -95,7 +95,7 @@ export const more: Record<string, string> = {
   "A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.":
     "設定で変更しない限り、下書きのコピーはほかのデバイスで使えるよう、このサーバーにも保存されます。ログアウトすると、このブラウザーに保存されていた下書きは消去されます。",
   "A workspace's owners and admins see statistics of it, which are counts: messages, files, calls and members by day or week, and by public room. They never say who wrote what or how much any one person wrote, and a count among fewer than {n} people is held back, and left out of every total.":
-    "ワークスペースのオーナーと管理者はその統計を見られますが、示されるのは数だけです：日ごと・週ごと・公開ルームごとのメッセージ、ファイル、通話、メンバーの数。誰が何を書いたかや、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は非表示になり、どの合計にも含まれません。",
+    "ワークスペースのオーナーと管理者はその統計を見られますが、示されるのは数だけです。日ごと・週ごと、公開ルームごとのメッセージ、ファイル、通話、メンバーの数です。誰が何を書いたか、1人がどれだけ書いたかは決して示さず、{n}人未満の中での数は表示せず、どの合計にも含めません。",
 
   // the security log
   "downloaded the statistics": "が統計をダウンロード",
