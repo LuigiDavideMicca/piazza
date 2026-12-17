@@ -69,7 +69,7 @@ export function EmojiShelf() {
       <div className="stack inline">
         <label className="field">
           <span>{t("Name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="shipit" maxLength={30} pattern="[a-z0-9][a-z0-9_+-]{1,29}" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="shipit" maxLength={30} pattern="[a-z0-9][a-z0-9_+\-]{1,29}" />
         </label>
         <label className={`button${name.trim().length < 2 || busy ? " disabled" : ""}`}>
           {busy ? t("adding…") : t("Choose its picture")}

@@ -366,7 +366,7 @@ export default function People({
                   <input type="hidden" name="intent" value="team" />
                   <label className="field">
                     <span>{t("Handle, as it is typed after @")}</span>
-                    <input name="handle" placeholder={t("strings")} maxLength={31} pattern="[a-z0-9][a-z0-9._-]{1,30}" required />
+                    <input name="handle" placeholder={t("strings")} maxLength={31} pattern="[a-z0-9][a-z0-9._\-]{1,30}" required />
                   </label>
                   <label className="field">
                     <span>{t("Name")}</span>
