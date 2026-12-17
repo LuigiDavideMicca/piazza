@@ -61,6 +61,15 @@ func main() {
 	if err := db.Migrate(context.Background()); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
+	// `piazza unseal-files`: every file sealed where it is kept written back
+	// as it came, the key moved to DATA_KEY_PREVIOUS first, so that it can
+	// then go. docs/files-at-rest.md#going-back
+	if len(os.Args) > 1 && os.Args[1] == "unseal-files" {
+		if err := api.UnsealFiles(os.Stdout); err != nil {
+			log.Fatalf("piazza: unseal-files: %v", err)
+		}
+		return
+	}
 	// what an earlier piazza stored plain is sealed, and what a previous key
 	// sealed is sealed again with this one
 	api.SealStored()

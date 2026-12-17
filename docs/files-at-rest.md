@@ -75,9 +75,21 @@ Because it leaked, because somebody who knew it left, or because it is time:
 1. Make a new one: `openssl rand -base64 32`.
 2. In one change, move the current key to `DATA_KEY_PREVIOUS` (or to the second line of the key file) and set the new one.
 3. `docker compose up -d`. The database's secrets are sealed again with the new key as the app starts; the files by the pass, behind it, as above. Each file is opened with the old key and **sealed anew**: a new key of its own, under the new `DATA_KEY` - not only its key wrapped again, so that a file's key that was read while the old one was known is no use on what is kept now.
-4. Take the previous key out once `/admin` says *sealed with key ...* without *being sealed*, and no line of the log says a file `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
+4. Take the previous key out once `/admin` says *sealed with key ...* without *being sealed* - the security log says *every file kept before is sealed now* - and no line of the log says a file `cannot be opened`. Backups taken before step 3 still need the old key: keep it for as long as you keep them.
 
 A key that leaked together with a copy of the files has given those files away: changing the key does not take that back.
+
+Each of these is a line of the [security log](security-log.md), read by the instance's admins: sealing turned on, with the key's name; the key changed, from which to which; the pass through for a key, with how many files it sealed, sealed again and could not open - the moment the previous key may go; and files kept plain again. Never a key, only its eight-digit name.
+
+## Going back
+
+`piazza unseal-files` writes every sealed file back as it came, and keeps the words read out of files readable again, as an instance without a key keeps them, so that the key can be dropped without a backup from before 0.8:
+
+1. In one change of `.env`, move `DATA_KEY` to `DATA_KEY_PREVIOUS` - with a key file, take `DATA_KEY_FILE` out and put its lines, comma separated, in `DATA_KEY_PREVIOUS`, since the first line of a key file always seals: the key then opens what it sealed and seals nothing new. `docker compose up -d`. The app writes new files plain from now on, and reads both kinds.
+2. `docker compose run --rm app ./dist/api unseal-files`. Each file is opened and written back whole or not at all, while the app goes on working; one already plain is passed over, and one no key opens is named in the output and left as it is. At the end the database's secrets are sealed again with the key derived from `SESSION_SECRET`, as the app's start would, and the security log says it was done. Run it again as often as needed: it ends with *nothing kept here needs DATA_KEY any more* when nothing does.
+3. Take the key out of `DATA_KEY_PREVIOUS` at the next change of `.env`. Backups taken while it sealed still need it: keep it for as long as you keep them.
+
+Refused while a `DATA_KEY` still seals - the app beside it would seal every file again - and without any `DATA_KEY` to open them with. An older piazza, before 0.8, then reads every file; one that was uploaded beginning with the eight bytes a sealed file begins with is the exception (above), and reads with its nine-byte head in front.
 
 ## Moving the files to a bucket
 
@@ -93,7 +105,7 @@ Sealing at rest protects files where they lie. It does not hide them from the se
 - **The words' index.** The words read out of a file are kept sealed, but search must find them without opening every file, so the index keeps, for each character and each pair of neighbouring characters, a number made with a key: HMAC-SHA256 under a key derived from `DATA_KEY`, cut to 32 bits. It is a blind index, not encryption. The same pair is the same number in every file: somebody with the database can count the numbers, see which files share them, and, from how often each comes, guess pairs and then words, as the research on searchable encryption shows (Islam, Kuzu and Kantarcioglu, NDSS 2012; Cash, Grubbs, Perry and Ristenpart, CCS 2015; Naveed, Kamara and Wright, CCS 2015). It keeps the words out of a dump read as it is, and no more. `FILE_SEARCH=off` keeps no words and no index at all.
 - **In flight, briefly.** An upload of more than 8 MB is held in the system's temporary folder while it is received (borgo's form reader spills it there), before it is sealed; a workspace archive being imported waits in the transfers' folder as it was uploaded until it is read, and its files are unpacked into the temporary folder one at a time; and while the pass seals a file kept as it came, it copies it there first. Each is removed when it is done, in seconds. An export, once prepared, waits as a plain zip in the transfers' folder until it is downloaded, for a day at most.
 - **The nightly profile's copies.** `docker compose --profile backup` writes a dump and a tarball into `./backups` on the same machine. From 0.9 they are sealed, as `deploy/backup.sh` [seals both](self-hosting.md#backups), where `BACKUP_RECIPIENTS` or `BACKUP_PASSPHRASE_FILE` is set; without either the dump is as plain as the database and the files in the tarball as sealed as they are on the volume. The plain copies the profile wrote before 0.9 stay until they are deleted by hand.
-- **An older piazza does not read them.** A version before 0.8 started on sealed files shows none of them. Going back needs a backup from before, or every file opened with 0.8 and written back plain, which no command does.
+- **An older piazza does not read them.** A version before 0.8 started on sealed files shows none of them. Going back is `piazza unseal-files` first ([above](#going-back)), or a backup from before.
 
 ## What it costs
 

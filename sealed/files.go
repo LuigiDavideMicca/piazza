@@ -144,6 +144,19 @@ func (f *Files) KeyID() string {
 	return hex.EncodeToString(f.keys[0].id[:])
 }
 
+// Opening names every key a sealed file opens with, the current one first
+// where it seals: what `piazza unseal-files` needs one of.
+func (f *Files) Opening() []string {
+	if f == nil {
+		return nil
+	}
+	out := make([]string, 0, len(f.keys))
+	for _, k := range f.keys {
+		out = append(out, hex.EncodeToString(k.id[:]))
+	}
+	return out
+}
+
 // Opens reports whether a file sealed with the key named is one these keys
 // open.
 func (f *Files) Opens(id string) bool {
