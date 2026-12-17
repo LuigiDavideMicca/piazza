@@ -171,6 +171,7 @@ var tokenRoutes = map[string]tokenNeed{
 	"POST /api/read":                                                            tokenNever,
 	"POST /api/scim/v2/Groups":                                                  tokenNever,
 	"POST /api/scim/v2/Users":                                                   tokenNever,
+	"POST /api/sso/backchannel":                                                 tokenNever,
 	"POST /api/sso/second-step":                                                 tokenNever,
 	"POST /api/login/ldap":                                                      tokenNever,
 	"POST /api/verify/{token}":                                                  tokenNever,
