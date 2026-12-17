@@ -682,7 +682,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `NewChannel$Request`: `slug?` string | null, `name?` string | null, `kind?` string | null, `topic?` string | null
 - `NewDM$Request`: `userId?` number | null, `userIds?` number[] | null
 - `NewDirectoryRule$Request`: `group?` string | null, `role?` string | null, `rooms?` number[] | null
-- `NewImport$Request`: `source?` string | null, `address?` string | null, `name?` string | null, `size?` number | null
+- `NewImport$Request`: `source?` string | null, `team?` string | null, `address?` string | null, `name?` string | null, `size?` number | null
 - `NewInvite$Request`: `role?` "owner" | "admin" | "member" | "guest" | null, `email?` string | null, `maxUses?` number | null, `days?` number | null, `until?` string | null, `rooms?` number[] | null
 - `NewInvites$Request`: `emails?` string[] | null, `role?` "owner" | "admin" | "member" | "guest" | null, `until?` string | null, `rooms?` number[] | null
 - `NewLegalHold$Request`: `kind?` string | null, `channelId?` number | null, `userId?` number | null, `reason?` string | null
