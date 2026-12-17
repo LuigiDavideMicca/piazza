@@ -209,8 +209,8 @@ try {
   const takenMark = letters.length;
   const tried = await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next });
   expect(tried.status === 200 && tried.body?.email === was, `somebody else's address is answered as any other, and changes nothing (${tried.status})`);
-  const told = await letterTo(taken.email, takenMark);
-  expect(Boolean(told) && !linkIn(told, "verify"), "its owner is told, and is sent no link");
+  const ownerTold = await letterTo(taken.email, takenMark);
+  expect(Boolean(ownerTold) && !linkIn(ownerTold, "verify"), "its owner is told, and is sent no link");
   ada.email = moved;
   expect((await confirm(ada)).status === 200, "the link opened, the account moves");
   const movedTo = (await call(ada, "GET", "/api/profile")).body;
