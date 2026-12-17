@@ -7,7 +7,7 @@ export const look: Record<string, string> = {
   "A message of this room": "此频道中的一条消息",
   "Change the links at the top": "修改顶部的链接",
   "Links at the top": "顶部的链接",
-  "A few addresses everybody here needs at hand, and messages of the room. Opened in a tab of their own; piazza never fetches them.": "这里每个人都常用的几个地址，以及本频道中的消息。链接会在新标签页中打开；piazza 从不自行访问它们。",
+  "A few addresses everybody here needs at hand, and messages of the room. Addresses open in a tab of their own; piazza never fetches them.": "这里每个人都常用的几个地址，以及本频道中的消息。链接会在新标签页中打开；piazza 从不自行访问它们。",
   "The plan": "计划",
   "Move {name} up": "将 {name} 上移",
   "Move {name} down": "将 {name} 下移",

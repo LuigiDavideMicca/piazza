@@ -8,6 +8,7 @@ export const limits: Record<string, string> = {
   "you have uploaded the {n} MB of files one person may upload here in a day: try again tomorrow": "vous avez atteint la limite de {n} Mo de fichiers envoyés par personne et par jour : réessayez demain",
   "an emoji is at most {n} pixels on a side": "un emoji fait au plus {n} pixels de côté",
   "a face is at most {n} pixels on a side": "une photo de profil fait au plus {n} pixels de côté",
-  "The most files one person may upload in a day, in every workspace together (0: no limit)": "Le volume maximal de fichiers qu'une personne peut envoyer par jour, tous espaces de travail confondus (0 : pas de limite)",
+  "The most one person may upload in a day, in every workspace together (0: no limit)": "Le volume maximal qu'une personne peut envoyer par jour, tous espaces de travail confondus (0 : pas de limite)",
   "{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.": "{n} fichiers n'ont pas pu être lus sur ce serveur et ne figurent pas dans l'export : leurs messages les mentionnent toujours, et le journal du serveur indique lesquels.",
+  "1 file could not be read on this server and is not in the export: its message still names it, and the server's log says which.": "1 fichier n'a pas pu être lu sur ce serveur et ne figure pas dans l'export : son message le mentionne toujours, et le journal du serveur indique lequel.",
 };

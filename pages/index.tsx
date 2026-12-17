@@ -367,8 +367,8 @@ export default function Landing({ instance }: { instance: Instance }) {
     ["roles", t("Roles of your own, and moderators"), t("Name a role - HR, Support lead - and choose what it may do. Give a room moderators, who keep it in order and do nothing more."), <RolesMock />],
     ["move-in", t("Move in, history and all"), t("Bring a workspace over from Slack, Mattermost or Discord: rooms, threads, reactions, pins, files and emoji, and a report of anything left behind."), <MoveInMock />],
     ["themes", t("Dark at night, or as you like"), t("Dark at night and light by day, as always, or light, dark or as your system says. Roomy or compact, and more contrast when you need it."), <ThemesMock />],
-    ["voice", t("Voice messages"), t("When typing is too slow: up to five minutes, played in the room with its length and its shape."), <VoiceMock />],
-    ["calls", t("Calls, with a shared screen"), t("Voice, camera and screen, in a room or face to face, encrypted from one browser to the other. The server introduces them and hears nothing."), <CallMock />],
+    ["voice", t("Voice messages"), t("When typing is too slow: up to five minutes, played in the room with its length and its waveform."), <VoiceMock />],
+    ["calls", t("Calls, with a shared screen"), t("Voice, camera and screen, in a room or face to face, encrypted from one browser to the other. The server introduces the browsers to each other and hears nothing."), <CallMock />],
     ["links", t("Links at the top of a room"), t("The few addresses a room needs at hand, in a bar under its name, each showing the domain it really goes to."), <LinksMock />],
   ];
 
@@ -385,14 +385,14 @@ export default function Landing({ instance }: { instance: Instance }) {
   const promises: Array<[string, string, string]> = [
     ["shield", t("No telemetry, no third parties"), t("No tracking and no analytics, and no font or script from anyone else's server. The cards under links and the gifs are fetched by your server, never by a reader's browser.")],
     ["video", t("Calls the server cannot hear"), t("Sound, picture and screen go from one browser to the other, encrypted between them. No relay is contacted unless you name one of your own.")],
-    ["lock", t("A second step, or your own sign-in"), t("Codes from any authenticator app, asked of everyone or of the admins only, and sign-in through your identity provider over OpenID Connect.")],
+    ["lock", t("A second step, or your own sign-in"), t("Codes from any authenticator app or a passkey, asked of everyone or of the admins only, and sign-in through your identity provider over OpenID Connect, SAML or LDAP.")],
     ["archive", t("Secrets sealed in the database"), t("What piazza must read back - second-step keys, webhook signatures, push keys - is sealed with AES-256-GCM under a key the database does not hold. A dump alone opens none of it.")],
     ["people", t("A security log that keeps little"), t("Sign-ins, keys and changes to the doors, each with its network cut to a /24 and the browser's family. Never a password, a token or a message.")],
   ];
 
   // what piazza does not do yet, said before anybody moves in
   const notYet = [
-    t("Messages are not encrypted end to end, and their words are not sealed at rest: files are, and the words live in the database, where search reads them."),
+    t("Messages are not encrypted end to end, and their words are not sealed at rest: files are sealed, but the words live in the database, where search reads them."),
     t("One server: no high availability yet, and no published figures for how many people one machine carries."),
     t("No federation: two organisations cannot share a room across their two servers."),
     t("Calls hold up to twelve people, with no recording and nobody from outside the workspace."),
@@ -496,7 +496,7 @@ export default function Landing({ instance }: { instance: Instance }) {
         className="fresh"
         eyebrow={t("New since 0.6")}
         title={t("Grown up, and still one small server.")}
-        sub={t("What a company asks before it moves in - its own sign-in, its old chat brought along, people who keep order - is in every build, free, for any number of people.")}
+        sub={t("What a company asks for before it moves in - its own sign-in, its old chat brought along, people who keep order - is in every build, free, for any number of people.")}
       >
         <ul className="bento">
           {fresh.map(([key, title, body, picture]) => (
@@ -578,7 +578,7 @@ export default function Landing({ instance }: { instance: Instance }) {
               <a href={`${REPO}/blob/main/docs/desktop.md`}>{t("How to install it, on each system")}</a>
             </p>
             <p className="sub tongues-words" data-reveal>
-              {t("The interface speaks nine languages, chosen in settings or by the browser.")}
+              {t("The interface speaks eleven languages, chosen in settings or by the browser.")}
             </p>
             <ul className="tongues" data-reveal>
               {TONGUES.map((tongue) => (

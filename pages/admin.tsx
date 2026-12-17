@@ -80,7 +80,7 @@ export async function action(context: ActionContext) {
     switch (field("intent")) {
       case "confirm":
         await api("POST /api/admin/confirm", { body: { password: field("password"), code: field("code") } });
-        return { done: "Confirmed: for ten minutes this browser acts on other accounts." };
+        return { done: "Confirmed: for ten minutes this browser can act on other accounts." };
       case "suspend":
         await api("POST /api/admin/users/{user}/suspend", { params: { user }, body: { suspended: field("suspended") === "yes" } });
         return { done: field("suspended") === "yes" ? "Suspended: signed out everywhere, and kept out." : "Let back in." };
@@ -158,14 +158,14 @@ function Act({ intent, children, ...more }: { intent: string; children: ReactNod
 function AdminConfirm({ overview, local }: { overview: AdminOverview; local: boolean }) {
   const t = useT();
   if (overview.confirmedUntil) {
-    return <p className="quiet">{t("You showed it is you: until {when} this browser acts on other accounts, and each is told by mail what was done to it.", { when: dateTime(overview.confirmedUntil, local) })}</p>;
+    return <p className="quiet">{t("You showed it is you: until {when} this browser can act on other accounts, and each is told by mail what was done to it.", { when: dateTime(overview.confirmedUntil, local) })}</p>;
   }
   if (!overview.confirmPassword) {
     return <p className="quiet">{t("Acting on other accounts asks for a sign-in of the last ten minutes: sign out and in again first. Each account is told by mail what was done to it.")}</p>;
   }
   return (
     <Act intent="confirm">
-      <p className="quiet">{t("Acting on other accounts asks you to show again that it is you, for the next ten minutes. Each account is told by mail what was done to it.")}</p>
+      <p className="quiet">{t("Acting on other accounts asks you to show again that it is you; that holds for ten minutes. Each account is told by mail what was done to it.")}</p>
       <div className="stack inline">
         <label className="field">
           <span>{t("Your password")}</span>

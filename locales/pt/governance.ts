@@ -103,7 +103,7 @@ export const governance: Record<string, string> = {
   "Set the room's rule": "Definir a regra da sala",
 
   // legal holds
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "Enquanto uma retenção está em vigor, os prazos de guarda não apagam nada do que ela cobre, uma mensagem que alguém apaga sai da sala e fica guardada à parte para a exportação, e a sala não pode ser apagada nem o espaço de trabalho fechado. Uma retenção só preserva: não mostra a ninguém nada que a pessoa já não pudesse ler antes. Só os proprietários veem esta lista, e cada aplicação ou liberação de uma retenção fica escrita no registro de segurança.",
   "No hold stands.": "Nenhuma retenção em vigor.",
   "everything said in {name}": "tudo o que foi dito em {name}",
@@ -153,7 +153,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "Abrir na sala dela",
   "A word for whoever reported it {aside}": "Um recado para quem denunciou {aside}",
   "Remove the message": "Remover a mensagem",
-  Resolved: "Resolvida",
+  Resolve: "Resolver",
   Dismiss: "Descartar",
   "waiting for an admin": "aguardando um administrador",
   resolved: "resolvida",
@@ -270,8 +270,8 @@ export const governance: Record<string, string> = {
   "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "Neste servidor, um espaço de trabalho novo guarda as mensagens por {n} dias, até que o proprietário decida outra coisa.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "Um proprietário também pode aplicar uma retenção legal a uma sala, ou ao que uma pessoa escreveu, quando a lei exige que isso seja preservado - uma disputa, uma auditoria, um pedido de uma autoridade. Enquanto a retenção estiver em vigor, nada do que ela cobre é apagado por esses prazos, e uma mensagem apagada à mão sai da sala mas fica guardada à parte, sem que ninguém possa lê-la no app, mas incluída na exportação dos proprietários, até a retenção ser liberada; então ela é destruída. Só os proprietários veem quais retenções estão em vigor, e cada aplicação ou liberação fica escrita no registro de segurança.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "Um proprietário de um espaço de trabalho pode exportar as salas dele, públicas e privadas, inclusive as salas privadas de que não faz parte: cada exportação fica escrita no registro de segurança, onde todos os proprietários do espaço de trabalho a leem. Nenhuma exportação contém uma conversa a dois: só as duas pessoas que estão nela a leem.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "Um proprietário de um espaço de trabalho pode exportar as salas dele, públicas e privadas, inclusive as salas privadas de que não faz parte: cada exportação fica escrita no registro de segurança, onde todos os proprietários do espaço de trabalho a leem. Nenhuma exportação contém uma conversa: só as pessoas que estão nela a leem.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "Uma mensagem que alguém denuncia é lida pelos administradores e proprietários do espaço de trabalho dela, como estava no momento da denúncia, mesmo que tenha sido dita numa sala privada ou numa conversa a dois. Eles veem essa mensagem e nada mais de um lugar em que não estão.",
   "A message you report": "Uma mensagem que você denuncia",

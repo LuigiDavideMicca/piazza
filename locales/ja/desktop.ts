@@ -4,7 +4,7 @@ export const desktop: Record<string, string> = {
   "This link opens a place on {host}, which is not this server. Open it there only if you know who runs it.": "このリンクは、このサーバーではない {host} 上のページを開きます。運営者を知っている場合にだけ、そちらで開いてください。",
   "Open it on {host}": "{host} で開く",
   "Share to piazza": "piazza で共有",
-  "Nothing came with it to share. Pick a room to open it.": "共有する内容がありません。開くルームを選んでください。",
+  "Nothing was shared. Pick a room to open.": "共有されたものはありません。開くルームを選んでください。",
   "Pick where it goes: it waits in the field there, for you to send.": "送り先を選んでください。内容はその入力欄に入るので、確認してから送信できます。",
   "Find a room or a person": "ルームや相手を探す",
   "No room or conversation by that name.": "その名前のルームや会話はありません。",

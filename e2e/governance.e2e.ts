@@ -338,7 +338,7 @@ for (const width of [360, 393, 430]) {
     }
     // the buttons that decide a report are within reach
     await page.goto(`/w/${slug}/reports`);
-    for (const name of ["Remove the message", "Resolved", "Dismiss"]) {
+    for (const name of ["Remove the message", "Resolve", "Dismiss"]) {
       const button = page.locator(".report").first().getByRole("button", { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       const b = (await button.boundingBox())!;

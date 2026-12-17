@@ -10,7 +10,7 @@ export const moving: Record<string, string> = {
   "channels and conversations of the export's other teams: bring each team in as a workspace of its own": "kanale en gesprekke van die uitvoer se ander spanne: bring elke span in as 'n eie werkruimte",
   "posts in the other teams' channels and conversations": "plasings in die ander spanne se kanale en gesprekke",
   "people of the export who are in none of this team's channels or conversations": "mense van die uitvoer wat in geen kanaal of gesprek van hierdie span is nie",
-  "posts people had saved for themselves: saving is each person's, and is not in the export's words": "plasings wat mense vir hulself gestoor het: stoor is elkeen se eie, en is nie in die uitvoer se woorde nie",
+  "posts people had saved for themselves: saving is each person's own, and the export does not carry it": "plasings wat mense vir hulself gestoor het: stoor is elkeen se eie, en die uitvoer bevat dit nie",
   "channels of a kind piazza does not have": "kanale van 'n soort wat piazza nie het nie",
   "lines of the export piazza does not read": "reëls van die uitvoer wat piazza nie lees nie",
   "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote": "kennisgewings wat Discord self skryf - aangesluit, 'n hupstoot gegee, vasgepen: nie boodskappe wat iemand geskryf het nie",

@@ -135,7 +135,7 @@ export function ReportQueue({ reports, handled, hasMore }: { reports: Report[]; 
                     </button>
                   )}
                   <button type="button" className="button small" disabled={busy === p.id} onClick={(e) => decide(p.id, "resolved", false, e.currentTarget.form!)}>
-                    {t("Resolved")}
+                    {t("Resolve")}
                   </button>
                   <button type="button" className="button small quiet-button" disabled={busy === p.id} onClick={(e) => decide(p.id, "dismissed", false, e.currentTarget.form!)}>
                     {t("Dismiss")}

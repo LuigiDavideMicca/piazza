@@ -10,7 +10,7 @@ export const moving: Record<string, string> = {
   "channels and conversations of the export's other teams: bring each team in as a workspace of its own": "项：导出中其他团队的频道和私信，请把每个团队分别导入为单独的工作区",
   "posts in the other teams' channels and conversations": "项：其他团队的频道和私信中的消息",
   "people of the export who are in none of this team's channels or conversations": "项：导出中不在本团队任何频道或私信里的人",
-  "posts people had saved for themselves: saving is each person's, and is not in the export's words": "项：各人自己收藏的消息，收藏属于个人，不在导出内容中",
+  "posts people had saved for themselves: saving is each person's own, and the export does not carry it": "项：各人自己收藏的消息，收藏属于个人，不在导出内容中",
   "channels of a kind piazza does not have": "项：piazza 不支持的频道类型",
   "lines of the export piazza does not read": "项：piazza 无法读取的导出行",
   "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote": "项：Discord 自动生成的通知（加入、助力、固定消息），并非有人写的消息",

@@ -8,6 +8,7 @@ export const limits: Record<string, string> = {
   "you have uploaded the {n} MB of files one person may upload here in a day: try again tomorrow": "你已上传了每人每天在此可上传的 {n} MB 文件：请明天再试",
   "an emoji is at most {n} pixels on a side": "自定义表情每边最多 {n} 像素",
   "a face is at most {n} pixels on a side": "头像每边最多 {n} 像素",
-  "The most files one person may upload in a day, in every workspace together (0: no limit)": "每人每天可上传的文件上限，所有工作区合计（0：不限）",
+  "The most one person may upload in a day, in every workspace together (0: no limit)": "每人每天可上传的总量上限，所有工作区合计（0：不限）",
   "{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.": "有 {n} 个文件在此服务器上无法读取，未包含在导出中：相关消息仍会提到它们，服务器日志会列出是哪些。",
+  "1 file could not be read on this server and is not in the export: its message still names it, and the server's log says which.": "有 1 个文件在此服务器上无法读取，未包含在导出中：相关消息仍会提到它，服务器日志会列出是哪一个。",
 };

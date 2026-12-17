@@ -7,7 +7,7 @@ export const look: Record<string, string> = {
   "A message of this room": "이 채널의 메시지",
   "Change the links at the top": "상단 링크 편집",
   "Links at the top": "상단 링크",
-  "A few addresses everybody here needs at hand, and messages of the room. Opened in a tab of their own; piazza never fetches them.": "여기 있는 모두가 바로 열어야 하는 주소 몇 개와 채널의 메시지예요. 새 탭에서 열리고, piazza가 직접 접속하는 일은 없어요.",
+  "A few addresses everybody here needs at hand, and messages of the room. Addresses open in a tab of their own; piazza never fetches them.": "여기 있는 모두가 바로 열어야 하는 주소 몇 개와 채널의 메시지예요. 새 탭에서 열리고, piazza가 직접 접속하는 일은 없어요.",
   "The plan": "기획안",
   "Move {name} up": "{name} 위로 옮기기",
   "Move {name} down": "{name} 아래로 옮기기",

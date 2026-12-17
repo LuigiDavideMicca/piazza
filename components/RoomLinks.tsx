@@ -137,7 +137,7 @@ function LinksEditor({
     <Sheet onClose={onClose}>
       <div className="popover room-links-editor" ref={ref} role="dialog" aria-label={t("Links at the top of this room")}>
         <h2>{t("Links at the top")}</h2>
-        <p className="quiet">{t("A few addresses everybody here needs at hand, and messages of the room. Opened in a tab of their own; piazza never fetches them.")}</p>
+        <p className="quiet">{t("A few addresses everybody here needs at hand, and messages of the room. Addresses open in a tab of their own; piazza never fetches them.")}</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();

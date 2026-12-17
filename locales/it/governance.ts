@@ -37,7 +37,7 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "Vincoli di conservazione",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "Finché un vincolo è in vigore, i tempi di conservazione non eliminano nulla di ciò che copre, un messaggio eliminato da qualcuno esce dalla stanza e viene messo da parte per l'esportazione, e non si può eliminare la stanza né chiudere l'area di lavoro. Un vincolo conserva: non mostra a nessuno nulla che non potesse già leggere. Solo i proprietari vedono questo elenco, e ogni vincolo posto o sciolto viene scritto nel registro di sicurezza.",
   "No hold stands.": "Nessun vincolo in vigore.",
   "everything said in {name}": "tutto ciò che è stato detto in {name}",
@@ -93,7 +93,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "Aprilo nella sua stanza",
   "A word for whoever reported it {aside}": "Una parola per chi l'ha segnalato {aside}",
   "Remove the message": "Rimuovi il messaggio",
-  "Resolved": "Risolta",
+  "Resolve": "Risolvi",
   "Dismiss": "Respingi",
   "waiting for an admin": "in attesa di un amministratore",
   "resolved": "risolta",
@@ -213,8 +213,8 @@ export const governance: Record<string, string> = {
     "Il proprietario di un'area di lavoro può stabilire per quanto si conservano le cose: un tempo per le stanze, un altro per una singola stanza, un altro per le conversazioni a tu per tu, e tempi più brevi per i file e per i messaggi vocali. Passato il suo tempo un messaggio viene eliminato per tutti, con i suoi file; un messaggio fissato resta. Chiedi ai proprietari della tua area di lavoro che cosa hanno stabilito.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "Un proprietario può anche porre un vincolo di conservazione su una stanza, o su ciò che una persona ha scritto, quando la legge impone di conservarlo: una controversia, una verifica, la richiesta di un'autorità. Finché il vincolo è in vigore, quei tempi non eliminano nulla di ciò che copre, e un messaggio eliminato a mano esce dalla stanza ma viene messo da parte, non leggibile da nessuno nell'app e incluso nell'esportazione dei proprietari, finché il vincolo non viene sciolto; a quel punto viene distrutto. Solo i proprietari vedono quali vincoli sono in vigore, e ogni vincolo posto o sciolto viene scritto nel registro di sicurezza.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "Chi è proprietario di un'area di lavoro può esportarne le stanze, pubbliche e private, comprese le stanze private di cui non fa parte: ogni esportazione viene scritta nel registro di sicurezza, dove la legge ogni proprietario dell'area di lavoro. Nessuna esportazione contiene una conversazione a tu per tu: la leggono solo le due persone che vi partecipano.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "Chi è proprietario di un'area di lavoro può esportarne le stanze, pubbliche e private, comprese le stanze private di cui non fa parte: ogni esportazione viene scritta nel registro di sicurezza, dove la legge ogni proprietario dell'area di lavoro. Nessuna esportazione contiene una conversazione a tu per tu: la leggono solo le persone che vi partecipano.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "Un messaggio segnalato viene letto dagli amministratori e dai proprietari della sua area di lavoro, così com'era al momento della segnalazione, anche se è stato scritto in una stanza privata o in una conversazione a tu per tu. Vedono quel messaggio e nient'altro di un luogo di cui non fanno parte.",
   "Tokens of your own": "Token personali",

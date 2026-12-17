@@ -684,7 +684,7 @@ export function Shell({
           // a visitor of the demo is told, on every page, what it is (api/demo.go)
           <p className="demo-banner" role="note">
             <Icon name="clock" size={16} />
-            <span>{t("This is a demo: it is wiped every night. Don't write anything private.")}</span>
+            <span>{t("This is a demo: it is wiped every night. Do not write anything private.")}</span>
             <a href="/#host">{t("Host your own")}</a>
           </p>
         )}

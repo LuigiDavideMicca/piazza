@@ -103,7 +103,7 @@ export const governance: Record<string, string> = {
   "Set the room's rule": "Stel die kamer se reël",
 
   // legal holds
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "Solank 'n bewaring geld, skrap die bewaartydperke niks wat dit dek nie, 'n boodskap wat iemand skrap, verlaat die kamer en word eenkant gehou vir die uitvoer, en die kamer kan nie geskrap of die werkruimte gesluit word nie. 'n Bewaring bewaar: dit wys vir niemand iets wat hulle nie voorheen kon lees nie. Net eienaars sien hierdie lys, en wanneer 'n bewaring geplaas of opgehef word, word dit in die sekuriteitslog geskryf.",
   "No hold stands.": "Geen bewaring geld nie.",
   "everything said in {name}": "alles wat in {name} gesê is",
@@ -153,7 +153,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "Maak dit in sy kamer oop",
   "A word for whoever reported it {aside}": "'n Woord vir die persoon wat dit gerapporteer het {aside}",
   "Remove the message": "Verwyder die boodskap",
-  Resolved: "Afgehandel",
+  Resolve: "Handel af",
   Dismiss: "Wys af",
   "waiting for an admin": "wag vir 'n administrateur",
   resolved: "afgehandel",
@@ -270,8 +270,8 @@ export const governance: Record<string, string> = {
   "On this server a new workspace keeps messages {n} days until its owner decides otherwise.": "Op hierdie bediener bewaar 'n nuwe werkruimte boodskappe {n} dae, totdat sy eienaar anders besluit.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "'n Eienaar mag ook 'n regsbewaring op 'n kamer plaas, of op wat een persoon geskryf het, wanneer die wet vereis dat dit bewaar word - 'n geskil, 'n oudit, 'n versoek van 'n owerheid. Solank die bewaring geld, word niks wat dit dek deur daardie tydperke geskrap nie, en 'n boodskap wat met die hand geskrap word, verlaat die kamer maar word eenkant gehou, vir niemand in die toep leesbaar nie en ingesluit in die eienaars se uitvoer, totdat die bewaring opgehef word; dan word dit vernietig. Net die eienaars sien watter bewarings geld, en wanneer een geplaas of opgehef word, word dit in die sekuriteitslog geskryf.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "'n Eienaar van 'n werkruimte kan sy kamers uitvoer, openbaar en privaat, ook die private kamers waarin die eienaar nie is nie: elke uitvoer word in die sekuriteitslog geskryf, waar elke eienaar van die werkruimte dit lees. Geen uitvoer bevat 'n direkte gesprek nie: net die twee mense daarin lees dit.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "'n Eienaar van 'n werkruimte kan sy kamers uitvoer, openbaar en privaat, ook die private kamers waarin die eienaar nie is nie: elke uitvoer word in die sekuriteitslog geskryf, waar elke eienaar van die werkruimte dit lees. Geen uitvoer bevat 'n direkte gesprek nie: net die mense daarin lees dit.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "'n Boodskap wat iemand rapporteer, word gelees deur die administrateurs en eienaars van sy werkruimte, soos dit was toe dit gerapporteer is, selfs al is dit in 'n private kamer of in 'n direkte gesprek gesê. Hulle sien daardie boodskap en niks anders van 'n plek waarin hulle nie is nie.",
   "A message you report": "'n Boodskap wat jy rapporteer",

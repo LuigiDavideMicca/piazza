@@ -176,7 +176,7 @@ export default function Privacy({ instance }: { instance: Instance }) {
         <h2>{t("In your browser")}</h2>
         <p>
           {t(
-            "Two cookies at most, both needed for the app to work and neither used to follow you: one keeps you signed in, one protects forms against forgery. Neither is set while you read the public pages without being signed in: the sign-in cookie comes when you sign in, the other with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the square to, the emoji you used lately and whether you want notifications.",
+            "Two cookies are needed for the app to work, and neither is used to follow you: one keeps you signed in, one protects forms against forgery. Neither is set while you read the public pages without being signed in: the sign-in cookie comes when you sign in, the other with the first page that has a form. Your browser also remembers, on your device only, the drafts you have not sent, the hour you pinned the square to, the emoji you used lately and whether you want notifications.",
           )}{" "}
           {t("A copy of a draft is kept on this server too, for your other devices, unless you choose otherwise in your settings; signing out forgets the drafts this browser kept.")}
         </p>
@@ -192,11 +192,11 @@ export default function Privacy({ instance }: { instance: Instance }) {
 
         <h2>{t("Who can read it")}</h2>
         <ul>
-          <li>{t("A message is read by the people who may read its room: every member for a public room, the people added for a private one, the two of you face to face.")}</li>
+          <li>{t("A message is read by the people who may read its room: every member for a public room, the people added for a private one, the people in it for a conversation face to face.")}</li>
           <li>{t("A conversation is read by the people in it, and by nobody who comes later: adding somebody opens a new conversation of all of you, and what was said before stays with whoever heard it.")}</li>
           <li>
             {t(
-              "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.",
+              "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.",
             )}
           </li>
           {instance.reports && (

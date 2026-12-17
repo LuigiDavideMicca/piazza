@@ -321,7 +321,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "読めるすべてのルーム",
   Show: "表示",
   "Nothing earlier.": "これより前のものはありません。",
-  "No file has been said here yet.": "ここにはまだファイルがありません。",
+  "No file has been sent here yet.": "ここにはまだファイルがありません。",
   "Earlier files": "以前のファイル",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -482,7 +482,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "件：ハンドルがすでに使われているか、無効なグループ",
   "invite to claim": "受け取りに招待",
   "messages the archive names twice, or by no number": "件：アーカイブ内で2回出てくるか、番号のないメッセージ",
-  "messages with no time Slack could be read for": "件：Slack 上の時刻が読み取れないメッセージ",
+  "messages whose time could not be read from Slack's export": "件：Slack のエクスポートから時刻を読み取れなかったメッセージ",
   "messages with nothing in them": "件：中身のないメッセージ",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "件：Slack が自動で書く通知（参加、退出、名前の変更など）。誰かが書いたメッセージではありません",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "件：このサーバーでワークスペースに入れる人数を超えたメンバー（無効化されており、空きができたら元に戻せます）",

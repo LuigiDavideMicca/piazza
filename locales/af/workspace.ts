@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "elke kamer wat jy kan lees",
   Show: "Wys",
   "Nothing earlier.": "Niks vroeërs nie.",
-  "No file has been said here yet.": "Geen lêer is nog hier gestuur nie.",
+  "No file has been sent here yet.": "Geen lêer is nog hier gestuur nie.",
   "Earlier files": "Vroeëre lêers",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -483,7 +483,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "groepe waarvan die kort naam reeds gebruik word of ongeldig is",
   "invite to claim": "nooi om op te eis",
   "messages the archive names twice, or by no number": "boodskappe wat die argief twee keer noem, of sonder 'n nommer",
-  "messages with no time Slack could be read for": "boodskappe uit Slack sonder 'n leesbare tyd",
+  "messages whose time could not be read from Slack's export": "boodskappe waarvan die tyd nie uit Slack se uitvoer gelees kon word nie",
   "messages with nothing in them": "leë boodskappe",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "kennisgewings wat Slack self skryf - aangesluit, vertrek, hernoem: nie boodskappe wat iemand geskryf het nie",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "mense bo wat 'n werkruimte op hierdie bediener kan hou: hulle is gedeaktiveer, en kan teruggebring word wanneer daar plek is",

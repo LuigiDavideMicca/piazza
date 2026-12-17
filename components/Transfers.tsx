@@ -22,7 +22,7 @@ const SKIPPED: Record<string, string> = {
   "mattermost-other-teams": "channels and conversations of the export's other teams: bring each team in as a workspace of its own",
   "mattermost-other-posts": "posts in the other teams' channels and conversations",
   "mattermost-other-people": "people of the export who are in none of this team's channels or conversations",
-  "mattermost-saved": "posts people had saved for themselves: saving is each person's, and is not in the export's words",
+  "mattermost-saved": "posts people had saved for themselves: saving is each person's own, and the export does not carry it",
   "mattermost-rooms": "channels of a kind piazza does not have",
   "mattermost-unreadable": "lines of the export piazza does not read",
   "discord-notices": "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote",
@@ -36,7 +36,7 @@ const SKIPPED: Record<string, string> = {
   sections: "categories past the fifty sections a sidebar holds",
   "slack-reactions": "reactions with an emoji of Slack's own or the workspace's, which has no picture here",
   "slack-empty": "messages with nothing in them",
-  "slack-unreadable": "messages with no time Slack could be read for",
+  "slack-unreadable": "messages whose time could not be read from Slack's export",
   "slack-rooms": "channels whose folder name is not a plain name",
   "thread-missing": "answers to a message that is not in the archive: they stand in the room by themselves",
   "files-too-big": "files bigger than one file may be on this server",
@@ -53,7 +53,7 @@ const SKIPPED: Record<string, string> = {
   "emoji": "emoji whose name or picture this server does not take",
   "rooms": "rooms of a kind piazza does not have",
   "links": "links at the top of a room that are not an http or https address, or go to a message that did not come in",
-  "scim-tokens": "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address",
+  "scim-tokens": "SCIM tokens: none is carried to another server. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address",
   directory: "rules of the identity provider, or people and groups it holds, that this server does not take or holds already",
   roles: "roles of the workspace's own with a name this server does not take, twice, or past fifty",
 };
@@ -125,7 +125,9 @@ export function ExportPanel({ slug, exports }: { slug: string; exports: Transfer
       {transfer && !transfer.downloaded && <Progress transfer={transfer} />}
       {transfer?.state === "done" && !transfer.downloaded && (transfer.progress.unreadable ?? 0) > 0 && (
         <p className="quiet" role="note">
-          {t("{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.", { n: transfer.progress.unreadable ?? 0 })}
+          {transfer.progress.unreadable === 1
+            ? t("1 file could not be read on this server and is not in the export: its message still names it, and the server's log says which.")
+            : t("{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.", { n: transfer.progress.unreadable ?? 0 })}
         </p>
       )}
       {transfer?.state === "done" && !transfer.downloaded ? (

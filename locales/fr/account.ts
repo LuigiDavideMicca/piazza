@@ -117,7 +117,7 @@ export const account: Record<string, string> = {
   "No such street": "Cette rue n'existe pas",
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.": "Cette adresse ne mène nulle part sur la place. C'était peut-être un salon qui a fermé, ou un lien mal saisi.",
   "The bell cracked": "La cloche s'est fêlée",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.": "Quelque chose a échoué de notre côté. Recharger la page n'a rien effacé de ce que vous avez écrit ; réessayez dans un instant.",
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.": "Quelque chose a échoué de notre côté. Recharger la page n'efface rien de ce que vous avez écrit ; réessayez dans un instant.",
   "Your face": "Votre photo",
   "uploading…": "envoi…",
   "Change the picture": "Changer la photo",

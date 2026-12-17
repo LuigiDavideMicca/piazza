@@ -4,7 +4,7 @@ export const desktop: Record<string, string> = {
   "This link opens a place on {host}, which is not this server. Open it there only if you know who runs it.": "Dieser Link führt zu {host} – nicht zu diesem Server. Öffne ihn nur, wenn du weißt, wer dahintersteht.",
   "Open it on {host}": "Auf {host} öffnen",
   "Share to piazza": "In piazza teilen",
-  "Nothing came with it to share. Pick a room to open it.": "Es wurde nichts zum Teilen mitgeschickt. Wähle einen Raum, um ihn zu öffnen.",
+  "Nothing was shared. Pick a room to open.": "Es wurde nichts geteilt. Wähle einen Raum zum Öffnen.",
   "Pick where it goes: it waits in the field there, for you to send.": "Wähle, wohin es soll: Dort wartet es im Eingabefeld, bis du es sendest.",
   "Find a room or a person": "Raum oder Person suchen",
   "No room or conversation by that name.": "Kein Raum und keine Unterhaltung mit diesem Namen.",

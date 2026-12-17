@@ -12,7 +12,7 @@ test("a visitor walks into the demo from the landing, is told what it is, and ta
   await page.getByRole("link", { name: "Try the demo" }).first().click();
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByRole("heading", { name: "Try piazza, as it is" })).toBeVisible();
-  await expect(page.getByText("don't write anything private")).toBeVisible();
+  await expect(page.getByText("do not write anything private")).toBeVisible();
   await page.getByRole("button", { name: "Enter the demo" }).click();
 
   // inside, with the banner on every page

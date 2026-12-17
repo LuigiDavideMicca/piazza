@@ -37,7 +37,7 @@ export const governance: Record<string, string> = {
 
   // legal holds
   "Legal holds": "Aufbewahrungssperren",
-  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted nor the workspace closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
+  "While a hold stands, retention deletes nothing it covers, a message somebody deletes leaves the room and is kept aside for the export, and the room cannot be deleted, and the workspace cannot be closed. A hold keeps: it shows nobody anything they could not read before. Only owners see this list, and setting or releasing a hold is written in the security log.":
     "Solange eine Sperre besteht, löscht die Aufbewahrungsfrist nichts, was sie abdeckt, eine Nachricht, die jemand löscht, verlässt den Raum und wird für den Export beiseitegelegt, und weder lässt sich der Raum löschen noch der Workspace schließen. Eine Sperre bewahrt auf: Sie zeigt niemandem etwas, das er vorher nicht lesen konnte. Nur Inhaber sehen diese Liste, und jedes Setzen oder Aufheben einer Sperre steht im Sicherheitsprotokoll.",
   "No hold stands.": "Es besteht keine Sperre.",
   "everything said in {name}": "alles, was in {name} gesagt wurde",
@@ -93,7 +93,7 @@ export const governance: Record<string, string> = {
   "Open it in its room": "In ihrem Raum öffnen",
   "A word for whoever reported it {aside}": "Ein paar Worte für die meldende Person {aside}",
   "Remove the message": "Nachricht entfernen",
-  "Resolved": "Erledigt",
+  "Resolve": "Erledigen",
   "Dismiss": "Zurückweisen",
   "waiting for an admin": "wartet auf einen Admin",
   "resolved": "erledigt",
@@ -213,8 +213,8 @@ export const governance: Record<string, string> = {
     "Der Inhaber eines Workspaces kann festlegen, wie lange etwas aufbewahrt wird: eine Frist für die Räume, eine andere für einen einzelnen Raum, eine weitere für Unterhaltungen unter vier Augen und kürzere für Dateien und Sprachnachrichten. Nach Ablauf ihrer Zeit wird eine Nachricht für alle gelöscht, mit ihren Dateien; eine angeheftete Nachricht bleibt. Frag die Inhaber deines Workspaces, was sie eingestellt haben.",
   "An owner may also place a legal hold on a room, or on what one person wrote, when the law requires it to be kept - a dispute, an audit, a request from an authority. While the hold stands, nothing it covers is deleted by those times, and a message deleted by hand leaves the room but is kept aside, readable by nobody in the app and included in the owners' export, until the hold is released; it is then destroyed. Only the owners see which holds stand, and placing or releasing one is written in the security log.":
     "Ein Inhaber kann auch eine Aufbewahrungssperre auf einen Raum legen, oder auf das, was eine Person geschrieben hat, wenn das Gesetz die Aufbewahrung verlangt – ein Rechtsstreit, eine Prüfung, eine Anfrage einer Behörde. Solange die Sperre besteht, löschen diese Fristen nichts, was sie abdeckt, und eine von Hand gelöschte Nachricht verlässt den Raum, wird aber beiseitegelegt, in der App für niemanden lesbar und im Export der Inhaber enthalten, bis die Sperre aufgehoben wird; dann wird sie vernichtet. Nur die Inhaber sehen, welche Sperren bestehen, und jedes Setzen oder Aufheben steht im Sicherheitsprotokoll.",
-  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the two people in it read it.":
-    "Ein Inhaber eines Workspaces kann seine Räume exportieren, öffentliche und private, auch die privaten, in denen er nicht ist: Jeder Export steht im Sicherheitsprotokoll, wo alle Inhaber des Workspaces ihn lesen. Kein Export enthält eine Unterhaltung unter vier Augen: Die lesen nur die beiden, die darin sind.",
+  "An owner of a workspace can export its rooms, public and private, the private rooms they are not in included: taking an export is written in the security log, where every owner of the workspace reads it. No export holds a conversation face to face: only the people in it read it.":
+    "Ein Inhaber eines Workspaces kann seine Räume exportieren, öffentliche und private, auch die privaten, in denen er nicht ist: Jeder Export steht im Sicherheitsprotokoll, wo alle Inhaber des Workspaces ihn lesen. Kein Export enthält eine Unterhaltung unter vier Augen: Die lesen nur die Leute, die darin sind.",
   "A message somebody reports is read by the admins and owners of its workspace, as it was when it was reported, even where it was said in a private room or face to face. They are shown that message and nothing else of a place they are not in.":
     "Eine gemeldete Nachricht lesen die Admins und Inhaber ihres Workspaces, so wie sie zum Zeitpunkt der Meldung war, auch wenn sie in einem privaten Raum oder unter vier Augen geschrieben wurde. Sie sehen diese Nachricht und sonst nichts von einem Ort, an dem sie nicht sind.",
   "Tokens of your own": "Persönliche Tokens",

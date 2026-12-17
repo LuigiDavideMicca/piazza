@@ -106,7 +106,7 @@ const DID: Record<string, string> = {
   "directory.token-revoked": "withdrew a SCIM token",
   // what the server did to the files it keeps, said of no account
   "files.sealing-on": "Files are sealed where they are kept from now on, with key",
-  "files.key-changed": "The key files are sealed with changed:",
+  "files.key-changed": "The key that seals files changed:",
   "files.sealed": "Every file kept before is sealed now:",
   "files.sealing-off": "Files are kept as they come from now on: the server started without DATA_KEY",
   "files.unsealed": "Every sealed file was written back as it came:",
@@ -206,7 +206,7 @@ function targetOf(e: SecurityEvent, t: Translate) {
   const passed = e.kind === "files.sealed" && /^key (\w+): (\d+) sealed, (\d+) sealed again, (\d+) cannot be opened$/.exec(e.target);
   if (passed) return t("key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened", { key: passed[1], sealed: passed[2], again: passed[3], bad: passed[4] });
   const back = e.kind === "files.unsealed" && /^(\d+) files opened, (\d+) words opened, (\d+) cannot be opened$/.exec(e.target);
-  if (back) return t("{files} files, the words of {words}, and {bad} that cannot be opened", { files: back[1], words: back[2], bad: back[3] });
+  if (back) return t("{files} files, the words read from {words} files, and {bad} that cannot be opened", { files: back[1], words: back[2], bad: back[3] });
   return e.target;
 }
 

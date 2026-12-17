@@ -152,7 +152,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "이 주소로는 갈 수 있는 곳이 없어요. 없어진 채널이거나 잘못 입력된 링크일 수 있어요.",
   "The bell cracked": "문제가 생겼어요",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "요청을 처리하는 중에 서버에서 문제가 생겼어요. 새로 고쳐도 작성한 내용은 사라지지 않으니 잠시 후 다시 시도해 주세요.",
 
   // you: the face and the name

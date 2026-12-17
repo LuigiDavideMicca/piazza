@@ -154,7 +154,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "На площади этот адрес никуда не ведёт. Возможно, это была комната, которую закрыли, или в ссылке опечатка.",
   "The bell cracked": "Колокол треснул",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "Пока мы готовили ответ, что-то сломалось на нашей стороне. Перезагрузка не сотрёт ничего из написанного вами; попробуйте ещё раз чуть позже.",
 
   // you: the face and the name

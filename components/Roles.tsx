@@ -15,7 +15,7 @@ export const CAPABILITY: Record<string, string> = {
   invite: "Invite people",
   pin: "Pin messages",
   "add-emoji": "Add emoji",
-  "manage-integrations": "Keep the integrations: bots and hooks, in rooms they read",
+  "manage-integrations": "Keep the integrations: bots and webhooks, in rooms they read",
   "manage-groups": "Keep the groups called by one @name",
   "handle-reports": "Handle the reports, taking messages away only from rooms they read",
   "moderate-rooms": "Moderate every room they read",
@@ -29,7 +29,7 @@ function Capabilities({ id, held }: { id: string; held: string[] }) {
   const t = useT();
   return (
     <fieldset className="capabilities">
-      <legend className="quiet">{t("What it may do, beside what the person's level gives")}</legend>
+      <legend className="quiet">{t("What it may do, besides what the person's role in the workspace gives")}</legend>
       {Object.keys(CAPABILITY).map((c) => (
         <label key={c} className="tick">
           <input type="checkbox" name="capabilities" value={c} defaultChecked={held.includes(c)} id={`${id}-${c}`} /> {t(CAPABILITY[c])}

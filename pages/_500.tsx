@@ -10,7 +10,7 @@ export default function ServerError() {
     <Plaza>
       <p className="eyebrow">500</p>
       <h1>{t("The bell cracked")}</h1>
-      <p className="lead">{t("Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.")}</p>
+      <p className="lead">{t("Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.")}</p>
       <p>
         <a className="button" href="/app">
           {t("Back to your workspaces")}

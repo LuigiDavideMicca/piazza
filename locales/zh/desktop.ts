@@ -4,7 +4,7 @@ export const desktop: Record<string, string> = {
   "This link opens a place on {host}, which is not this server. Open it there only if you know who runs it.": "这个链接指向 {host} 上的页面，那不是这台服务器。只有在你知道它由谁运营时，才去那里打开。",
   "Open it on {host}": "在 {host} 上打开",
   "Share to piazza": "分享到 piazza",
-  "Nothing came with it to share. Pick a room to open it.": "没有收到要分享的内容。选择一个频道打开吧。",
+  "Nothing was shared. Pick a room to open.": "没有分享任何内容。选择一个频道打开吧。",
   "Pick where it goes: it waits in the field there, for you to send.": "选择要发到哪里：内容会先放进那里的输入框，由你来发送。",
   "Find a room or a person": "查找频道或成员",
   "No room or conversation by that name.": "没有叫这个名字的频道或私信。",

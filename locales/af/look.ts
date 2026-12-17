@@ -7,7 +7,7 @@ export const look: Record<string, string> = {
   "A message of this room": "'n Boodskap van hierdie kamer",
   "Change the links at the top": "Verander die skakels bo-aan",
   "Links at the top": "Skakels bo-aan",
-  "A few addresses everybody here needs at hand, and messages of the room. Opened in a tab of their own; piazza never fetches them.": "'n Paar adresse wat almal hier byderhand nodig het, en boodskappe van die kamer. Hulle gaan in 'n eie oortjie oop; piazza besoek hulle nooit self nie.",
+  "A few addresses everybody here needs at hand, and messages of the room. Addresses open in a tab of their own; piazza never fetches them.": "'n Paar adresse wat almal hier byderhand nodig het, en boodskappe van die kamer. Hulle gaan in 'n eie oortjie oop; piazza besoek hulle nooit self nie.",
   "The plan": "Die plan",
   "Move {name} up": "Skuif {name} op",
   "Move {name} down": "Skuif {name} af",

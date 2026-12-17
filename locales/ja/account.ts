@@ -153,7 +153,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "このアドレスの先には何もありません。削除されたルームか、入力ミスのあるリンクかもしれません。",
   "The bell cracked": "問題が発生しました",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "サーバー側で応答中にエラーが発生しました。再読み込みしても、書いた内容は失われません。しばらくしてからもう一度お試しください。",
 
   // you: the face and the name

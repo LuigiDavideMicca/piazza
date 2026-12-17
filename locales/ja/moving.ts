@@ -10,7 +10,7 @@ export const moving: Record<string, string> = {
   "channels and conversations of the export's other teams: bring each team in as a workspace of its own": "件：エクスポート内のほかのチームのチャンネルと会話（チームごとに別のワークスペースとして取り込んでください）",
   "posts in the other teams' channels and conversations": "件：ほかのチームのチャンネルと会話の投稿",
   "people of the export who are in none of this team's channels or conversations": "件：このチームのどのチャンネルにも会話にも参加していない、エクスポート内の人",
-  "posts people had saved for themselves: saving is each person's, and is not in the export's words": "件：各自が自分用に保存した投稿（保存は個人のもので、エクスポートの内容には含まれません）",
+  "posts people had saved for themselves: saving is each person's own, and the export does not carry it": "件：各自が自分用に保存した投稿（保存は個人のもので、エクスポートには含まれません）",
   "channels of a kind piazza does not have": "件：piazza にない種類のチャンネル",
   "lines of the export piazza does not read": "件：piazza が読み取らない、エクスポートの行",
   "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote": "件：Discord が自動で書く通知（参加、ブースト、ピン留めなど）。誰かが書いたメッセージではありません",

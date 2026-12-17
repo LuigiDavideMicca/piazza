@@ -148,7 +148,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "这个地址在广场上哪儿也到不了。它可能是一个已经关闭的频道，也可能是一个输错的链接。",
   "The bell cracked": "出了点问题",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "我们这边在处理请求时发生了错误。重新加载不会丢失你写下的任何内容，请稍后再试。",
 
   // you: the face and the name

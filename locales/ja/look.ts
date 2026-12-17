@@ -7,7 +7,7 @@ export const look: Record<string, string> = {
   "A message of this room": "このルームのメッセージ",
   "Change the links at the top": "上部のリンクを変更",
   "Links at the top": "上部のリンク",
-  "A few addresses everybody here needs at hand, and messages of the room. Opened in a tab of their own; piazza never fetches them.": "ここにいる全員がよく使うアドレスや、ルーム内のメッセージへのリンクです。別のタブで開きます。piazza がリンク先を取得することはありません。",
+  "A few addresses everybody here needs at hand, and messages of the room. Addresses open in a tab of their own; piazza never fetches them.": "ここにいる全員がよく使うアドレスや、ルーム内のメッセージへのリンクです。別のタブで開きます。piazza がリンク先を取得することはありません。",
   "The plan": "企画書",
   "Move {name} up": "{name} を上へ移動",
   "Move {name} down": "{name} を下へ移動",

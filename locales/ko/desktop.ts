@@ -4,7 +4,7 @@ export const desktop: Record<string, string> = {
   "This link opens a place on {host}, which is not this server. Open it there only if you know who runs it.": "이 링크는 이 서버가 아닌 {host}의 페이지를 열어요. 누가 운영하는 곳인지 알 때만 여세요.",
   "Open it on {host}": "{host}에서 열기",
   "Share to piazza": "piazza로 공유",
-  "Nothing came with it to share. Pick a room to open it.": "공유할 내용이 함께 오지 않았어요. 열 채널을 골라 주세요.",
+  "Nothing was shared. Pick a room to open.": "공유된 내용이 없어요. 열 채널을 골라 주세요.",
   "Pick where it goes: it waits in the field there, for you to send.": "보낼 곳을 고르세요. 내용은 그곳 입력란에 들어가고, 보내기는 직접 누르면 돼요.",
   "Find a room or a person": "채널이나 사람 찾기",
   "No room or conversation by that name.": "그 이름의 채널이나 대화가 없어요.",

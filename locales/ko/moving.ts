@@ -10,7 +10,7 @@ export const moving: Record<string, string> = {
   "channels and conversations of the export's other teams: bring each team in as a workspace of its own": "건: 내보내기 파일에 있는 다른 팀의 채널과 대화 (팀마다 별도의 워크스페이스로 가져오세요)",
   "posts in the other teams' channels and conversations": "건: 다른 팀의 채널과 대화에 있는 게시물",
   "people of the export who are in none of this team's channels or conversations": "건: 이 팀의 어느 채널이나 대화에도 없는, 내보내기 파일 속 사람",
-  "posts people had saved for themselves: saving is each person's, and is not in the export's words": "건: 각자 저장해 둔 게시물 (저장 목록은 개인의 것이라 내보내기 파일에 들어 있지 않아요)",
+  "posts people had saved for themselves: saving is each person's own, and the export does not carry it": "건: 각자 저장해 둔 게시물 (저장 목록은 개인의 것이라 내보내기 파일에 들어 있지 않아요)",
   "channels of a kind piazza does not have": "건: piazza에 없는 종류의 채널",
   "lines of the export piazza does not read": "건: piazza가 읽지 않는 내보내기 파일의 줄",
   "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote": "건: Discord가 자동으로 남기는 알림 (참여, 부스트, 고정 등). 누가 쓴 메시지가 아니에요",

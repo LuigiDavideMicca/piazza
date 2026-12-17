@@ -56,7 +56,7 @@ export default function Share({ words, places, me }: { words: string; places: Pl
       {words ? (
         <blockquote className="shared-words">{words}</blockquote>
       ) : (
-        <p className="quiet">{t("Nothing came with it to share. Pick a room to open it.")}</p>
+        <p className="quiet">{t("Nothing was shared. Pick a room to open.")}</p>
       )}
       <p className="lead">{t("Pick where it goes: it waits in the field there, for you to send.")}</p>
       <div className="field">

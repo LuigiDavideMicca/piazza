@@ -493,7 +493,7 @@ func adminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	db.DB.QueryRowContext(r.Context(), `select email, display_name, `+tongueOf("users")+` from users where id = $1`, id).Scan(&email, &name, &code)
 	held, err := deleteAccount(r.Context(), id)
 	if errors.Is(err, errHoldsWorkspaces) {
-		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand them over", "workspaces", strings.Join(held, ", ")))
+		fail(w, http.StatusConflict, lang.Say("they are the only owner of {workspaces}: delete those workspaces first, or have them hand those workspaces to another owner", "workspaces", strings.Join(held, ", ")))
 		return
 	}
 	if err != nil {

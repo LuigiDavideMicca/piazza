@@ -915,7 +915,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 	// a moderator keeps the room's topic and who writes and calls in it;
 	// what it is called, who reads it and whether it goes on are its admins'
 	if !keeper && (in.Name != nil || in.Archived != nil || in.Kind != nil || in.Default != nil) {
-		fail(w, http.StatusForbidden, "a moderator changes a room's topic, and who writes and calls in it: the rest is its admins'")
+		fail(w, http.StatusForbidden, "a moderator changes a room's topic, who may write in it and who may use @channel and @here in it: the rest is for the workspace's admins")
 		return
 	}
 	if in.Name != nil {

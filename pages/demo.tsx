@@ -48,7 +48,7 @@ export default function Demo({ signedIn, actionData }: { instance: Instance; sig
           <Icon name="clock" size={16} /> {t("It is wiped and made again every night: whatever you write is gone by the morning.")}
         </li>
         <li>
-          <Icon name="people" size={16} /> {t("Everyone who tries the demo reads the same rooms: don't write anything private.")}
+          <Icon name="people" size={16} /> {t("Everyone who tries the demo reads the same rooms: do not write anything private.")}
         </li>
         <li>
           <Icon name="lock" size={16} /> {t("Invites, bots, webhooks, tokens, calls, gifs and exports are left out, and nothing leaves this server: no letter, no notification, no preview of a link.")}
@@ -72,7 +72,7 @@ export default function Demo({ signedIn, actionData }: { instance: Instance; sig
           </button>
         </form>
       )}
-      <p className="fine-print">{t("A visitor of the demo is kept for the day, or for two hours after the last time it was used, with the address its browser came from, as for any sign-in. Nothing of it is counted in this server's statistics.")}</p>
+      <p className="fine-print">{t("A demo visitor's account is kept until the demo is wiped at night, or until two hours after it was last used, whichever comes first, with the address its browser came from, as for any sign-in. Nothing of it is counted in this server's statistics.")}</p>
     </Plaza>
   );
 }

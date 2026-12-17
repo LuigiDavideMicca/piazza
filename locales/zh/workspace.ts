@@ -316,7 +316,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "你能阅读的所有频道",
   Show: "显示",
   "Nothing earlier.": "没有更早的内容了。",
-  "No file has been said here yet.": "这里还没有人发送过文件。",
+  "No file has been sent here yet.": "这里还没有人发送过文件。",
   "Earlier files": "更早的文件",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -474,7 +474,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "项：标识已被占用或无效的用户组",
   "invite to claim": "邀请认领",
   "messages the archive names twice, or by no number": "项：在压缩包中出现两次或没有编号的消息",
-  "messages with no time Slack could be read for": "项：Slack 中读不出时间的消息",
+  "messages whose time could not be read from Slack's export": "项：从 Slack 导出中读不出时间的消息",
   "messages with nothing in them": "项：没有内容的消息",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "项：Slack 自动生成的通知（加入、离开、重命名），并非有人写的消息",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "项：超出本服务器工作区人数上限的成员，他们已被停用，有空位时可以恢复",

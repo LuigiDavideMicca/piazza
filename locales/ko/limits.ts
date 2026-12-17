@@ -8,6 +8,7 @@ export const limits: Record<string, string> = {
   "you have uploaded the {n} MB of files one person may upload here in a day: try again tomorrow": "한 사람이 하루에 올릴 수 있는 {n}MB를 모두 올렸어요. 내일 다시 시도해 주세요",
   "an emoji is at most {n} pixels on a side": "이모지는 가로세로 최대 {n}픽셀이에요",
   "a face is at most {n} pixels on a side": "프로필 사진은 가로세로 최대 {n}픽셀이에요",
-  "The most files one person may upload in a day, in every workspace together (0: no limit)": "한 사람이 하루에 올릴 수 있는 파일의 최대량, 모든 워크스페이스 합계 (0: 제한 없음)",
+  "The most one person may upload in a day, in every workspace together (0: no limit)": "한 사람이 하루에 올릴 수 있는 최대량, 모든 워크스페이스 합계 (0: 제한 없음)",
   "{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.": "파일 {n}개는 이 서버에서 읽을 수 없어 내보내기에 포함되지 않았어요. 메시지에는 파일 이름이 그대로 남아 있고, 어떤 파일인지는 서버 로그에서 확인할 수 있어요.",
+  "1 file could not be read on this server and is not in the export: its message still names it, and the server's log says which.": "파일 1개는 이 서버에서 읽을 수 없어 내보내기에 포함되지 않았어요. 메시지에는 파일 이름이 그대로 남아 있고, 어떤 파일인지는 서버 로그에서 확인할 수 있어요.",
 };

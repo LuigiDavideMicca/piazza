@@ -22,7 +22,7 @@ const NOT_YET: Array<[string, string]> = [
   ["1.2.4", "Calls have no captions: what is said aloud reaches only whoever hears it."],
   ["1.2.1", "A voice message has no written version, unless whoever sent it writes one beside it."],
   ["1.1.1", "A picture sent in a room is described by its file name alone: there is no way yet to write a description for it."],
-  ["3.1.2", "What people write is read as written in the language of the page, whatever language it is in: a screen reader may read it with the wrong voice."],
+  ["3.1.2", "What people write is marked as being in the language of the page, whatever language it is really in: a screen reader may read it with the wrong voice."],
 ];
 
 export const revalidate = 3600;
@@ -59,7 +59,7 @@ export default function Accessibility({ instance }: { instance: Instance }) {
         <h2>{t("How piazza is checked")}</h2>
         <p>
           {t(
-            "Before every release, piazza is checked in a real browser, on a desk and on a phone, in light and in dark: every page, and every layer that opens over one, is read by axe-core against WCAG 2.1 levels A and AA; its colours are measured against the contrast the guidelines ask, at every hour of the square and with more contrast; and its keys, its focus and the names a screen reader is told are tested step by step.",
+            "Before every release, piazza is checked in a real browser, on a desk and on a phone, in light and in dark: every page, and every layer that opens over one, is read by axe-core against WCAG 2.1 levels A and AA; its colours are measured against the contrast the guidelines ask for, at every hour of the square and with more contrast; and its keys, its focus and the names a screen reader is told are tested step by step.",
           )}
         </p>
         <p>

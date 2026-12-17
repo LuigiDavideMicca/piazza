@@ -10,7 +10,7 @@ export const moving: Record<string, string> = {
   "channels and conversations of the export's other teams: bring each team in as a workspace of its own": "каналы и переписки других команд экспорта: перенесите каждую команду отдельным пространством",
   "posts in the other teams' channels and conversations": "сообщения в каналах и переписках других команд",
   "people of the export who are in none of this team's channels or conversations": "люди экспорта, которых нет ни в одном канале и ни в одной переписке этой команды",
-  "posts people had saved for themselves: saving is each person's, and is not in the export's words": "сообщения, которые люди сохранили для себя: сохранённое у каждого своё, и в экспорт оно не входит",
+  "posts people had saved for themselves: saving is each person's own, and the export does not carry it": "сообщения, которые люди сохранили для себя: сохранённое у каждого своё, и в экспорт оно не входит",
   "channels of a kind piazza does not have": "каналы такого вида, которого нет в piazza",
   "lines of the export piazza does not read": "строки экспорта, которые piazza не читает",
   "notices Discord writes by itself - joined, boosted, pinned: not messages anybody wrote": "служебные уведомления Discord — «присоединился», «буст», «закрепил»: их не писал никто из людей",

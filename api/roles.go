@@ -683,7 +683,7 @@ func nameModerator(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !access.MayBeModerator(string(role)) {
-		failField(w, http.StatusConflict, "userId", "a guest keeps no room for others")
+		failField(w, http.StatusConflict, "userId", "a guest cannot moderate a room: make them a member first")
 		return
 	}
 	// one of the room's own readers: in a private room, one of its people

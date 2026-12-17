@@ -160,7 +160,7 @@ func (t *importTask) run(ctx context.Context, path string) (*TransferReport, err
 		src, err = archive.ReadDiscord(z, t.team)
 	default:
 		if !archive.IsSlack(z) {
-			return nil, refused("this is not a workspace exported from Slack: it has no users.json and channels.json")
+			return nil, refused("this is not a workspace exported from Slack: it has no users.json or channels.json")
 		}
 		src, err = archive.ReadSlack(z)
 	}

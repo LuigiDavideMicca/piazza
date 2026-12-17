@@ -155,7 +155,7 @@ export const account: Record<string, string> = {
   "This address leads nowhere on the square. It may have been a room that closed, or a link somebody mistyped.":
     "Questo indirizzo non porta da nessuna parte, in piazza. Forse era una stanza che è stata chiusa, o un link scritto male.",
   "The bell cracked": "La campana si è incrinata",
-  "Something failed on our side while answering. Nothing you wrote was lost by reloading; try again in a moment.":
+  "Something failed on our side while answering. Reloading loses nothing you wrote; try again in a moment.":
     "Qualcosa è andato storto dalla nostra parte mentre rispondevamo. Ricaricando la pagina non perdi nulla di ciò che hai scritto; riprova tra un momento.",
 
   // you: the face and the name

@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "읽을 수 있는 모든 채널",
   Show: "보기",
   "Nothing earlier.": "더 이전 항목은 없어요.",
-  "No file has been said here yet.": "아직 여기에 올라온 파일이 없어요.",
+  "No file has been sent here yet.": "아직 여기에 올라온 파일이 없어요.",
   "Earlier files": "이전 파일",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -480,7 +480,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "건: 핸들이 이미 쓰이고 있거나 올바르지 않은 그룹",
   "invite to claim": "받아 가도록 초대",
   "messages the archive names twice, or by no number": "건: 압축 파일에 두 번 나오거나 번호가 없는 메시지",
-  "messages with no time Slack could be read for": "건: Slack에서 시간을 읽을 수 없는 메시지",
+  "messages whose time could not be read from Slack's export": "건: Slack 내보내기에서 시간을 읽을 수 없었던 메시지",
   "messages with nothing in them": "건: 내용이 없는 메시지",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "건: Slack이 자동으로 남기는 알림 (참여, 나감, 이름 변경 등). 누가 쓴 메시지가 아니에요",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "건: 이 서버의 워크스페이스 인원 한도를 넘는 사람 (비활성화되었고, 자리가 나면 다시 활성화할 수 있어요)",

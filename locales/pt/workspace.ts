@@ -319,7 +319,7 @@ export const workspace: Record<string, string> = {
   "every room you can read": "todas as salas que você pode ler",
   Show: "Mostrar",
   "Nothing earlier.": "Nada mais antigo.",
-  "No file has been said here yet.": "Nenhum arquivo foi enviado aqui ainda.",
+  "No file has been sent here yet.": "Nenhum arquivo foi enviado aqui ainda.",
   "Earlier files": "Arquivos anteriores",
 
   // who may do what, leaving a room and joining it, where newcomers start
@@ -482,7 +482,7 @@ export const workspace: Record<string, string> = {
   "groups whose handle is taken or is not one": "grupos cujo identificador já está em uso ou não é válido",
   "invite to claim": "convidar a reivindicar",
   "messages the archive names twice, or by no number": "mensagens que o arquivo compactado cita duas vezes, ou sem número",
-  "messages with no time Slack could be read for": "mensagens do Slack sem um horário legível",
+  "messages whose time could not be read from Slack's export": "mensagens cujo horário não pôde ser lido na exportação do Slack",
   "messages with nothing in them": "mensagens vazias",
   "notices Slack writes by itself - joined, left, renamed: not messages anybody wrote": "avisos que o Slack escreve sozinho - entrou, saiu, renomeou: não são mensagens que alguém escreveu",
   "people past what a workspace holds on this server: they are deactivated, and can be brought back when there is room": "pessoas além do que um espaço de trabalho comporta neste servidor: ficam desativadas, e podem ser reativadas quando houver espaço",
