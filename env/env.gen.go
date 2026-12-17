@@ -331,6 +331,15 @@ type Server struct {
 
 	// a string, optional: nil when unset
 	ACCESSIBILITY_NOTES *string
+
+	// a string, default "off"
+	DEMO string
+
+	// a number, default 100
+	DEMO_VISITORS float64
+
+	// a number, default 512
+	DEMO_UPLOAD_KB float64
 }
 
 var vars = []borgo.EnvVar{
@@ -440,6 +449,9 @@ var vars = []borgo.EnvVar{
 	{Name: "REPORT_CONTACT", Type: "string", Optional: true},
 	{Name: "ACCESSIBILITY_STATUS", Type: "string", Default: "unassessed"},
 	{Name: "ACCESSIBILITY_NOTES", Type: "string", Optional: true},
+	{Name: "DEMO", Type: "string", Default: "off"},
+	{Name: "DEMO_VISITORS", Type: "number", Default: float64(100)},
+	{Name: "DEMO_UPLOAD_KB", Type: "number", Default: float64(512)},
 }
 
 // Load reads the variables, every refusal named.
@@ -653,6 +665,9 @@ func Load() (Server, error) {
 	if x, ok := v["ACCESSIBILITY_NOTES"].(string); ok {
 		s.ACCESSIBILITY_NOTES = &x
 	}
+	s.DEMO = v["DEMO"].(string)
+	s.DEMO_VISITORS = v["DEMO_VISITORS"].(float64)
+	s.DEMO_UPLOAD_KB = v["DEMO_UPLOAD_KB"].(float64)
 	return s, nil
 }
 

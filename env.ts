@@ -333,6 +333,17 @@ export const env = defineEnv({
     // and, in a few sentences, what is known not to work yet
     ACCESSIBILITY_STATUS: { default: "unassessed" },
     ACCESSIBILITY_NOTES: { optional: true },
+
+    // -- 0.9: the demo -----------------------------------------------------------
+    // "on": a workspace of a made-up company, and "Try the demo" on the landing,
+    // which lets anybody in for a while with no address and no password. It is
+    // wiped and made again every night. "off", as shipped, and nothing of it
+    // exists: turned off, what was there goes at the next start. docs/demo.md
+    DEMO: { default: "off" },
+    // how many visitors of the demo may be in it at once: 1 to 1000
+    DEMO_VISITORS: { type: "number", default: 100 },
+    // the largest file a visitor of the demo may send, in KB: 0 sends none
+    DEMO_UPLOAD_KB: { type: "number", default: 512 },
   },
   client: {
     BORGO_PUBLIC_APP_NAME: { default: "piazza" },

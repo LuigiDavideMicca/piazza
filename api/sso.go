@@ -350,7 +350,7 @@ func ssoCreate(ctx context.Context, claims providerPerson, browser string) (Me, 
 		var me Me
 		err := db.DB.QueryRowContext(ctx,
 			`insert into users (email, username, display_name, hash, instance_admin, email_verified_at, browser_language)
-			 values ($1, $2, $3, '!', not exists (select 1 from users), now(), $4)
+			 values ($1, $2, $3, '!', not exists (select 1 from users where demo = ''), now(), $4)
 			 on conflict (username) do nothing returning id, username, display_name`,
 			claims.Email, username, display, browser).Scan(&me.UserID, &me.Username, &me.DisplayName)
 		if err == nil {

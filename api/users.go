@@ -46,6 +46,9 @@ type Me struct {
 	// where SSO_SECOND_STEP is "provider", the second step was the provider's
 	// to ask and REQUIRE_TWO_STEP is not asked of it again here
 	SSO bool `json:"sso,omitempty"`
+	// a visitor of the demo (api/demo.go): what they may call is
+	// api/demoroutes.go. Set by "Try the demo" alone
+	Demo bool `json:"demo,omitempty"`
 }
 
 var auth = borgo.Auth[User]{
@@ -60,7 +63,7 @@ var auth = borgo.Auth[User]{
 			`select id, email, username, display_name, hash, coalesce(totp_secret, ''), totp_enabled_at is not null, totp_last, language,
 			        exists (select 1 from passkeys p where p.user_id = users.id)
 			   from users
-			  where (username = $1 or email = $1) and suspended_at is null`,
+			  where (username = $1 or email = $1) and suspended_at is null and demo = ''`,
 			strings.ToLower(strings.TrimSpace(username)),
 		).Scan(&u.ID, &u.Email, &u.Username, &u.DisplayName, &u.Hash, &secret, &twoStep, &last, &u.Language, &passkey)
 		if err != nil {
@@ -147,7 +150,7 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	// the first account of an instance is whoever installed it: its admin
 	err = tx.QueryRowContext(ctx,
 		`insert into users (email, username, display_name, hash, instance_admin, browser_language, language)
-		 values ($1, $2, $3, $4, not exists (select 1 from users), $5, $6)
+		 values ($1, $2, $3, $4, not exists (select 1 from users where demo = ''), $5, $6)
 		 returning id, email, username, display_name, language`,
 		strings.ToLower(strings.TrimSpace(in.Email)), strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.DisplayName), hash, spokenOrNone(in.Language), spokenOrNone(in.Chosen),
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName, &user.Language)

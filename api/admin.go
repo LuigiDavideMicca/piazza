@@ -127,10 +127,13 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		o.Passkeys = "off"
 	}
 	err := db.DB.QueryRowContext(r.Context(),
-		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
-		        (select count(*) from workspaces), (select count(*) from messages where deleted_at is null),
-		        (select count(*) from attachments), (select coalesce(sum(bytes), 0) from attachments),
-		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null
+		// the demo is no part of the instance's numbers (api/demo.go)
+		`select (select count(*) from users where demo = ''), (select count(*) from users where suspended_at is not null and demo = ''),
+		        (select count(*) from workspaces where not demo),
+		        (select count(*) from messages m join channels c on c.id = m.channel_id where m.deleted_at is null and `+outsideDemo("c")+`),
+		        (select count(*) from attachments a join channels c on c.id = a.channel_id where `+outsideDemo("c")+`),
+		        (select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id where `+outsideDemo("c")+`),
+		        (select count(*) from users u where u.totp_enabled_at is null and u.bot_of is null and u.suspended_at is null and u.demo = ''
 		           and not exists (select 1 from passkeys p where p.user_id = u.id)),
 		        (select count(*) from workspaces where session_lifetime_minutes is not null or session_idle_minutes is not null)`,
 	).Scan(&o.People, &o.Suspended, &o.Workspaces, &o.Messages, &o.Files, &o.StorageBytes, &o.WithoutTwoStep, &o.StricterWorkspaces)
@@ -173,7 +176,7 @@ func adminUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := AdminUsers{Users: []AdminUser{}}
-	const where = ` where (lower(u.username) like $1 escape '!' or lower(u.email) like $1 escape '!' or lower(u.display_name) like $1 escape '!')`
+	const where = ` where (lower(u.username) like $1 escape '!' or lower(u.email) like $1 escape '!' or lower(u.display_name) like $1 escape '!') and u.demo = ''`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from users u`+where, q).Scan(&out.Total); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the accounts")
 		return
@@ -215,7 +218,7 @@ func adminWorkspaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := AdminWorkspaces{Workspaces: []AdminWorkspace{}}
-	const where = ` where (lower(w.slug) like $1 escape '!' or lower(w.name) like $1 escape '!')`
+	const where = ` where (lower(w.slug) like $1 escape '!' or lower(w.name) like $1 escape '!') and not w.demo`
 	if err := db.DB.QueryRowContext(r.Context(), `select count(*) from workspaces w`+where, q).Scan(&out.Total); err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the workspaces")
 		return

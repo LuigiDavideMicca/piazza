@@ -64,6 +64,11 @@ type Event struct {
 // the browser named by its family. A line that cannot be written is said in
 // the server's own log and undoes nothing: what happened, happened.
 func audit(r *http.Request, e Event) {
+	// what a visitor of the demo does is no event of the real instance: the
+	// demo goes every night, and its doors would bury the log's
+	if me, ok := borgo.GetSession[Me](r); ok && me.Demo {
+		return
+	}
 	writeEvent(context.WithoutCancel(r.Context()), r, e)
 }
 

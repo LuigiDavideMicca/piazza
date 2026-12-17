@@ -69,6 +69,7 @@ var tokenRoutes = map[string]tokenNeed{
 	"GET /api/imports":                                                          tokenNever,
 	"GET /api/instance":                                                         tokenNever,
 	"GET /api/invites/{token}":                                                  tokenNever,
+	"POST /api/demo":                                                            tokenNever,
 	"GET /api/language":                                                         tokenNever,
 	"GET /api/me":                                                               tokenReads,
 	"GET /api/openapi.json":                                                     tokenReads,

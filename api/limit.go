@@ -168,6 +168,11 @@ func guardAPI(next http.Handler) http.Handler {
 		if !secondStepGate(w, r) {
 			return
 		}
+		// a visitor of the demo calls the routes api/demoroutes.go opens, in
+		// the demo workspace, and no other
+		if !demoGate(w, r) {
+			return
+		}
 		if r.Method == http.MethodPost {
 			switch path.Clean(r.URL.Path) {
 			case "/api/login":

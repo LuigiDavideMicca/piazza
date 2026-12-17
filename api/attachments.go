@@ -70,6 +70,18 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if !throttleUser(w, me.UserID, "upload", 40, time.Minute, "that is a lot of files at once") {
 		return
 	}
+	// a visitor of the demo sends a small file, now and then, or none
+	most := live().maxUploadBytes
+	if me.Demo {
+		if demoConf.uploadBytes <= 0 {
+			fail(w, http.StatusForbidden, "files are not sent in this demo")
+			return
+		}
+		if !throttleUser(w, me.UserID, "demo-upload", 10, time.Hour, "that is a lot of files for the demo") {
+			return
+		}
+		most = min(most, demoConf.uploadBytes)
+	}
 	// MAX_STORAGE_MB: asked before the bytes are read, and again once their
 	// size is known. A full workspace takes no more until somebody deletes
 	used, err := storageUsed(r.Context(), c.WorkspaceID)
@@ -84,7 +96,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if filesOnDisk() && diskShort(w, 0) {
 		return
 	}
-	form, err := borgo.BindMultipartMax[AttachmentForm](r, live().maxUploadBytes)
+	form, err := borgo.BindMultipartMax[AttachmentForm](r, most)
 	if err != nil {
 		borgo.BindError(w, err)
 		return
