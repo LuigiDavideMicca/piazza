@@ -319,6 +319,7 @@ export interface ImportList {
 // is optional and admits null whatever its Go type is.
 export interface NewImport$Request {
   source?: string | null;
+  team?: string | null;
   address?: string | null;
   name?: string | null;
   size?: number | null;

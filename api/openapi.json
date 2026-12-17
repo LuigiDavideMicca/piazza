@@ -16206,6 +16206,12 @@
               "null"
             ]
           },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "address": {
             "type": [
               "string",
