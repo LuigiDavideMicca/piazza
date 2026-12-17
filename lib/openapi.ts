@@ -197,8 +197,15 @@ export function parseRoutes(json: string): RouteRecord[] {
 }
 
 // a route whose handler ends in one of borgo's, which borgogen follows only
-// when it is mounted itself: piazza's logout sets the language cookie first
-const OWN_HANDLER_STATUS: Record<string, number[]> = { "POST /api/logout": [204] };
+// when it is mounted itself (FRICTION.md F43): piazza's logout sets the
+// language cookie first, and the provider's doors are oidc.Flow's behind
+// piazza's limit and its 404 for a server without a provider
+const OWN_HANDLER_STATUS: Record<string, number[]> = {
+  "POST /api/logout": [204],
+  "GET /api/sso/start": [303],
+  "GET /api/sso/callback": [303],
+  "POST /api/sso/backchannel": [200],
+};
 
 export function sessionOf(r: RouteRecord): Session {
   // the only routes that read Authorization themselves are SCIM's: a token

@@ -4738,8 +4738,8 @@
         "x-piazza-session": "none",
         "security": [],
         "responses": {
-          "200": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",
@@ -4845,8 +4845,8 @@
         "x-piazza-session": "none",
         "security": [],
         "responses": {
-          "200": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",

@@ -215,10 +215,10 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/sso/backchannel` | no | - |  |  | `200` not JSON | ssoBackChannel is the provider's server calling |
-| `GET` | `/api/sso/callback` | no | - |  |  | `200` not JSON |  |
+| `GET` | `/api/sso/callback` | no | - |  |  | `303` |  |
 | `POST` | `/api/sso/second-step` | no | - |  | `SSOSecondStep$Request` | `200` `SSOSignedIn` | The second half of a sign-in through the provider, where SSO_SECOND_STEP is "piazza" |
 | `GET` | `/api/sso/second-step/passkey` | no | - |  |  | `200` `PasskeyOptions` | The challenge for a passkey of somebody the identity provider has just named, where SSO_SECOND_STEP is "piazza" |
-| `GET` | `/api/sso/start` | no | - |  |  | `200` not JSON |  |
+| `GET` | `/api/sso/start` | no | - |  |  | `303` |  |
 
 ## stats
 

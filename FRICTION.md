@@ -1213,14 +1213,17 @@ correctly left out as an error, but the `w.Write` is recorded as a 200 -
 so every route that can refuse "answers 200", and a route that answers 201
 reads `[200, 201]`. (2) `LogoutHandler` is recorded as 204 only when it is
 mounted itself; piazza's `logout` sets a cookie and calls
-`auth.LogoutHandler(w, r)`, and its record has no status at all.
+`auth.LogoutHandler(w, r)`, and its record has no status at all; so do
+the doors of `oidc.Flow` (`Start`, `Callback`, `BackChannel`) that piazza
+calls behind its own limit.
 **Cost:** piazza's `refuse` and `scimSend` write with
 `bytes.NewReader(raw).WriteTo(w)`, which borgogen does not see, and
-lib/openapi.ts holds logout's 204 by hand.
+lib/openapi.ts holds the statuses of logout and the provider's doors by
+hand.
 **Shape of a fix:** a write in a function that has already called
 `WriteHeader` with a status (constant or not) adds nothing; and borgo's
-own handlers called as a method of a package-level `Auth` are followed as
-when mounted.
+own handlers - `Auth`'s, `Flow`'s - called from a handler of the app's are
+followed as when mounted.
 
 ### F44 — MISSING · `Uploads` serves a file and cannot open one
 
