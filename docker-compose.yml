@@ -15,8 +15,8 @@
 # the image is pulled from the registry; `docker compose up -d --build`
 # builds it from this checkout instead.
 #
-# From 0.9 every service is held to what it needs (docs/self-hosting.md#
-# the-containers): no capability it does not use, no way to gain one, a
+# From 0.9 every service is held to what it needs (docs/self-hosting.md,
+# "The containers"): no capability it does not use, no way to gain one, a
 # ceiling on memory and on processes, a file system it cannot write outside
 # its volumes where the program allows it, and a log that is rotated. The
 # images beside piazza's own are named by digest: a tag can be moved, and
