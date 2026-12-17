@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -132,18 +133,67 @@ func levelsOf(ctx context.Context, workspaceID int64) (access.Levels, error) {
 	return out, rows.Err()
 }
 
-// may answers whether this member holds a permission, in a room when the
-// question is about one. What could not be read is not allowed.
-func may(ctx context.Context, m Membership, p access.Permission, room *Channel) (bool, error) {
+// factsOf is what is known of a member when a question is asked of them:
+// the role read for this request, what the workspace has set, the
+// capabilities of the roles of its own they hold, and - about a room - the
+// room's own setting and whether they were named its moderator. Read
+// through q: inside a transaction that holds the lock of roles, what is
+// read there is what stands.
+func factsOf(ctx context.Context, q querier, m Membership, room *Channel) (access.Facts, error) {
 	levels, err := levelsOf(ctx, m.WorkspaceID)
+	if err != nil {
+		return access.Facts{}, err
+	}
+	f := access.Facts{Role: string(m.Role), Levels: levels}
+	var holds string
+	var moderator bool
+	roomID := int64(0)
+	if room != nil {
+		roomID = room.ID
+	}
+	if err := q.QueryRowContext(ctx,
+		`select coalesce((select string_agg(distinct cap, ',') from member_roles mr join workspace_roles wr on wr.id = mr.role_id, unnest(wr.capabilities) cap
+		                   where mr.workspace_id = $1 and mr.user_id = $2 and wr.workspace_id = $1), ''),
+		        exists (select 1 from channel_moderators where channel_id = $3 and user_id = $2)`,
+		m.WorkspaceID, m.UserID, roomID).Scan(&holds, &moderator); err != nil {
+		return access.Facts{}, err
+	}
+	for _, h := range strings.Split(holds, ",") {
+		f.Holds = append(f.Holds, access.Permission(h))
+	}
+	if room != nil {
+		f.Room = &access.Room{Kind: room.Kind, Calling: room.Calling, Moderator: moderator}
+	}
+	return f, nil
+}
+
+// may answers whether this member may do p, in a room when the question is
+// about one: every such question is asked here and decided by
+// access.Decide. A room is one they may read (readableChannel), or none.
+// What could not be read is not allowed.
+func may(ctx context.Context, m Membership, p access.Permission, room *Channel) (bool, error) {
+	f, err := factsOf(ctx, db.DB, m, room)
 	if err != nil {
 		return false, err
 	}
-	calling := ""
-	if room != nil {
-		calling = room.Calling
+	return access.Decide(f, p), nil
+}
+
+// mayUnderLock is may asked again inside a transaction that took the lock
+// of roles (lockRoles): the role, the roles of its own and the moderators
+// read where no demotion or revocation on its way can slip in between. The
+// membership returned carries the role read there.
+func mayUnderLock(ctx context.Context, tx *sql.Tx, m Membership, p access.Permission, room *Channel) (bool, error) {
+	role, err := roleUnderLock(ctx, tx, m.WorkspaceID, m.UserID)
+	if err != nil {
+		return false, err
 	}
-	return access.Allowed(string(m.Role), p, levels, calling), nil
+	m.Role = role
+	f, err := factsOf(ctx, tx, m, room)
+	if err != nil {
+		return false, err
+	}
+	return access.Decide(f, p), nil
 }
 
 // permit is may for a handler: false having already answered the request,
@@ -161,6 +211,31 @@ func permit(w http.ResponseWriter, r *http.Request, m Membership, p access.Permi
 	return true
 }
 
+// permitUnderLock is permit inside a transaction that took the lock of roles
+func permitUnderLock(w http.ResponseWriter, r *http.Request, tx *sql.Tx, m Membership, p access.Permission, room *Channel) bool {
+	ok, err := mayUnderLock(r.Context(), tx, m, p, room)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		fail(w, http.StatusInternalServerError, "could not read what this workspace allows")
+		return false
+	}
+	if !ok {
+		fail(w, http.StatusForbidden, access.Refusal(string(m.Role), p))
+		return false
+	}
+	return true
+}
+
+// requireTo is require for a route a capability opens: signed in, in the
+// workspace, and allowed p - by their level or by a role of the
+// workspace's own. False having already answered.
+func requireTo(w http.ResponseWriter, r *http.Request, p access.Permission) (Me, Membership, bool) {
+	me, m, ok := require(w, r, RoleGuest)
+	if !ok || !permit(w, r, m, p, nil) {
+		return Me{}, Membership{}, false
+	}
+	return me, m, true
+}
+
 // What this person may do here, for the pages: they hide what the api
 // would refuse. The api refuses all the same.
 type Can struct {
@@ -170,17 +245,31 @@ type Can struct {
 	CallRoom        bool `json:"callRoom"`
 	Pin             bool `json:"pin"`
 	AddEmoji        bool `json:"addEmoji"`
+	// what the roles of the workspace's own may add
+	ManageIntegrations bool `json:"manageIntegrations"`
+	ManageGroups       bool `json:"manageGroups"`
+	HandleReports      bool `json:"handleReports"`
+	ModerateRooms      bool `json:"moderateRooms"`
+	SeeStatistics      bool `json:"seeStatistics"`
+	ReadRecord         bool `json:"readRecord"`
 }
 
-func canOf(m Membership, levels access.Levels) Can {
-	holds := func(p access.Permission) bool { return access.Allowed(string(m.Role), p, levels, "") }
+func canOf(f access.Facts) Can {
+	f.Room = nil
+	holds := func(p access.Permission) bool { return access.Decide(f, p) }
 	return Can{
-		OpenPublicRoom:  holds(access.OpenPublicRoom),
-		OpenPrivateRoom: holds(access.OpenPrivateRoom),
-		Invite:          holds(access.Invite),
-		CallRoom:        holds(access.CallRoom),
-		Pin:             holds(access.Pin),
-		AddEmoji:        holds(access.AddEmoji),
+		OpenPublicRoom:     holds(access.OpenPublicRoom),
+		OpenPrivateRoom:    holds(access.OpenPrivateRoom),
+		Invite:             holds(access.Invite),
+		CallRoom:           holds(access.CallRoom),
+		Pin:                holds(access.Pin),
+		AddEmoji:           holds(access.AddEmoji),
+		ManageIntegrations: holds(access.ManageIntegrations),
+		ManageGroups:       holds(access.ManageGroups),
+		HandleReports:      holds(access.HandleReports),
+		ModerateRooms:      holds(access.ModerateRooms),
+		SeeStatistics:      holds(access.SeeStatistics),
+		ReadRecord:         holds(access.ReadRecord),
 	}
 }
 

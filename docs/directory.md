@@ -42,6 +42,8 @@ What a rule never does:
 - change an owner's role, or put the last owner away. An owner the directory put away - inactive in SCIM, or in no group of a rule where the provider decides - comes back an owner;
 - lower an admin an owner named by hand. Only an admin a rule made is lowered by a rule, or made a member again when they leave the group: a member or guest rule an admin writes does not reach the admins an owner chose (attack round A5). An admin named by hand, put away by the directory and brought back, comes back an admin.
 
+- give a role of the workspace's own unless an owner wrote it (0.9): a rule may name roles of the workspace's own beside its level, and only an owner writes, replaces or removes such a rule. It gives them only while its writer is an owner still, to a member or an admin of the group, and takes back only what a rule gave: a role an owner gave by hand stays when its holder leaves the group.
+
 A group the provider keeps over SCIM is the provider's: it is changed and removed at the provider, and *Groups* refuses to change it by hand. Otherwise an admin who added somebody to it would name an admin through an owner's rule (attack round A4).
 
 ## The provider decides who is in

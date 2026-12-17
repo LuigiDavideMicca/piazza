@@ -173,6 +173,9 @@
       "name": "workspace: retention"
     },
     {
+      "name": "workspace: roles"
+    },
+    {
       "name": "workspace: rooms"
     },
     {
@@ -7605,6 +7608,138 @@
         }
       }
     },
+    "/api/w/{workspace}/channels/{channel}/moderators": {
+      "post": {
+        "operationId": "nameModerator",
+        "summary": "A moderator is named by an admin or an owner who reads the room, among the members and admins who read it too",
+        "description": "A moderator is named by an admin or an owner who reads the room, among the members and admins who read it too: a private room's moderator is one of its people. A moderator names nobody.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: channels"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModeratorForm$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/channels/{channel}/moderators/{user}": {
+      "delete": {
+        "operationId": "removeModerator",
+        "summary": "By an admin or an owner, or by the moderator stepping down.",
+        "description": "By an admin or an owner, or by the moderator stepping down.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: channels"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/w/{workspace}/channels/{channel}/mute": {
       "post": {
         "operationId": "muteChannel",
@@ -10826,6 +10961,73 @@
         }
       }
     },
+    "/api/w/{workspace}/members/{user}/roles": {
+      "put": {
+        "operationId": "setMemberRoles",
+        "summary": "The roles one person holds, all at once",
+        "description": "The roles one person holds, all at once: what the list names is given, what it leaves out is taken away. By an owner, to a member or an admin - a guest holds none - and to an owner, who holds everything already and for whom it is only a name.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: members"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRoles$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/w/{workspace}/members/{user}/until": {
       "put": {
         "operationId": "setGuestUntil",
@@ -11937,6 +12139,234 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RetentionPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/roles": {
+      "get": {
+        "operationId": "listRoles",
+        "summary": "the roles of the workspace, and what a role may hold",
+        "description": "the roles of the workspace, and what a role may hold: read by its members and above, decided by an owner\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: roles"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "defineRole",
+        "summary": "A role named by an owner",
+        "description": "A role named by an owner: a name, and capabilities from the list every workspace has (RoleList.capabilities).\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: roles"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleForm$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomRole"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/w/{workspace}/roles/{id}": {
+      "delete": {
+        "operationId": "removeRole",
+        "summary": "A role removed by an owner, from everybody who held it and from every rule of the identity provider that gave it.",
+        "description": "A role removed by an owner, from everybody who held it and from every rule of the identity provider that gave it.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: roles"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "redefineRole",
+        "summary": "A role renamed, or given other capabilities, by an owner",
+        "description": "A role renamed, or given other capabilities, by an owner: whoever holds it holds what it says now.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "workspace: roles"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "session",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleForm$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomRole"
                 }
               }
             }
@@ -14240,6 +14670,24 @@
           },
           "addEmoji": {
             "type": "boolean"
+          },
+          "manageIntegrations": {
+            "type": "boolean"
+          },
+          "manageGroups": {
+            "type": "boolean"
+          },
+          "handleReports": {
+            "type": "boolean"
+          },
+          "moderateRooms": {
+            "type": "boolean"
+          },
+          "seeStatistics": {
+            "type": "boolean"
+          },
+          "readRecord": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -14248,7 +14696,13 @@
           "invite",
           "callRoom",
           "pin",
-          "addEmoji"
+          "addEmoji",
+          "manageIntegrations",
+          "manageGroups",
+          "handleReports",
+          "moderateRooms",
+          "seeStatistics",
+          "readRecord"
         ],
         "additionalProperties": false
       },
@@ -14392,6 +14846,25 @@
                 "type": "null"
               }
             ]
+          },
+          "canModerate": {
+            "type": "boolean"
+          },
+          "canNameModerators": {
+            "type": "boolean"
+          },
+          "moderators": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14400,7 +14873,10 @@
           "canManage",
           "canCall",
           "canPin",
-          "links"
+          "links",
+          "canModerate",
+          "canNameModerators",
+          "moderators"
         ],
         "additionalProperties": false
       },
@@ -14527,6 +15003,64 @@
           "name",
           "url",
           "by"
+        ],
+        "additionalProperties": false
+      },
+      "CustomRole": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byDirectory": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capabilities",
+          "holders",
+          "byDirectory"
         ],
         "additionalProperties": false
       },
@@ -14676,13 +15210,27 @@
                 "type": "null"
               }
             ]
+          },
+          "roles": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "group",
           "role",
-          "rooms"
+          "rooms",
+          "roles"
         ],
         "additionalProperties": false
       },
@@ -16053,6 +16601,25 @@
         ],
         "additionalProperties": false
       },
+      "MemberRoles$Request": {
+        "type": "object",
+        "properties": {
+          "roleIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "Membership": {
         "type": "object",
         "properties": {
@@ -16338,6 +16905,18 @@
         ],
         "additionalProperties": false
       },
+      "ModeratorForm$Request": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "MuteToggle$Request": {
         "type": "object",
         "properties": {
@@ -16433,6 +17012,19 @@
             ]
           },
           "rooms": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roles": {
             "anyOf": [
               {
                 "type": "array",
@@ -18746,6 +19338,67 @@
             ]
           }
         },
+        "additionalProperties": false
+      },
+      "RoleForm$Request": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoleList": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CustomRole"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "roles",
+          "capabilities"
+        ],
         "additionalProperties": false
       },
       "RoomCommand": {
@@ -21293,6 +21946,32 @@
           "can": {
             "$ref": "#/components/schemas/Can"
           },
+          "roles": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CustomRole"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moderates": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "namedElsewhere": {
             "type": "number"
           },
@@ -21370,6 +22049,8 @@
           "maxUploadMb",
           "emoji",
           "can",
+          "roles",
+          "moderates",
           "namedElsewhere",
           "voice",
           "voiceMax",

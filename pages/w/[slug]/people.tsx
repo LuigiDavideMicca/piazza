@@ -1,6 +1,6 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import type { FormEvent } from "react";
-import type { AwayMember, Channel, Invite, Person } from "@/.borgo/api-types";
+import type { AwayMember, Channel, CustomRole, Invite, Person } from "@/.borgo/api-types";
 import { ConfirmButton, CopyField, Icon, Tile } from "@/components/bits";
 import { useFrame } from "@/components/Shell";
 import { ROLES, dateTime, useHydrated } from "@/lib/format";
@@ -125,6 +125,13 @@ export async function action(context: ActionContext) {
         const invite = await api("POST /api/w/{workspace}/members/{user}/claim", { params: { workspace, user: field("userId") }, body: { email: field("email") } });
         return { intent: "claim", claimFor: Number(field("userId")), token: invite.sent ? "" : invite.token, sentTo: invite.sent ? invite.email : "" };
       }
+      case "roles":
+        // the whole set at once: what is ticked is held, what is not is taken away
+        await api("PUT /api/w/{workspace}/members/{user}/roles", {
+          params: { workspace, user: field("userId") },
+          body: { roleIds: field.all("roleIds").map(Number).filter(Boolean) },
+        });
+        return redirect(here);
       case "until":
         await api("PUT /api/w/{workspace}/members/{user}/until", {
           params: { workspace, user: field("userId") },
@@ -222,6 +229,9 @@ export default function People({
   const mine = view.workspace.role;
   const admin = rank(mine) >= rank("admin");
   const owner = mine === "owner";
+  // a role of the workspace's own may keep its groups
+  const keepsGroups = admin || view.can.manageGroups;
+  const roles = view.roles ?? [];
   const members = view.members ?? [];
   const online = new Set(view.online ?? []);
   // what this person may hand out: an admin stops below their own rank
@@ -288,12 +298,12 @@ export default function People({
         ) : (
           <ul className="roster">
             {shown.map((m) => (
-              <MemberRow key={m.id} m={m} self={m.id === me.userId} admin={admin} owner={owner} grantable={grantable} online={m.id === me.userId || online.has(m.id)} local={local} />
+              <MemberRow key={m.id} m={m} self={m.id === me.userId} admin={admin} owner={owner} grantable={grantable} roles={roles} online={m.id === me.userId || online.has(m.id)} local={local} />
             ))}
             {shown.length === 0 && <li className="quiet">{show === "guests" ? t("No guests.") : t("Nobody.")}</li>}
           </ul>
         )}
-        {((view.groups ?? []).length > 0 || admin) && (
+        {((view.groups ?? []).length > 0 || keepsGroups) && (
           <section className="panel teams">
             <h2>{t("Groups")}</h2>
             <p className="quiet">{parts(t("A name for several people: {handle} in a message names each of them who reads that room."), { handle: <code>@handle</code> })}</p>
@@ -306,7 +316,7 @@ export default function People({
                       <summary>
                         <strong>@{g.handle}</strong> · {g.name} <span className="quiet">({inside.size})</span>
                       </summary>
-                      {admin ? (
+                      {keepsGroups ? (
                         <form method="post" className="stack">
                           <CsrfField />
                           <input type="hidden" name="intent" value="team-people" />
@@ -335,7 +345,7 @@ export default function People({
                             .join(", ") || t("nobody yet")}
                         </p>
                       )}
-                      {admin && (
+                      {keepsGroups && (
                         <form method="post">
                           <CsrfField />
                           <input type="hidden" name="intent" value="team-remove" />
@@ -348,7 +358,7 @@ export default function People({
                 );
               })}
             </ul>
-            {admin && (
+            {keepsGroups && (
               <details className="together">
                 <summary>{t("Make a group")}</summary>
                 <form method="post" className="stack">
@@ -399,6 +409,7 @@ export default function People({
             <dd>{t("Sees only the rooms they were added to, and the people in them. Does not open rooms or conversations.")}</dd>
           </dl>
           <p className="quiet">{t("An owner can move some of these between the members and the admins, from the workspace settings.")}</p>
+          <p className="quiet">{t("An owner can also name roles of the workspace's own, each a set of things an admin does, and give them to members and admins. A role adds, and never reaches an owner's work or a private room its holder is not in. A room may have moderators of its own, named by an admin, who keep that room in order.")}</p>
           <p className="quiet">{t("Deactivating somebody closes the workspace to them at once and keeps everything they wrote, under their name; bringing them back gives them their rooms again. Removing them lets go of their rooms too.")}</p>
         </details>
 
@@ -575,6 +586,7 @@ function MemberRow({
   admin,
   owner,
   grantable,
+  roles,
   online,
   local,
 }: {
@@ -583,11 +595,13 @@ function MemberRow({
   admin: boolean;
   owner: boolean;
   grantable: readonly string[];
+  roles: CustomRole[];
   online: boolean;
   local: boolean;
 }) {
   const t = useT();
   const mayChange = admin && !self && (owner || rank(m.role) < rank("admin"));
+  const held = roles.filter((r) => (r.holders ?? []).includes(m.id));
   return (
     <li>
       <Tile id={m.id} name={m.displayName} src={m.avatar} online={online} />
@@ -601,6 +615,15 @@ function MemberRow({
           {(m.statusEmoji || m.statusText) && ` · ${m.statusEmoji} ${m.statusText}`}
         </span>
         {m.role === "guest" && m.until && <span className="until">{t("guest until {date}", { date: dateTime(m.until, local) })}</span>}
+        {held.length > 0 && (
+          <span className="custom-roles">
+            {held.map((r) => (
+              <span key={r.id} className="role role-custom">
+                {r.name}
+              </span>
+            ))}
+          </span>
+        )}
       </div>
       {mayChange ? (
         <form method="post" className="role-form">
@@ -636,6 +659,29 @@ function MemberRow({
           <input type="hidden" name="userId" value={m.id} />
           <ConfirmButton sure={t("yes, deactivate {name}", { name: m.displayName })}>{t("deactivate")}</ConfirmButton>
         </form>
+      )}
+      {owner && m.role !== "guest" && roles.length > 0 && (
+        // an owner gives the workspace's own roles; a guest holds none
+        <details className="member-roles">
+          <summary>{t("roles of the workspace")}</summary>
+          <form method="post" className="stack">
+            <CsrfField />
+            <input type="hidden" name="intent" value="roles" />
+            <input type="hidden" name="userId" value={m.id} />
+            <fieldset>
+              <legend className="quiet">{t("Roles of {name}", { name: m.displayName })}</legend>
+              {roles.map((r) => (
+                <label key={r.id} className="tick">
+                  <input type="checkbox" name="roleIds" value={r.id} defaultChecked={(r.holders ?? []).includes(m.id)} /> {r.name}
+                  {(r.byDirectory ?? []).includes(m.id) && <span className="quiet"> · {t("given by the identity provider")}</span>}
+                </label>
+              ))}
+            </fieldset>
+            <button type="submit" className="button small">
+              {t("Save")}
+            </button>
+          </form>
+        </details>
       )}
       {mayChange && m.role === "guest" && (
         <details className="last-day">

@@ -11,6 +11,7 @@ import (
 	"log"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"piazza/archive"
@@ -218,8 +219,23 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		}); err != nil {
 			return err
 		}
+		if err := eachRow(ctx, `select user_id from channel_moderators where channel_id = $1 order by user_id`, []any{id}, func(rows *sql.Rows) error {
+			var user sql.NullInt64
+			if err := rows.Scan(&user); err != nil {
+				return err
+			}
+			if r := ref(user); r != "" {
+				m.Rooms[i].Moderators = append(m.Rooms[i].Moderators, r)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
 	}
 	if m.Directory, err = exportDirectory(ctx, workspaceID, ref); err != nil {
+		return err
+	}
+	if m.Roles, err = exportRoles(ctx, workspaceID, ref); err != nil {
 		return err
 	}
 	if err := out.Manifest(&m); err != nil {
@@ -400,12 +416,17 @@ func exportDirectory(ctx context.Context, workspaceID int64, ref func(sql.NullIn
 	if err := eachRow(ctx,
 		`select r.group_name, coalesce(r.role, ''), r.created_by,
 		        coalesce((select array_to_string(array_agg(c.id order by c.id), ',') from channels c
-		                   where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.kind <> 'dm'), '')
+		                   where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.kind <> 'dm'), ''),
+		        coalesce((select json_agg(wr.name order by wr.id) from workspace_roles wr
+		                   where wr.id = any(r.custom_roles) and wr.workspace_id = r.workspace_id), '[]')::text
 		   from directory_rules r where r.workspace_id = $1 order by r.id`, []any{workspaceID}, func(rows *sql.Rows) error {
 			var rule archive.DirectoryRule
 			var by sql.NullInt64
-			var rooms string
-			if err := rows.Scan(&rule.Group, &rule.Role, &by, &rooms); err != nil {
+			var rooms, roles string
+			if err := rows.Scan(&rule.Group, &rule.Role, &by, &rooms, &roles); err != nil {
+				return err
+			}
+			if err := json.Unmarshal([]byte(roles), &rule.Roles); err != nil {
 				return err
 			}
 			rule.CreatedBy, rule.Rooms = ref(by), []string{}
@@ -601,4 +622,45 @@ func eachRow(ctx context.Context, query string, args []any, fn func(*sql.Rows) e
 // uploaded before 0.9 with first bytes that look sealed (storage.ErrLooksSealed)
 func unreadable(err error) bool {
 	return errors.Is(err, sealed.ErrUnknownKey) || errors.Is(err, sealed.ErrRefused) || errors.Is(err, sealed.ErrFileCut)
+}
+
+// exportRoles is the roles a workspace named for itself, each with whoever
+// holds it among the people the export names
+func exportRoles(ctx context.Context, workspaceID int64, ref func(sql.NullInt64) string) ([]archive.CustomRole, error) {
+	var out []archive.CustomRole
+	at := map[int64]int{}
+	if err := eachRow(ctx, `select id, name, array_to_string(capabilities, ',') from workspace_roles where workspace_id = $1 order by id`,
+		[]any{workspaceID}, func(rows *sql.Rows) error {
+			var id int64
+			var role archive.CustomRole
+			var caps string
+			if err := rows.Scan(&id, &role.Name, &caps); err != nil {
+				return err
+			}
+			role.Capabilities = orderedCapabilities(strings.Split(caps, ","))
+			at[id] = len(out)
+			out = append(out, role)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	err := eachRow(ctx, `select role_id, user_id, source from member_roles where workspace_id = $1 order by role_id, user_id`,
+		[]any{workspaceID}, func(rows *sql.Rows) error {
+			var role int64
+			var user sql.NullInt64
+			var source string
+			if err := rows.Scan(&role, &user, &source); err != nil {
+				return err
+			}
+			i, ok := at[role]
+			if r := ref(user); ok && r != "" {
+				h := archive.RoleHolder{Person: r}
+				if source == "directory" {
+					h.Source = source
+				}
+				out[i].People = append(out[i].People, h)
+			}
+			return nil
+		})
+	return out, err
 }

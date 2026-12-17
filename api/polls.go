@@ -260,7 +260,7 @@ func closePoll(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "that message asks nothing")
 		return
 	}
-	if msg.UserID != me.UserID && !canManage(m, c) {
+	if msg.UserID != me.UserID && !moderates(r.Context(), m, c) {
 		fail(w, http.StatusForbidden, "whoever asked the question closes it")
 		return
 	}

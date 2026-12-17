@@ -11,6 +11,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	logrule "piazza/audit"
 	"piazza/db"
 )
@@ -492,7 +493,7 @@ func statsRooms(ctx context.Context, workspaceID int64, from, end time.Time, lea
 
 //borgo:route GET /api/w/{workspace}/statistics
 func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.SeeStatistics)
 	if !ok {
 		return
 	}
@@ -511,7 +512,7 @@ func workspaceStatistics(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route GET /api/w/{workspace}/statistics/export
 func workspaceStatisticsExport(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.SeeStatistics)
 	if !ok {
 		return
 	}

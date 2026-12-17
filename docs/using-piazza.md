@@ -340,6 +340,22 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 
 **Who may do what.** The owner decides, for six things, whether every member does them or only the admins: opening a public room, opening a private room, inviting people, calling a whole room with `@channel` and `@here`, pinning messages, adding emoji. Each starts where it always was - members open public rooms, call a room and pin; admins open private rooms, invite and add emoji - so nothing changes until the owner changes it. A guest does none of them at either setting, and an owner all of them. A member who may invite writes invites for members and guests, reads and takes back their own, and an invite of theirs stops opening the door the moment the setting is taken back. A member who may add emoji takes back their own, and reaches the shelf from *Workspace emoji*. The pages hide what you may not do; the server is what refuses. Admins read the settings and do not change them.
 
+**Roles of your own.** From 0.9 an owner names roles for the workspace - *HR*, *Support lead* - under *Workspace settings* → *Roles of your own*, each a set of capabilities from one fixed list, and gives them from *People* (a member's row → *roles of the workspace*), or through a rule of the identity provider an owner wrote. A member or an admin holds any number; a guest holds none, and a member made a guest, or removed, loses theirs. The list, and what each opens:
+
+| capability | what its holder may do |
+|---|---|
+| `open-public-room`, `open-private-room`, `invite`, `pin`, `add-emoji` | the five things of *Who may do what* (calling a whole room is not one), held as an admin holds them whatever the workspace set. Invites are for members and guests only |
+| `manage-integrations` | *Bots and webhooks*: list them, make bots, and hooks in rooms they read; a hook or a bot's key of a private room they are not in is not theirs to take or remove |
+| `manage-groups` | make, change and remove the groups called by one `@name` (never a group the provider keeps over SCIM) |
+| `handle-reports` | the *Reports* of the whole workspace, cut as for an admin outside a room; a message is taken away only from a room they read |
+| `moderate-rooms` | a moderator of every room they read (below) |
+| `see-statistics` | *Statistics*, and their download |
+| `read-record` | *What was done here*, with *a private room* for the private rooms they are not in |
+
+A role only adds. Whatever it holds, it never does an owner's work (the security log, the export, *Who may do what*, roles themselves, the workspace's name, closing it), never names or lowers an admin, never reads or acts in a private room its holder is not in, and nothing of the instance. Every question is answered in one place on the server (`access.Decide`).
+
+**Moderators of a room.** An admin or an owner who reads a room names its moderators in the room's settings (the gear) → *Moderators*, among the members and admins who read it - in a private room, its people. A moderator keeps that room in order: sets its topic, makes it a room of announcements or keeps `@channel` for its admins, deletes somebody's message, pins whatever the workspace keeps pinning for, lets people in and shows members and guests out, closes a question, and decides the reports of that room under *Reports*. They do not rename, close, archive or delete it, show out an admin or another moderator, name moderators, or reach any other room. A moderator steps down from the same place; taken out of a private room, they moderate it no more.
+
 **How long things are kept, legal holds, reports, tokens.** From 0.8 the owner sets how long messages are kept by room and by kind, after seeing what a rule would delete, and can place a legal hold on a room or on what a person wrote: [retention-and-holds.md](retention-and-holds.md). Admins and owners decide the messages people report, under *Reports*: [reports.md](reports.md). Members cut tokens of their own under *Your tokens*, and an owner sees and withdraws them: [integrations.md](integrations.md#a-token-of-your-own).
 
 **The people.** The People page lists everybody, the members, the guests and - for the admins - whoever is deactivated, each with a count.

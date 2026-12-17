@@ -521,12 +521,13 @@ export function Shell({
           <a href={href("/w/[slug]/people", { slug })} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> {t("People")}
           </a>
-          {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
+          {view.can.seeStatistics && (
             <a href={href("/w/[slug]/statistics", { slug })} className={active === "statistics" ? "row current" : "row"}>
               <Icon name="poll" size={16} /> {t("Statistics")}
             </a>
           )}
-          {(view.workspace.role === "owner" || view.workspace.role === "admin") && view.reports && (
+          {/* the admins', a role's that handles them, and a room's moderators' */}
+          {(view.can.handleReports || (view.moderates ?? []).length > 0 || view.can.moderateRooms) && view.reports && (
             <a href={href("/w/[slug]/reports", { slug })} className={active === "reports" ? "row current" : "row"}>
               <Icon name="warn" size={16} /> {t("Reports")}
               {view.reportsOpen > 0 && <span className="badge mention">{view.reportsOpen}</span>}
@@ -542,12 +543,19 @@ export function Shell({
               <Icon name="gear" size={16} /> {t("Workspace settings")}
             </a>
           ) : (
-            // the one thing on that page a member may be let do
-            view.can.addEmoji && (
+            // what of that page a member may be let do: the emoji, and what a
+            // role of the workspace's own adds
+            (view.can.manageIntegrations || view.can.readRecord ? (
               <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"}>
-                <Icon name="smile" size={16} /> {t("Workspace emoji")}
+                <Icon name="gear" size={16} /> {t("Workspace settings")}
               </a>
-            )
+            ) : (
+              view.can.addEmoji && (
+                <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"}>
+                  <Icon name="smile" size={16} /> {t("Workspace emoji")}
+                </a>
+              )
+            ))
           )}
         </div>
 

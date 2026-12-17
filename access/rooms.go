@@ -55,12 +55,16 @@ const (
 // InviteStandsSQL is MayInviteAs and the Invite permission together, asked
 // of an invite already written: for "invites i" and its writer's
 // "memberships o". A member's invite stands only while the workspace lets
-// members invite.
+// members invite, or while they hold a role of the workspace's own that
+// invites (Decide).
 const InviteStandsSQL = `(o.role = 'owner'
 	or (o.role = 'admin' and i.role <> 'admin')
-	or (o.role = 'member' and i.role in ('member', 'guest') and exists (
+	or (o.role = 'member' and i.role in ('member', 'guest') and (exists (
 	      select 1 from workspace_permissions wp
-	       where wp.workspace_id = i.workspace_id and wp.permission = 'invite' and wp.level = 'members')))`
+	       where wp.workspace_id = i.workspace_id and wp.permission = 'invite' and wp.level = 'members')
+	   or exists (
+	      select 1 from member_roles mr join workspace_roles wr on wr.id = mr.role_id
+	       where mr.workspace_id = i.workspace_id and mr.user_id = o.user_id and 'invite' = any(wr.capabilities)))))`
 
 // The one room nobody is outside of: it is not left, not closed, and a
 // newcomer is always in it.

@@ -998,8 +998,8 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// where there is no room to keep
 	// and never by a token: a key cut for a script takes away what its own
 	// account said, not what an admin may
-	if msg.UserID != me.UserID && (me.Script || !canManage(m, c)) {
-		fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+	if msg.UserID != me.UserID && (me.Script || !moderates(r.Context(), m, c)) {
+		fail(w, http.StatusForbidden, "only its author, an admin or a moderator of the room can delete a message")
 		return
 	}
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -1011,12 +1011,12 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// somebody else's words go only by a role that still stands: read again
 	// where a demotion on its way cannot slip in between
 	if msg.UserID != me.UserID {
-		role, err := Role(""), lockRoles(r.Context(), tx, m.WorkspaceID)
+		ok, err := false, lockRoles(r.Context(), tx, m.WorkspaceID)
 		if err == nil {
-			role, err = roleUnderLock(r.Context(), tx, m.WorkspaceID, me.UserID)
+			ok, err = mayUnderLock(r.Context(), tx, m, access.Moderate, &c)
 		}
-		if err != nil || !role.atLeast(RoleAdmin) {
-			fail(w, http.StatusForbidden, "only its author or an admin can delete a message")
+		if err != nil || !ok {
+			fail(w, http.StatusForbidden, "only its author, an admin or a moderator of the room can delete a message")
 			return
 		}
 	}

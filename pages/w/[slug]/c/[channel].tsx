@@ -41,6 +41,16 @@ export async function action(context: ActionContext) {
       case "describe":
         await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { name: field("name"), topic: field("topic") } });
         return redirect(here);
+      case "topic":
+        // a moderator keeps the topic, and not the name
+        await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { topic: field("topic") } });
+        return redirect(here);
+      case "moderator":
+        await api("POST /api/w/{workspace}/channels/{channel}/moderators", { params: where, body: { userId: Number(field("userId")) } });
+        return redirect(here);
+      case "unmoderator":
+        await api("DELETE /api/w/{workspace}/channels/{channel}/moderators/{user}", { params: { ...where, user: field("userId") } });
+        return redirect(here);
       case "archive":
         await api("PATCH /api/w/{workspace}/channels/{channel}", { params: where, body: { archived: field("archived") === "yes" } });
         return redirect(here);
@@ -111,6 +121,10 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
   const t = useT();
   const { view, me } = useFrame();
   const { channel, canManage } = detail;
+  // keeping the room in order: its admins, and the moderators it was given
+  const canModerate = detail.canModerate || canManage;
+  const moderators = detail.moderators ?? [];
+  const isModerator = (id: number) => moderators.includes(id);
   const inside = detail.members ?? [];
   const everyone = view.members ?? [];
   const online = new Set(view.online ?? []);
@@ -128,7 +142,9 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
   const others = inside.filter((p) => p.id !== me.userId);
   const joinable = widens ? everyone.filter((p) => p.id !== me.userId && !inside.some((m) => m.id === p.id)) : [];
   const room = MAX_TOGETHER - inside.length;
-  const hasDoor = widens || (channel.kind !== "dm" && (canManage || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave));
+  const hasDoor = widens || (channel.kind !== "dm" && (canModerate || moderators.length > 0 || (amInside && channel.kind === "private") || view.workspace.role === "guest" || mayLeave));
+  // who may be named a moderator: a member or an admin who reads the room
+  const nameable = readers.filter((p) => p.role !== "guest" && !isModerator(p.id));
   const title = channel.kind === "dm" ? channel.peerName : channel.name;
   // the section of this person's sidebar the room is in, if any
   const sections = useSections() ?? view.sections ?? [];
@@ -148,7 +164,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
             {channel.left && <span className="role role-guest">{t("not joined")}</span>}
           </div>
           <p className="room-topic">
-            {channel.kind === "dm" ? t("face to face") : channel.topic || (canManage ? t("no topic yet: give it one from the door") : "")}
+            {channel.kind === "dm" ? t("face to face") : channel.topic || (canModerate ? t("no topic yet: give it one from the door") : "")}
             {channel.kind === "private" && ` · ${inside.length === 1 ? t("1 inside") : t("{n} inside", { n: inside.length })}`}
             {channel.kind === "public" && ` · ${readers.length === 1 ? t("1 reader") : t("{n} readers", { n: readers.length })}`}
           </p>
@@ -242,6 +258,18 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                     </button>
                   </form>
                 )}
+                {canModerate && !canManage && (
+                  <form method="post" className="stack">
+                    <Hidden intent="topic" />
+                    <label className="field">
+                      <span>{t("Topic")}</span>
+                      <input name="topic" defaultValue={channel.topic} maxLength={200} />
+                    </label>
+                    <button type="submit" className="button small">
+                      {t("Save")}
+                    </button>
+                  </form>
+                )}
                 {(channel.kind === "private" || inside.length > 0) && (
                   <>
                     <h2>{channel.kind === "private" ? t("Inside") : channel.kind === "dm" ? t("In this conversation") : t("Added by name")}</h2>
@@ -250,7 +278,8 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                         <li key={p.id}>
                           <Tile id={p.id} name={p.displayName} src={p.avatar} size="sm" />
                           <span className="row-name">{p.displayName}</span>
-                          {(canManage || p.id === me.userId) && (channel.kind === "private" || p.role === "guest") && (
+                          {(canManage || p.id === me.userId || (canModerate && p.role !== "admin" && p.role !== "owner" && !isModerator(p.id))) &&
+                            (channel.kind === "private" || p.role === "guest") && (
                             <form method="post">
                               <Hidden intent="remove" userId={p.id} />
                               <ConfirmButton sure={p.id === me.userId ? t("yes, leave") : t("yes, remove")}>{p.id === me.userId ? t("leave") : t("remove")}</ConfirmButton>
@@ -285,7 +314,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                     </button>
                   </form>
                 )}
-                {canManage && addable.length > 0 && (
+                {canModerate && addable.length > 0 && (
                   <form method="post" className="stack inline">
                     <Hidden intent="add" />
                     <label className="field grow">
@@ -306,16 +335,16 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                     </button>
                   </form>
                 )}
-                {canManage && !channel.archived && (
+                {canModerate && !channel.archived && (
                   <form method="post">
                     <Hidden intent="posting" posting={channel.posting === "admins" ? "everyone" : "admins"} />
                     <button type="submit" className="ghost">
                       <Icon name="shield" size={16} />{" "}
-                      {channel.posting === "admins" ? t("let everybody write here again") : t("make it a room of announcements: only admins write")}
+                      {channel.posting === "admins" ? t("let everybody write here again") : t("make it a room of announcements: only admins and its moderators write")}
                     </button>
                   </form>
                 )}
-                {canManage && !channel.archived && (
+                {canModerate && !channel.archived && (
                   <form method="post">
                     <Hidden intent="calling" calling={channel.calling === "admins" ? "everyone" : "admins"} />
                     <button type="submit" className="ghost">
@@ -331,6 +360,56 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                       <Icon name="door" size={16} /> {channel.default ? t("stop starting newcomers in this room") : t("start newcomers in this room")}
                     </button>
                   </form>
+                )}
+                {channel.kind !== "dm" && (moderators.length > 0 || detail.canNameModerators) && (
+                  <section className="moderators">
+                    <h2>{t("Moderators")}</h2>
+                    <p className="quiet">
+                      {t("They keep this room in order: they set its topic, take away a message, pin, let people in and show them out, and decide its reports. Named by an admin; they reach no other room.")}
+                    </p>
+                    {moderators.length > 0 ? (
+                      <ul className="inside">
+                        {moderators.map((id) => {
+                          const p = everyone.find((m) => m.id === id);
+                          return (
+                            <li key={id}>
+                              {p && <Tile id={p.id} name={p.displayName} src={p.avatar} size="sm" />}
+                              <span className="row-name">{p ? p.displayName : t("somebody")}</span>
+                              {(detail.canNameModerators || id === me.userId) && (
+                                <form method="post">
+                                  <Hidden intent="unmoderator" userId={id} />
+                                  <ConfirmButton sure={id === me.userId ? t("yes, step down") : t("yes, take the name away")}>{id === me.userId ? t("step down") : t("remove")}</ConfirmButton>
+                                </form>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="quiet">{t("No moderator yet.")}</p>
+                    )}
+                    {detail.canNameModerators && nameable.length > 0 && (
+                      <form method="post" className="stack inline">
+                        <Hidden intent="moderator" />
+                        <label className="field grow">
+                          <span>{t("Name a moderator")}</span>
+                          <select name="userId" required defaultValue="">
+                            <option value="" disabled>
+                              {t("choose…")}
+                            </option>
+                            {nameable.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.displayName} ({t(p.role)})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button type="submit" className="button small">
+                          {t("Name as moderator")}
+                        </button>
+                      </form>
+                    )}
+                  </section>
                 )}
                 {mayLeave && (
                   <form method="post">
@@ -402,7 +481,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
           initialWaits={waits}
           unread={unread}
           role={view.workspace.role}
-          canWrite={!channel.left && (channel.posting !== "admins" || view.workspace.role === "owner" || view.workspace.role === "admin")}
+          canWrite={!channel.left && (channel.posting !== "admins" || canModerate)}
           readers={readers}
           me={me}
           maxUploadMb={view.maxUploadMb}

@@ -1,9 +1,10 @@
 import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session, href } from "borgo-framework";
-import type { Action, Integrations as IntegrationList, LegalHold, NotifyDetail, PermissionSetting, Retention, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
+import type { Action, CustomRole, Integrations as IntegrationList, LegalHold, NotifyDetail, PermissionSetting, Retention, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { HoldsPanel, KeepingPanel } from "@/components/Keeping";
 import { Icon, Meter } from "@/components/bits";
 import { EmojiShelf } from "@/components/EmojiShelf";
 import { Integrations } from "@/components/Integrations";
+import { RolesPanel } from "@/components/Roles";
 import { ExportPanel } from "@/components/Transfers";
 import { useFrame } from "@/components/Shell";
 import { dateTime, fileSize, useHydrated } from "@/lib/format";
@@ -18,14 +19,20 @@ export const head = titled(({ t }) => t("Workspace settings"), { in: "workspace"
 export async function loader(context: LoaderContext) {
   const { view } = await frame(context);
   const role = view.workspace.role;
-  if (role !== "owner" && role !== "admin") {
-    // a member the workspace lets add emoji has that shelf, and nothing else of this page
-    if (view.can.addEmoji) return { limited: true as const };
-    return redirect(`/w/${context.params.slug}`);
-  }
   const where = { params: { workspace: context.params.slug } };
   const before = Number(new URL(context.request.url).searchParams.get("before")) || 0;
-  const [usage, retention, record, integrations, allowed, sessions, exports, holds, notifyDetail] = await Promise.all([
+  if (role !== "owner" && role !== "admin") {
+    // a member has of this page what the workspace lets them, by its levels
+    // or a role of its own: the emoji, the integrations, the record
+    const { addEmoji, manageIntegrations, readRecord } = view.can;
+    if (!addEmoji && !manageIntegrations && !readRecord) return redirect(`/w/${context.params.slug}`);
+    const [integrations, record] = await Promise.all([
+      manageIntegrations ? context.api("GET /api/w/{workspace}/integrations", where) : null,
+      readRecord ? context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where) : null,
+    ]);
+    return { limited: true as const, emoji: addEmoji, integrations, actions: record?.actions ?? [], moreActions: record?.hasMore ?? false, record: readRecord };
+  }
+  const [usage, retention, record, integrations, allowed, sessions, exports, holds, notifyDetail, roles] = await Promise.all([
     context.api("GET /api/w/{workspace}/usage", where),
     context.api("GET /api/w/{workspace}/retention", where),
     context.api("GET /api/w/{workspace}/actions", before ? { ...where, query: { before } } : where),
@@ -36,8 +43,10 @@ export async function loader(context: LoaderContext) {
     // the holds are the owners' alone to know of
     role === "owner" ? context.api("GET /api/w/{workspace}/holds", where) : Promise.resolve({ holds: [] }),
     context.api("GET /api/w/{workspace}/notify-detail", where),
+    context.api("GET /api/w/{workspace}/roles", where),
   ]);
   return {
+    roles: roles.roles ?? [],
     notifyDetail,
     usage,
     retention: { ...retention, rooms: retention.rooms ?? [] },
@@ -78,6 +87,15 @@ export async function action(context: ActionContext) {
           if (level) await api("PUT /api/w/{workspace}/permissions", { params: { workspace }, body: { permission, level } });
         }
         return { done: "permission" };
+      case "role-new":
+        await api("POST /api/w/{workspace}/roles", { params: { workspace }, body: { name: field("name"), capabilities: field.all("capabilities") } });
+        return { done: "roles" };
+      case "role-edit":
+        await api("PUT /api/w/{workspace}/roles/{id}", { params: { workspace, id: field("id") }, body: { name: field("name"), capabilities: field.all("capabilities") } });
+        return { done: "roles" };
+      case "role-remove":
+        await api("DELETE /api/w/{workspace}/roles/{id}", { params: { workspace, id: field("id") } });
+        return { done: "roles" };
       case "delete":
         await api("DELETE /api/w/{workspace}", { params: { workspace }, body: { confirm: field("confirm") } });
         return redirect("/app");
@@ -125,6 +143,15 @@ const DID: Record<string, string> = {
   "directory-role": "The identity provider changed the role of",
   retention: "decided that",
   "message-deleted": "deleted a message",
+  "role-defined": "named a role of the workspace's own:",
+  "role-redefined": "changed a role of the workspace's own:",
+  "role-removed": "removed the role of the workspace's own",
+  "role-granted": "gave a role of the workspace's own:",
+  "role-revoked": "took a role of the workspace's own away:",
+  "directory-role-granted": "The identity provider gave a role of the workspace's own:",
+  "directory-role-revoked": "The identity provider took a role of the workspace's own away:",
+  "moderator-named": "named a moderator:",
+  "moderator-removed": "took the name of moderator from",
   notifications: "decided that",
   sessions: "decided that",
   permission: "decided that",
@@ -151,28 +178,74 @@ type Full = {
   actions: Action[];
   moreActions: boolean;
   permissions: PermissionSetting[];
+  roles: CustomRole[];
   sessions: SessionPolicyView;
   exports: Transfer[];
   actionData?: Data;
 };
 
-export default function Settings(props: Full | { limited: true }) {
+type Limited = { limited: true; emoji: boolean; integrations: IntegrationList | null; actions: Action[]; moreActions: boolean; record: boolean };
+
+export default function Settings(props: Full | Limited) {
   const t = useT();
   if ("limited" in props) {
+    // what a member holds of this page: the emoji alone keep the page's old name
+    const only = props.emoji && !props.integrations && !props.record;
     return (
       <main className="page">
-        <h1>{t("Workspace emoji")}</h1>
-        <EmojiShelf />
+        <h1>{only ? t("Workspace emoji") : t("Workspace settings")}</h1>
+        {props.emoji && <EmojiShelf />}
+        {props.integrations && <Integrations list={props.integrations} />}
+        {props.record && <RecordPanel actions={props.actions} moreActions={props.moreActions} owner={false} />}
       </main>
     );
   }
   return <WorkspaceSettings {...props} />;
 }
 
-function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, moreActions, integrations, permissions, sessions, exports, actionData }: Full) {
+// what was done in the workspace, as its record keeps it: the admins', and
+// a role's that reads it
+function RecordPanel({ actions, moreActions, owner }: { actions: Action[]; moreActions: boolean; owner: boolean }) {
   const t = useT();
   const { view } = useFrame();
   const local = useHydrated();
+  const slug = view.workspace.slug;
+  return (
+    <section className="panel" id="record">
+      <h2>{t("What was done here")}</h2>
+      <p className="quiet">{t("Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.")}</p>
+      {owner && (
+        <p>
+          <a className="button small quiet-button" href={href("/w/[slug]/security", { slug })}>
+            <Icon name="shield" size={15} /> {t("The security log")}
+          </a>{" "}
+          <span className="quiet">{t("Tokens, webhooks, roles and exports, with the network and the browser: for owners.")}</span>
+        </p>
+      )}
+      <ul className="record">
+        {actions.map((a) => (
+          <li key={a.id}>
+            <time dateTime={a.at}>{dateTime(a.at, local)}</time>
+            <span>
+              <strong>{a.actor}</strong> {t(DID[a.action] ?? a.action)} {a.target}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {moreActions && (
+        <p>
+          <a className="button quiet" href={`/w/${slug}/settings?before=${actions[actions.length - 1].id}#record`}>
+            {t("Earlier")}
+          </a>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, moreActions, integrations, permissions, roles, sessions, exports, actionData }: Full) {
+  const t = useT();
+  const { view } = useFrame();
   const owner = view.workspace.role === "owner";
   const slug = view.workspace.slug;
   const wrong = (intent: string) => actionData?.intent === intent && actionData.error;
@@ -261,6 +334,8 @@ function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, mor
           )}
         </section>
 
+        <RolesPanel roles={roles} owner={owner} names={new Map((view.members ?? []).map((p) => [p.id, p.displayName]))} actionData={actionData} />
+
         <EmojiShelf />
 
         <Integrations list={integrations} />
@@ -314,35 +389,7 @@ function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, mor
           </p>
         </section>
 
-        <section className="panel" id="record">
-          <h2>{t("What was done here")}</h2>
-          <p className="quiet">{t("Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.")}</p>
-          {owner && (
-            <p>
-              <a className="button small quiet-button" href={href("/w/[slug]/security", { slug })}>
-                <Icon name="shield" size={15} /> {t("The security log")}
-              </a>{" "}
-              <span className="quiet">{t("Tokens, webhooks, roles and exports, with the network and the browser: for owners.")}</span>
-            </p>
-          )}
-          <ul className="record">
-            {actions.map((a) => (
-              <li key={a.id}>
-                <time dateTime={a.at}>{dateTime(a.at, local)}</time>
-                <span>
-                  <strong>{a.actor}</strong> {t(DID[a.action] ?? a.action)} {a.target}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {moreActions && (
-            <p>
-              <a className="button quiet" href={`/w/${slug}/settings?before=${actions[actions.length - 1].id}#record`}>
-                {t("Earlier")}
-              </a>
-            </p>
-          )}
-        </section>
+        <RecordPanel actions={actions} moreActions={moreActions} owner={owner} />
 
         {owner && (
           <section className="panel">

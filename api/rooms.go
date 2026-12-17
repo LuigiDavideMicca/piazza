@@ -14,6 +14,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 )
 
@@ -23,14 +24,15 @@ import (
 
 // mayNotWrite is why this person may not write in a room they can read, or
 // "" when they may. A room of announcements is written in by its keepers
-// and read by everybody; answering with a reaction is still everybody's.
+// and its moderators, and read by everybody; answering with a reaction is
+// still everybody's.
 // A public room one has left is read from outside: nothing is written in
 // it, by any role, until they are back in.
 func mayNotWrite(ctx context.Context, c Channel, m Membership) string {
 	if c.Left {
 		return leftWords
 	}
-	if c.Posting == "admins" && !m.Role.atLeast(RoleAdmin) {
+	if c.Posting == "admins" && !moderates(ctx, m, c) {
 		return "only the admins of the workspace write in this room"
 	}
 	return ""
@@ -367,7 +369,7 @@ func setGroupMembers(ctx context.Context, tx *sql.Tx, groupID, workspaceID int64
 
 //borgo:route POST /api/w/{workspace}/groups
 func createGroup(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}
@@ -421,7 +423,7 @@ func keptBySCIM(w http.ResponseWriter, r *http.Request, groupID int64) bool {
 
 //borgo:route PUT /api/w/{workspace}/groups/{id}
 func changeGroup(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}
@@ -460,7 +462,7 @@ func changeGroup(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route DELETE /api/w/{workspace}/groups/{id}
 func removeGroup(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageGroups)
 	if !ok {
 		return
 	}

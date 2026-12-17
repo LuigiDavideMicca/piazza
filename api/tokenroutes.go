@@ -20,6 +20,13 @@ const (
 )
 
 var tokenRoutes = map[string]tokenNeed{
+	"DELETE /api/w/{workspace}/channels/{channel}/moderators/{user}":            tokenNever,
+	"DELETE /api/w/{workspace}/roles/{id}":                                      tokenNever,
+	"GET /api/w/{workspace}/roles":                                              tokenNever,
+	"POST /api/w/{workspace}/channels/{channel}/moderators":                     tokenNever,
+	"POST /api/w/{workspace}/roles":                                             tokenNever,
+	"PUT /api/w/{workspace}/members/{user}/roles":                               tokenNever,
+	"PUT /api/w/{workspace}/roles/{id}":                                         tokenNever,
 	"DELETE /api/admin/jobs/{id}":                                               tokenNever,
 	"DELETE /api/admin/settings/{key}":                                          tokenNever,
 	"DELETE /api/admin/users/{user}":                                            tokenNever,

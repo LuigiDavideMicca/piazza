@@ -12,7 +12,9 @@ export const head = titled(({ t }) => t("Reports"), { in: "workspace" });
 // they reported themselves and what became of it
 export async function loader(context: LoaderContext) {
   const { view } = await frame(context);
-  const admin = view.workspace.role === "owner" || view.workspace.role === "admin";
+  // whoever handles reports: the admins, a role that handles them, the
+  // moderators of a room for its own
+  const admin = view.can.handleReports || view.can.moderateRooms || (view.moderates ?? []).length > 0;
   const where = { params: { workspace: context.params.slug } };
   const asked = new URL(context.request.url).searchParams;
   const handled = asked.get("status") === "handled";

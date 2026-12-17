@@ -1052,7 +1052,8 @@ export function Room({
     meName: me.username,
     locked: channel.archived || channel.left,
     canPin: detail.canPin,
-    canManage: detail.canManage,
+    // whoever keeps the room in order: its admins and its moderators
+    canManage: detail.canManage || detail.canModerate,
     onTopLink: detail.canPin ? topLink : undefined,
     // an answer is written in the thread of what it answers
     onReply: (message) => openThread(message.threadRoot || message.id),

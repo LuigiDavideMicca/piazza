@@ -868,6 +868,20 @@ export interface Can {
   callRoom: boolean;
   pin: boolean;
   addEmoji: boolean;
+  manageIntegrations: boolean;
+  manageGroups: boolean;
+  handleReports: boolean;
+  moderateRooms: boolean;
+  seeStatistics: boolean;
+  readRecord: boolean;
+}
+
+export interface CustomRole {
+  id: number;
+  name: string;
+  capabilities: Array<string> | null;
+  holders: Array<number> | null;
+  byDirectory: Array<number> | null;
 }
 
 export interface ThreadCounts {
@@ -893,6 +907,8 @@ export interface WorkspaceView {
   maxUploadMb: number;
   emoji: Array<CustomEmoji> | null;
   can: Can;
+  roles: Array<CustomRole> | null;
+  moderates: Array<number> | null;
   namedElsewhere: number;
   voice: boolean;
   voiceMax: number;
@@ -976,6 +992,9 @@ export interface ChannelDetail {
   canCall: boolean;
   canPin: boolean;
   links: Array<RoomLink> | null;
+  canModerate: boolean;
+  canNameModerators: boolean;
+  moderators: Array<number> | null;
 }
 
 // ChannelPatch as encoding/json reads it, which is not
@@ -1277,6 +1296,14 @@ export interface Vote$Request {
   on?: boolean | null;
 }
 
+// ModeratorForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface ModeratorForm$Request {
+  userId?: number | null;
+}
+
 // MuteToggle as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1465,6 +1492,7 @@ export interface DirectoryRule {
   group: string;
   role: string;
   rooms: Array<DirectoryRoom> | null;
+  roles: Array<number> | null;
 }
 
 export interface SCIMToken {
@@ -1509,6 +1537,7 @@ export interface NewDirectoryRule$Request {
   group?: string | null;
   role?: string | null;
   rooms?: Array<number> | null;
+  roles?: Array<number> | null;
 }
 
 export interface SCIMTokenMade {
@@ -1753,6 +1782,14 @@ export interface Comeback$Request {
   until?: string | null;
 }
 
+// MemberRoles as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface MemberRoles$Request {
+  roleIds?: Array<number> | null;
+}
+
 // GuestUntil as encoding/json reads it, which is not
 // the response it writes: a field the decoder never receives is not an
 // error, and neither is one that arrives null, so every property below
@@ -1942,6 +1979,20 @@ export interface RetentionPreview {
   pinned: number;
   held: number;
   oldest: string | null;
+}
+
+export interface RoleList {
+  roles: Array<CustomRole> | null;
+  capabilities: Array<string> | null;
+}
+
+// RoleForm as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoleForm$Request {
+  name?: string | null;
+  capabilities?: Array<string> | null;
 }
 
 export interface ScheduledList {
@@ -2357,6 +2408,8 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/thread/read": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/unread": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/messages/{message}/vote": { response: Message; request: Vote$Request };
+    "POST /api/w/{workspace}/channels/{channel}/moderators": { response: Done; request: ModeratorForm$Request };
+    "DELETE /api/w/{workspace}/channels/{channel}/moderators/{user}": { response: Done };
     "POST /api/w/{workspace}/channels/{channel}/mute": { response: __app_Channel; request: MuteToggle$Request };
     "POST /api/w/{workspace}/channels/{channel}/notify": { response: NotifyLevel; request: NotifyLevel$Request };
     "GET /api/w/{workspace}/channels/{channel}/pins": { response: MessageList };
@@ -2411,6 +2464,7 @@ declare module "borgo-framework" {
     "POST /api/w/{workspace}/members/{user}/claim": { response: Invite; request: ClaimInvite$Request };
     "POST /api/w/{workspace}/members/{user}/deactivate": { response: Done };
     "POST /api/w/{workspace}/members/{user}/reactivate": { response: Done; request: Comeback$Request };
+    "PUT /api/w/{workspace}/members/{user}/roles": { response: Done; request: MemberRoles$Request };
     "PUT /api/w/{workspace}/members/{user}/until": { response: Done; request: GuestUntil$Request };
     "GET /api/w/{workspace}/notify-detail": { response: NotifyDetail };
     "PUT /api/w/{workspace}/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
@@ -2429,6 +2483,10 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/retention": { response: Retention };
     "PUT /api/w/{workspace}/retention": { response: Retention; request: Retention$Request };
     "POST /api/w/{workspace}/retention/preview": { response: RetentionPreview; request: RetentionTrial$Request };
+    "GET /api/w/{workspace}/roles": { response: RoleList };
+    "POST /api/w/{workspace}/roles": { response: CustomRole; request: RoleForm$Request };
+    "DELETE /api/w/{workspace}/roles/{id}": { response: Done };
+    "PUT /api/w/{workspace}/roles/{id}": { response: CustomRole; request: RoleForm$Request };
     "GET /api/w/{workspace}/rooms/left": { response: ChannelList };
     "GET /api/w/{workspace}/saved": { response: FoundList };
     "GET /api/w/{workspace}/scheduled": { response: ScheduledList };

@@ -555,6 +555,21 @@ select {
   &.role-guest {
     border-style: dashed;
   }
+
+  // a role of the workspace's own: its name as the owner wrote it
+  &.role-custom {
+    text-transform: none;
+    letter-spacing: 0.02em;
+    border-color: var(--accent-strong);
+    color: var(--accent-strong);
+  }
+}
+
+.custom-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.2rem 0 0;
 }
 
 .badge {

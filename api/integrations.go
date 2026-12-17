@@ -209,7 +209,7 @@ func stopOrphanHooks(ctx context.Context, q interface {
 
 //borgo:route GET /api/w/{workspace}/integrations
 func listIntegrations(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
@@ -275,7 +275,7 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 
 //borgo:route POST /api/w/{workspace}/bots
 func createBot(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
@@ -318,11 +318,17 @@ func createBot(w http.ResponseWriter, r *http.Request) {
 //
 //borgo:route POST /api/w/{workspace}/bots/{id}/token
 func rollBotToken(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	// a new key is the bot's rooms in the hand that takes it: through a role
+	// of the workspace's own, never a room that hand does not read
+	if !m.Role.atLeast(RoleAdmin) && reachesBeyond(r.Context(), m, id) {
+		fail(w, http.StatusNotFound, "no such bot")
+		return
+	}
 	token := newToken()
 	var name string
 	err := db.DB.QueryRowContext(r.Context(),
@@ -344,11 +350,17 @@ var removedKind = map[string]string{"bot": "token.revoked", "webhook": "webhook.
 // removeBot takes away the account an integration spoke as, and with it
 // whatever was hung on it. What it said stays, as said by somebody gone.
 func removeBot(w http.ResponseWriter, r *http.Request, query, what string) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	// a role of the workspace's own acts in the rooms its holder reads, and
+	// takes nothing out of the others
+	if !m.Role.atLeast(RoleAdmin) && integrationBeyond(r.Context(), m, what, id) {
+		fail(w, http.StatusNotFound, map[string]string{"bot": "no such bot", "webhook": "no such webhook", "outgoing-hook": "no such outgoing-hook"}[what])
+		return
+	}
 	var name string
 	if err := db.DB.QueryRowContext(r.Context(), query, id, m.WorkspaceID).Scan(&name); err != nil {
 		fail(w, http.StatusNotFound, map[string]string{"bot": "no such bot", "webhook": "no such webhook", "outgoing-hook": "no such outgoing-hook"}[what])
@@ -399,7 +411,7 @@ func integrationRoom(w http.ResponseWriter, r *http.Request, m Membership, chann
 
 //borgo:route POST /api/w/{workspace}/webhooks
 func createWebhook(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
@@ -653,7 +665,7 @@ var outgoingClient = func() *http.Client {
 
 //borgo:route POST /api/w/{workspace}/outgoing
 func createOutgoing(w http.ResponseWriter, r *http.Request) {
-	me, m, ok := require(w, r, RoleAdmin)
+	me, m, ok := requireTo(w, r, access.ManageIntegrations)
 	if !ok {
 		return
 	}
@@ -962,4 +974,36 @@ func deliver(ctx context.Context, address, secret, delivery string, ev hookEvent
 		return res.StatusCode, "", nil
 	}
 	return res.StatusCode, reply.Text, nil
+}
+
+// reachesBeyond says whether a bot is in a room - private, or a
+// conversation - that this person does not read.
+func reachesBeyond(ctx context.Context, m Membership, botID int64) bool {
+	var beyond bool
+	if err := db.DB.QueryRowContext(ctx,
+		`select exists (select 1 from channel_members cm join channels c on c.id = cm.channel_id
+		                 where cm.user_id = $1 and c.workspace_id = $2 and c.kind <> 'public'
+		                   and not exists (select 1 from channel_members mine where mine.channel_id = c.id and mine.user_id = $3))`,
+		botID, m.WorkspaceID, m.UserID).Scan(&beyond); err != nil {
+		return true
+	}
+	return beyond
+}
+
+// integrationBeyond says whether an integration is tied to a room, or holds
+// one, that this person does not read
+func integrationBeyond(ctx context.Context, m Membership, what string, id int64) bool {
+	switch what {
+	case "webhook", "outgoing-hook":
+		table := map[string]string{"webhook": "webhooks", "outgoing-hook": "outgoing_hooks"}[what]
+		var room, bot int64
+		if err := db.DB.QueryRowContext(ctx, `select channel_id, user_id from `+table+` where id = $1 and workspace_id = $2`, id, m.WorkspaceID).Scan(&room, &bot); err != nil {
+			return false // answered as not found by the delete
+		}
+		if _, err := readableChannel(ctx, room, m); err != nil {
+			return true
+		}
+		return reachesBeyond(ctx, m, bot)
+	}
+	return reachesBeyond(ctx, m, id)
 }

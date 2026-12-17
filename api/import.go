@@ -285,6 +285,8 @@ type importer struct {
 	usernames map[string]string
 	rooms     map[string]int64
 	slugs     map[string]string
+	// the workspace's own roles, by name
+	roles map[string]int64
 	// a placeholder for whoever the archive has only a name for
 	named      map[string]int64
 	takenSlugs map[string]bool
@@ -404,6 +406,9 @@ func (in *importer) fill() error {
 		return err
 	}
 	if err := in.bringRooms(); err != nil {
+		return err
+	}
+	if err := in.bringRoles(); err != nil {
 		return err
 	}
 	if err := in.bringDirectory(); err != nil {
@@ -606,6 +611,71 @@ var scimIDRe = regexp.MustCompile(`^[a-f0-9]{32}$`)
 // on where it was. Each is taken only as piazza would have made it, and
 // what is not is passed over and counted. No token comes with it: the
 // report says how many the workspace had, to be made again.
+// bringRoles brings the roles the workspace named for itself, each with the
+// capabilities piazza knows of, given to whoever came in as a member or an
+// admin; and the moderators of each room, among its readers. A guest holds
+// none of either.
+func (in *importer) bringRoles() error {
+	in.roles = map[string]int64{}
+	for _, role := range in.m.Roles {
+		name := strings.TrimSpace(role.Name)
+		if len(in.roles) >= maxRoles || name == "" || utf8.RuneCountInString(name) > maxRoleNameLen || strings.ContainsFunc(name, unicode.IsControl) {
+			in.skip("roles", 1)
+			continue
+		}
+		if _, dupe := in.roles[strings.ToLower(name)]; dupe {
+			in.skip("roles", 1)
+			continue
+		}
+		var id int64
+		if err := in.tx.QueryRowContext(in.ctx,
+			`insert into workspace_roles (workspace_id, name, capabilities) values ($1, $2, $3) returning id`,
+			in.ws, name, orderedCapabilities(role.Capabilities)).Scan(&id); err != nil {
+			return err
+		}
+		in.roles[strings.ToLower(name)] = id
+		for _, h := range role.People {
+			user, ok := in.people[h.Person]
+			if !ok {
+				continue
+			}
+			source := "hand"
+			if h.Source == "directory" {
+				source = "directory"
+			}
+			if err := in.exec(
+				`insert into member_roles (workspace_id, user_id, role_id, source)
+				 select $1, $2, $3, $4 where exists (
+				   select 1 from memberships where workspace_id = $1 and user_id = $2 and role <> 'guest'
+				   union all select 1 from memberships_away where workspace_id = $1 and user_id = $2 and role <> 'guest')
+				 on conflict do nothing`, in.ws, user, id, source); err != nil {
+				return err
+			}
+		}
+	}
+	for _, r := range in.m.Rooms {
+		room, ok := in.rooms[r.Ref]
+		if !ok || r.Kind == "dm" {
+			continue
+		}
+		for _, ref := range r.Moderators {
+			user, ok := in.people[ref]
+			if !ok {
+				continue
+			}
+			if err := in.exec(
+				`insert into channel_moderators (channel_id, user_id, named_by)
+				 select c.id, $2, $3 from channels c join memberships mem on mem.workspace_id = c.workspace_id and mem.user_id = $2
+				  where c.id = $1 and mem.role <> 'guest'
+				    and (c.kind = 'public' or exists (select 1 from channel_members cm where cm.channel_id = c.id and cm.user_id = $2))
+				 on conflict do nothing`, room, user, in.task.userID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (in *importer) bringDirectory() error {
 	d := in.m.Directory
 	if d == nil {
@@ -641,10 +711,17 @@ func (in *importer) bringDirectory() error {
 		if id, ok := in.people[r.CreatedBy]; ok {
 			by = id
 		}
+		// the roles of the workspace's own it gives, as far as they came too
+		roles := []int64{}
+		for _, name := range r.Roles {
+			if id, ok := in.roles[strings.ToLower(name)]; ok && !slices.Contains(roles, id) {
+				roles = append(roles, id)
+			}
+		}
 		var id int64
 		err := in.tx.QueryRowContext(in.ctx,
-			`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, $2, nullif($3, ''), $4, $5)
-			 on conflict (workspace_id, lower(group_name)) do nothing returning id`, in.ws, group, string(role), rooms, by).Scan(&id)
+			`insert into directory_rules (workspace_id, group_name, role, rooms, created_by, custom_roles) values ($1, $2, nullif($3, ''), $4, $5, $6)
+			 on conflict (workspace_id, lower(group_name)) do nothing returning id`, in.ws, group, string(role), rooms, by, roles).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			in.skip("directory", 1)
 			continue
