@@ -33,7 +33,10 @@ docker run -d --name "$name" --cpus 0.5 \
   osixia/openldap@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28 \
   --copy-service > /dev/null
 for i in $(seq 1 60); do
-  if docker exec "$name" ldapsearch -x -H ldap://localhost -b ou=people,dc=example,dc=test -D cn=admin,dc=example,dc=test -w admin-secret-1 "(uid=ada)" uid 2>/dev/null | grep -q "uid: ada"; then
+  # read whole, then looked at: with pipefail, grep -q leaving early would fail the
+  # search it answered (SIGPIPE), and the wait would run out on a directory that is up
+  found="$(docker exec "$name" ldapsearch -x -H ldap://localhost -b ou=people,dc=example,dc=test -D cn=admin,dc=example,dc=test -w admin-secret-1 "(uid=ada)" uid 2>/dev/null || true)"
+  if grep -q "uid: ada" <<< "$found"; then
     echo "$dir/ca.crt"
     exit 0
   fi
