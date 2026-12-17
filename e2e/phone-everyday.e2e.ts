@@ -87,6 +87,11 @@ test("a wide table, every room read, somebody added and the workspace's own reac
   await picker.getByRole("button", { name: ":ourparrot:" }).first().tap();
   await expect(message.getByRole("button", { name: ":ourparrot:, 1" })).toBeVisible();
   await fingerSized(message.locator(".reactions"), "the reactions");
+  // the pinned messages' button and a name in a message: drawn as they were,
+  // pressed by a finger's 44 points (0.8's report had them at 31 x 40 and
+  // a line of text)
+  await fingerSized(page.locator(".room-tools"), "the pinned messages' button");
+  await fingerSized(message.locator(".byline"), "a name in a message");
 
   // somebody added to a conversation, by a finger
   const pair = await api(marco, "POST", `${W}/dms`, { userId: olga.id });
