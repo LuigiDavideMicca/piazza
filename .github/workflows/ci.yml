@@ -442,7 +442,7 @@ jobs:
           grep -q '<title>Accedi · piazza</title>' login.it.html
           # a cached public page is kept in each language: the document says the reader's
           curl -fsS -H 'Accept-Language: it' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="it"'
-          curl -fsS -H 'Accept-Language: de' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
+          curl -fsS -H 'Accept-Language: sv' http://localhost:3900/privacy | grep -Eq '<html[^>]* lang="en"'
       # The same image, read by a scanner: the packages of its system, the Go binary and what
       # node_modules holds, against the published vulnerabilities. First everything HIGH and
       # CRITICAL is printed, to be read. Then the check: one that has a fix to take fails the
