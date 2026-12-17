@@ -140,6 +140,9 @@ describe("the reference of this api", () => {
     expect(Object.keys(op("/api/w/{workspace}/channels", "post").responses)).toEqual(["201", "default"]);
     expect(Object.keys(op("/api/scim/v2/Users/{id}", "delete").responses)).toEqual(["204", "default"]);
     expect(Object.keys(op("/api/sso/start", "get").responses)).toEqual(["303", "default"]);
+    // borgo's own handlers behind piazza's, which borgogen does not follow (FRICTION.md F43)
+    expect(query(op("/api/sso/start", "get"))).toEqual(["next"]);
+    expect(Object.keys(op("/api/logout", "post").responses)).toEqual(["204", "default"]);
     // no route is left with a range where its status should be
     expect(JSON.stringify(doc.paths)).not.toContain('"2XX"');
     for (const [path, method] of [["/api/instance", "get"], ["/api/login", "post"], ["/api/hooks/{token}", "post"], ["/api/openapi.json", "get"]]) {

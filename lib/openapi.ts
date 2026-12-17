@@ -199,12 +199,13 @@ export function parseRoutes(json: string): RouteRecord[] {
 // a route whose handler ends in one of borgo's, which borgogen follows only
 // when it is mounted itself (FRICTION.md F43): piazza's logout sets the
 // language cookie first, and the provider's doors are oidc.Flow's behind
-// piazza's limit and its 404 for a server without a provider
-const OWN_HANDLER_STATUS: Record<string, number[]> = {
-  "POST /api/logout": [204],
-  "GET /api/sso/start": [303],
-  "GET /api/sso/callback": [303],
-  "POST /api/sso/backchannel": [200],
+// piazza's limit and its 404 for a server without a provider. What borgo's
+// handler reads and answers is said here
+const OWN_HANDLERS: Record<string, { status: number[]; query?: string[] }> = {
+  "POST /api/logout": { status: [204] },
+  "GET /api/sso/start": { status: [303], query: ["next"] },
+  "GET /api/sso/callback": { status: [303], query: ["code", "error", "error_description", "state"] },
+  "POST /api/sso/backchannel": { status: [200] },
 };
 
 export function sessionOf(r: RouteRecord): Session {
@@ -215,8 +216,7 @@ export function sessionOf(r: RouteRecord): Session {
 }
 
 export function statusOf(r: RouteRecord): number[] {
-  const own = OWN_HANDLER_STATUS[r.pattern];
-  const codes = own ?? r.status;
+  const codes = OWN_HANDLERS[r.pattern]?.status ?? r.status;
   // a handler that names no status answers 200, as Go answers a body
   // written without one
   return codes.length ? [...codes].sort((a, b) => a - b) : [200];
@@ -346,7 +346,7 @@ export function build(src: Sources) {
     const words = r.doc ?? "";
     const params = [
       ...[...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } })),
-      ...[...r.query].sort().map((name) => ({ name, in: "query", required: false, schema: { type: "string" } })),
+      ...[...new Set([...r.query, ...(OWN_HANDLERS[key]?.query ?? [])])].sort().map((name) => ({ name, in: "query", required: false, schema: { type: "string" } })),
     ];
     const codes = statusOf(r);
     const odd = NOT_JSON[key];

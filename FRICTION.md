@@ -1218,7 +1218,7 @@ the doors of `oidc.Flow` (`Start`, `Callback`, `BackChannel`) that piazza
 calls behind its own limit.
 **Cost:** piazza's `refuse` and `scimSend` write with
 `bytes.NewReader(raw).WriteTo(w)`, which borgogen does not see, and
-lib/openapi.ts holds the statuses of logout and the provider's doors by
+lib/openapi.ts holds the statuses and the query of logout and the provider's doors by
 hand.
 **Shape of a fix:** a write in a function that has already called
 `WriteHeader` with a status (constant or not) adds nothing; and borgo's
