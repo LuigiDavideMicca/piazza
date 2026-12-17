@@ -223,6 +223,9 @@ func roleLine(name string, caps []string) string {
 	return name + ": " + strings.Join(caps, ", ")
 }
 
+// A role named by an owner: a name, and capabilities from the list every
+// workspace has (RoleList.capabilities).
+//
 //borgo:route POST /api/w/{workspace}/roles
 func defineRole(w http.ResponseWriter, r *http.Request) {
 	me, m, ok := require(w, r, RoleOwner)
@@ -289,6 +292,9 @@ func holdersOf(ctx context.Context, q querier, roleID int64) []int64 {
 	return idsOf(ids)
 }
 
+// A role renamed, or given other capabilities, by an owner: whoever holds it
+// holds what it says now.
+//
 //borgo:route PUT /api/w/{workspace}/roles/{id}
 func redefineRole(w http.ResponseWriter, r *http.Request) {
 	me, m, ok := require(w, r, RoleOwner)
@@ -353,6 +359,9 @@ func redefineRole(w http.ResponseWriter, r *http.Request) {
 	borgo.JSON(w, http.StatusOK, CustomRole{ID: id, Name: name, Capabilities: caps, Holders: []int64{}, ByDirectory: []int64{}})
 }
 
+// A role removed by an owner, from everybody who held it and from every rule
+// of the identity provider that gave it.
+//
 //borgo:route DELETE /api/w/{workspace}/roles/{id}
 func removeRole(w http.ResponseWriter, r *http.Request) {
 	_, m, ok := require(w, r, RoleOwner)

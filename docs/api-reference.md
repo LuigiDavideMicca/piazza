@@ -298,6 +298,8 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/thread/read` | yes | `write` |  |  | `200` `Done` | The thread is read to its end |
 | `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/unread` | yes | `write` |  |  | `200` `Done` | Back among the unread, from this message on |
 | `POST` | `/api/w/{workspace}/channels/{channel}/messages/{message}/vote` | yes | `write` |  | `Vote$Request` | `200` `Message` |  |
+| `POST` | `/api/w/{workspace}/channels/{channel}/moderators` | yes | - |  | `ModeratorForm$Request` | `200` `Done` | A moderator is named by an admin or an owner who reads the room, among the members and admins who read it too |
+| `DELETE` | `/api/w/{workspace}/channels/{channel}/moderators/{user}` | yes | - |  |  | `200` `Done` | By an admin or an owner, or by the moderator stepping down. |
 | `POST` | `/api/w/{workspace}/channels/{channel}/mute` | yes | `write` |  | `MuteToggle$Request` | `200` `Channel` | a muted room keeps counting and stops ringing. |
 | `POST` | `/api/w/{workspace}/channels/{channel}/notify` | yes | `write` |  | `NotifyLevel$Request` | `200` `NotifyLevel` |  |
 | `GET` | `/api/w/{workspace}/channels/{channel}/pins` | yes | `read` |  |  | `200` `MessageList` |  |
@@ -420,6 +422,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `POST` | `/api/w/{workspace}/members/{user}/claim` | yes | - |  | `ClaimInvite$Request` | `201` `Invite` |  |
 | `POST` | `/api/w/{workspace}/members/{user}/deactivate` | yes | - |  |  | `200` `Done` | The lines are removeMember's |
 | `POST` | `/api/w/{workspace}/members/{user}/reactivate` | yes | - |  | `Comeback$Request` | `200` `Done` | Back as they went |
+| `PUT` | `/api/w/{workspace}/members/{user}/roles` | yes | - |  | `MemberRoles$Request` | `200` `Done` | The roles one person holds, all at once |
 | `PUT` | `/api/w/{workspace}/members/{user}/until` | yes | - |  | `GuestUntil$Request` | `200` `Done` | A guest's last day, set, moved or taken away by an admin. |
 | `GET` | `/api/w/{workspace}/members/away` | yes | `read` |  |  | `200` `AwayList` | who is away, for the admins who bring them back |
 | `POST` | `/api/w/{workspace}/members/role` | yes | - |  | `RoleChange$Request` | `200` `Membership` |  |
@@ -480,6 +483,15 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | `GET` | `/api/w/{workspace}/retention` | yes | - |  |  | `200` `Retention` |  |
 | `PUT` | `/api/w/{workspace}/retention` | yes | - |  | `Retention$Request` | `200` `Retention` |  |
 | `POST` | `/api/w/{workspace}/retention/preview` | yes | - |  | `RetentionTrial$Request` | `200` `RetentionPreview` |  |
+
+## workspace: roles
+
+| | Route | Signed in | Token | Query | Takes | Answers | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/w/{workspace}/roles` | yes | - |  |  | `200` `RoleList` | the roles of the workspace, and what a role may hold |
+| `POST` | `/api/w/{workspace}/roles` | yes | - |  | `RoleForm$Request` | `201` `CustomRole` | A role named by an owner |
+| `DELETE` | `/api/w/{workspace}/roles/{id}` | yes | - |  |  | `200` `Done` | A role removed by an owner, from everybody who held it and from every rule of the identity provider that gave it. |
+| `PUT` | `/api/w/{workspace}/roles/{id}` | yes | - |  | `RoleForm$Request` | `200` `CustomRole` | A role renamed, or given other capabilities, by an owner |
 
 ## workspace: rooms
 
@@ -623,23 +635,24 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `AwayList`: `people` AwayMember[] | null
 - `AwayMember`: `id` number, `username` string, `displayName` string, `avatar` string, `role` "owner" | "admin" | "member" | "guest", `why` string, `since` string, `until` string | null, `by` string, `claimEmail` string
 - `Bot`: `id` number, `name` string, `username` string, `lastUsed` string | null
-- `Can`: `openPublicRoom` boolean, `openPrivateRoom` boolean, `invite` boolean, `callRoom` boolean, `pin` boolean, `addEmoji` boolean
+- `Can`: `openPublicRoom` boolean, `openPrivateRoom` boolean, `invite` boolean, `callRoom` boolean, `pin` boolean, `addEmoji` boolean, `manageIntegrations` boolean, `manageGroups` boolean, `handleReports` boolean, `moderateRooms` boolean, `seeStatistics` boolean, `readRecord` boolean
 - `Changed`: `workspace` string
 - `Channel`: `id` number, `workspaceId` number, `slug` string, `name` string, `kind` string, `topic` string, `archived` boolean, `unread` number, `mentions` number, `muted` boolean, `peerId` number, `peerName` string, `peerAvatar` string, `group` boolean, `posting` string, `calling` string, `default` boolean, `left` boolean, `starred` boolean, `notify` string
-- `ChannelDetail`: `channel` Channel, `members` Person[] | null, `canManage` boolean, `canCall` boolean, `canPin` boolean
+- `ChannelDetail`: `channel` Channel, `members` Person[] | null, `canManage` boolean, `canCall` boolean, `canPin` boolean, `canModerate` boolean, `canNameModerators` boolean, `moderators` number[] | null
 - `ChannelInvite$Request`: `userId?` number | null
 - `ChannelList`: `channels` Channel[] | null
 - `ChannelPatch$Request`: `name?` string | null, `topic?` string | null, `archived?` boolean | null, `posting?` string | null, `kind?` string | null, `calling?` string | null, `default?` boolean | null
 - `ClaimInvite$Request`: `email?` string | null
 - `Comeback$Request`: `until?` string | null
 - `CustomEmoji`: `name` string, `url` string, `by` number
+- `CustomRole`: `id` number, `name` string, `capabilities` string[] | null, `holders` number[] | null, `byDirectory` number[] | null
 - `DeadJob`: `id` number, `kind` string, `key` string, `attempts` number, `lastError` string, `createdAt` string, `diedAt` string
 - `DigestChoice`: `on` boolean
 - `DigestChoice$Request`: `on?` boolean | null
 - `DirectoryDecides$Request`: `decides?` boolean | null
 - `DirectoryPreview`: `leaving` string[] | null, `count` number
 - `DirectoryRoom`: `id` number, `name` string, `kind` string, `opens` boolean
-- `DirectoryRule`: `id` number, `group` string, `role` string, `rooms` DirectoryRoom[] | null
+- `DirectoryRule`: `id` number, `group` string, `role` string, `rooms` DirectoryRoom[] | null, `roles` number[] | null
 - `DirectoryView`: `provider` boolean, `providerName` string, `groupsClaim` string, `recheckHours` number, `decides` boolean, `rules` DirectoryRule[] | null, `scim` boolean, `scimUrl` string, `tokens` SCIMToken[] | null, `people` number, `groups` number
 - `Done`: `ok` boolean
 - `Draft`: `channelId` number, `thread` number, `body` string, `updatedAt` string | null
@@ -684,16 +697,18 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number
 - `LegalHolds`: `holds` LegalHold[] | null
 - `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
+- `MemberRoles$Request`: `roleIds?` number[] | null
 - `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"
 - `Message`: `id` number, `channelId` number, `userId` number, `username` string, `displayName` string, `avatar` string, `body` string, `createdAt` string, `editedAt` string | null, `pinned` boolean, `replyTo` Quote | null, `threadRoot` number, `alsoInRoom` boolean, `deleted` boolean, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null, `attachments` Attachment[] | null, `reactions` Reaction[] | null, `forward` Forwarded | null, `poll` Poll | null, `previews` Preview[] | null, `callRefused` boolean, `voice` VoiceNote | null
 - `MessageEdit$Request`: `body?` string | null
 - `MessageList`: `messages` Message[] | null, `hasMore` boolean, `hasNewer` boolean, `saved` number[] | null, `unread` ThreadUnread[] | null
 - `MessageRef`: `id` number
+- `ModeratorForm$Request`: `userId?` number | null
 - `MuteToggle$Request`: `muted?` boolean | null
 - `NewBot$Request`: `name?` string | null
 - `NewChannel$Request`: `slug?` string | null, `name?` string | null, `kind?` string | null, `topic?` string | null
 - `NewDM$Request`: `userId?` number | null, `userIds?` number[] | null
-- `NewDirectoryRule$Request`: `group?` string | null, `role?` string | null, `rooms?` number[] | null
+- `NewDirectoryRule$Request`: `group?` string | null, `role?` string | null, `rooms?` number[] | null, `roles?` number[] | null
 - `NewImport$Request`: `source?` string | null, `address?` string | null, `name?` string | null, `size?` number | null
 - `NewInvite$Request`: `role?` "owner" | "admin" | "member" | "guest" | null, `email?` string | null, `maxUses?` number | null, `days?` number | null, `until?` string | null, `rooms?` number[] | null
 - `NewInvites$Request`: `emails?` string[] | null, `role?` "owner" | "admin" | "member" | "guest" | null, `until?` string | null, `rooms?` number[] | null
@@ -774,6 +789,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `RetentionPreview`: `roomMessages` number, `dmMessages` number, `files` number, `voiceMessages` number, `pinned` number, `held` number, `oldest` string | null
 - `RetentionTrial$Request`: `days?` number | null, `dmDays?` number | null, `fileDays?` number | null, `voiceDays?` number | null, `rooms?` RoomRetention$Request[] | null, `channelId?` number | null, `roomDays?` number | null
 - `RoleChange$Request`: `username?` string | null, `role?` "owner" | "admin" | "member" | "guest" | null
+- `RoleForm$Request`: `name?` string | null, `capabilities?` string[] | null
+- `RoleList`: `roles` CustomRole[] | null, `capabilities` string[] | null
 - `RoomCommand`: `command` string, `bot` string
 - `RoomCommands`: `commands` RoomCommand[] | null
 - `RoomPlacement`: `section` number, `before` number
@@ -861,6 +878,6 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `WorkspaceDeletion$Request`: `confirm?` string | null
 - `WorkspaceList`: `workspaces` Workspace[] | null, `canCreate` boolean, `why` string
 - `WorkspacePatch$Request`: `name?` string | null
-- `WorkspaceView`: `workspace` Workspace, `channels` Channel[] | null, `members` Person[] | null, `online` number[] | null, `away` number[] | null, `notifyDetail` string, `groups` UserGroup[] | null, `maxUploadMb` number, `emoji` CustomEmoji[] | null, `can` Can, `namedElsewhere` number, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `fileSearch` boolean, `threads` ThreadCounts, `deactivated` number[] | null, `sections` SidebarSection[] | null, `draftsLocal` boolean, `reports` boolean, `reportsOpen` number, `reportContact` string, `personalTokens` boolean
+- `WorkspaceView`: `workspace` Workspace, `channels` Channel[] | null, `members` Person[] | null, `online` number[] | null, `away` number[] | null, `notifyDetail` string, `groups` UserGroup[] | null, `maxUploadMb` number, `emoji` CustomEmoji[] | null, `can` Can, `roles` CustomRole[] | null, `moderates` number[] | null, `namedElsewhere` number, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `fileSearch` boolean, `threads` ThreadCounts, `deactivated` number[] | null, `sections` SidebarSection[] | null, `draftsLocal` boolean, `reports` boolean, `reportsOpen` number, `reportContact` string, `personalTokens` boolean
 - `ErrorBody`: `error` string, `field?` string
 - `StreamEvent`: `topic` string, `data` anything
