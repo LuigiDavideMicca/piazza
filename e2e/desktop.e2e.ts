@@ -116,11 +116,19 @@ test("in its own title bar: the sky goes up under it, the bar moves the window, 
       return pressed
         .filter((el) => {
           const box = el.getBoundingClientRect();
-          return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== "hidden" && box.top < height;
+          // in sight: one waiting above the window for a key (the skip link) is not
+          return box.width > 0 && box.height > 0 && box.bottom > 0 && getComputedStyle(el).visibility !== "hidden" && box.top < height;
         })
         .map((el) => el.outerHTML.slice(0, 80));
     }, strip.height);
     expect(under, path).toEqual([]);
+    // and the skip link, brought out by the first Tab, comes out below the bar
+    const skip = page.locator(".skip-link").first();
+    if ((await skip.count()) > 0) {
+      await skip.focus();
+      expect((await skip.boundingBox())!.y, `${path} skip link`).toBeGreaterThanOrEqual(strip.height);
+      await skip.blur();
+    }
   }
   // the same window, narrow
   await page.setViewportSize({ width: 700, height: 800 });
