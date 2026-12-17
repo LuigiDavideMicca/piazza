@@ -38,7 +38,7 @@ Handlers hand the log names and fixed words. Everything they hand over passes th
 | `webhook.created`, `webhook.removed`, `outgoing.created`, `outgoing.removed` | incoming and outgoing webhooks |
 | `webhook.stopped`, `outgoing.stopped` | a hook stopped because whoever made it can no longer read its room (0.9), with nobody as who did it |
 | `export.account`, `export.workspace`, `export.log` | a copy of an account, of a workspace, or of this log taken (for a workspace: asked for, since 0.6 an export is prepared and then downloaded once) |
-| `import.workspace` | a workspace brought in from an archive, piazza's own or Slack's; the target says which |
+| `import.workspace` | a workspace brought in from an archive, piazza's own, Slack's, Mattermost's or Discord's; the target says which |
 | `member.claimed` | what an import kept for somebody, claimed through an invite written for it |
 | `role.changed`, `member.removed`, `settings.changed`, `workspace.renamed`, `workspace.closed` | what owners and admins did to a workspace: a role (from what to what), somebody shown the door, who may do what and how long messages are kept, its name, closing it |
 | `directory.in`, `directory.back`, `directory.out`, `directory.role` | what the identity provider's word did (0.8), with nobody as who did it: somebody let into the workspace, brought back, put away, given another role by a rule; with why, in fixed words |

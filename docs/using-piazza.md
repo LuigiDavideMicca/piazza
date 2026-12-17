@@ -356,4 +356,8 @@ The letters piazza sends you - a reset, a confirmation, a mention you missed, th
 1. In Slack, the workspace's owner exports it (*Settings & administration → Workspace settings → Import/Export data → Export*) and downloads the zip.
 2. On piazza, whoever may bring a workspace in - an instance admin, unless the server says otherwise - opens *Bring a workspace in* from the list of workspaces, chooses *Slack's export of a workspace*, the zip, a name and an address, and waits for the report.
 3. The channels are rooms, with their messages, threads, reactions and pins, formatted as piazza writes; private channels and conversations come in when the export holds them, readable by the same people. Whoever already has an account here with the same address is in the workspace; for everybody else, *People → Deactivated* lists them as brought in by an import, and *invite to claim* sends each an invite that makes what they wrote theirs.
-4. Files stay on Slack: each message that had one says its name. Download the ones that matter from Slack before it closes, and post them again.
+4. Files come when the zip holds them, or when a Slack token with `files:read` is given on the page; the token is used once and forgotten. Without either, each message that had one says its name.
+
+## Moving to piazza from Mattermost or Discord
+
+On *Bring a workspace in*, choose *Mattermost's bulk export* (the zip `mmctl export create` writes) or *A Discord server exported by DiscordChatExporter* (its JSON export, zipped), and name the team or the server if the export holds several. [Moving in](moving-in.md) says how to make each export, and what comes across and what does not.
