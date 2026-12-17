@@ -67,7 +67,7 @@ How to write, mention somebody, follow a thread, find things again and get aroun
 
 ## What whoever runs it decides
 
-One image serves a family server and a public one; the difference is the `.env`. [Configuration](docs/configuration.md) lists every variable.
+One image serves a family server and a public one; the difference is the `.env`. [Configuration](docs/configuration.md) lists every variable. [How big a server](docs/sizing.md): measured, 2,200 people connected at once and about 35 messages a second on 2 cores, the app under 200 MiB - a lower bound, with the method to measure your own.
 
 - **Who comes in**: `SIGNUPS` is `open`, `invite` (only the holder of an invite link) or `closed`. `WORKSPACE_CREATION` lets `anyone` open a workspace, or `admins` only. `SIGNUP_DOMAINS` keeps new accounts to addresses at some domains, and `OIDC_ISSUER` with its client id and secret adds sign-in through an identity provider. `REQUIRE_TWO_STEP` asks a second step at sign-in of the `admins` or of `everyone`, and `SSO_SECOND_STEP` says whether it is asked after the provider too.
 - **What the server reaches**: it fetches the pages messages link to unless `LINK_PREVIEWS=false`, and `OUTGOING_HOOKS` says where a workspace's webhooks may post - the public internet only, by default.
