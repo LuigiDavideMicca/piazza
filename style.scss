@@ -2858,8 +2858,8 @@ a.me {
     color: var(--ink-soft);
 
     code {
+      // full colour: a faded code fell under 4.5:1 on the paper (WCAG 1.4.3)
       font-size: 0.95em;
-      opacity: 0.85;
     }
   }
 

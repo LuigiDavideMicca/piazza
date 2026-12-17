@@ -308,7 +308,9 @@ jobs:
           bun probes/ldap.ts http://localhost:3000
           kill "$(cat app.pid)" "$(cat idp.pid)"; sleep 3
           # the Go side against the same directory: the package itself, and the api's sign-in
-          PIAZZA_LDAP_CA="$LDAP_CA_FILE" go test ./ldap ./api -run 'OpenLDAP|LDAPSignsIn'
+          # without SAML's group attribute, which this step sets for the app and which, with no
+          # provider's metadata beside it, stops piazza at its start - as it should
+          env -u SAML_GROUPS_ATTRIBUTE PIAZZA_LDAP_CA="$LDAP_CA_FILE" go test ./ldap ./api -run 'OpenLDAP|LDAPSignsIn'
           docker rm -f piazza-ldap > /dev/null
       - name: probes, with the attempt limits on
         run: |
