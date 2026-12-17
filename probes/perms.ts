@@ -80,7 +80,21 @@ for (const level of ["everyone", "guests", "owner", ""]) {
   expect(r.status === 400 && r.body.field === "level", `"${level}" is no level (${r.status})`);
 }
 const can = async (who: Client) => (await view(who)).can;
-expect(JSON.stringify(await can(marco)) === JSON.stringify({ openPublicRoom: true, openPrivateRoom: false, invite: false, callRoom: true, pin: true, addEmoji: false }), "a member's frame says what a member may do as shipped");
+expect(JSON.stringify(await can(marco)) === JSON.stringify({
+      openPublicRoom: true,
+      openPrivateRoom: false,
+      invite: false,
+      callRoom: true,
+      pin: true,
+      addEmoji: false,
+      // what a role of the workspace's own adds: a member with none holds none (probes/roles.ts)
+      manageIntegrations: false,
+      manageGroups: false,
+      handleReports: false,
+      moderateRooms: false,
+      seeStatistics: false,
+      readRecord: false,
+    }), "a member's frame says what a member may do as shipped");
 expect(Object.values(await can(gina)).every((v) => v === false), "a guest's says nothing at all");
 expect(Object.values(await can(ada)).every((v) => v === true) && Object.values(await can(olga)).every((v) => v === true), "an admin's and an owner's say everything");
 
