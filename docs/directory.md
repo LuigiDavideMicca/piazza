@@ -87,7 +87,7 @@ Twelve hundred requests a minute per token; thirty a minute per address with a t
 
 ## Not yet
 
-- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens.
+- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens: [FRICTION.md](../FRICTION.md) (F39) says what that needs, check by check.
 - **Asking the provider whether somebody still exists**, between sign-ins: the package keeps no refresh token. `OIDC_RECHECK` and SCIM stand for it.
 - **Entra's group overage**: somebody in more than 200 groups gets a note instead of the groups in their token; piazza keeps what it knew. Use SCIM, or Entra's *groups assigned to the application* option.
 - **Several providers** at once.

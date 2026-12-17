@@ -1030,3 +1030,69 @@ checked only by a run against a MinIO, and nothing checks that a redirect
 from a bucket is not followed. piazza's copy had both; it keeps the
 redirect one, through its own settings, and lost the header one with the
 code it tested.
+
+## On the way to piazza 0.9 · what 0.8 left open
+
+### F39 — MISSING · `oidc` verifies id tokens and not logout tokens
+
+**Doing:** letting the identity provider sign somebody out of piazza the
+moment it signs them out, or disables them - OpenID Connect Back-Channel
+Logout 1.0, which Keycloak, Okta, Authentik, Auth0 and Entra's
+`frontchannel`-less setups speak.
+**Found:** the provider POSTs a `logout_token` (form-encoded) to an address
+the app registered. It is a JWT signed with the same keys as the id token,
+and it must be checked the way an id token is checked - but not by
+`Provider.Verify`, which refuses it, and must: a logout token carries **no**
+`nonce` (the spec forbids one, so that an id token can never pass for a
+logout token, nor the reverse), and `Verify` believes a token only with the
+nonce of a sign-in. What the spec (§2.4 and §2.6) asks of the receiver:
+
+1. the signature, by a key of the provider's JWKS, with the algorithm the
+   key allows (RS256/ES256 as for id tokens, never `none`); the header's
+   `typ`, when present, is `logout+jwt`;
+2. `iss` is the provider, `aud` holds the client id (`azp` as for id
+   tokens), `iat` is there and not in the future, and `exp` is there and
+   not past (required since the final 1.0);
+3. `sub` or `sid` or both;
+4. `events` is an object with the member
+   `http://schemas.openid.net/event/backchannel-logout`, itself an object;
+5. **no `nonce`**;
+6. a `jti`, not seen before within the token's life: the replay check is
+   the receiver's, and needs a store;
+
+and the endpoint answers 200 with `Cache-Control: no-store` when it acted,
+400 with `{"error": "invalid_request"}` when the token is refused.
+
+**Cost:** piazza could verify the token itself - it has the JWKS fetching
+and signature code from before 1.4.2 in its history - but that is a second
+way of believing the provider's tokens, beside borgo's, in the one place a
+mistake signs nobody out and says nothing. Moving to borgo's `oidc` was done
+to have one. So piazza does not take back-channel logout in 0.9: `OIDC_RECHECK`
+and SCIM's `active: false` stand in for it (docs/directory.md#not-yet).
+
+**Shape of a fix:**
+
+```go
+// a logout token the provider signed for this client, checked as §2.6 asks
+type Logout struct {
+	Issuer    string
+	Subject   string    // "" when the token names a session only
+	SessionID string    // the `sid` claim, "" when it names a subject only
+	ID        string    // `jti`, for the receiver's replay check
+	IssuedAt  time.Time
+	Expires   time.Time
+}
+
+func (p *Provider) VerifyLogout(ctx context.Context, token string, now time.Time) (Logout, error)
+```
+
+with every refusal an `ErrToken`, as `Verify`'s are; and `Claims.SessionID`,
+the id token's `sid`, so that an app can tie a session to the provider's and
+sign out only that one when the token names a `sid`. A `Flow.BackChannel`
+handler - form body, `VerifyLogout`, a jti cache in the flow's store, the
+200/400 answers, then a hook `func(ctx, Logout) error` that signs the app's
+sessions out - would make it one line for an app on `Flow`; piazza, which
+keeps its own `Start` and `Callback` (F34), needs `VerifyLogout` alone.
+`backchannel_logout_supported` from the discovery document, exposed beside
+the endpoints, would let the app say on its admin page whether the provider
+can do it at all.
