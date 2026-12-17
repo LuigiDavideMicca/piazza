@@ -405,7 +405,7 @@ export default function ChannelPage({ detail, messages, hasMore, saved, waits, a
                           </select>
                         </label>
                         <button type="submit" className="button small">
-                          {t("Name")}
+                          {t("Name as moderator")}
                         </button>
                       </form>
                     )}
