@@ -7,6 +7,7 @@ import (
 	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -130,5 +131,49 @@ func TestBudgetsHoldUnderUploadsSentTogether(t *testing.T) {
 	wg.Wait()
 	if kept != 2 {
 		t.Errorf("%d files of 20 bytes kept under a quota of 50", kept)
+	}
+}
+
+// I7: the topics of a handshake are answered together, the same as each
+// would be answered alone
+func TestTopicsAreAnsweredTogether(t *testing.T) {
+	openForLog(t)
+	ctx := context.Background()
+	w := &world{t: t, ctx: ctx}
+	defer w.cleanup()
+	me, other := w.user("Sock Et", false), w.user("Out Sider", false)
+	ws := w.id(`insert into workspaces (slug, name) values ($1, 'Topics') returning id`, "topics-"+randomHex(4))
+	elsewhere := w.id(`insert into workspaces (slug, name) values ($1, 'Else') returning id`, "else-"+randomHex(4))
+	w.wss = append(w.wss, ws, elsewhere)
+	w.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member'), ($1, $3, 'owner'), ($4, $3, 'owner')`, ws, me, other, elsewhere)
+	open := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2) returning id`, ws, other)
+	secret := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'secret', 'secret', 'private', $2) returning id`, ws, other)
+	mine := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'mine', 'mine', 'private', $2) returning id`, ws, other)
+	far := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'far', 'far', 'public', $2) returning id`, elsewhere, other)
+	w.exec(`insert into channel_members (channel_id, user_id) values ($1, $2), ($1, $3), ($4, $3), ($5, $3)`, mine, me, other, secret, open)
+	w.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, open, me)
+	said := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'hi') returning id`, open, other)
+	hidden := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'psst') returning id`, secret, other)
+
+	n := func(kind string, id int64) string { return kind + ":" + strconv.FormatInt(id, 10) }
+	want := map[string]bool{
+		n("user", me): true, n("user", other): false,
+		n("workspace", ws): true, n("workspace", elsewhere): false,
+		n("channel", open): true, n("channel", mine): true, n("channel", secret): false, n("channel", far): false,
+		n("thread", said): true, n("thread", hidden): false,
+		"channel:x": false, "nonsense": false, "channel:007": false,
+	}
+	topics := make([]string, 0, len(want))
+	for topic := range want {
+		topics = append(topics, topic)
+	}
+	got := mayHold(ctx, Me{UserID: me}, topics)
+	for topic, held := range want {
+		if got[topic] != held {
+			t.Errorf("%s: held %v, want %v", topic, got[topic], held)
+		}
+		if alone := mayHold(ctx, Me{UserID: me}, []string{topic})[topic]; alone != held {
+			t.Errorf("%s alone: held %v, want %v", topic, alone, held)
+		}
 	}
 }
