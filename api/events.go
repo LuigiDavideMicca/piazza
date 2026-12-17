@@ -160,6 +160,11 @@ func init() { useBus(nil) }
 // directly where there is no bus
 func arrive(topic, event string, data json.RawMessage) error {
 	tapStreams(topic, event, data)
+	// a room's messages go to its sockets a few at a time when it is busy
+	// (fanout.go); the streams above had each as it came
+	if isRoomTopic(topic) {
+		return toRoom(topic, event, data)
+	}
 	return borgo.Deliver(topic, event, data)
 }
 

@@ -115,7 +115,13 @@ export function socket(c: Client, topic: string) {
   });
   // the code it was closed with: 4403 is the api refusing the topic
   const closed = new Promise<number>((resolve) => ws.addEventListener("close", (e) => resolve(e.code)));
-  ws.addEventListener("message", (e) => events.push(JSON.parse(String(e.data))));
+  // a busy room's messages come a few at a time ("messages", api/fanout.go):
+  // heard one by one, as a page takes them
+  ws.addEventListener("message", (e) => {
+    const f = JSON.parse(String(e.data));
+    if (f.event === "messages") for (const m of f.data.messages) events.push({ topic: f.topic, event: "message", data: m });
+    else events.push(f);
+  });
   const heard = (event: string) => events.filter((e) => e.event === event);
   return { ws, events, opened, closed, heard };
 }

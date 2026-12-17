@@ -802,19 +802,26 @@ export function Room({
     // read from outside, a room is a page: what is said in it as it is said
     // is for the people in it, and the api would refuse the topic
     const listen: typeof subscribe = channel.left ? () => ({ close() {} }) as ReturnType<typeof subscribe> : subscribe;
+    const said = (data: Message) => {
+      if (past.current) {
+        // appended here it would sit after a gap the page does not hold.
+        // Somebody else's is counted; your own takes you to where it is
+        if (data.userId === me.userId) goLatest.current();
+        else setBelow((n) => n + 1);
+        return;
+      }
+      setMessages((list) => merge(list, [data]));
+      setTyping(({ [data.userId]: _, ...rest }) => rest);
+      if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
+      markRead();
+    };
     const room = listen(`channel:${channel.id}`, (event, data) => {
       if (event === "message") {
-        if (past.current) {
-          // appended here it would sit after a gap the page does not hold.
-          // Somebody else's is counted; your own takes you to where it is
-          if (data.userId === me.userId) goLatest.current();
-          else setBelow((n) => n + 1);
-          return;
-        }
-        setMessages((list) => merge(list, [data]));
-        setTyping(({ [data.userId]: _, ...rest }) => rest);
-        if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
-        markRead();
+        said(data);
+      } else if ((event as string) === "messages") {
+        // a busy room's messages come a few at a time, in the order they
+        // were said (api/fanout.go)
+        for (const m of (data as unknown as { messages: Message[] }).messages ?? []) said(m);
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
       } else if (event === "message-deleted") {
@@ -848,12 +855,15 @@ export function Room({
         if (reconnected) readRoom(slug, channel.id);
       },
     });
-    // which threads wait for this reader is said to them alone
-    const own = subscribe(`user:${me.userId}`, (event, data) => {
+    // which threads wait for this reader is said to them alone, on the
+    // sidebar's socket (Shell), which passes it on here
+    const own = (e: Event) => {
+      const { event, data } = (e as CustomEvent<{ event: string; data: any }>).detail;
       if (event === "thread-activity" && data.channelId === channel.id) setWaits((known) => new Map(known).set(data.rootId, (known.get(data.rootId) ?? 0) + 1));
       if (event === "thread-read" && data.workspace === slug) setWaits((known) => (data.rootId ? new Map([...known].filter(([root]) => root !== data.rootId)) : new Map()));
       if (event === "read-all" && data.workspace === slug) setWaits(new Map());
-    });
+    };
+    window.addEventListener("piazza:own", own);
     const reread = async () => {
       if (gone || past.current) return;
       const res = await fetch(`${base}/messages`).catch(() => null);
@@ -896,7 +906,7 @@ export function Room({
       clearInterval(tick);
       window.removeEventListener("piazza:unread", heldUnread);
       room.close();
-      own.close();
+      window.removeEventListener("piazza:own", own);
       document.removeEventListener("visibilitychange", awake);
       window.removeEventListener("online", catchUp);
       window.removeEventListener("online", wire);
