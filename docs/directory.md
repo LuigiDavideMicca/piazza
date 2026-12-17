@@ -11,21 +11,38 @@ A workspace's admins write **rules** that turn the provider's groups into a role
 
 A rule names a group as the provider writes it - a name for Okta, Authentik and Keycloak, an object id for Microsoft Entra - and says what its people are here:
 
-- **admins**, **members** or **guests**: whoever is in the group is let into the workspace with that role, the first time the provider says so, and holds it from then on. Somebody in several groups holds the highest of their roles. A rule that makes admins is an owner's to write, change and remove.
+- **admins**, **members** or **guests**: whoever is in the group, and of the workspace (below), is let in with that role the first time the provider says so, and holds it from then on. Somebody in several groups holds the highest of their roles. A rule that makes admins is an owner's to write, change and remove.
 - **nothing**: the rule only opens rooms, to whoever is already in.
 
 A rule may also name rooms its people are let into: public rooms, and private rooms the admin who writes it is in, as an invite may. A room the directory let somebody into is taken back when no rule names it for them any more; a room they joined by themselves is never taken back. Groups are compared without case.
 
 The rooms are checked when the rule is saved and again each time it is applied (from 0.9): a room deleted or archived since, or a private one - made private since, or private all along - whose writer has left it or is no longer an admin here, lets nobody new in. Nobody the rule let in before is taken out of it for that, the server's log says it once a day, and the page lists the rule's rooms it *no longer opens*. Saving the rule again checks its rooms by the hand that saves it.
 
-What a rule never does:
+What else a rule never does:
 
-- change an owner's role, or put the last owner away;
 - bring back somebody an admin deactivated, or a guest whose last day came: the admin's decision stands until an admin changes it;
 - make a member of a guest: an admin a rule made becomes a member again when they leave the group, a guest a rule made stays a guest;
-- change an admin an owner made by hand, when they are in no group of a rule.
 
 A rule saved or removed is applied at once to everybody it may concern, after the page has answered.
+
+### Whom a rule lets in
+
+From 0.9 a rule lets into the workspace only somebody the workspace already holds or asked for:
+
+- somebody inside it, or put away by the directory;
+- somebody the workspace's own SCIM holds;
+- somebody with an invite to the workspace waiting for their address, an address they have confirmed (an account the provider made has: the provider verified it).
+
+Anybody else in the group is not let in, and the security log says nothing of them. A server where anybody may open a workspace (`WORKSPACE_CREATION=anyone`) is a server of several organisations, and the provider's groups are one organisation's: before 0.9 a stranger who opened a workspace and wrote a rule for `Engineering` was handed every engineer who signed in through the provider (attack round A8). To let the provider's people in by their groups, invite their addresses (*People* → *Invite many people by email*, a hundred at a time; an invite lives a week, and a rule lets its person in for as long as it waits), or connect SCIM, which says who is in.
+
+### Rules and the roles an owner gave
+
+What a rule never does:
+
+- change an owner's role, or put the last owner away. An owner the directory put away - inactive in SCIM, or in no group of a rule where the provider decides - comes back an owner;
+- lower an admin an owner named by hand. Only an admin a rule made is lowered by a rule, or made a member again when they leave the group: a member or guest rule an admin writes does not reach the admins an owner chose (attack round A5). An admin named by hand, put away by the directory and brought back, comes back an admin.
+
+A group the provider keeps over SCIM is the provider's: it is changed and removed at the provider, and *Groups* refuses to change it by hand. Otherwise an admin who added somebody to it would name an admin through an owner's rule (attack round A4).
 
 ## The provider decides who is in
 
@@ -59,13 +76,13 @@ piazza does not ask the provider in the background whether somebody still exists
 
 ### What the provider may do
 
-- **Make somebody.** Where nobody here has the address, a new account: no password, the address not yet confirmed. Its person signs in through the provider (which finds the account by its verified address), or sets a password from *Forgot your password?*, which proves the address. Not while `SIGNUPS` is `closed`, and only at the domains `SIGNUP_DOMAINS` names.
-- **Find somebody already in the workspace,** inside or away, by the address it knows them by: the account they have.
-- **Not pull in somebody of this server who is not in the workspace.** Their account is theirs, and any workspace's owner may connect a directory: the provider is answered `409` (`uniqueness`), and an admin invites them. Once they are in, the provider finds them.
+- **Make somebody.** Where nobody here has the address, a new account: no password, the address not yet confirmed. Its person signs in through the provider (which finds the account by its verified address), or sets a password from *Forgot your password?*, which proves the address. Not while `SIGNUPS` is `closed`, and only at the domains `SIGNUP_DOMAINS` names. From 0.9 everybody the directory holds outside the workspace - inactive, or not yet let in - counts against `MAX_MEMBERS`, as the people inside do, and against ten thousand where `MAX_MEMBERS` is not set: a directory does not make accounts for a server's addresses without end (attack round A9).
+- **Find somebody already in the workspace,** inside or away, by the address it knows them by: the account they have, once its address is confirmed. An address typed into a form here and never confirmed may not be its owner's: from 0.9 the directory does not speak for it until it is (attack round A1).
+- **Not pull in somebody of this server who is not in the workspace.** Their account is theirs, and any workspace's owner may connect a directory: the provider is answered `409` (`uniqueness`), and an admin invites them. Once they are in, the provider finds them. The answer is the one for an address the workspace already holds, so that a directory does not learn who has an account on the server; whether an address can be given to somebody new still shows, by being taken.
 - **Deactivate** (`active: false`) or **delete** somebody: they are put away from the workspace as above. A deleted person is no SCIM person here any more; the account stays, with what it wrote.
 - **Keep groups.** A group of the provider's is a group of the workspace's, called with its `@handle` (made from its name), and a rule may name it.
 
-What the provider never does: change an account's address, password or second step. The address, names and `userName` it sends are kept as it sent them and read back to it; the shown name of an account is changed only where the provider made the account.
+What the provider never does: change an account's address, password or second step. The address, names and `userName` it sends are kept as it sent them and read back to it; the shown name of an account is changed only where the provider made the account, and from 0.9 only until its person has used it - signed in, or confirmed the address. From then on the name is theirs, as it shows in every workspace they are in.
 
 ### What is spoken
 
