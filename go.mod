@@ -10,7 +10,7 @@ tool github.com/LuigiDavideMicca/borgo/cmd/borgogen
 
 require (
 	filippo.io/age v1.3.2
-	github.com/LuigiDavideMicca/borgo v1.4.2
+	github.com/LuigiDavideMicca/borgo v1.5.0
 	github.com/beevik/etree v1.8.1
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/jackc/pgx/v5 v5.13.0
