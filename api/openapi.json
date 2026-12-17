@@ -19601,6 +19601,9 @@
           },
           "files": {
             "type": "number"
+          },
+          "unreadable": {
+            "type": "number"
           }
         },
         "required": [

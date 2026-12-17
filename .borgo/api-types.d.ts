@@ -254,6 +254,7 @@ export interface TransferProgress {
   roomsDone: number;
   messages: number;
   files: number;
+  unreadable?: number;
 }
 
 export interface Skip {
