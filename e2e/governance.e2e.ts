@@ -23,8 +23,13 @@ test("a member reports a message; an admin who is not in the room sees the messa
   const page = nina.page;
   await page.goto(`/w/${slug}/c/${vault.id}`);
   const message = page.locator(`#m-${bad.id}`);
-  await message.hover();
-  await message.getByRole("button", { name: "More" }).click();
+  await expect(message).toBeVisible();
+  // the list may still settle under the pointer on a slow machine: hover and open again until the menu is there
+  await expect(async () => {
+    await message.hover();
+    await message.getByRole("button", { name: "More" }).click({ timeout: 2_000 });
+    await expect(page.getByRole("menuitem", { name: "Report to the admins" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("menuitem", { name: "Report to the admins" }).click();
   await page.getByLabel("What is wrong with it").selectOption("abuse");
   await page.getByLabel(/In your words/).fill("it is aimed at me");
