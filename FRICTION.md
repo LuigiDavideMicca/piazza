@@ -1239,3 +1239,51 @@ hours, re-resolved on a timer; `"system"` as today), painted as
 default's copy by `isr.go` since the server cannot resolve it; and
 `setTheme(null)` - or `clearTheme()` - to go back to the default without
 writing a choice.
+
+## On borgo 1.4.2 · piazza 0.9 with more people
+
+### F44 — MISSING · `/metrics` has counters for an app, and no gauge or histogram
+
+piazza 0.9 puts its own numbers on `/metrics` with `borgo.NewCounter`, the
+only kind borgo offers: messages stored, the time from a message stored to
+its room's delivery (a microseconds counter beside a count, to be divided
+by rates), and per job kind enqueued, runs, failures and milliseconds run.
+What an operator asks first cannot be said with a number that only goes
+up: **jobs waiting now** per kind (`jobs.Queue.Counts` has it, with
+nowhere to put it), **sockets per room**, a **delivery-lag histogram**
+with p95 rather than a mean, and an import's duration as a distribution.
+**Shape of a fix:** `borgo.NewGauge(name, help, func() int64)` read at
+scrape time (and a labelled variant for a small, bounded set such as job
+kinds), and `borgo.NewHistogram(name, help, buckets)` with `Observe`, both
+written by the same exposition code the cron series use.
+
+### F45 — MISSING · The relay says nothing of who holds a topic, and a push to a topic nobody holds still costs its encoding
+
+Every message of a room tells each person in it, on `user:<id>`, that
+something was said there ("activity": unread counts, the bell). That is
+one `borgo.Push` per member - 260 per message in the load test - each
+encoded, then encoded again by `Deliver` behind a `FanOut`, whether or not
+anybody holds the topic: 5.6 % of the app's CPU at 24 messages a second,
+with no socket on any of those topics. borgo knows each topic's
+subscribers (it sends `__count`) and does not say. **Shape of a fix:**
+`borgo.Held(topic) bool` (or a count) for the process's own sockets, and
+`borgo.PushEach(topics []string, event string, data T)` that encodes the
+data once and builds only the envelope per topic, skipping topics nobody
+holds; behind a bus, `Deliver` could skip the second encoding when the
+bytes came from `Push`'s own `encodeEvent`.
+
+### F46 — FRICTION · One socket per `subscribe`, and one frame per event per socket
+
+A page of piazza holds a socket for the room, one for the person and one
+for the workspace; until 0.9 a room open beside the sidebar held a second
+one on the person's own topic, and every word said to them came twice.
+And on the server, a room's message is one write system call per socket:
+on the replica, 2,200 sockets on one room, three quarters of the CPU was
+`wsConn.write`. piazza 0.9 batches a busy room's messages itself, in its
+`FanOut` door (`api/fanout.go`: the first at once, the rest within 100 ms
+as one `messages` event), and shares the person's socket between its
+components by a window event. **Shape of a fix:** `subscribe` that shares
+one socket among the topics a page holds (the wire already takes
+`?topics=a,b`), and an opt-in coalescing in the relay - `Push` with a
+window per topic, delivered as one frame carrying several events - so
+that no app writes its own Nagle.
