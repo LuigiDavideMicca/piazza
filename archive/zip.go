@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"sort"
 	"strings"
@@ -92,6 +93,11 @@ func newZip(r io.ReaderAt, size int64, l Limits) (*Zip, error) {
 	for _, f := range zr.File {
 		if !SafeName(f.Name) {
 			return nil, fmt.Errorf("%w: %q", ErrUnsafe, cut(f.Name, 80))
+		}
+		// a link is a name for another file, here or anywhere: nothing an
+		// export writes, and nothing read here follows one
+		if f.Mode()&fs.ModeSymlink != 0 || f.Mode()&(fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0 {
+			return nil, fmt.Errorf("%w: %q is a link", ErrUnsafe, cut(f.Name, 80))
 		}
 		if _, twice := z.byName[f.Name]; twice {
 			return nil, fmt.Errorf("%w: %q is in it twice", ErrUnsafe, cut(f.Name, 80))

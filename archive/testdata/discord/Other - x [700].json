@@ -1,0 +1,46 @@
+{
+  "guild": {
+    "id": "901",
+    "name": "Other",
+    "iconUrl": ""
+  },
+  "channel": {
+    "id": "700",
+    "type": "GuildTextChat",
+    "categoryId": null,
+    "category": null,
+    "name": "x"
+  },
+  "dateRange": {
+    "after": null,
+    "before": null
+  },
+  "exportedAt": "2026-12-01T10:00:00+00:00",
+  "messages": [
+    {
+      "id": "7001",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:30:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "elsewhere",
+      "author": {
+        "id": "1",
+        "name": "ada",
+        "discriminator": "0000",
+        "nickname": "Ada L.",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    }
+  ],
+  "messageCount": 1
+}

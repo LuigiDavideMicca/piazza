@@ -1,0 +1,70 @@
+{
+  "guild": {
+    "id": "900",
+    "name": "Acme Guild",
+    "iconUrl": ""
+  },
+  "channel": {
+    "id": "113",
+    "type": "GuildPublicThread",
+    "categoryId": "111",
+    "category": "general",
+    "name": "Planning"
+  },
+  "dateRange": {
+    "after": null,
+    "before": null
+  },
+  "exportedAt": "2026-12-01T10:00:00+00:00",
+  "messages": [
+    {
+      "id": "1201",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:11:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "thread answer",
+      "author": {
+        "id": "2",
+        "name": "bruno",
+        "discriminator": "0000",
+        "nickname": "bruno",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    },
+    {
+      "id": "1202",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:12:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "second answer",
+      "author": {
+        "id": "1",
+        "name": "ada",
+        "discriminator": "0000",
+        "nickname": "Ada L.",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    }
+  ],
+  "messageCount": 2
+}

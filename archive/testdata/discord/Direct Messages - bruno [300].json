@@ -1,0 +1,70 @@
+{
+  "guild": {
+    "id": "0",
+    "name": "Direct Messages",
+    "iconUrl": ""
+  },
+  "channel": {
+    "id": "300",
+    "type": "DirectTextChat",
+    "categoryId": null,
+    "category": "Private",
+    "name": "bruno"
+  },
+  "dateRange": {
+    "after": null,
+    "before": null
+  },
+  "exportedAt": "2026-12-01T10:00:00+00:00",
+  "messages": [
+    {
+      "id": "3001",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:20:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "hi",
+      "author": {
+        "id": "1",
+        "name": "ada",
+        "discriminator": "0000",
+        "nickname": "Ada L.",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    },
+    {
+      "id": "3002",
+      "type": "Default",
+      "timestamp": "2024-03-01T10:21:00.000+01:00",
+      "timestampEdited": null,
+      "callEndedTimestamp": null,
+      "isPinned": false,
+      "content": "hey",
+      "author": {
+        "id": "2",
+        "name": "bruno",
+        "discriminator": "0000",
+        "nickname": "bruno",
+        "color": null,
+        "isBot": false,
+        "roles": [],
+        "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "attachments": [],
+      "embeds": [],
+      "stickers": [],
+      "reactions": [],
+      "mentions": []
+    }
+  ],
+  "messageCount": 2
+}

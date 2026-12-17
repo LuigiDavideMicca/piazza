@@ -20,8 +20,12 @@ import (
 // for each, with a file of messages for each day something was said.
 //
 // The files of a Slack export are addresses on Slack's servers that open
-// with a token. None is fetched: piazza calls nobody, and a token is not
-// something to ask for. Each message that carried one says so, with its name.
+// with a token. This package calls nobody: a file comes in when the zip
+// holds it - as the tools that export a workspace with its files put them,
+// under __uploads/<id>/<name> or <channel>/attachments/<id>-<name> - or when
+// the import fetched it before it began, with a token its owner gave for
+// that once (api/slackfiles.go), and handed it over through UseFetched.
+// Each message whose file is neither says so, with its name.
 
 // what one day of a channel may weigh: a busy day in a big channel
 const maxSlackDay = 64 << 20
@@ -95,11 +99,43 @@ type slackMessage struct {
 		Name  string   `json:"name"`
 		Users []string `json:"users"`
 	} `json:"reactions"`
-	Files []struct {
-		Name  string `json:"name"`
-		Title string `json:"title"`
-	} `json:"files"`
-	PinnedTo []string `json:"pinned_to"`
+	Files    []slackFile `json:"files"`
+	PinnedTo []string    `json:"pinned_to"`
+}
+
+type slackFile struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Title    string `json:"title"`
+	Mimetype string `json:"mimetype"`
+	Size     int64  `json:"size"`
+	Mode     string `json:"mode"`
+	Download string `json:"url_private_download"`
+	Private  string `json:"url_private"`
+}
+
+// RemoteFile is a file a Slack export names and does not hold: where Slack
+// keeps it, which opens with a token.
+type RemoteFile struct {
+	ID    string
+	Name  string
+	URL   string
+	Bytes int64
+}
+
+// Fetched is what an import fetched of a Slack export's files before it
+// began, by the file's id.
+type Fetched interface {
+	Has(id string) bool
+	Open(id string) (io.ReadCloser, int64, error)
+}
+
+// Fetchable is a Source whose files may be fetched from where they are kept.
+type Fetchable interface {
+	// the files it names and does not hold, at most max of them; how many
+	// more there were
+	Remote(max int) ([]RemoteFile, int, error)
+	UseFetched(Fetched)
 }
 
 type slackRoom struct {
@@ -112,6 +148,9 @@ type slackArchive struct {
 	m     Manifest
 	rooms map[string]*slackRoom
 	skips skips
+	// the files the zip holds, by their id, and those fetched before
+	included map[string]string
+	fetched  Fetched
 }
 
 // IsSlack says whether a zip looks like Slack's export.
@@ -124,7 +163,7 @@ func ReadSlack(z *Zip) (Source, error) {
 	if !IsSlack(z) {
 		return nil, fmt.Errorf("%w: users.json and channels.json", ErrMissing)
 	}
-	a := &slackArchive{z: z, rooms: map[string]*slackRoom{}}
+	a := &slackArchive{z: z, rooms: map[string]*slackRoom{}, included: slackIncluded(z)}
 	a.m = Manifest{Format: "slack", Version: Version, ExportedAt: time.Now().UTC(), People: []Person{}, Groups: []Group{}, Emoji: []Emoji{}, Rooms: []Room{}}
 
 	var users []slackUser
@@ -219,8 +258,82 @@ func firstOf(words ...string) string {
 func (a *slackArchive) Manifest() *Manifest { return &a.m }
 func (a *slackArchive) Skipped() []Skip     { return a.skips.list() }
 
-func (a *slackArchive) File(*File) (io.ReadCloser, int64, error)   { return nil, 0, ErrMissing }
 func (a *slackArchive) Emoji(*Emoji) (io.ReadCloser, int64, error) { return nil, 0, ErrMissing }
+
+// slackIncluded finds the files a zip holds beside Slack's export, by the
+// id each is named under: __uploads/<id>/<name>, as slackdump and the
+// exports made for Mattermost put them, or <channel>/attachments/<id>-<name>
+func slackIncluded(z *Zip) map[string]string {
+	out := map[string]string{}
+	for _, name := range z.Names("") {
+		parts := strings.Split(name, "/")
+		id := ""
+		switch {
+		case len(parts) == 3 && parts[0] == "__uploads":
+			id = parts[1]
+		case len(parts) == 3 && parts[1] == "attachments":
+			id, _, _ = strings.Cut(parts[2], "-")
+		}
+		if id != "" && ValidRef(id) && out[id] == "" {
+			out[id] = name
+		}
+	}
+	return out
+}
+
+func (a *slackArchive) File(f *File) (io.ReadCloser, int64, error) {
+	if entry := a.included[f.Ref]; entry != "" {
+		rc, err := a.z.Read(entry)
+		return rc, a.z.Size(entry), err
+	}
+	if a.fetched != nil && a.fetched.Has(f.Ref) {
+		return a.fetched.Open(f.Ref)
+	}
+	return nil, 0, ErrMissing
+}
+
+func (a *slackArchive) UseFetched(f Fetched) { a.fetched = f }
+
+// Remote reads every day of every room for the files it names that the zip
+// does not hold and that Slack still keeps, once each.
+func (a *slackArchive) Remote(max int) ([]RemoteFile, int, error) {
+	var out []RemoteFile
+	more := 0
+	seen := map[string]bool{}
+	for _, room := range a.m.Rooms {
+		sr := a.rooms[room.Ref]
+		if sr == nil {
+			continue
+		}
+		prefix := sr.folder + "/"
+		for _, name := range a.z.Names(prefix) {
+			if !dayRe.MatchString(strings.TrimPrefix(name, prefix)) {
+				continue
+			}
+			var day []struct {
+				Files []slackFile `json:"files"`
+			}
+			if err := a.z.ReadJSON(name, maxSlackDay, maxSlackDayElems, &day); err != nil {
+				return nil, 0, err
+			}
+			for _, m := range day {
+				for _, f := range m.Files {
+					url := firstOf(f.Download, f.Private)
+					if !ValidRef(f.ID) || seen[f.ID] || a.included[f.ID] != "" || url == "" || f.Mode == "tombstone" || f.Mode == "hidden_by_limit" {
+						continue
+					}
+					seen[f.ID] = true
+					if len(out) >= max {
+						more++
+						continue
+					}
+					out = append(out, RemoteFile{ID: f.ID, Name: firstOf(f.Name, f.Title, "file"), URL: url, Bytes: f.Size})
+				}
+			}
+		}
+	}
+	return out, more, nil
+}
 
 var dayRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\.json$`)
 
@@ -294,6 +407,10 @@ func (a *slackArchive) message(s *slackMessage, room *slackRoom, names Names) (*
 	body := slackhook.Convert(mentions(s.Text, names))
 	for _, f := range s.Files {
 		name := firstOf(f.Name, f.Title, "a file")
+		if ValidRef(f.ID) && (a.included[f.ID] != "" || (a.fetched != nil && a.fetched.Has(f.ID))) {
+			m.Files = append(m.Files, File{Ref: f.ID, Name: name, Mime: f.Mimetype, Bytes: f.Size})
+			continue
+		}
 		if body != "" {
 			body += "\n"
 		}
@@ -301,7 +418,7 @@ func (a *slackArchive) message(s *slackMessage, room *slackRoom, names Names) (*
 		a.skips.add("slack-files", 1)
 	}
 	m.Body = slackhook.Clip(body, 8000)
-	if strings.TrimSpace(m.Body) == "" {
+	if strings.TrimSpace(m.Body) == "" && len(m.Files) == 0 {
 		a.skips.add("slack-empty", 1)
 		return nil, false
 	}

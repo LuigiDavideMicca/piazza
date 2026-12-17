@@ -1,0 +1,25 @@
+{"type": "version", "version": 1, "info": {"generator": "mmctl", "version": "10.5.0", "created": "2026-12-01T10:00:00Z"}}
+{"type": "team", "team": {"name": "acme", "display_name": "Acme", "type": "O", "description": "", "allow_open_invite": false}}
+{"type": "team", "team": {"name": "other", "display_name": "Other team", "type": "I"}}
+{"type": "channel", "channel": {"team": "acme", "name": "town-square", "display_name": "Town Square", "type": "O", "header": "Everyone, **all** of it", "purpose": ""}}
+{"type": "channel", "channel": {"team": "acme", "name": "off-topic", "display_name": "Off-Topic", "type": "O", "header": "", "purpose": "Anything else"}}
+{"type": "channel", "channel": {"team": "acme", "name": "secret", "display_name": "Secret plans", "type": "P", "header": "", "purpose": "Plans"}}
+{"type": "channel", "channel": {"team": "acme", "name": "old", "display_name": "Old", "type": "O", "deleted_at": 1690000000000}}
+{"type": "channel", "channel": {"team": "other", "name": "elsewhere", "display_name": "Elsewhere", "type": "O"}}
+{"type": "user", "user": {"username": "ada", "email": "Ada@example.test", "auth_service": "", "nickname": "", "first_name": "Ada", "last_name": "Lovelace", "position": "", "roles": "system_admin system_user", "locale": "en", "teams": [{"name": "acme", "roles": "team_admin team_user", "channels": [{"name": "town-square", "roles": "channel_user"}, {"name": "secret", "roles": "channel_admin channel_user"}]}]}}
+{"type": "user", "user": {"username": "bruno", "email": "bruno@example.test", "auth_service": "", "nickname": "", "first_name": "Bruno", "last_name": "Rossi", "position": "", "roles": "system_user", "locale": "en", "teams": [{"name": "acme", "roles": "team_user", "channels": [{"name": "town-square", "roles": "channel_user"}, {"name": "secret", "roles": "channel_user"}]}]}}
+{"type": "user", "user": {"username": "carla", "email": "carla@example.test", "auth_service": "", "nickname": "", "first_name": "", "last_name": "", "position": "", "roles": "system_guest", "locale": "en", "teams": [{"name": "acme", "roles": "team_guest", "channels": [{"name": "town-square", "roles": "channel_guest"}]}]}}
+{"type": "user", "user": {"username": "dino", "email": "dino@example.test", "auth_service": "", "nickname": "", "first_name": "Dino", "last_name": "", "position": "", "roles": "system_user", "locale": "en", "teams": [{"name": "other", "roles": "team_user", "channels": [{"name": "elsewhere", "roles": "channel_user"}]}]}}
+{"type": "user", "user": {"username": "eve", "email": "eve@example.test", "auth_service": "", "nickname": "", "first_name": "Eve", "last_name": "", "position": "", "roles": "system_user", "locale": "en", "teams": [{"name": "acme", "roles": "team_user", "channels": [{"name": "town-square", "roles": "channel_user"}]}], "delete_at": 1695000000000}}
+{"type": "bot", "bot": {"username": "deploybot", "display_name": "Deploys", "owner": "ada"}}
+{"type": "post", "post": {"team": "acme", "channel": "town-square", "user": "ada", "message": "Welcome @bruno to ~off-topic", "props": {}, "create_at": 1700000002000, "is_pinned": true, "reactions": [{"user": "bruno", "emoji_name": "+1", "create_at": 1700000002500}, {"user": "carla", "emoji_name": "partyparrot", "create_at": 1700000002600}, {"user": "bruno", "emoji_name": "not_an_emoji_here", "create_at": 1700000002700}], "replies": [{"user": "carla", "message": "hi from the thread", "create_at": 1700000004000, "attachments": [{"path": "20231115/teams/t1/channels/c1/users/u1/f1/hello.txt"}]}, {"user": "bruno", "message": "thanks", "create_at": 1700000003000}]}}
+{"type": "post", "post": {"team": "acme", "channel": "town-square", "user": "bruno", "message": "first", "create_at": 1700000001000, "edit_at": 1700000001500, "flagged_by": ["ada"]}}
+{"type": "post", "post": {"team": "acme", "channel": "town-square", "user": "carla", "type": "system_join_channel", "message": "carla joined the channel", "create_at": 1700000000500}}
+{"type": "post", "post": {"team": "acme", "channel": "secret", "user": "ada", "message": "the plan", "create_at": 1700000006000, "attachments": [{"path": "20231115/missing/plan.png"}, {"path": "../../etc/passwd"}]}}
+{"type": "post", "post": {"team": "acme", "channel": "off-topic", "user": "deploybot", "message": "", "props": {"attachments": [{"title": "Deployed v1.2", "text": "to production"}]}, "create_at": 1700000007000}}
+{"type": "post", "post": {"team": "other", "channel": "elsewhere", "user": "dino", "message": "elsewhere", "create_at": 1700000008000}}
+{"type": "direct_channel", "direct_channel": {"members": ["ada", "bruno"], "header": ""}}
+{"type": "direct_post", "direct_post": {"channel_members": ["bruno", "ada"], "user": "bruno", "message": "psst", "create_at": 1700000005000}}
+{"type": "direct_post", "direct_post": {"channel_members": ["ada", "bruno", "carla"], "user": "carla", "message": "the three of us", "create_at": 1700000009000}}
+{"type": "direct_post", "direct_post": {"channel_members": ["dino", "zed"], "user": "dino", "message": "not ours", "create_at": 1700000009500}}
+{"type": "emoji", "emoji": {"name": "partyparrot", "image": "exported_emoji/e1/image"}}

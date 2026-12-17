@@ -176,6 +176,10 @@ type Room struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// the entry its messages are in
 	Messages string `json:"messages"`
+	// the category a Discord channel was under: a section of the sidebar of
+	// whoever brings it in. Never in piazza's own archive, where the sidebar
+	// is each person's
+	Section string `json:"-"`
 }
 
 // Message is one line of a room. Refs to other messages name messages of
@@ -433,9 +437,12 @@ func (a *piazzaArchive) Messages(room *Room, _ Names, fn func(*Message) error) e
 }
 
 // eachLine reads lines of up to maxLine bytes, empty ones skipped
-func eachLine(r io.Reader, fn func([]byte) error) error {
+func eachLine(r io.Reader, fn func([]byte) error) error { return eachLineMax(r, maxLine, fn) }
+
+// eachLineMax reads lines of up to max bytes, empty ones skipped
+func eachLineMax(r io.Reader, max int, fn func([]byte) error) error {
 	s := bufio.NewScanner(r)
-	s.Buffer(make([]byte, 64<<10), maxLine)
+	s.Buffer(make([]byte, 64<<10), max)
 	for s.Scan() {
 		line := s.Bytes()
 		if len(strings.TrimSpace(string(line))) == 0 {
@@ -447,7 +454,7 @@ func eachLine(r io.Reader, fn func([]byte) error) error {
 	}
 	if err := s.Err(); err != nil {
 		if errors.Is(err, bufio.ErrTooLong) {
-			return fmt.Errorf("%w: a line of more than %d bytes", ErrTooBig, maxLine)
+			return fmt.Errorf("%w: a line of more than %d bytes", ErrTooBig, max)
 		}
 		return err
 	}
