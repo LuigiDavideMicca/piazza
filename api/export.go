@@ -8,12 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"regexp"
 	"strconv"
 	"time"
 
 	"piazza/archive"
 	"piazza/db"
+	"piazza/sealed"
 	"piazza/storage"
 )
 
@@ -315,6 +317,14 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil
 		}
+		if unreadable(err) {
+			// one file nobody can read does not stop the archive: it is
+			// left out, counted for the owner and named in the log (I8 of
+			// the attack round: a member's upload stopped every export)
+			p.Unreadable++
+			log.Printf("export of workspace %d: file %s left out: %v", workspaceID, key, err)
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("file %s: %w", key, err)
 		}
@@ -335,6 +345,11 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		}
 		f, err := emojiFiles.Open(ctx, key)
 		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if unreadable(err) {
+			p.Unreadable++
+			log.Printf("export of workspace %d: emoji %s left out: %v", workspaceID, name, err)
 			continue
 		}
 		if err != nil {
@@ -516,6 +531,10 @@ func writeHolds(ctx context.Context, out *archive.Writer, workspaceID int64, ref
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
+		if unreadable(err) {
+			log.Printf("export of workspace %d: held file %s left out: %v", workspaceID, key, err)
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("held file %s: %w", key, err)
 		}
@@ -560,4 +579,11 @@ func eachRow(ctx context.Context, query string, args []any, fn func(*sql.Rows) e
 		}
 	}
 	return rows.Err()
+}
+
+// unreadable is a file that is there and cannot be read here: sealed under a
+// key this server does not have, refused by the key it names, cut short - or
+// uploaded before 0.9 with first bytes that look sealed (storage.ErrLooksSealed)
+func unreadable(err error) bool {
+	return errors.Is(err, sealed.ErrUnknownKey) || errors.Is(err, sealed.ErrRefused) || errors.Is(err, sealed.ErrFileCut)
 }

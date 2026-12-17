@@ -109,6 +109,9 @@ type TransferProgress struct {
 	RoomsDone int `json:"roomsDone"`
 	Messages  int `json:"messages"`
 	Files     int `json:"files"`
+	// files an export could not read, and left out: their messages still
+	// name them, and the log says which and why
+	Unreadable int `json:"unreadable,omitempty"`
 }
 
 // TransferReport is what an import brought in, and what it left out and why

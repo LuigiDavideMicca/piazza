@@ -11,6 +11,22 @@ import (
 	"piazza/sealed"
 )
 
+// ErrLooksSealed: a file begins as a sealed file does, on a server that has
+// no key to open any. Either it was sealed under a DATA_KEY that is no
+// longer set, or - likelier - it was uploaded before 0.9, which kept a
+// member's bytes as they came, and its own first bytes happen to be the
+// sealed head. Neither can be told from the other without the key. It is
+// an ErrUnknownKey too, for whatever asks that
+var ErrLooksSealed error = looksSealed{}
+
+type looksSealed struct{}
+
+func (looksSealed) Error() string {
+	return "it begins as a sealed file does and this server has no DATA_KEY: sealed under a key no longer set, or - likelier - uploaded before 0.9 with first bytes that only look sealed; it cannot be read here, and nothing else is affected"
+}
+
+func (looksSealed) Is(target error) bool { return target == sealed.ErrUnknownKey }
+
 // Sealed is a store that seals what it keeps (package sealed, files.go)
 // and opens it again as it is read: what reaches the disk or the bucket is
 // the sealed bytes, and what the app reads is the file. With no DATA_KEY
@@ -142,6 +158,13 @@ func (s sealing) opened(key string, o Object) (Object, error) {
 	}
 	if !s.files.Opens(keyID) {
 		o.Close()
+		if len(s.files.Opening()) == 0 {
+			// a server with no key at all: what begins as a sealed file
+			// does is likelier a file kept before 0.9, which wrote a
+			// member's bytes as they came, that only happens to begin that
+			// way - and the key is not to be blamed for it
+			return nil, fmt.Errorf("%s: %w", key, ErrLooksSealed)
+		}
 		return nil, fmt.Errorf("%s: %w", key, sealed.ErrUnknownKey)
 	}
 	f, err := s.files.OpenFile(key, o, o.Info().Size)
