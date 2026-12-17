@@ -75,7 +75,8 @@ services:
       - edge
     # nothing in the image is written while it runs but these: the files
     # are in the volume, a large upload is spilled to /data/tmp while it
-    # arrives, and the rendered pages are kept in a cache in memory
+    # arrives (TMPDIR, set by the image), and the rendered pages are kept in
+    # a cache in memory
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -90,11 +91,6 @@ services:
     environment:
       PORT: "3000"
       GOMEMLIMIT: "${GOMEMLIMIT:-640MiB}"
-      # where a large upload waits while it arrives: on a volume, not in
-      # the memory /tmp is
-      TMPDIR: /data/tmp
-      # bun keeps no cache of what it compiled: the image is read-only
-      BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0"
       SESSION_SECRET: "${SESSION_SECRET:?missing - openssl rand -base64 48}"
       DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       # outside the app directory on purpose: a volume is where user data belongs
@@ -432,6 +428,8 @@ services:
       # and where pg_dump finds the database
       DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+      # the image's own is the app's volume, which this container has not
+      TMPDIR: /tmp
       STORAGE: "${STORAGE:-disk}"
       # how a backup is sealed, as the app is told: a passphrase file must be
       # mounted here too (docs/self-hosting.md#backups)

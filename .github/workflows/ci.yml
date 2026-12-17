@@ -369,7 +369,11 @@ jobs:
       - name: the image serves its pages
         run: |
           docker build -t piazza:ci --build-arg VERSION=ci .
-          docker run -d --name piazza-ci --network host -e PORT=3900 -e API_PORT=3901 -e DATABASE_URL -e SESSION_SECRET piazza:ci
+          # as the compose file runs it: nothing of the image writable but the cache of pages
+          docker run -d --name piazza-ci --network host --read-only --tmpfs /tmp \
+            --tmpfs /app/.borgo/cache:uid=1000,gid=1000,mode=0700 --tmpfs /data/tmp:uid=1000,gid=1000 \
+            --tmpfs /data/uploads:uid=1000,gid=1000 --cap-drop ALL --security-opt no-new-privileges:true \
+            -e PORT=3900 -e API_PORT=3901 -e DATABASE_URL -e SESSION_SECRET piazza:ci
           for i in $(seq 1 60); do curl -fs http://localhost:3900/readyz > /dev/null && break; sleep 1; done
           curl -fsS http://localhost:3900/readyz
           for page in / /login /about /privacy /terms; do curl -fsS -o /dev/null "http://localhost:3900$page"; done
@@ -399,6 +403,25 @@ jobs:
           }
           echo "::group::every HIGH and CRITICAL, with a fix or without"; scan --exit-code 0; echo "::endgroup::"
           scan --ignore-unfixed --exit-code 1
+      # And the images that run beside it, as docker-compose.yml names them, by digest: the
+      # relay, caddy and postgres. A digest that stays while its image's tag moves on keeps
+      # what the newer build fixed out of every install - coturn's 4.6 was two years of fixes
+      # behind before anybody looked. The same rule as above, with an allowlist of their own.
+      - name: the images beside it have no known HIGH or CRITICAL vulnerability with a fix
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          images="$(grep -Eo '(postgres|caddy|coturn/coturn):[^"[:space:]@]+@sha256:[0-9a-f]{64}' docker-compose.yml | sort -u)"
+          echo "$images"
+          test "$(echo "$images" | wc -l)" -eq 3
+          failed=0
+          for image in $images; do
+            echo "::group::$image"
+            docker run --rm -v trivy-cache:/root/.cache -v "$PWD/.github/vuln-allowlist:/allowlist:ro" "$TRIVY" image --quiet \
+              --scanners vuln --severity HIGH,CRITICAL --ignorefile /allowlist/trivy-side.yaml --ignore-unfixed --exit-code 1 "$image" || failed=1
+            echo "::endgroup::"
+          done
+          test "$failed" = 0
       - if: failure()
         run: docker logs piazza-ci 2>&1 | tail -n 100 || true
       - if: failure()

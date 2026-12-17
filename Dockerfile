@@ -62,6 +62,10 @@ RUN . /etc/os-release \
  && apt-get install -y --no-install-recommends postgresql-client-18 \
  && rm -rf /var/lib/apt/lists/* && mkdir -p /data/uploads /data/tmp && chown -R bun:bun /data
 ENV PATH=/usr/lib/postgresql/18/bin:$PATH
+# the files, and where a large upload waits while it arrives, are under
+# /data, the app's own: the compose file mounts a volume on each. Bun keeps
+# no cache of what it compiles, which it would write under the code
+ENV UPLOAD_DIR=/data/uploads TMPDIR=/data/tmp BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 # the code is root's: the app reads it and cannot change it. What it writes
 # is its volume (/data) and the cache of rendered pages, which is the one
 # directory under /app it owns (a tmpfs in the compose file, where the rest
