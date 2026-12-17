@@ -1,9 +1,10 @@
 // What the search page does with a hit: finds in it the terms the server
 // matched, and cuts the piece of the message that is shown around the first.
 //
-// The server compares folded text - search_bare, in the migration that made
+// The server compares folded text - search_plain, in the migration that made
 // the index: compatibility forms brought to the plain ones, case folded, a
-// line break made a space, the accents of Latin letters taken off - and
+// line break made a space, the accents of Latin and Greek letters taken off
+// and the tones of a Vietnamese word - and
 // sends the terms folded that way. Here the
 // message is folded the same, a letter at a time so that every piece of the
 // folded text knows which piece of the message it came from: "ＢＵＤＧＥＴ" is
@@ -30,36 +31,53 @@ function letters(text: string): string[] {
   return Array.from(text);
 }
 
-// what postgres's casefold does and toLowerCase does not, where it is met;
-// then, as search_unmark does, the marks on a Latin letter go: "é" is "e"
-// and "ñ" is "n", while "й" and "ガ" keep theirs
-const foldOne = (letter: string) => {
-  const folded = letter
+// what postgres's casefold does and toLowerCase does not, where it is met
+const caseFold = (letter: string) =>
+  letter
     .normalize("NFKC")
     .toLowerCase()
     .replace(/ß/g, "ss")
     .replace(/ς/g, "σ")
     .replace(/[\t\n\r]/g, " ");
-  if (!/[\u00c0-\u024f\u0300-\u036f\u1e00-\u1eff]/.test(folded)) return folded;
-  return folded
-    .normalize("NFD")
-    .replace(/([a-z])[\u0300-\u036f]+/g, "$1")
-    .normalize("NFC");
+
+// then, as search_strip does (0134), the marks on a Latin or a Greek letter
+// go: "é" is "e", "ñ" is "n", "ά" is "α", while "й" and "ガ" keep theirs. In
+// a Vietnamese word - one with a letter only Vietnamese writes - only the
+// five tones go, and "ơ", "ư", "ă", "â", "ê", "ô" stay the letters they are
+const marked = /[\u00c0-\u024f\u0300-\u036f\u0370-\u03ff\u1e00-\u1fff]/;
+export const vietnamese = /[\u0103\u0111\u01a1\u01b0\u031b\u1ea0-\u1ef9]/;
+const strip = (folded: string, inVietnamese: boolean) => {
+  if (!marked.test(folded)) return folded;
+  const apart = folded.normalize("NFD");
+  return (inVietnamese ? apart.replace(/[\u0300\u0301\u0303\u0309\u0323]/g, "") : apart.replace(/([a-z\u03b1-\u03c9])[\u0300-\u036f]+/g, "$1")).normalize("NFC");
 };
 
 export function fold(text: string): Folded {
   const out: Folded = { text: "", from: [], to: [], starts: [] };
+  const all = letters(text);
+  const cased = all.map(caseFold);
+  // which word each letter is in is Vietnamese: the database asks it of the
+  // folded text cut at its spaces, and so does this
+  const inVietnamese: boolean[] = [];
+  for (let i = 0; i < cased.length; ) {
+    let end = i;
+    while (end < cased.length && !cased[end].includes(" ")) end++;
+    const viet = vietnamese.test(cased.slice(i, end).join(""));
+    for (let k = i; k < end; k++) inVietnamese.push(viet);
+    if (end < cased.length) inVietnamese.push(false);
+    i = end + 1;
+  }
   let at = 0;
-  for (const letter of letters(text)) {
-    const folded = foldOne(letter);
+  all.forEach((letter, i) => {
+    const folded = strip(cased[i], inVietnamese[i]);
     out.starts.push(at);
-    for (let i = 0; i < folded.length; i++) {
+    for (let k = 0; k < folded.length; k++) {
       out.from.push(at);
       out.to.push(at + letter.length);
     }
     out.text += folded;
     at += letter.length;
-  }
+  });
   return out;
 }
 

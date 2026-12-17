@@ -106,7 +106,7 @@ func TestEverydaySearchFindsWordsWithoutTheirAccents(t *testing.T) {
 		plan += line + "\n"
 	}
 	rows.Close()
-	if !strings.Contains(plan, "messages_body_bare") {
+	if !strings.Contains(plan, "messages_body_plain") {
 		t.Errorf("the search does not read the index of the bare text:\n%s", plan)
 	}
 	var old int

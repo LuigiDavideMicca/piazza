@@ -16,6 +16,15 @@ describe("fold", () => {
     expect(fold("Perché così? Año, AÇÃO, Müller").text).toBe("perche cosi? ano, acao, muller");
     expect(fold("йёж ガイド 회의 øæ").text).toBe("йёж ガイド 회의 øæ");
   });
+  test("takes the tonos and the dialytika off a Greek letter", () => {
+    expect(fold("Καλημέρα, Ευρωπαϊκή ΐ ἄνθρωπος").text).toBe("καλημερα, ευρωπαικη ι ανθρωποσ");
+  });
+  test("takes a Vietnamese word's tones off and keeps its letters", () => {
+    // the same cases as TestSearchFoldsGreekAndVietnamese, which asks the database
+    expect(fold("Phở đường Tiếng Việt ăn ở").text).toBe("phơ đương tiêng viêt ăn ơ");
+    // a word with nothing only Vietnamese writes is folded as French or Portuguese is
+    expect(fold("cà phê tôi você").text).toBe("ca phe toi voce");
+  });
 });
 
 describe("marks, without accents", () => {
