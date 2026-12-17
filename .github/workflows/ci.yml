@@ -127,6 +127,9 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null && break; sleep 1; done
           # ready is not the bucket made: the image makes it a moment after it answers
           for i in $(seq 1 60); do docker exec minio test -d /bitnami/minio/data/piazza-ci && break; sleep 1; done
+          # and the image restarts the server once it has made the bucket: ready three times in a
+          # row, a second apart, is the server that stays
+          ok=0; for i in $(seq 1 60); do if curl -fs http://127.0.0.1:9100/minio/health/ready > /dev/null; then ok=$((ok+1)); else ok=0; fi; test "$ok" -ge 3 && break; sleep 1; done
           STORAGE_TEST_S3_ENDPOINT=http://127.0.0.1:9100 STORAGE_TEST_S3_BUCKET=piazza-ci STORAGE_TEST_S3_ACCESS_KEY=piazzaci STORAGE_TEST_S3_SECRET_KEY=piazzaci-not-a-secret go test ./storage -run S3 -v
           export STORAGE=s3 S3_ENDPOINT=http://127.0.0.1:9100 S3_BUCKET=piazza-ci S3_PREFIX=app S3_PATH_STYLE=true S3_ACCESS_KEY_ID=piazzaci S3_SECRET_ACCESS_KEY=piazzaci-not-a-secret
           bun run start > app10.log 2>&1 & echo $! > app.pid
