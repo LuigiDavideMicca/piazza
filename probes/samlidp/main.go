@@ -5,11 +5,12 @@
 //	go run ./probes/samlidp -sp http://localhost:3000 -metadata idp.xml &
 //	SAML_IDP_METADATA_FILE=idp.xml PUBLIC_URL=http://localhost:3000 bun run start
 //
-// GET  /sso      where piazza sends a browser; answers with the request's ID
-// POST /answer   {"request": "<the ID>", "nameId": ..., "attributes": {...},
-//                "mode": "ok" | "unsigned" | "response-signed" | "encrypted" |
-//                "other-key" | "sha1" | "audience" | "recipient" | "expired" |
-//                "wrapped" | "two"} -> {"SAMLResponse": "<base64>"}
+//	GET  /sso     where piazza sends a browser; answers with the request's ID
+//	POST /answer  {"request": "<the ID>", "nameId": ..., "attributes": {...}, "mode": ...}
+//	              -> {"SAMLResponse": "<base64>"}
+//
+// The modes: ok, unsigned, response-signed, encrypted, other-key, sha1,
+// audience, recipient, expired, wrapped, two.
 //
 // For tests only: it signs whatever it is asked to.
 package main
