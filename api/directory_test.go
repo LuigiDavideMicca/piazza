@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -562,5 +563,271 @@ func TestARuleSkipsTheRoomsItNoLongerOpens(t *testing.T) {
 	d.signIn(bea, "bea", "Engineering")
 	if !d.in(d.vault, bea) || d.in(d.eng, bea) {
 		t.Errorf("Bea, once the writer may again: vault %v eng %v", d.in(d.vault, bea), d.in(d.eng, bea))
+	}
+}
+
+// The shapes Microsoft Entra ID sends, from its provisioning documentation
+// and its SCIM validator, beyond the ones above: a userName that is not an
+// address, the enterprise extension with a manager in it, roles, every
+// attribute replaced by a path, the boolean as a string both ways, a group
+// renamed by a path and its members taken away by value, and a person
+// deleted and then asked for.
+func TestSCIMEntraShapes(t *testing.T) {
+	d := newDirectoryWorld(t)
+	c := newSCIM(t, d)
+	address := "test_user_" + randomHex(4) + "@example.test"
+	status, out := c.do("POST", "/api/scim/v2/Users", `{
+	  "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User", "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],
+	  "externalId": "0a21f0f2-8d2a-4f8e-bf98-7363c4aed4ef",
+	  "userName": "Test_User_ab6490ee-1e48-479e-a20b-2d77186b5dd1",
+	  "active": true,
+	  "addresses": [{"type": "work", "formatted": "1 Main St", "streetAddress": "1 Main St", "locality": "Redmond", "postalCode": "98052", "country": "US", "primary": true}],
+	  "displayName": "displayName",
+	  "emails": [{"primary": true, "type": "work", "value": "`+address+`"}],
+	  "meta": {"resourceType": "User"},
+	  "name": {"formatted": "givenName familyName", "familyName": "familyName", "givenName": "givenName"},
+	  "phoneNumbers": [{"type": "work", "value": "+1 555 0100"}],
+	  "roles": [],
+	  "title": "Engineer",
+	  "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {"department": "Engineering", "employeeNumber": "123", "manager": {"value": "26118915-6090-4610-87e4-49d8ca9f808d"}}}`)
+	if status != 201 || out["id"] == nil {
+		t.Fatalf("Entra's user: %d %v", status, out)
+	}
+	id := out["id"].(string)
+	var who int64
+	if err := db.DB.QueryRow(`select id from users where email = $1`, address).Scan(&who); err != nil {
+		t.Fatalf("the account is not made for the work address: %v", err)
+	}
+	d.users = append(d.users, who)
+	if d.role(who) != "member" {
+		t.Errorf("Entra's user is %q", d.role(who))
+	}
+	// found by its userName and its externalId, as Entra looks
+	for _, q := range []string{`userName+eq+%22Test_User_ab6490ee-1e48-479e-a20b-2d77186b5dd1%22`, `externalId+eq+%220a21f0f2-8d2a-4f8e-bf98-7363c4aed4ef%22`} {
+		status, out = c.do("GET", "/api/scim/v2/Users?filter="+q, "")
+		if status != 200 || len(listed(out)) != 1 || listed(out)[0]["id"] != id {
+			t.Errorf("found by %s: %d %v", q, status, out)
+		}
+	}
+	// every attribute by its path, the manager and the roles beside them
+	status, out = c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[
+	  {"op":"Replace","path":"userName","value":"Test_User_renamed"},
+	  {"op":"Replace","path":"displayName","value":"Renamed User"},
+	  {"op":"Replace","path":"name.givenName","value":"Renamed"},
+	  {"op":"Replace","path":"name.familyName","value":"User"},
+	  {"op":"Replace","path":"name.formatted","value":"Renamed User"},
+	  {"op":"Replace","path":"externalId","value":"ext-2"},
+	  {"op":"Replace","path":"title","value":"Lead"},
+	  {"op":"Add","path":"roles","value":[{"primary":"True","type":"WindowsAzureActiveDirectoryRole","value":"Admin"}]},
+	  {"op":"Add","path":"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager","value":"26118915-6090-4610-87e4-49d8ca9f808d"},
+	  {"op":"Remove","path":"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager"},
+	  {"op":"Replace","path":"phoneNumbers[type eq \"work\"].value","value":"+1 555 0101"},
+	  {"op":"Replace","path":"addresses[type eq \"work\"].locality","value":"Seattle"}]}`)
+	if status != 200 || out["userName"] != "Test_User_renamed" || out["externalId"] != "ext-2" || out["displayName"] != "Renamed User" {
+		t.Fatalf("Entra's patch by paths: %d %v", status, out)
+	}
+	if name, _ := out["name"].(map[string]any); name == nil || name["givenName"] != "Renamed" || name["familyName"] != "User" {
+		t.Errorf("the name after the patch: %v", out["name"])
+	}
+	// the boolean as a string, both ways, with and without a path
+	for _, c2 := range []struct{ ops, want string }{
+		{`{"op":"Replace","path":"active","value":"False"}`, "away:directory"},
+		{`{"op":"Replace","path":"active","value":"True"}`, "member"},
+		{`{"op":"Replace","value":{"active":"false"}}`, "away:directory"},
+		{`{"op":"replace","value":{"active":true}}`, "member"},
+	} {
+		status, out = c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[`+c2.ops+`]}`)
+		if status != 200 || d.role(who) != c2.want {
+			t.Errorf("%s: %d %v %q", c2.ops, status, out, d.role(who))
+		}
+	}
+
+	// a group: made with a member, renamed by its path, the member taken
+	// away by value as Entra sends it
+	status, out = c.do("POST", "/api/scim/v2/Groups", `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"externalId":"`+randomHex(8)+`","displayName":"Entra Group `+randomHex(3)+`","members":[{"value":"`+id+`"}]}`)
+	if status != 201 || len(out["members"].([]any)) != 1 {
+		t.Fatalf("a group with a member: %d %v", status, out)
+	}
+	group := out["id"].(string)
+	renamed := "Renamed Group " + randomHex(3)
+	status, out = c.do("PATCH", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[
+	  {"op":"Replace","path":"displayName","value":"`+renamed+`"},
+	  {"op":"Replace","path":"externalId","value":"grp-ext-2"}]}`)
+	if status != 200 || out["displayName"] != renamed || out["externalId"] != "grp-ext-2" {
+		t.Errorf("the group renamed: %d %v", status, out)
+	}
+	status, out = c.do("PATCH", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[
+	  {"op":"Remove","path":"members","value":[{"$ref":null,"value":"`+id+`"}]}]}`)
+	if status != 200 && status != 204 {
+		t.Errorf("a member taken away by value: %d %v", status, out)
+	}
+	status, out = c.do("GET", "/api/scim/v2/Groups/"+group, "")
+	if status != 200 || len(asList(out["members"])) != 0 {
+		t.Errorf("after the member went: %d %v", status, out)
+	}
+
+	// deleted, then asked for: gone, in SCIM's words
+	if status, _ := c.do("DELETE", "/api/scim/v2/Users/"+id, ""); status != 204 {
+		t.Errorf("deleted: %d", status)
+	}
+	status, out = c.do("GET", "/api/scim/v2/Users/"+id, "")
+	if status != 404 || !strings.Contains(fmtAny(out["schemas"]), "urn:ietf:params:scim:api:messages:2.0:Error") || out["status"] != "404" {
+		t.Errorf("a person deleted: %d %v", status, out)
+	}
+	status, out = c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":false}]}`)
+	if status != 404 {
+		t.Errorf("a patch of a person deleted: %d %v", status, out)
+	}
+}
+
+// The shapes Okta sends, beyond the ones above: pages of people and groups
+// as its import reads them, a group renamed by a value that carries its id,
+// a member taken away by a path filter, a group replaced whole, and a
+// filter on a userName with a quote in it.
+func TestSCIMOktaShapes(t *testing.T) {
+	d := newDirectoryWorld(t)
+	c := newSCIM(t, d)
+	var ids []string
+	for i := 0; i < 3; i++ {
+		address := "page" + strconv.Itoa(i) + "." + randomHex(3) + "@example.test"
+		status, out := c.do("POST", "/api/scim/v2/Users", `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"`+address+`",
+		  "name":{"givenName":"Page","familyName":"`+strconv.Itoa(i)+`"},"emails":[{"primary":true,"value":"`+address+`","type":"work"}],
+		  "displayName":"Page `+strconv.Itoa(i)+`","locale":"en-US","externalId":"00u`+randomHex(6)+`","groups":[],"password":"`+randomHex(6)+`","active":true}`)
+		if status != 201 {
+			t.Fatalf("made %d: %d %v", i, status, out)
+		}
+		ids = append(ids, out["id"].(string))
+		var who int64
+		db.DB.QueryRow(`select id from users where email = $1`, address).Scan(&who)
+		d.users = append(d.users, who)
+	}
+	// pages, as Okta's import reads them
+	seen := map[string]bool{}
+	for start := 1; start <= 3; start += 2 {
+		status, out := c.do("GET", "/api/scim/v2/Users?startIndex="+strconv.Itoa(start)+"&count=2", "")
+		if status != 200 || out["totalResults"].(float64) != 3 || out["startIndex"].(float64) != float64(start) || out["itemsPerPage"].(float64) != float64(len(listed(out))) {
+			t.Fatalf("page at %d: %d %v", start, status, out)
+		}
+		for _, r := range listed(out) {
+			seen[r["id"].(string)] = true
+		}
+	}
+	if len(seen) != 3 {
+		t.Errorf("the pages hold %d of the three", len(seen))
+	}
+	// a count of nothing is the total alone; a start before the first is the first
+	if status, out := c.do("GET", "/api/scim/v2/Users?count=0", ""); status != 200 || out["totalResults"].(float64) != 3 || len(asList(out["Resources"])) != 0 {
+		t.Errorf("count=0: %d %v", status, out)
+	}
+	if status, out := c.do("GET", "/api/scim/v2/Users?startIndex=0&count=1", ""); status != 200 || out["startIndex"].(float64) != 1 || len(listed(out)) != 1 {
+		t.Errorf("startIndex=0: %d %v", status, out)
+	}
+	// a quote in the name looked for is part of it
+	if status, out := c.do("GET", `/api/scim/v2/Users?filter=userName%20eq%20%22o%5C%22brien%40example.test%22`, ""); status != 200 || len(listed(out)) != 0 {
+		t.Errorf("a quoted quote: %d %v", status, out)
+	}
+
+	// a group with two members, renamed as Okta renames, one member taken
+	// away by a path filter, then replaced whole
+	name := "Okta Group " + randomHex(3)
+	status, out := c.do("POST", "/api/scim/v2/Groups", `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"`+name+`","members":[{"value":"`+ids[0]+`","display":"a"},{"value":"`+ids[1]+`","display":"b"}]}`)
+	if status != 201 {
+		t.Fatalf("Okta's group: %d %v", status, out)
+	}
+	group := out["id"].(string)
+	renamed := name + " renamed"
+	status, out = c.do("PATCH", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","value":{"id":"`+group+`","displayName":"`+renamed+`"}}]}`)
+	if status != 200 || out["displayName"] != renamed {
+		t.Errorf("renamed by a value with its id: %d %v", status, out)
+	}
+	status, out = c.do("PATCH", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"members[value eq \"`+ids[0]+`\"]"}]}`)
+	if status != 200 && status != 204 {
+		t.Errorf("a member taken away by a path filter: %d %v", status, out)
+	}
+	status, out = c.do("GET", "/api/scim/v2/Groups/"+group, "")
+	if members := asList(out["members"]); len(members) != 1 || members[0].(map[string]any)["value"] != ids[1] {
+		t.Errorf("after the filter: %v", out["members"])
+	}
+	status, out = c.do("PUT", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"id":"`+group+`","displayName":"`+renamed+`","members":[{"value":"`+ids[2]+`","display":"c"}]}`)
+	if members := asList(out["members"]); status != 200 || len(members) != 1 || members[0].(map[string]any)["value"] != ids[2] {
+		t.Errorf("replaced whole: %d %v", status, out)
+	}
+	// the groups, a page at a time, and by name
+	status, out = c.do("GET", "/api/scim/v2/Groups?startIndex=1&count=100", "")
+	if status != 200 || out["totalResults"].(float64) != 1 {
+		t.Errorf("the groups: %d %v", status, out)
+	}
+	status, out = c.do("GET", `/api/scim/v2/Groups?filter=displayName%20eq%20%22`+strings.ReplaceAll(renamed, " ", "%20")+`%22`, "")
+	if status != 200 || len(listed(out)) != 1 {
+		t.Errorf("the group by name: %d %v", status, out)
+	}
+}
+
+func asList(v any) []any {
+	list, _ := v.([]any)
+	return list
+}
+
+func fmtAny(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+// The rest of what the two send that a SCIM server is let to get wrong:
+// operators and attributes in any case, a boolean as a string when the
+// person is made, an address added by a path filter, every member taken
+// away at once, a person replaced whole as inactive, and a group deleted.
+func TestSCIMLooserShapes(t *testing.T) {
+	d := newDirectoryWorld(t)
+	c := newSCIM(t, d)
+	address := "loose." + randomHex(3) + "@example.test"
+	status, out := c.do("POST", "/api/scim/v2/Users", `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"`+address+`","active":"True",
+	  "emails":[{"primary":"true","type":"work","value":"`+address+`"}]}`)
+	if status != 201 || out["active"] != true {
+		t.Fatalf("made with strings for booleans: %d %v", status, out)
+	}
+	id := out["id"].(string)
+	var who int64
+	db.DB.QueryRow(`select id from users where email = $1`, address).Scan(&who)
+	d.users = append(d.users, who)
+	status, out = c.do("GET", `/api/scim/v2/Users?filter=UserName+EQ+%22`+strings.ToUpper(address)+`%22`, "")
+	if status != 200 || len(listed(out)) != 1 {
+		t.Errorf("an operator and an attribute in capitals: %d %v", status, out)
+	}
+	status, out = c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[
+	  {"op":"Add","path":"emails[type eq \"work\"].value","value":"added.`+address+`"}]}`)
+	if status != 200 || fmtAny(out["emails"]) == "null" || !strings.Contains(fmtAny(out["emails"]), "added.") {
+		t.Errorf("an address added by a path filter: %d %v", status, out)
+	}
+	// replaced whole, inactive: put away
+	status, out = c.do("PUT", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"id":"`+id+`","userName":"`+address+`","active":false,
+	  "emails":[{"primary":true,"type":"work","value":"`+address+`"}]}`)
+	if status != 200 || out["active"] != false || d.role(who) != "away:directory" {
+		t.Errorf("replaced whole, inactive: %d %v %q", status, out["active"], d.role(who))
+	}
+	c.do("PATCH", "/api/scim/v2/Users/"+id, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":true}]}`)
+
+	other := "loose2." + randomHex(3) + "@example.test"
+	_, made := c.do("POST", "/api/scim/v2/Users", `{"userName":"`+other+`"}`)
+	var who2 int64
+	db.DB.QueryRow(`select id from users where email = $1`, other).Scan(&who2)
+	d.users = append(d.users, who2)
+	status, out = c.do("POST", "/api/scim/v2/Groups", `{"displayName":"Loose `+randomHex(3)+`","members":[{"value":"`+id+`"},{"value":"`+made["id"].(string)+`"}]}`)
+	if status != 201 || len(asList(out["members"])) != 2 {
+		t.Fatalf("a group of two: %d %v", status, out)
+	}
+	group := out["id"].(string)
+	status, out = c.do("PATCH", "/api/scim/v2/Groups/"+group, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Remove","path":"members"}]}`)
+	if status != 200 && status != 204 {
+		t.Errorf("every member taken away: %d %v", status, out)
+	}
+	if _, out = c.do("GET", "/api/scim/v2/Groups/"+group, ""); len(asList(out["members"])) != 0 {
+		t.Errorf("after every member went: %v", out["members"])
+	}
+	if status, _ := c.do("DELETE", "/api/scim/v2/Groups/"+group, ""); status != 204 {
+		t.Errorf("the group deleted: %d", status)
+	}
+	if status, _ := c.do("GET", "/api/scim/v2/Groups/"+group, ""); status != 404 {
+		t.Errorf("a group deleted, asked for: %d", status)
 	}
 }
