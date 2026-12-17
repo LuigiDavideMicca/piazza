@@ -1,0 +1,59 @@
+# the people and groups probes/ldap.ts signs in against: OpenLDAP, as
+# probes/ldap/up.sh starts it. The passwords are a lab's
+dn: ou=people,dc=example,dc=test
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=example,dc=test
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=ada,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+uid: ada
+cn: Ada Lovelace
+sn: Lovelace
+mail: ada@example.test
+userPassword: ada-secret-1
+
+dn: uid=bo,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+uid: bo
+cn: Bo Diddley
+sn: Diddley
+mail: bo@example.test
+userPassword: bo-secret-1
+
+dn: uid=cy,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+uid: cy
+cn: Cy Twombly
+sn: Twombly
+mail: cy@example.test
+userPassword: cy-secret-1
+
+dn: uid=nomail,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+uid: nomail
+cn: No Mail
+sn: Mail
+userPassword: nomail-secret-1
+
+dn: uid=elsewhere,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+uid: elsewhere
+cn: Else Where
+sn: Where
+mail: else@evil.test
+userPassword: elsewhere-secret-1
+
+dn: cn=staff,ou=groups,dc=example,dc=test
+objectClass: groupOfUniqueNames
+cn: staff
+uniqueMember: uid=ada,ou=people,dc=example,dc=test
+uniqueMember: uid=bo,ou=people,dc=example,dc=test
+
+dn: cn=admins,ou=groups,dc=example,dc=test
+objectClass: groupOfUniqueNames
+cn: admins
+uniqueMember: uid=ada,ou=people,dc=example,dc=test
