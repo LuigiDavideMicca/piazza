@@ -750,9 +750,12 @@ export function Composer({
         <button type="button" className="ghost tool" onClick={() => setPanel(panel === "emoji" ? "" : "emoji")} aria-label={t("Emoji")} aria-expanded={panel === "emoji"}>
           <Icon name="smile" />
         </button>
-        <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label={t("Gif")} aria-expanded={panel === "gif"}>
-          GIF
-        </button>
+        {/* the demo asks no third party for anything: no gif search for its visitors */}
+        {!me.demo && (
+          <button type="button" className="ghost tool gif-button" onClick={() => setPanel(panel === "gif" ? "" : "gif")} aria-label={t("Gif")} aria-expanded={panel === "gif"}>
+            GIF
+          </button>
+        )}
         {/* a question is asked of the room, and what is sent later is said in it */}
         {!thread && (
           <button type="button" className="ghost tool" onClick={() => setPanel(panel === "ask" ? "" : "ask")} aria-label={t("Ask the room")} title={t("Ask the room a question with choices")} aria-expanded={panel === "ask"}>

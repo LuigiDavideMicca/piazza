@@ -7,8 +7,11 @@ import { next, redirect, type PageMiddleware } from "borgo-framework";
 export const matcher = ["/app", "/import", "/settings", "/admin", "/two-step", "/w/:slug/:path*"];
 
 export const middleware: PageMiddleware = async (_request, { session, params, url }) => {
-  const me = session as { userId: number; sso?: boolean } | null;
+  const me = session as { userId: number; sso?: boolean; demo?: boolean } | null;
   if (!me) return redirect(`/login?next=${encodeURIComponent(url.pathname)}`);
+  // a visitor of the demo has the demo and nothing else: no list of
+  // workspaces, no account to keep, no admin page (api/demo.go)
+  if (me.demo && params.slug !== "demo") return redirect("/w/demo");
   // REQUIRE_TWO_STEP: an account that owes this server a second step is
   // taken to set it up, whatever page it asked for. The api refuses it the
   // rest anyway; this is so that it lands on the page that says why
