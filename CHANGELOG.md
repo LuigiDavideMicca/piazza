@@ -192,7 +192,7 @@ Migrations `0134` to `0137` (search, below) run by themselves. One new setting, 
 
 **For whoever runs piazza:** take the new `docker-compose.yml` with the new image, as the installer does: the backup profile runs `PIAZZA_IMAGE`, and an image before 0.9 has no `pg_dump` - the profile then writes nothing and says why. With a passphrase file, mount it into the `backup` container too. A plain dump written by the installer before an update is not sealed yet.
 
-**Not yet:** back-channel logout from the provider still waits for borgo's `oidc` to verify logout tokens; [FRICTION.md](FRICTION.md) (F39) says what that takes, check by check. Passkeys and the field's suggestions have not been tried on a real iPhone by the tests.
+**Not yet:** Passkeys and the field's suggestions have not been tried on a real iPhone by the tests.
 
 ### What 0.8 left open: search, the api's reference, bots, a phone, the logs
 
