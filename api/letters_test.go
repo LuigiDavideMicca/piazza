@@ -108,7 +108,7 @@ func TestLetterInItalian(t *testing.T) {
 // A language piazza has no words in, or a sentence a language has not
 // translated yet, is written in English: never a key, never empty.
 func TestLetterFallsBackToEnglish(t *testing.T) {
-	en, unknown := everyLetter("en"), everyLetter("fr")
+	en, unknown := everyLetter("en"), everyLetter("sv")
 	for name := range en {
 		if en[name] != unknown[name] {
 			t.Errorf("%s: a language piazza does not speak is not English:\n%v\n%v", name, en[name], unknown[name])
