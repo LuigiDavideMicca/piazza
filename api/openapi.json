@@ -15965,6 +15965,7 @@
         "properties": {
           "theme": {
             "enum": [
+              "hour",
               "light",
               "dark",
               "system"
@@ -15995,6 +15996,7 @@
         "properties": {
           "theme": {
             "enum": [
+              "hour",
               "light",
               "dark",
               "system",

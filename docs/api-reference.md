@@ -686,8 +686,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `LanguageChoice$Request`: `language?` string | null, `browser?` string | null
 - `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number
 - `LegalHolds`: `holds` LegalHold[] | null
-- `Look`: `theme` "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
-- `Look$Request`: `theme?` "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
+- `Look`: `theme` "hour" | "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
+- `Look$Request`: `theme?` "hour" | "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
 - `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
 - `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"
 - `Message`: `id` number, `channelId` number, `userId` number, `username` string, `displayName` string, `avatar` string, `body` string, `createdAt` string, `editedAt` string | null, `pinned` boolean, `replyTo` Quote | null, `threadRoot` number, `alsoInRoom` boolean, `deleted` boolean, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null, `attachments` Attachment[] | null, `reactions` Reaction[] | null, `forward` Forwarded | null, `poll` Poll | null, `previews` Preview[] | null, `callRefused` boolean, `voice` VoiceNote | null

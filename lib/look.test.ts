@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { DEFAULT_LOOK, lookAttributes, lookOf, sameLook } from "./look";
 
@@ -6,6 +6,10 @@ describe("a look as the wire says it", () => {
   test("the words piazza knows are kept", () => {
     expect(lookOf({ theme: "dark", density: "compact", contrast: "more" })).toEqual({ theme: "dark", density: "compact", contrast: "more" });
     expect(lookOf({ theme: "light", density: "comfortable", contrast: "system" })).toEqual({ theme: "light", density: "comfortable", contrast: "system" });
+    expect(lookOf({ theme: "hour", density: "comfortable", contrast: "system" }).theme).toBe("hour");
+  });
+  test("nobody chose yet: the hour's, dark at night", () => {
+    expect(DEFAULT_LOOK.theme).toBe("hour");
   });
   test("anything else is the default's, a part at a time", () => {
     expect(lookOf(null)).toEqual(DEFAULT_LOOK);
@@ -180,5 +184,103 @@ describe("contrast, WCAG AA", () => {
     expect(luminance(day["--paper"])).toBeLessThan(0.05);
     expect(night["--sky-top"]).toEqual(parse("#0f1430"));
     expect(day["--sky-top"]).toEqual(parse("#7fb9d6"));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The theme of the hour: public/phase.js, as the head of every page runs
+// it, on a page borgo painted - and the rule of style.scss that reads it.
+
+type Page = { root: { attrs: Record<string, string>; dataset: Record<string, string>; style: Record<string, string> }; repaint: (theme: string) => void; paint: () => void };
+
+function pageAt(hour: number, cookie: string, theme: string | null = "system", pinned: string | null = null): Page {
+  setSystemTime(new Date(2026, 11, 17, hour, 0, 0));
+  const attrs: Record<string, string> = theme === null ? {} : { "data-theme": theme };
+  const style: Record<string, string> = { colorScheme: theme === "system" ? "light dark" : (theme ?? "") };
+  const root = { attrs, dataset: {} as Record<string, string>, style: Object.assign(style, { setProperty: () => {} }) as unknown as Record<string, string>, getAttribute: (name: string) => attrs[name] ?? null };
+  let observed = () => {};
+  const window: { piazzaPhase?: { paint: () => void } } = {};
+  class Observer {
+    constructor(private fn: () => void) {}
+    observe() {
+      observed = this.fn;
+    }
+  }
+  const script = readFileSync("public/phase.js", "utf8");
+  new Function("window", "document", "localStorage", "setInterval", "MutationObserver", script)(
+    window,
+    { documentElement: root, cookie },
+    { getItem: () => pinned, setItem() {}, removeItem() {} },
+    () => 0,
+    Observer,
+  );
+  return {
+    root,
+    repaint: (next) => {
+      attrs["data-theme"] = next;
+      observed();
+    },
+    paint: () => window.piazzaPhase!.paint(),
+  };
+}
+
+describe("the theme of the hour", () => {
+  afterEach(() => setSystemTime());
+
+  test("no choice in the cookie: dark paper at night, light by day, and the browser told so", () => {
+    for (const [hour, paper, scheme] of [
+      [23, "night", "dark"],
+      [3, "night", "dark"],
+      [6, "day", "light"],
+      [12, "day", "light"],
+      [18, "day", "light"],
+      [20, "night", "dark"],
+    ] as const) {
+      const { root } = pageAt(hour, "piazza_lang=it");
+      expect(root.dataset.paper, `${hour}:00`).toBe(paper);
+      expect(root.style.colorScheme, `${hour}:00`).toBe(scheme);
+    }
+  });
+
+  test("a value borgo does not know is no choice either, as borgo reads it", () => {
+    expect(pageAt(23, "borgo_theme=neon").root.dataset.paper).toBe("night");
+    expect(pageAt(23, "").root.dataset.paper).toBe("night");
+  });
+
+  test("the hour the square is pinned to is the paper's too", () => {
+    expect(pageAt(12, "", "system", "notte").root.dataset.paper).toBe("night");
+    expect(pageAt(23, "", "system", "giorno").root.dataset.paper).toBe("day");
+  });
+
+  test("a theme chosen is borgo's, and left as borgo painted it", () => {
+    for (const [cookie, theme, scheme] of [
+      ["borgo_theme=light", "light", "light"],
+      ["a=1; borgo_theme=dark", "dark", "dark"],
+      ['borgo_theme="system"', "system", "light dark"],
+    ]) {
+      const { root } = pageAt(23, cookie, theme);
+      expect(root.dataset.paper, cookie).toBeUndefined();
+      expect(root.style.colorScheme, cookie).toBe(scheme);
+    }
+    expect(pageAt(23, "", "light").root.dataset.paper).toBeUndefined();
+  });
+
+  test("borgo repainting <html> - a choice in another tab - is followed at once", () => {
+    const page = pageAt(23, "");
+    expect(page.root.dataset.paper).toBe("night");
+    page.repaint("dark");
+    expect(page.root.dataset.paper).toBeUndefined();
+    page.repaint("system");
+    expect(page.root.dataset.paper).toBe("night");
+  });
+
+  test("style.scss paints the night's paper for it, before the system's choice", () => {
+    const scss = readFileSync("style.scss", "utf8");
+    const mixin = scss.slice(scss.indexOf("@mixin when-dark {"), scss.indexOf(":root {", scss.indexOf("@mixin when-dark {")));
+    expect(mixin).toContain('&[data-theme="system"]:where([data-paper="night"])');
+    expect(mixin).toContain('&[data-theme="system"]:not(:where([data-paper]))');
+    // no stronger than [data-theme]: more contrast, asked by the system, is
+    // written after the themes on :root[data-theme], and must still win
+    expect(scss).toMatch(/@media \(prefers-contrast: more\) \{\s*:root,\s*:root\[data-theme\] \{\s*@include more-contrast;/);
   });
 });

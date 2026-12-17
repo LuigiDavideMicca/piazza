@@ -8,6 +8,9 @@
 // - the person's theme - light, dark, or what their system says - on <html
 //   data-theme>, as borgo paints it from the borgo_theme cookie before the
 //   first byte (theme.ts): the paper, the ink and everything read on them.
+//   Or the hour's, everybody's until they choose: no cookie, borgo's
+//   "system" painted, and <html data-paper> - night or day - written over it
+//   by public/phase.js before the first paint, from the hour it keeps.
 //
 // More contrast, when the person asks for it in their settings or their
 // system does, makes what is read stronger in either theme: the tokens in
@@ -47,13 +50,17 @@
   color-scheme: dark;
 }
 
-// dark when the person chose it, or chose their system's and it is dark
+// dark when the person chose it; when they follow the hour and it is
+// night; or when they chose their system's and it is dark. data-paper is
+// read in :where(), so that each is as strong as [data-theme] alone and
+// more contrast, after them, still wins over the dark paper
 @mixin when-dark {
-  &[data-theme="dark"] {
+  &[data-theme="dark"],
+  &[data-theme="system"]:where([data-paper="night"]) {
     @content;
   }
   @media (prefers-color-scheme: dark) {
-    &[data-theme="system"] {
+    &[data-theme="system"]:not(:where([data-paper])) {
       @content;
     }
   }
@@ -160,8 +167,9 @@
   --window-lit: #ffd98a;
 }
 
-// the night is the sky's and the houses': the paper is the theme's, and a
-// light theme stays light at midnight under the stars
+// the night is the sky's and the houses': the paper is the theme's - dark
+// at night for whoever follows the hour, and a light theme chosen stays
+// light at midnight under the stars
 [data-phase="notte"] {
   --sky-top: #0f1430;
   --sky-bottom: #2a3157;

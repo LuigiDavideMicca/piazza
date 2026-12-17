@@ -16,7 +16,7 @@ declare module "borgo-framework" {
 
 declare global {
   interface Window {
-    piazzaPhase?: { modes: string[]; get(): string; set(mode: string): void };
+    piazzaPhase?: { modes: string[]; get(): string; set(mode: string): void; paint(): void };
   }
 }
 

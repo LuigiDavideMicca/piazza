@@ -485,7 +485,7 @@ export interface Quiet {
 }
 
 export interface Look {
-  theme: "light" | "dark" | "system";
+  theme: "hour" | "light" | "dark" | "system";
   density: "comfortable" | "compact";
   contrast: "system" | "more";
 }
@@ -595,7 +595,7 @@ export interface LanguageChoice {
 // error, and neither is one that arrives null, so every property below
 // is optional and admits null whatever its Go type is.
 export interface Look$Request {
-  theme?: ("light" | "dark" | "system") | null;
+  theme?: ("hour" | "light" | "dark" | "system") | null;
   density?: ("comfortable" | "compact") | null;
   contrast?: ("system" | "more") | null;
 }
