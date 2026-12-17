@@ -483,6 +483,12 @@ export interface Quiet {
   until: string | null;
 }
 
+export interface Look {
+  theme: "light" | "dark" | "system";
+  density: "comfortable" | "compact";
+  contrast: "system" | "more";
+}
+
 export interface Profile {
   userId: number;
   username: string;
@@ -505,6 +511,7 @@ export interface Profile {
   draftsLocal: boolean;
   notifyDetail: string;
   notifyDetailMax: string;
+  look: Look;
 }
 
 // ProfilePatch as encoding/json reads it, which is not
@@ -580,6 +587,16 @@ export interface LanguageChoice$Request {
 export interface LanguageChoice {
   language: string;
   browser: string;
+}
+
+// Look as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface Look$Request {
+  theme?: ("light" | "dark" | "system") | null;
+  density?: ("comfortable" | "compact") | null;
+  contrast?: ("system" | "more") | null;
 }
 
 // NotificationChoice as encoding/json reads it, which is not
@@ -943,12 +960,21 @@ export interface NewChannel$Request {
   topic?: string | null;
 }
 
+export interface RoomLink {
+  id: number;
+  title: string;
+  url: string;
+  host: string;
+  messageId: number;
+}
+
 export interface ChannelDetail {
   channel: Channel;
   members: Array<Person> | null;
   canManage: boolean;
   canCall: boolean;
   canPin: boolean;
+  links: Array<RoomLink> | null;
 }
 
 // ChannelPatch as encoding/json reads it, which is not
@@ -1015,6 +1041,28 @@ export interface DraftSave$Request {
   thread?: number | null;
   body?: string | null;
   tab?: string | null;
+}
+
+export interface RoomLinkList {
+  links: Array<RoomLink> | null;
+}
+
+// RoomLinkInput as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomLinkInput$Request {
+  title?: string | null;
+  url?: string | null;
+  messageId?: number | null;
+}
+
+// RoomLinksChange as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface RoomLinksChange$Request {
+  links?: Array<RoomLinkInput$Request> | null;
 }
 
 // ChannelInvite as encoding/json reads it, which is not
@@ -2222,6 +2270,7 @@ declare module "borgo-framework" {
     "POST /api/profile/email": { response: Profile; request: EmailChange$Request };
     "GET /api/profile/export": { response: unknown };
     "PUT /api/profile/language": { response: LanguageChoice; request: LanguageChoice$Request };
+    "PUT /api/profile/look": { response: Look; request: Look$Request };
     "PUT /api/profile/notifications": { response: NotificationChoice; request: NotificationChoice$Request };
     "PUT /api/profile/notify-detail": { response: NotifyDetail; request: NotifyDetail$Request };
     "GET /api/profile/passkeys": { response: PasskeyList };
@@ -2287,6 +2336,8 @@ declare module "borgo-framework" {
     "GET /api/w/{workspace}/channels/{channel}/draft": { response: Draft };
     "PUT /api/w/{workspace}/channels/{channel}/draft": { response: Draft; request: DraftSave$Request };
     "POST /api/w/{workspace}/channels/{channel}/join": { response: __app_Channel };
+    "GET /api/w/{workspace}/channels/{channel}/links": { response: RoomLinkList };
+    "PUT /api/w/{workspace}/channels/{channel}/links": { response: RoomLinkList; request: RoomLinksChange$Request };
     "POST /api/w/{workspace}/channels/{channel}/members": { response: Person; request: ChannelInvite$Request };
     "DELETE /api/w/{workspace}/channels/{channel}/members/{user}": { response: Done };
     "GET /api/w/{workspace}/channels/{channel}/messages": { response: MessageList };
@@ -2406,6 +2457,7 @@ declare module "borgo-framework" {
     "POST /api/workspaces": { response: Workspace; request: NewWorkspace$Request };
   }
   interface WsEvents {
+    [k: `channel:${string}/links`]: RoomLinkList;
     [k: `channel:${string}/message`]: Message;
     [k: `channel:${string}/message-deleted`]: MessageRef;
     [k: `channel:${string}/message-edited`]: Message;
@@ -2421,6 +2473,7 @@ declare module "borgo-framework" {
     [k: `user:${string}/changed`]: Changed;
     [k: `user:${string}/draft`]: DraftChanged;
     [k: `user:${string}/drafts`]: DraftsSetting;
+    [k: `user:${string}/look`]: Look;
     [k: `user:${string}/read`]: ReadMark;
     [k: `user:${string}/read-all`]: ReadAll;
     [k: `user:${string}/reminder`]: Rang;
