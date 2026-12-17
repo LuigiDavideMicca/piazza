@@ -269,7 +269,7 @@ func defineRole(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	noted(r, m.WorkspaceID, "role-defined", roleLine(name, caps))
-	audit(r, Event{Kind: "roles.defined", Workspace: m.WorkspaceID, Target: roleLine(name, caps)})
+	audit(r, Event{Kind: "role.defined", Workspace: m.WorkspaceID, Target: roleLine(name, caps)})
 	borgo.JSON(w, http.StatusCreated, CustomRole{ID: id, Name: name, Capabilities: caps, Holders: []int64{}, ByDirectory: []int64{}})
 }
 
@@ -341,7 +341,7 @@ func redefineRole(w http.ResponseWriter, r *http.Request) {
 	if was != name || !slices.Equal(before, caps) {
 		line := roleLine(was, before) + " → " + roleLine(name, caps)
 		noted(r, m.WorkspaceID, "role-redefined", line)
-		audit(r, Event{Kind: "roles.changed", Workspace: m.WorkspaceID, Target: line})
+		audit(r, Event{Kind: "role.redefined", Workspace: m.WorkspaceID, Target: line})
 	}
 	roles, _ := rolesOf(r.Context(), db.DB, m.WorkspaceID)
 	for _, role := range roles {
@@ -389,7 +389,7 @@ func removeRole(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(m.WorkspaceID, r.PathValue("workspace"))
 	recheckSockets(holders...)
 	noted(r, m.WorkspaceID, "role-removed", name)
-	audit(r, Event{Kind: "roles.removed", Workspace: m.WorkspaceID, Target: name})
+	audit(r, Event{Kind: "role.removed", Workspace: m.WorkspaceID, Target: name})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -512,19 +512,19 @@ func rolesMoved(ctx context.Context, workspaceID int64, slug string, userID int6
 	for _, role := range granted {
 		if r != nil {
 			noted(r, workspaceID, "role-granted", role+" to "+name)
-			audit(r, Event{Kind: "roles.granted", Workspace: workspaceID, Subject: userID, Target: role})
+			audit(r, Event{Kind: "role.granted", Workspace: workspaceID, Subject: userID, Target: role})
 		} else {
 			recordFrom(ctx, workspaceID, "directory-role-granted", role+" to "+name)
-			auditFrom(ctx, Event{Kind: "roles.granted", Workspace: workspaceID, Subject: userID, Target: role, Reason: "in a group of a rule"})
+			auditFrom(ctx, Event{Kind: "role.granted", Workspace: workspaceID, Subject: userID, Target: role, Reason: "in a group of a rule"})
 		}
 	}
 	for _, role := range revoked {
 		if r != nil {
 			noted(r, workspaceID, "role-revoked", role+" from "+name)
-			audit(r, Event{Kind: "roles.revoked", Workspace: workspaceID, Subject: userID, Target: role})
+			audit(r, Event{Kind: "role.revoked", Workspace: workspaceID, Subject: userID, Target: role})
 		} else {
 			recordFrom(ctx, workspaceID, "directory-role-revoked", role+" from "+name)
-			auditFrom(ctx, Event{Kind: "roles.revoked", Workspace: workspaceID, Subject: userID, Target: role, Reason: "in no group of a rule"})
+			auditFrom(ctx, Event{Kind: "role.revoked", Workspace: workspaceID, Subject: userID, Target: role, Reason: "in no group of a rule"})
 		}
 	}
 }

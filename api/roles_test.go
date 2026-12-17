@@ -280,7 +280,7 @@ func TestRolesAreTheOwnersAndWrittenDown(t *testing.T) {
 		t.Errorf("an admin gave a role: %d", out.Code)
 	}
 	rw.give(rw.rita, hr)
-	if rw.logged("roles.defined", 0) != 1 || rw.logged("roles.granted", rw.rita) != 1 {
+	if rw.logged("role.defined", 0) != 1 || rw.logged("role.granted", rw.rita) != 1 {
 		t.Error("the definition or the grant is not in the security log")
 	}
 	// the frame shows it on their card, to a member; the capabilities to them
@@ -297,19 +297,19 @@ func TestRolesAreTheOwnersAndWrittenDown(t *testing.T) {
 	}
 	// redefined: written down, with what it was
 	out := callAt(t, redefineRole, "PUT /api/w/{workspace}/roles/{id}", rw.url("/roles/"+itoa(hr)), rw.me(rw.owner), RoleForm{Name: "People", Capabilities: []string{"read-record"}})
-	if out.Code != http.StatusOK || rw.logged("roles.changed", 0) != 1 {
-		t.Errorf("redefine: %d, logged %d", out.Code, rw.logged("roles.changed", 0))
+	if out.Code != http.StatusOK || rw.logged("role.redefined", 0) != 1 {
+		t.Errorf("redefine: %d, logged %d", out.Code, rw.logged("role.redefined", 0))
 	}
 	if ok, _ := may(rw.ctx, Membership{WorkspaceID: rw.ws, UserID: rw.rita, Role: RoleMember}, access.Invite, nil); ok {
 		t.Error("a capability taken from a role is held still")
 	}
 	rw.give(rw.rita)
-	if rw.logged("roles.revoked", rw.rita) != 1 {
+	if rw.logged("role.revoked", rw.rita) != 1 {
 		t.Error("the revocation is not in the security log")
 	}
 	rw.give(rw.rita, hr)
 	if callAt(t, removeRole, "DELETE /api/w/{workspace}/roles/{id}", rw.url("/roles/"+itoa(hr)), rw.me(rw.owner), nil).Code != http.StatusOK ||
-		rw.logged("roles.removed", 0) != 1 || countOf(t, `select count(*) from member_roles where role_id = $1`, hr) != 0 {
+		rw.logged("role.removed", 0) != 1 || countOf(t, `select count(*) from member_roles where role_id = $1`, hr) != 0 {
 		t.Error("a role removed is not gone, or not written down")
 	}
 	// removed from the workspace, nothing is kept for an invite later
@@ -494,7 +494,7 @@ func TestRolesThroughTheDirectory(t *testing.T) {
 	if countOf(t, `select count(*) from member_roles where user_id = $1 and role_id = $2 and source = 'directory'`, rw.rita, support) != 1 {
 		t.Fatal("an owner's rule gave no role")
 	}
-	if rw.logged("roles.granted", rw.rita) != 2 {
+	if rw.logged("role.granted", rw.rita) != 2 {
 		t.Error("the grant by the directory is not in the security log")
 	}
 	// out of the group: the rule's role goes, the owner's stays

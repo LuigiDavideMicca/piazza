@@ -59,6 +59,13 @@ const DID: Record<string, string> = {
   "outgoing.stopped": "stopped an outgoing webhook whose maker can no longer read its room:",
   "webhook.stopped": "stopped an incoming webhook whose maker can no longer read its room:",
   "role.changed": "changed the role of",
+  "role.defined": "named a role of the workspace's own:",
+  "role.redefined": "changed a role of the workspace's own:",
+  "role.removed": "removed the role of the workspace's own",
+  "role.granted": "gave a role of the workspace's own to",
+  "role.revoked": "took a role of the workspace's own from",
+  "room.moderator-named": "named a moderator of a room:",
+  "room.moderator-removed": "took the name of moderator from",
   "member.removed": "showed the door to",
   "member.deactivated": "turned off the membership of",
   "member.reactivated": "brought back the membership of",
@@ -180,7 +187,7 @@ export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "impo
 const ALONE = new Set(["directory.group-made", "directory.group-removed", "files.sealing-on", "files.key-changed", "files.sealed", "files.sealing-off", "files.unsealed"]);
 
 // where the thing happened is said after whose it was, set apart from it
-const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
+const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked", "role.granted", "role.revoked", "room.moderator-named", "room.moderator-removed"]);
 
 function targetOf(e: SecurityEvent, t: Translate) {
   if (e.kind === "signin.passkey") return e.target === "provider" ? t("after the sign-in service") : e.target === "password" ? t("after the password") : "";

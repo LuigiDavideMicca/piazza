@@ -3,6 +3,7 @@ import { CsrfField } from "borgo-framework";
 import type { Person } from "@/.borgo/api-types";
 import { Icon, Tile } from "@/components/bits";
 import { usePopover } from "@/components/EmojiPicker";
+import { useFrame } from "@/components/Shell";
 import { parts, useT } from "@/lib/i18n";
 
 export function ProfileCard({
@@ -26,6 +27,8 @@ export function ProfileCard({
 }) {
   const t = useT();
   const ref = usePopover(onClose);
+  // the roles of the workspace's own they hold
+  const held = (useFrame().view.roles ?? []).filter((r) => (r.holders ?? []).includes(person.id));
   return (
     <div className="profile-scrim">
       <div className="profile-card" ref={ref} role="dialog" aria-label={t("{name}'s profile", { name: person.displayName })}>
@@ -37,6 +40,15 @@ export function ProfileCard({
         <p className="handle">
           @{person.username} <span className={`role role-${person.role}`}>{t(person.role)}</span>
         </p>
+        {held.length > 0 && (
+          <p className="custom-roles">
+            {held.map((r) => (
+              <span key={r.id} className="role role-custom">
+                {r.name}
+              </span>
+            ))}
+          </p>
+        )}
         <p className="presence">
           <span className={online ? (away ? "lamp lit low" : "lamp lit") : "lamp"} /> {online ? (away ? t("in the square, away from the screen for a while") : t("in the square now")) : t("away")}
         </p>
