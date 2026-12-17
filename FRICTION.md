@@ -1176,3 +1176,36 @@ nothing) - would say it in the route table, where a reviewer sees it.
 The other half - the answer kept a few minutes under a token, and the
 browser bounced to a GET where its SameSite=Lax cookie is sent, to bind the
 answer to the browser that asked - would move with the package.
+
+### F43 — MISSING · A theme chosen on the account has no `borgo.SetTheme`
+
+**Doing:** piazza 0.9 lets each person choose light, dark or the system's,
+kept on their account so every device they sign in on is painted the same
+from its first byte. `theme.ts` is exactly the mechanism for the paint:
+the front reads `borgo_theme` and writes `data-theme` on `<html>` before a
+byte goes out, with one cached copy per theme.
+**Found:** the choice can come only from the cookie. For language there is
+`borgo.SetLanguage(r, tag)`, which the app middleware calls with the
+signed-in person's choice and the front honours; for the theme there is
+nothing of the kind, so a browser the person never chose on is painted in
+the default until something writes the cookie. piazza does it by hand in
+its middleware (`api/look.go`, `inChosenTheme`): for a page request of
+somebody signed in whose account says another theme, it rewrites the
+request's `Cookie` header so the front and the render read the account's
+theme, and sets `borgo_theme` on the answer so the browser keeps it. It
+works, because the front reads the cookie off the request the middleware
+hands on, and because piazza knows the cookie's name and its format - both
+borgo's wire contract, written twice now.
+**Also missing:** anything beyond the three words. piazza's density
+(comfortable, compact) and "more contrast" are a look of the same kind -
+chosen by the person, needed before the first paint - and have no place in
+`theme.ts`: the root layout's loader reads them from Go (`LookOf`, an
+export) and writes them on its own `<div>`, and `style.scss` reaches the
+root through `:root:has(.piazza[data-contrast="more"])` to change tokens
+for portals too.
+**Shape of a fix:** `borgo.SetTheme(r, "dark")`, the twin of
+`SetLanguage`, read by the front ahead of the cookie and written to it; and
+in `theme.ts` named axes beyond light and dark - `defineTheme({ axes: {
+density: ["comfortable", "compact"], contrast: ["system", "more"] } })` -
+painted on `<html>` as `data-*` from cookies of their own, with
+`useTheme()` and `SetTheme` taking them too.

@@ -200,6 +200,10 @@ A search by words alone also shows, above the first page of messages, the people
 
 *Pinned* keeps the messages a room wants at hand.
 
+**Links at the top of a room.** Under a room's head, a bar holds a few links everybody there needs at hand - the board, the document everybody edits, the calendar - and messages of the room itself. Whoever may pin in the room keeps them (the same setting as pinning, under *Who may do what*; never a guest, never in an archived room, never from outside a room you left): with nothing kept yet, *Pinned* → *Keep a link at the top of this room*; after that, the pencil at the end of the bar. Each link has a name and an address; the arrows put them in order, the bin takes one away, and *Save* writes the whole bar at once, for everybody in the room at the same moment. A message goes there from its three dots, *Keep it at the top of the room*, named by its first words until somebody renames it, or by pasting its address (*Copy its address*) where a link's address goes; pressed, it takes you to the message. A room keeps up to ten, each name up to 80 characters.
+
+They are addresses and nothing more. Only `https://` and `http://` are taken, and never one with a name or a password before the `@`, which can hide where it really goes. Beside each name the bar shows the domain the link goes to, in the letters your browser sends it: an address written in another alphabet shows as its `xn--` form, so a link that pretends to be somewhere else says where it is. A link opens in a tab of its own and tells the page nothing of where it was opened from. piazza fetches none of them - no preview, no title, no icon - so no other server learns who is reading the room, or when. On a phone the bar is one button that says how many links there are; it opens as a list, each link a finger's height, and the editor is a sheet. The links go and come back with the workspace in its export; a message's link only when the message came too.
+
 ## Keys
 
 `?` opens this list from anywhere that is not a place to type. *Keys* in the sidebar does the same.
@@ -313,6 +317,16 @@ A server can ask for the second step: of its admins, or of every account. If it 
 **A server that signs people in through your organisation only** says so on its sign-in page: the *Continue with ...* button is the way in, and there is no password to set, change or forget. A first visit through it makes your account.
 
 **Signing in through your organisation.** Where the server has been set up for it, the sign-in page has a *Continue with ...* button that takes you to the identity provider your organisation already uses, and back. It signs you into the account that has the address the provider has verified, once that address is confirmed here too: an account whose address was never confirmed is not opened by the provider, and the sign-in page says to confirm it with *Forgot your password?*. An account made this way has no password until you set one from *Forgot your password?*. A second step set in piazza is not asked when you come through the provider: there, the second step is the provider's to ask - unless whoever runs the server set it to ask piazza's own too, and then the code, a passkey, or one of your ten codes, is asked on a page of its own after the provider sends you back.
+
+## How piazza looks
+
+*Settings → How piazza looks* holds three choices, kept on your account: every device you sign in on looks the same, from the first page it shows, and a choice made on one is taken at once by your other open tabs and devices.
+
+- **Light or dark**: *light*, *dark*, or *as your system says*, which follows your phone's or your computer's own setting and changes when it does. It is the paper and the words on it: the sky at the top keeps the hour on your wall whatever you choose - pink at dawn, lamps at night - and the sun button at the foot of the sidebar still pins it to one hour. Before 0.9 the pages turned dark by themselves at night; now they are dark when you, or your system, say so.
+- **Room between messages**: *comfortable*, as it always was, or *compact*: smaller faces, tighter lines, and more messages on a screen. On a phone, whatever you touch stays as big as a finger in both.
+- **More contrast**: *when your system asks for it* (Windows, macOS, iOS and Android each have a setting for it), or *always*. Every soft word becomes nearly as strong as the rest, lines are drawn darker, and the accent deeper, in the light and in the dark.
+
+Every colour piazza writes words in reaches the contrast WCAG 2.2 asks at level AA, in both themes, at each of the four hours, with more contrast and without; the tests check it on every change. With Windows' high contrast on, the system's own colours are used, and what only a colour said - a switch on or off, a button's edge - is drawn with a line.
 
 ## The language
 
