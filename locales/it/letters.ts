@@ -6,7 +6,7 @@ export const letters: Record<string, string> = {
   "somebody, hopefully you, asked to reset the password of your piazza account. Choose a new one here:":
     "qualcuno, speriamo tu, ha chiesto di reimpostare la password del tuo account piazza. Scegline una nuova qui:",
   "The link works once, for an hour. If it was not you, ignore this letter: the password stays as it is.":
-    "Il link funziona una volta sola, per un'ora. Se non sei stato tu, ignora questa email: la password resta com'è.",
+    "Il link funziona una volta sola, per un'ora. Se non l'hai chiesto tu, ignora questa email: la password resta com'è.",
 
   // confirming an address
   "Confirm your address on piazza": "Conferma il tuo indirizzo su piazza",
@@ -45,7 +45,7 @@ export const letters: Record<string, string> = {
   // what a closed browser is told
   "{name} in #{room}": "{name} in #{room}",
   "Open piazza to answer": "Apri piazza per rispondere",
-  "About a message you asked to be reminded of": "Su un messaggio di cui hai chiesto un promemoria",
+  "About a message you asked to be reminded of": "Il promemoria che hai chiesto per un messaggio",
   Reminder: "Promemoria",
 
   // a date
@@ -65,8 +65,8 @@ export const letters: Record<string, string> = {
 
   // the settings page
   "Its letters, and what it tells a closed browser, are written in it too.":
-    "Anche le sue email, e ciò che dice a un browser chiuso, sono scritte in questa lingua.",
+    "Anche le email e le notifiche che arrivano a browser chiuso sono scritte in questa lingua.",
 
   // claiming what an import kept
-  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Ciò che {name} ha scritto in {workspace} prima del passaggio a piazza ti aspetta lì, con il tuo nome.",
+  "What {name} wrote in {workspace} before it came to piazza is waiting for you there, under your name.": "Ciò che {name} ha scritto in {workspace} prima del passaggio a piazza ti aspetta lì, a tuo nome.",
 };

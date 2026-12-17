@@ -45,7 +45,7 @@ export const more: Record<string, string> = {
   // statistics
   Statistics: "Statistiche",
   "How {workspace} is used, in counts: what was written and sent, by how many people, and how it grows.":
-    "Come viene usata {workspace}, in numeri: cosa è stato scritto e inviato, da quante persone, e come cresce.",
+    "Come si usa {workspace}, in numeri: cosa è stato scritto e inviato, da quante persone, e come cresce.",
   "{title}: {last} at the end of the range, at most {most}.": "{title}: {last} alla fine dell'intervallo, al massimo {most}.",
   "{title}: {sum} over {n} periods, at most {most} in one.": "{title}: {sum} in {n} periodi, al massimo {most} in un periodo.",
   "fewer than {n}": "meno di {n}",

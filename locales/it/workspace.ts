@@ -103,8 +103,8 @@ export const workspace: Record<string, string> = {
   "Sent to {email}. The same link, if you want to pass it on yourself:": "Inviato a {email}. Lo stesso link, se vuoi passarlo tu:",
   "Invite link": "Link d'invito",
   "Waiting to be used": "Non ancora usati",
-  "for {email}, by {name}, until {date}": "per {email}, creato da {name}, valido fino al {date}",
-  "by {name}, until {date}": "creato da {name}, valido fino al {date}",
+  "for {email}, by {name}, until {date}": "per {email}, creato da {name}, scade: {date}",
+  "by {name}, until {date}": "creato da {name}, scade: {date}",
   revoke: "revoca",
 
   // rooms
@@ -173,7 +173,7 @@ export const workspace: Record<string, string> = {
   "What was done here": "Cosa è stato fatto qui",
   "Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.":
     "Chi è entrato e chi è stato fatto uscire, quali stanze si sono aperte e chiuse, cosa è cambiato: scritto quando accade, letto dagli amministratori.",
-  joined: "ha accettato l'invito",
+  joined: "ha raggiunto l'area di lavoro",
   left: "ha lasciato l'area di lavoro",
   removed: "ha rimosso",
   "changed a role:": "ha cambiato un ruolo:",
@@ -214,8 +214,8 @@ export const workspace: Record<string, string> = {
   // its own emoji
   "Its own emoji": "Le sue emoji",
   "Small pictures this workspace types as {name} in a message. Up to 200, each a png, jpeg, webp or gif under 256 KB.":
-    "Piccole immagini che in quest'area di lavoro si scrivono come {name} in un messaggio. Fino a 200, ciascuna un png, jpeg, webp o gif sotto i 256 KB.",
-  "adding…": "aggiungo…",
+    "Piccole immagini che in quest'area di lavoro si inseriscono in un messaggio scrivendo {name}. Fino a 200, ciascuna in png, jpeg, webp o gif, sotto i 256 KB.",
+  "adding…": "aggiunta in corso…",
   "Choose its picture": "Scegli la sua immagine",
   "that picture is over 256 KB": "quell'immagine supera i 256 KB",
   "could not remove it": "non è stato possibile rimuoverla",
@@ -243,16 +243,16 @@ export const workspace: Record<string, string> = {
   "Make the bot": "Crea il bot",
   "Addresses that write in a room": "Indirizzi che scrivono in una stanza",
   "Whatever is posted to the address as {json} is said in its room, in its name. Whoever holds the address can write there: give it to the service that should, and to nobody else.":
-    "Tutto ciò che viene inviato all'indirizzo come {json} viene detto nella sua stanza, a suo nome. Chi ha l'indirizzo può scrivere lì: dallo al servizio che deve farlo, e a nessun altro.",
+    "Tutto ciò che viene inviato all'indirizzo come {json} compare nella sua stanza, a suo nome. Chi ha l'indirizzo può scrivere lì: dallo al servizio che deve farlo, e a nessun altro.",
   "Tools that speak Slack's webhook format can post to the same address as it is; with {slack} added at its end, everything posted there is read as Slack's.":
-    "Gli strumenti che usano il formato dei webhook di Slack possono inviare allo stesso indirizzo, così com'è; con {slack} aggiunto in fondo, tutto ciò che vi viene inviato viene letto come formato di Slack.",
+    "Gli strumenti che usano il formato dei webhook di Slack possono inviare allo stesso indirizzo, così com'è; aggiungendo {slack} in fondo, tutto ciò che vi arriva viene letto nel formato di Slack.",
   "{name} writes in #{room}": "{name} scrive in #{room}",
   Called: "Nome",
   "Make the address": "Crea l'indirizzo",
   "Addresses piazza posts to": "Indirizzi a cui piazza invia",
   "Whoever runs this server turned these off.": "Chi gestisce questo server li ha disattivati.",
   "When something is said in the room - everything, or what begins with a word, like {word} - it is posted to the address, signed with a secret. If the address answers {json}, that is said in the room.":
-    "Quando nella stanza viene detto qualcosa - tutto, o ciò che comincia con una parola, come {word} - viene inviato all'indirizzo, firmato con un segreto. Se l'indirizzo risponde {json}, la risposta viene detta nella stanza.",
+    "Quando nella stanza viene scritto qualcosa - tutto, o ciò che comincia con una parola, come {word} - viene inviato all'indirizzo, firmato con un segreto. Se l'indirizzo risponde {json}, la risposta compare nella stanza.",
   "The address must be on the public internet.": "L'indirizzo deve essere raggiungibile da internet.",
   "{name} hears {word} in #{room}": "{name} ascolta {word} in #{room}",
   "{name} hears everything in #{room}": "{name} ascolta tutto in #{room}",
@@ -287,7 +287,7 @@ export const workspace: Record<string, string> = {
 
   // kept for later
   "Kept for later": "Tenuti per dopo",
-  "Nothing kept yet. The three dots on a message keep it here, for you alone.": "Ancora niente. Dai tre puntini di un messaggio lo tieni qui, solo per te.",
+  "Nothing kept yet. The three dots on a message keep it here, for you alone.": "Ancora niente. Con i tre puntini di un messaggio lo tieni qui, solo per te.",
   "What you kept, newest first. Only you see this list; a message is let go from its three dots.":
     "Ciò che hai tenuto, dal più recente. Questo elenco lo vedi solo tu; un messaggio si toglie dai suoi tre puntini.",
 
@@ -296,7 +296,7 @@ export const workspace: Record<string, string> = {
   "choose a time": "scegli un'ora",
   Reminders: "Promemoria",
   "None. The three dots on a message remind you of it at a time you choose; a note of your own is set below.":
-    "Nessuno. Dai tre puntini di un messaggio te lo fai ricordare all'ora che scegli; una nota tua la imposti qui sotto.",
+    "Nessuno. Con i tre puntini di un messaggio te lo fai ricordare all'ora che vuoi; un promemoria tuo lo imposti qui sotto.",
   "It is time": "È ora",
   "about a message you can no longer read": "su un messaggio che non puoi più leggere",
   done: "fatto",
@@ -330,7 +330,7 @@ export const workspace: Record<string, string> = {
     "Non sei in questa stanza. È pubblica, quindi puoi leggerla; entra per scriverci e per averla nel tuo elenco.",
   "Join {room}": "Entra in {room}",
   Join: "Entra",
-  "not joined": "non sei dentro",
+  "not joined": "non ne fai parte",
   "let @channel and @here be used here by whoever the workspace lets": "lascia usare @channel e @here qui a chi l'area di lavoro lo consente",
   "keep @channel and @here for admins in this room": "riserva @channel e @here agli amministratori in questa stanza",
   "start newcomers in this room": "fai iniziare i nuovi arrivati da questa stanza",
@@ -477,7 +477,7 @@ export const workspace: Record<string, string> = {
   "emoji whose name or picture this server does not take": "emoji il cui nome o la cui immagine questo server non accetta",
   "files Slack keeps on its own servers: each message says the file's name, and the file was not fetched": "file che Slack tiene sui propri server: ogni messaggio riporta il nome del file, che non è stato scaricato",
   "files bigger than one file may be on this server": "file più grandi di quanto questo server accetti per un singolo file",
-  "files past the ten a message carries": "file oltre i dieci che un messaggio può portare",
+  "files past the ten a message carries": "file oltre i dieci consentiti per messaggio",
   "files past what a workspace may keep on this server": "file oltre lo spazio che un'area di lavoro può occupare su questo server",
   "files the archive names and does not hold": "file che l'archivio nomina ma non contiene",
   "groups whose handle is taken or is not one": "gruppi il cui identificativo è già preso o non è valido",

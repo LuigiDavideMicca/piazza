@@ -6,8 +6,8 @@ export const limits: Record<string, string> = {
   "could not read the piece": "non è stato possibile leggere il pezzo",
   "this server is short of disk space: no file is taken until some is freed": "questo server è a corto di spazio su disco: nessun file viene accettato finché non se ne libera un po'",
   "you have uploaded the {n} MB of files one person may upload here in a day: try again tomorrow": "hai caricato i {n} MB di file che una persona può caricare qui in un giorno: riprova domani",
-  "an emoji is at most {n} pixels on a side": "un'emoji è al massimo di {n} pixel per lato",
-  "a face is at most {n} pixels on a side": "un'immagine del profilo è al massimo di {n} pixel per lato",
-  "The most files one person may upload in a day, in every workspace together (0: no limit)": "Il massimo di file che una persona può caricare in un giorno, in tutti i workspace insieme (0: nessun limite)",
-  "{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.": "{n} file non si possono leggere su questo server e non sono nell'esportazione: i loro messaggi li nominano ancora, e il log del server dice quali.",
+  "an emoji is at most {n} pixels on a side": "un'emoji può misurare al massimo {n} pixel per lato",
+  "a face is at most {n} pixels on a side": "un'immagine del profilo può misurare al massimo {n} pixel per lato",
+  "The most files one person may upload in a day, in every workspace together (0: no limit)": "Quanti file al massimo una persona può caricare in un giorno, in tutte le aree di lavoro insieme (0: nessun limite)",
+  "{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.": "{n} file non sono leggibili su questo server e non sono nell'esportazione: i loro messaggi li nominano ancora, e il log del server dice quali.",
 };
