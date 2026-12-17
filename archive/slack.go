@@ -29,6 +29,13 @@ const maxSlackDay = 64 << 20
 // the people and the rooms, read whole
 const maxSlackList = 64 << 20
 
+// and the elements of their lists, and of one day's: what a decode costs is
+// bounded by how many there are, not by the bytes (I1 of the attack round)
+const (
+	maxSlackListElems = 250_000
+	maxSlackDayElems  = 200_000
+)
+
 type slackUser struct {
 	ID                string `json:"id"`
 	Name              string `json:"name"`
@@ -121,7 +128,7 @@ func ReadSlack(z *Zip) (Source, error) {
 	a.m = Manifest{Format: "slack", Version: Version, ExportedAt: time.Now().UTC(), People: []Person{}, Groups: []Group{}, Emoji: []Emoji{}, Rooms: []Room{}}
 
 	var users []slackUser
-	if err := z.ReadJSON("users.json", maxSlackList, &users); err != nil {
+	if err := z.ReadJSON("users.json", maxSlackList, maxSlackListElems, &users); err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{}
@@ -158,7 +165,7 @@ func ReadSlack(z *Zip) (Source, error) {
 			continue
 		}
 		var channels []slackChannel
-		if err := z.ReadJSON(l.file, maxSlackList, &channels); err != nil {
+		if err := z.ReadJSON(l.file, maxSlackList, maxSlackListElems, &channels); err != nil {
 			return nil, err
 		}
 		for _, c := range channels {
@@ -232,7 +239,7 @@ func (a *slackArchive) Messages(room *Room, names Names, fn func(*Message) error
 			continue
 		}
 		var day []slackMessage
-		if err := a.z.ReadJSON(name, maxSlackDay, &day); err != nil {
+		if err := a.z.ReadJSON(name, maxSlackDay, maxSlackDayElems, &day); err != nil {
 			return err
 		}
 		sort.SliceStable(day, func(i, j int) bool { return tsRef(day[i].TS) < tsRef(day[j].TS) })
