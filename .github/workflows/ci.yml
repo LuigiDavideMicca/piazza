@@ -322,8 +322,13 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
           bunx borgo check http://localhost:3000 --browser
           kill "$(cat app.pid)"; sleep 3
+      # WCAG 2.1 AA, as axe-core reads it (e2e/axe.ts): every page, and every layer
+      # over one, on a desk and on the phone, in light and in dark, and nothing wider
+      # than 320 pixels. Zero violations; a rule switched off says why, in e2e/axe.ts
+      - name: the interface, against WCAG 2.1 AA
+        run: bunx playwright test --grep @axe
       - name: the interface, on a desk and on the phone
-        run: bunx playwright test
+        run: bunx playwright test --grep-invert @axe
       # the same phone, driven the way a finger drives it: every layer opened and
       # put away by what is on the screen, with a notch and a home bar. Anything a
       # finger cannot reach or close fails the run
