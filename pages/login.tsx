@@ -1,11 +1,11 @@
 import { ApiError, apiFetch, CsrfField, redirect, type ActionContext, type LoaderContext } from "borgo-framework";
 import { useEffect, useRef, useState } from "react";
-import type { PasskeyOptions } from "@/.borgo/api-types";
+import type { PasskeyCredential$Request as PasskeyCredential, PasskeyOptions } from "@/.borgo/api-types";
 import { Plaza } from "@/components/Site";
 import { titled } from "@/lib/head";
 import { parts, refused, useT } from "@/lib/i18n";
 import { safeNext } from "@/lib/format";
-import { passkeyRefusal, passkeysHere, signWithPasskey } from "@/lib/passkey";
+import { autofillHere, passkeyFromAutofill, passkeyRefusal, passkeysHere, signWithPasskey, stopAutofill } from "@/lib/passkey";
 import { instanceOf, said } from "@/lib/server";
 
 export const head = titled(({ t }) => t("Log in"));
@@ -35,7 +35,9 @@ export async function loader(context: LoaderContext) {
     sso: instance.sso,
     providerOnly: instance.signin === "provider",
     opens: instance.signups === "open" || instance.empty,
-    passkeys: instance.passkeys,
+    // offered before the password only where a passkey signs somebody in
+    // by itself: PASSKEYS=second-step keeps it to the step after
+    passkeys: instance.passkeys && instance.passkeySignIn,
   };
 }
 
@@ -194,6 +196,10 @@ async function signInWith(options: PasskeyOptions, next: string): Promise<{ why:
   } catch (error) {
     return { why: passkeyRefusal(error), spent: false };
   }
+  return sendAnswer(credential, next);
+}
+
+async function sendAnswer(credential: PasskeyCredential, next: string): Promise<{ why: string; spent: boolean }> {
   const res = await apiFetch("/api/login/passkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential }) }).catch(() => null);
   if (!res) return { why: "the connection dropped", spent: true };
   if (!res.ok) return { why: ((await res.json().catch(() => null))?.error as string) ?? "that passkey did not sign you in", spent: true };
@@ -221,6 +227,7 @@ function PasskeyDoor({ next }: { next: string }) {
     setCan(true);
     fetchOptions();
   }, []);
+  const resume = usePasskeyAutofill(next, setSaid);
   if (!can) return null;
   const go = async () => {
     setBusy(true);
@@ -238,6 +245,8 @@ function PasskeyDoor({ next }: { next: string }) {
       setSaid(why);
       if (spent) fetchOptions();
       else options.current = fresh;
+      // the button let the field's request go: it waits there again
+      resume();
     }
   };
   return (
@@ -252,6 +261,61 @@ function PasskeyDoor({ next }: { next: string }) {
       )}
     </div>
   );
+}
+
+// The passkey among the name field's suggestions, where the browser can
+// list one there: the field is marked for it once that is known, so a
+// browser that cannot keeps the plain "username" it was rendered with. A
+// challenge of its own waits in the field, and is renewed before its five
+// minutes run out. Returns what puts it back after the button took it.
+function usePasskeyAutofill(next: string, setSaid: (why: string) => void): () => void {
+  const round = useRef<() => void>(() => {});
+  useEffect(() => {
+    let live = true;
+    let renew: ReturnType<typeof setTimeout> | undefined;
+    const go = async () => {
+      clearTimeout(renew);
+      if (!live || !(await autofillHere())) return;
+      const field = document.querySelector<HTMLInputElement>('form input[name="username"]');
+      if (!field) return;
+      field.setAttribute("autocomplete", "username webauthn");
+      const res = await apiFetch("/api/login/passkey/begin", { method: "POST" }).catch(() => null);
+      if (!live || !res?.ok) return;
+      const options = (await res.json()) as PasskeyOptions;
+      renew = setTimeout(go, 4 * 60_000);
+      let answer;
+      try {
+        answer = await passkeyFromAutofill(options);
+      } catch (error) {
+        // a browser that lists passkeys and then will not ask for one: the
+        // button is still there, and says why if pressed
+        clearTimeout(renew);
+        if (live) setSaid(passkeyRefusal(error));
+        return;
+      }
+      if (!answer.credential) {
+        // let go for the button, which puts it back; or renewed, by go itself
+        if (answer.why === "button") clearTimeout(renew);
+        return;
+      }
+      clearTimeout(renew);
+      const { why } = await sendAnswer(answer.credential, next);
+      if (why && live) {
+        setSaid(why);
+        go();
+      }
+    };
+    round.current = () => {
+      if (live) go();
+    };
+    go();
+    return () => {
+      live = false;
+      clearTimeout(renew);
+      stopAutofill("renew");
+    };
+  }, [next]);
+  return () => round.current();
 }
 
 // the second step after a right password, by one of the account's passkeys

@@ -12588,6 +12588,9 @@
           "withoutTwoStep": {
             "type": "number"
           },
+          "passkeys": {
+            "type": "string"
+          },
           "securityLogDays": {
             "type": "number"
           },
@@ -12629,6 +12632,7 @@
           "ssoSecondStep",
           "sso",
           "withoutTwoStep",
+          "passkeys",
           "securityLogDays",
           "signin",
           "breakGlass",
@@ -14237,6 +14241,9 @@
           "passkeys": {
             "type": "boolean"
           },
+          "passkeySignIn": {
+            "type": "boolean"
+          },
           "voice": {
             "type": "boolean"
           },
@@ -14308,6 +14315,7 @@
           "signin",
           "passwordMin",
           "passkeys",
+          "passkeySignIn",
           "voice",
           "voiceMax",
           "voiceRelay",

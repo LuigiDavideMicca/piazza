@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { creationOptions, fromBase64url, passkeyRefusal, requestOptions, toBase64url } from "./passkey";
+import { autofillHere, creationOptions, fromBase64url, passkeyFromAutofill, passkeyRefusal, requestOptions, stopAutofill, toBase64url } from "./passkey";
 
 describe("a passkey's bytes, as text and back", () => {
   test("base64url without padding, every length, every byte", () => {
@@ -50,5 +50,79 @@ describe("what the api says, as navigator.credentials takes it", () => {
     expect(passkeyRefusal(new DOMException("x", "NotAllowedError"))).toContain("was not used");
     expect(passkeyRefusal(new DOMException("x", "InvalidStateError"))).toContain("already");
     expect(passkeyRefusal(new Error("x"))).toContain("did not work");
+  });
+});
+
+// The passkey in the name's suggestions, with a browser made of stubs: the
+// test runs where there is no window, so one is lent for each case.
+describe("the passkey among the name's suggestions", () => {
+  const lend = (fake: { conditional?: boolean | "throws"; get?: (o: CredentialRequestOptions) => Promise<unknown> }) => {
+    const g = globalThis as Record<string, unknown>;
+    const was = { window: g.window, navigator: g.navigator };
+    const PublicKeyCredential = function () {} as unknown as Record<string, unknown>;
+    if (fake.conditional !== undefined)
+      PublicKeyCredential.isConditionalMediationAvailable = async () => {
+        if (fake.conditional === "throws") throw new Error("no");
+        return fake.conditional;
+      };
+    const navigator = { credentials: { get: fake.get ?? (() => new Promise(() => {})) } };
+    g.window = { isSecureContext: true, PublicKeyCredential };
+    Object.defineProperty(globalThis, "navigator", { value: navigator, configurable: true });
+    return () => {
+      g.window = was.window;
+      Object.defineProperty(globalThis, "navigator", { value: was.navigator, configurable: true });
+    };
+  };
+  const options = { challenge: toBase64url(new Uint8Array(32).fill(1)), rpId: "chat.example.test", credentials: [], userVerification: "required", timeoutMs: 300000 };
+
+  test("offered only where the browser says it lists passkeys there", async () => {
+    let give = lend({});
+    expect(await autofillHere()).toBe(false);
+    give();
+    give = lend({ conditional: false });
+    expect(await autofillHere()).toBe(false);
+    give();
+    give = lend({ conditional: "throws" });
+    expect(await autofillHere()).toBe(false);
+    give();
+    give = lend({ conditional: true });
+    expect(await autofillHere()).toBe(true);
+    give();
+  });
+
+  test("the request waits in the field, conditionally, and the button lets it go", async () => {
+    let asked: CredentialRequestOptions | undefined;
+    const give = lend({
+      conditional: true,
+      get: (o) => {
+        asked = o;
+        return new Promise((_, reject) => o.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      },
+    });
+    const waiting = passkeyFromAutofill(options);
+    expect(asked?.mediation).toBe("conditional");
+    expect(asked?.publicKey?.allowCredentials).toEqual([]);
+    stopAutofill("button");
+    expect(await waiting).toEqual({ credential: null, why: "button" });
+    give();
+  });
+
+  test("a fresh request lets the one before it go, as renewed", async () => {
+    const give = lend({
+      conditional: true,
+      get: (o) => new Promise((_, reject) => o.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
+    });
+    const first = passkeyFromAutofill(options);
+    const second = passkeyFromAutofill(options);
+    expect((await first).why).toBe("renew");
+    stopAutofill("renew");
+    expect((await second).why).toBe("renew");
+    give();
+  });
+
+  test("a refusal that is not ours is the browser's, and is thrown", async () => {
+    const give = lend({ conditional: true, get: () => Promise.reject(new DOMException("no", "NotAllowedError")) });
+    await expect(passkeyFromAutofill(options)).rejects.toThrow();
+    give();
   });
 });

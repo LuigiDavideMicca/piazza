@@ -20,6 +20,7 @@ import (
 	"piazza/db"
 	"piazza/lang"
 	"piazza/passkey"
+	"piazza/policy"
 )
 
 // Passkeys: a key a phone, a computer or a security key makes for this
@@ -51,6 +52,17 @@ func passkeysOn() bool {
 }
 
 const passkeysOff = "this server makes no passkeys: it needs a PUBLIC_URL with a name in it"
+
+// passkeysAlone says whether a passkey signs somebody in by itself here.
+// PASSKEYS=second-step keeps it to the step after a password: the sign-in
+// page then offers no passkey before the password, fills none in as the
+// name is typed, and the api refuses the challenge for one and the answer
+// to one that somebody kept from before the switch was turned.
+func passkeysAlone() bool {
+	return passkeysOn() && instance.passkeys != policy.PasskeySecondStep
+}
+
+const passkeysSecondOnly = "a passkey here is the step after your password: sign in with the password first"
 
 // what a browser is asked, for making a passkey or for signing with one.
 // The pages turn it into what navigator.credentials takes (lib/passkey.ts)
@@ -609,6 +621,10 @@ func beginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, providerOnlyWords)
 		return
 	}
+	if !passkeysAlone() {
+		fail(w, http.StatusForbidden, passkeysSecondOnly)
+		return
+	}
 	// a challenge is a row, for five minutes: an address asks for a few.
 	// Not a guess at anything - no signature can be guessed - so it is
 	// counted only where RATE_LIMITS counts
@@ -745,6 +761,13 @@ func passkeySignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if providerOnly() && purpose == "sign-in" {
 		fail(w, http.StatusForbidden, providerOnlyWords)
+		return
+	}
+	// a challenge handed out before PASSKEYS was turned to "second-step"
+	// is good for five minutes more: it opens nothing once the switch is on
+	if purpose == "sign-in" && !passkeysAlone() {
+		audit(r, Event{Kind: "signin.passkey", Failed: true, Nobody: true, Reason: "passkey alone refused"})
+		fail(w, http.StatusForbidden, passkeysSecondOnly)
 		return
 	}
 	k, why := verifyPasskey(r, in.Credential, challenge, whose, purpose == "sign-in")

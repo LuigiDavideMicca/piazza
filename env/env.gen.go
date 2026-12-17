@@ -134,6 +134,9 @@ type Server struct {
 	// a string, default "password"
 	SIGNIN string
 
+	// a string, default "sign-in"
+	PASSKEYS string
+
 	// a string, default "14d"
 	SESSION_LIFETIME string
 
@@ -278,6 +281,7 @@ var vars = []borgo.EnvVar{
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
 	{Name: "SIGNIN", Type: "string", Default: "password"},
+	{Name: "PASSKEYS", Type: "string", Default: "sign-in"},
 	{Name: "SESSION_LIFETIME", Type: "string", Default: "14d"},
 	{Name: "SESSION_IDLE", Type: "string", Default: "off"},
 	{Name: "PASSWORD_MIN_LENGTH", Type: "number", Default: float64(10)},
@@ -407,6 +411,7 @@ func Load() (Server, error) {
 	s.REQUIRE_TWO_STEP = v["REQUIRE_TWO_STEP"].(string)
 	s.SSO_SECOND_STEP = v["SSO_SECOND_STEP"].(string)
 	s.SIGNIN = v["SIGNIN"].(string)
+	s.PASSKEYS = v["PASSKEYS"].(string)
 	s.SESSION_LIFETIME = v["SESSION_LIFETIME"].(string)
 	s.SESSION_IDLE = v["SESSION_IDLE"].(string)
 	s.PASSWORD_MIN_LENGTH = v["PASSWORD_MIN_LENGTH"].(float64)

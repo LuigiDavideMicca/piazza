@@ -124,6 +124,7 @@ const WHY: Record<string, string> = {
   "wrong signature": "the passkey's signature was not right",
   "counter went back": "a copy of the passkey, by its counter",
   "too many tries": "too many tries",
+  "passkey alone refused": "a passkey alone does not sign in here",
   unreadable: "what the browser sent could not be read",
   "inactive in the directory": "inactive in the directory",
   "in a group of a rule": "in a group of a rule",

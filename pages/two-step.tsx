@@ -42,7 +42,7 @@ export default function SecondStepOwed({ profile, instance, next, passkeys }: { 
       </p>
       <TwoStep on={false} kept={next} />
       {/* or a passkey, which is a second step as well: either lets them on */}
-      {passkeys.on && <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on kept={next} />}
+      {passkeys.on && <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on kept={next} alone={instance.passkeySignIn} />}
     </Plaza>
   );
 }

@@ -224,6 +224,19 @@ export default function Admin({ overview, tab, q, before, users, workspaces, act
           })}
           {overview.requireTwoStep !== "off" && <> · {t("accounts without one: {n}", { n: overview.withoutTwoStep })}</>}
         </li>
+        <li>
+          {parts(t("Passkeys: {state}"), {
+            state: (
+              <strong>
+                {overview.passkeys === "second-step"
+                  ? t("the second step after the password only - PASSKEYS=second-step")
+                  : overview.passkeys === "sign-in"
+                    ? t("a sign-in by themselves, or the second step after the password")
+                    : t("off - PUBLIC_URL must name this server's host")}
+              </strong>
+            ),
+          })}
+        </li>
         {overview.sso && (
           <li>
             {parts(t("After {sso}: {state}"), {

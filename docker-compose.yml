@@ -127,6 +127,7 @@ services:
       REQUIRE_TWO_STEP:
       SSO_SECOND_STEP:
       SIGNIN:
+      PASSKEYS:
       SESSION_LIFETIME:
       SESSION_IDLE:
       PASSWORD_MIN_LENGTH:

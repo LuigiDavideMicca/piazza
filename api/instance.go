@@ -44,8 +44,11 @@ type instanceConfig struct {
 	ssoSecondStep  secondstep.AfterProvider
 	// what opens the door, how long a browser stays signed in, and the
 	// fewest characters of a new password: api/policy.go
-	signin      policy.Signin
-	sessions    policy.Sessions
+	signin   policy.Signin
+	sessions policy.Sessions
+	// PASSKEYS: whether a passkey signs somebody in by itself, or is only
+	// ever the second step after a password (api/passkeys.go)
+	passkeys    policy.Passkeys
 	passwordMin int
 	// the most a notification may say, on this instance: api/telling.go.
 	// Decided in .env alone, not from the admin page: it is the least
@@ -123,6 +126,9 @@ func readInstance(e env.Server) instanceConfig {
 	if c.signin, err = policy.ParseSignin(e.SIGNIN); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
+	if c.passkeys, err = policy.ParsePasskeys(e.PASSKEYS); err != nil {
+		log.Fatalf("piazza: %v", err)
+	}
 	if c.sessions.Lifetime, err = policy.ParseLength("SESSION_LIFETIME", e.SESSION_LIFETIME, false); err != nil {
 		log.Fatalf("piazza: %v", err)
 	}
@@ -185,6 +191,10 @@ type Instance struct {
 	PasswordMin int `json:"passwordMin"`
 	// passkeys can be made here: PUBLIC_URL names the host they are for
 	Passkeys bool `json:"passkeys"`
+	// and one signs its person in by itself (PASSKEYS=sign-in), rather than
+	// only after the password: the sign-in page offers it, and fills it in
+	// as the name is typed, only where this says so
+	PasskeySignIn bool `json:"passkeySignIn"`
 	// calls between browsers: whether they are on, how many people one
 	// holds, and whether the operator runs a relay or named a STUN server.
 	// The privacy page says what each of those means for an address
@@ -251,6 +261,7 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
 		Passkeys:          passkeysOn(),
+		PasskeySignIn:     passkeysAlone(),
 		SSOSecondStep:     string(instance.ssoSecondStep),
 		Signin:            string(instance.signin),
 		PasswordMin:       instance.passwordMin,

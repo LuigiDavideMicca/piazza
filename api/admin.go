@@ -42,6 +42,9 @@ type AdminOverview struct {
 	SSO            string `json:"sso"`
 	// accounts of people, not suspended, that have no second step
 	WithoutTwoStep int `json:"withoutTwoStep"`
+	// PASSKEYS as this server read it, "sign-in" or "second-step", or "off"
+	// where it makes none: PUBLIC_URL names no host
+	Passkeys string `json:"passkeys"`
 	// SECURITY_LOG_DAYS: how long a line of the security log is kept, 0 for good
 	SecurityLogDays int `json:"securityLogDays"`
 	// SIGNIN as this server read it, and how many accounts INSTANCE_ADMINS
@@ -111,6 +114,10 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),
 		PasswordMin: instance.passwordMin, CommonRefused: policy.CommonCount(),
+		Passkeys: string(instance.passkeys),
+	}
+	if !passkeysOn() {
+		o.Passkeys = "off"
 	}
 	err := db.DB.QueryRowContext(r.Context(),
 		`select (select count(*) from users), (select count(*) from users where suspended_at is not null),
