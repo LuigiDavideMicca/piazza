@@ -127,7 +127,8 @@ func throttleUser(w http.ResponseWriter, userID int64, name string, most int, pe
 //
 // Since 0.8 it also stands in front of the pages, for one thing only: a
 // page is shown in the language its person chose in their settings, which
-// the front is told with borgo.SetLanguage (api/tongue.go, i18n.ts).
+// the front is told with borgo.SetLanguage (api/tongue.go, i18n.ts) - and
+// since 0.9 in the theme they chose, in borgo's cookie (api/look.go).
 var Matcher = []string{"/*"}
 
 func Middleware(next http.Handler) http.Handler {
@@ -146,7 +147,7 @@ func Middleware(next http.Handler) http.Handler {
 			guarded.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, inChosenLanguage(r))
+		next.ServeHTTP(w, inChosenTheme(w, inChosenLanguage(r)))
 	})
 }
 

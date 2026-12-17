@@ -62,6 +62,8 @@ type Profile struct {
 	// most the instance lets any say: api/telling.go
 	NotifyDetail    string `json:"notifyDetail"`
 	NotifyDetailMax string `json:"notifyDetailMax"`
+	// how piazza looks to this person, on every device: api/look.go
+	Look Look `json:"look"`
 }
 
 type ProfilePatch struct {
@@ -90,11 +92,12 @@ func loadProfile(r *http.Request, userID int64) (Profile, string, error) {
 		`select id, username, email, display_name, coalesce(avatar, ''), status_emoji, status_text, bio, hash,
 		        email_verified_at is not null, instance_admin, notify_email,
 		        status_until, timezone, dnd_from, dnd_to, dnd_until, totp_enabled_at is not null, digest, language, drafts_local, notify_detail,
-		        (select count(*) from passkeys p where p.user_id = users.id)
+		        (select count(*) from passkeys p where p.user_id = users.id), theme, density, contrast
 		   from users where id = $1`, userID,
 	).Scan(&p.UserID, &p.Username, &p.Email, &p.DisplayName, &avatar, &p.StatusEmoji, &p.StatusText, &p.Bio, &hash,
 		&p.EmailVerified, &p.InstanceAdmin, &p.NotifyEmail,
-		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys)
+		&p.StatusUntil, &p.Quiet.Timezone, &from, &to, &p.Quiet.Until, &p.TwoStep, &p.Digest, &p.Language, &p.DraftsLocal, &p.NotifyDetail, &p.Passkeys,
+		&p.Look.Theme, &p.Look.Density, &p.Look.Contrast)
 	p.NotifyDetailMax = instance.notifyDetail
 	p.Quiet.From, p.Quiet.To = clockOf(from), clockOf(to)
 	// a status that ran out is shown to its owner as it is to everybody: gone
