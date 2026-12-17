@@ -32,6 +32,7 @@ const SKIPPED: Record<string, string> = {
   "rooms": "rooms of a kind piazza does not have",
   "scim-tokens": "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address",
   directory: "rules of the identity provider, or people and groups it holds, that this server does not take or holds already",
+  roles: "roles of the workspace's own with a name this server does not take, twice, or past fifty",
 };
 
 const done = (t: Transfer) => t.state === "done" || t.state === "failed";

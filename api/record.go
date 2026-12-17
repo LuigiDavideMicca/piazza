@@ -9,6 +9,7 @@ import (
 
 	"github.com/LuigiDavideMicca/borgo"
 
+	"piazza/access"
 	"piazza/db"
 )
 
@@ -66,7 +67,7 @@ const unnamedRoom = "a private room"
 
 //borgo:route GET /api/w/{workspace}/actions
 func listActions(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleAdmin)
+	_, m, ok := requireTo(w, r, access.ReadRecord)
 	if !ok {
 		return
 	}

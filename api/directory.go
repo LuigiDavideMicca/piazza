@@ -420,10 +420,23 @@ func settle(ctx context.Context, workspaceID, userID int64, dry bool) (Settled, 
 			return out, err
 		}
 	}
+	// the roles of the workspace's own an owner's rule gives
+	var granted, revoked []string
+	if d.Move != directory.Leave {
+		if out.To == RoleGuest && out.From != RoleGuest {
+			if err := dropRolesOf(ctx, tx, workspaceID, userID); err != nil {
+				return out, err
+			}
+		}
+		if granted, revoked, err = settleRoles(ctx, tx, workspaceID, userID, f, out.To); err != nil {
+			return out, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return out, err
 	}
 	settled(ctx, workspaceID, userID, slug, out, d.Why)
+	rolesMoved(ctx, workspaceID, slug, userID, granted, revoked, nil)
 	return out, nil
 }
 
@@ -683,6 +696,8 @@ type DirectoryRule struct {
 	// the role its people hold, "" for a rule that only opens rooms
 	Role  string          `json:"role"`
 	Rooms []DirectoryRoom `json:"rooms"`
+	// the roles of the workspace's own it gives, by their ids
+	Roles []int64 `json:"roles"`
 }
 
 type SCIMToken struct {
@@ -733,7 +748,7 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
-		`select r.id, r.group_name, coalesce(r.role, ''),
+		`select r.id, r.group_name, coalesce(r.role, ''), array_to_string(r.custom_roles, ','),
 		        coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'kind', c.kind,
 		                                                    'opens', c.id::text = any(string_to_array(`+ruleRoomsOpen+`, ','))) order by c.name)
 		                    from channels c where c.id = any(r.rooms) and c.workspace_id = r.workspace_id), '[]')::text
@@ -745,10 +760,13 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	for rows.Next() {
 		var rule DirectoryRule
-		var rooms string
-		if err := rows.Scan(&rule.ID, &rule.Group, &rule.Role, &rooms); err != nil || json.Unmarshal([]byte(rooms), &rule.Rooms) != nil {
+		var rooms, roles string
+		if err := rows.Scan(&rule.ID, &rule.Group, &rule.Role, &roles, &rooms); err != nil || json.Unmarshal([]byte(rooms), &rule.Rooms) != nil {
 			fail(w, http.StatusInternalServerError, broke)
 			return
+		}
+		if rule.Roles = idsOf(roles); rule.Roles == nil {
+			rule.Roles = []int64{}
 		}
 		out.Rules = append(out.Rules, rule)
 	}
@@ -778,6 +796,8 @@ type NewDirectoryRule struct {
 	// "admin", "member", "guest", or "" for a rule that only opens rooms
 	Role  string  `json:"role"`
 	Rooms []int64 `json:"rooms"`
+	// roles of the workspace's own it gives: an owner's rule only
+	Roles []int64 `json:"roles"`
 }
 
 // A rule is written by the admins, as an invite is: a rule for admins only
@@ -823,6 +843,10 @@ func saveDirectoryRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	roles, ok := checkRuleRoles(w, r, m, in.Roles)
+	if !ok {
+		return
+	}
 	if !throttleUser(w, me.UserID, "directory-rule", 60, time.Hour, "that is a lot of rules for one hour") {
 		return
 	}
@@ -837,19 +861,21 @@ func saveDirectoryRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, lang.Say("a workspace keeps {n} rules at most", "n", maxRules))
 		return
 	}
-	// an admin does not replace an owner's rule for admins
+	// an admin does not replace an owner's rule for admins, nor one that
+	// gives roles of the workspace's own
 	var was string
+	var gave bool
 	err = db.DB.QueryRowContext(r.Context(),
-		`select coalesce(role, '') from directory_rules where workspace_id = $1 and lower(group_name) = lower($2)`, m.WorkspaceID, group).Scan(&was)
-	if err == nil && Role(was) == RoleAdmin && m.Role != RoleOwner {
+		`select coalesce(role, ''), cardinality(custom_roles) > 0 from directory_rules where workspace_id = $1 and lower(group_name) = lower($2)`, m.WorkspaceID, group).Scan(&was, &gave)
+	if err == nil && (Role(was) == RoleAdmin || gave) && m.Role != RoleOwner {
 		failField(w, http.StatusForbidden, "role", "only an owner can change a rule that makes admins")
 		return
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, $2, nullif($3, ''), $4, $5)
+		`insert into directory_rules (workspace_id, group_name, role, rooms, created_by, custom_roles) values ($1, $2, nullif($3, ''), $4, $5, $6)
 		 on conflict (workspace_id, lower(group_name)) do update set group_name = excluded.group_name, role = excluded.role, rooms = excluded.rooms,
-		    created_by = excluded.created_by`,
-		m.WorkspaceID, group, string(role), rooms, me.UserID); err != nil {
+		    created_by = excluded.created_by, custom_roles = excluded.custom_roles`,
+		m.WorkspaceID, group, string(role), rooms, me.UserID, roles); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -875,12 +901,13 @@ func removeDirectoryRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var group, role string
+	var gave bool
 	if err := db.DB.QueryRowContext(r.Context(),
-		`select group_name, coalesce(role, '') from directory_rules where id = $1 and workspace_id = $2`, id, m.WorkspaceID).Scan(&group, &role); err != nil {
+		`select group_name, coalesce(role, ''), cardinality(custom_roles) > 0 from directory_rules where id = $1 and workspace_id = $2`, id, m.WorkspaceID).Scan(&group, &role, &gave); err != nil {
 		fail(w, http.StatusNotFound, "no such rule")
 		return
 	}
-	if Role(role) == RoleAdmin && m.Role != RoleOwner {
+	if (Role(role) == RoleAdmin || gave) && m.Role != RoleOwner {
 		fail(w, http.StatusForbidden, "only an owner can change a rule that makes admins")
 		return
 	}

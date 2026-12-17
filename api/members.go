@@ -132,6 +132,10 @@ func changeRole(w http.ResponseWriter, r *http.Request) {
 			// in the rooms they are let into, and nothing else is asked
 			err = forgetLeft(r.Context(), tx, m.WorkspaceID, target.UserID)
 		}
+		if err == nil {
+			// a guest holds no role of the workspace's own and keeps no room
+			err = dropRolesOf(r.Context(), tx, m.WorkspaceID, target.UserID)
+		}
 	}
 	if err == nil && target.Role == RoleGuest && in.Role != RoleGuest {
 		// a guest made a member arrives among the members: in the rooms a
@@ -221,6 +225,10 @@ func removeMember(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		// invited again, they arrive as a newcomer does, not as they left
 		err = forgetLeft(r.Context(), tx, m.WorkspaceID, id)
+	}
+	if err == nil {
+		// and with none of the roles they held
+		err = dropRolesOf(r.Context(), tx, m.WorkspaceID, id)
 	}
 	if err == nil {
 		_, err = tx.ExecContext(r.Context(),

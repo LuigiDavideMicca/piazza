@@ -54,6 +54,22 @@ type Manifest struct {
 	// from 0.9, what the identity provider decided here: absent where it
 	// decided nothing, and in an archive of an older piazza or of Slack
 	Directory *Directory `json:"directory,omitempty"`
+	// from 0.9, the roles the workspace named for itself, and who holds them
+	Roles []CustomRole `json:"roles,omitempty"`
+}
+
+// CustomRole is a role a workspace named for itself: its capabilities, by
+// the names of access.Capabilities, and who holds it.
+type CustomRole struct {
+	Name         string       `json:"name"`
+	Capabilities []string     `json:"capabilities"`
+	People       []RoleHolder `json:"people,omitempty"`
+}
+
+type RoleHolder struct {
+	Person string `json:"person"`
+	// "directory" where a rule of the identity provider gave it; absent by hand
+	Source string `json:"source,omitempty"`
 }
 
 // Directory is what a workspace's identity provider decided in it: the
@@ -84,6 +100,8 @@ type DirectoryRule struct {
 	Role      string   `json:"role,omitempty"`
 	Rooms     []string `json:"rooms"`
 	CreatedBy string   `json:"createdBy,omitempty"`
+	// from 0.9, the roles of the workspace's own it gives, by their names
+	Roles []string `json:"roles,omitempty"`
 }
 
 type DirectoryGrant struct {
@@ -171,9 +189,11 @@ type Room struct {
 	// the workspace, 0 keeps everything
 	RetentionDays *int `json:"retentionDays,omitempty"`
 	// who is in a private room or a conversation; nobody needs a key to a public one
-	Members   []string  `json:"members,omitempty"`
-	CreatedBy string    `json:"createdBy,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	Members []string `json:"members,omitempty"`
+	// from 0.9, who keeps the room in order
+	Moderators []string  `json:"moderators,omitempty"`
+	CreatedBy  string    `json:"createdBy,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
 	// the entry its messages are in
 	Messages string `json:"messages"`
 }
