@@ -65,3 +65,9 @@ export function useVisualViewport() {
 // a finger, not a mouse: what a hover shows is not there, and a field that
 // takes the focus brings a keyboard up with it
 export const byTouch = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+// how a scroll the page makes by itself moves: gliding, unless this person
+// asked their system for less motion (WCAG 2.3.3, and the sky's own rule)
+export function glide(): ScrollBehavior {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}

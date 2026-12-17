@@ -156,6 +156,9 @@ describe("contrast, WCAG AA", () => {
       need(p["--ink-soft"], over(p["--hover"], p["--paper"]), 4.5, "--ink-soft on --hover");
       // a name called in a message: the accent on its own tint
       need(p["--accent"], over([p["--accent"][0], p["--accent"][1], p["--accent"][2], 0.14], p["--paper"]), 4.5, "a mention");
+      // a word found, and your own name in a message: the ink on the sun laid under it
+      need(p["--ink"], over(p["--mark"], p["--paper"]), 4.5, "--ink on --mark");
+      need(p["--ink"], over(p["--mark"], over(p["--hover"], p["--paper-2"])), 4.5, "--ink on --mark, in a message under the pointer");
       // the ring around what has the focus, and a link's border at the top of a room
       need(p["--accent"], p["--paper"], 3, "the focus ring");
       need(p["--accent"], p["--paper-2"], 3, "the focus ring on --paper-2");

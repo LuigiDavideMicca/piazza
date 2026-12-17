@@ -218,14 +218,14 @@ function LdapForm({ next, ldap, actionData, autoFocus }: { next: string; ldap: s
       <p>{t("Sign in with your {ldap}.", { ldap })}</p>
       <label className="field">
         <span>{t("Username")}</span>
-        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required />
+        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required {...refusedBy(actionData, "ldap-error")} />
       </label>
       <label className="field">
         <span>{t("Password")}</span>
-        <input name="password" type="password" autoComplete="current-password" required />
+        <input name="password" type="password" autoComplete="current-password" required {...refusedBy(actionData, "ldap-error")} />
       </label>
       {actionData?.error && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" id="ldap-error">
           {refused(t, actionData.error)}
         </p>
       )}
@@ -236,6 +236,12 @@ function LdapForm({ next, ldap, actionData, autoFocus }: { next: string; ldap: s
   );
 }
 
+// a field the refusal below the form is about: marked wrong, and the
+// refusal read with it when the field is reached again (WCAG 3.3.1)
+function refusedBy(actionData: Data | undefined, id: string) {
+  return actionData?.error ? { "aria-invalid": true, "aria-describedby": id } : {};
+}
+
 function PasswordForm({ next, actionData, autoFocus }: { next: string; actionData?: Data; autoFocus?: boolean }) {
   const t = useT();
   return (
@@ -244,22 +250,22 @@ function PasswordForm({ next, actionData, autoFocus }: { next: string; actionDat
       <input type="hidden" name="next" value={next} />
       <label className="field">
         <span>{t("Username or email")}</span>
-        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required />
+        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required {...refusedBy(actionData, "login-error")} />
       </label>
       <label className="field">
         <span>{t("Password")}</span>
-        <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} />
+        <input name="password" type="password" autoComplete="current-password" required autoFocus={actionData?.needsCode ? false : undefined} {...refusedBy(actionData, "login-error")} />
       </label>
       {actionData?.needsCode && actionData.passkey && <PasskeyStep options={actionData.passkey} next={next} />}
       {actionData?.needsCode && (
         <label className="field">
           <span>{t("The code your authenticator shows")}</span>
-          <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required />
+          <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={24} autoFocus required {...refusedBy(actionData, "login-error")} />
           <small className="quiet">{t("Six digits, or one of the codes you kept for a lost phone. Type your password again with it.")}</small>
         </label>
       )}
       {actionData?.error && (
-        <p className="error" role="alert">
+        <p className="error" role="alert" id="login-error">
           {refused(t, actionData.error)}
         </p>
       )}

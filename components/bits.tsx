@@ -64,7 +64,9 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; s
 }
 
 // a maiolica tile for a face: the glaze is the person's, by their id. A
-// picture of their own sits in the same frame
+// picture of their own sits in the same frame. The initials are drawn, not
+// written: a button with a face in it is named by the person's name, and
+// "OL" read beside "Olga's profile" would be a second, wrong name (WCAG 2.5.3)
 export function Tile({
   id,
   name,
@@ -84,7 +86,7 @@ export function Tile({
   const style = { "--glaze": (id * 47) % 360 } as CSSProperties;
   return (
     <span className={`tile tile-${size} tile-p${id % 4}${src ? " tile-photo" : ""}`} style={style} aria-hidden="true">
-      {src ? <img src={src} alt="" loading="lazy" /> : <span className="tile-letters">{initials(name)}</span>}
+      {src ? <img src={src} alt="" loading="lazy" /> : <span className="tile-letters" data-letters={initials(name)} />}
       {online !== undefined && <span className={online ? (away ? "lamp lit low" : "lamp lit") : "lamp"} />}
     </span>
   );
@@ -93,6 +95,18 @@ export function Tile({
 export function ChannelMark({ kind }: { kind: string }) {
   if (kind === "private") return <Icon name="lock" size={15} />;
   return <span className="hashmark">#</span>;
+}
+
+// The first thing a keyboard reaches on every page: past the header and the
+// rooms, straight to what the page is about (WCAG 2.4.1). Out of sight until
+// it has the focus
+export function SkipLink() {
+  const t = useT();
+  return (
+    <a className="skip-link" href="#content">
+      {t("Skip to the content")}
+    </a>
+  );
 }
 
 // A thing that cannot be taken back is asked twice, in place: the button
@@ -158,6 +172,10 @@ export function CopyField({ value, label }: { value: string; label: string }) {
       <button type="button" className="button small quiet-button" onClick={copy}>
         <Icon name={copied ? "check" : "copy"} size={15} /> {copied ? t("copied") : t("copy")}
       </button>
+      {/* said once, to whoever cannot see the button change its word */}
+      <span className="sr-only" role="status">
+        {copied ? t("copied") : ""}
+      </span>
     </span>
   );
 }

@@ -286,12 +286,14 @@ function Devices({ voice }: { voice: VoiceView }) {
 function Controls({ voice, compact }: { voice: VoiceView; compact?: boolean }) {
   const t = useT();
   const micOn = voice.mic === "on" && !voice.muted;
+  // each button says what pressing it does now ("Mute your microphone"),
+  // and is not also a toggle: "Unmute, pressed" says the same thing twice
+  // and contradicts itself
   return (
     <>
       <button
         type="button"
         className={`voice-control${micOn ? " on" : " off"}`}
-        aria-pressed={!micOn}
         aria-label={micOn ? t("Mute your microphone") : t("Unmute your microphone")}
         title={micOn ? t("Mute your microphone") : t("Unmute your microphone")}
         onClick={() => toggleMute()}
@@ -303,7 +305,6 @@ function Controls({ voice, compact }: { voice: VoiceView; compact?: boolean }) {
           <button
             type="button"
             className={`voice-control${voice.camera ? " on" : ""}`}
-            aria-pressed={voice.camera}
             aria-label={voice.camera ? t("Turn your camera off") : t("Turn your camera on")}
             title={voice.camera ? t("Turn your camera off") : t("Turn your camera on")}
             onClick={() => toggleCamera()}
@@ -314,7 +315,6 @@ function Controls({ voice, compact }: { voice: VoiceView; compact?: boolean }) {
             <button
               type="button"
               className={`voice-control${voice.sharing ? " on" : ""}`}
-              aria-pressed={voice.sharing}
               aria-label={voice.sharing ? t("Stop sharing your screen") : t("Share your screen")}
               title={voice.sharing ? t("Stop sharing your screen") : t("Share your screen")}
               onClick={() => toggleScreen()}

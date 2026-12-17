@@ -19,6 +19,7 @@ import { ownName, QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
+import { glide } from "@/lib/viewport";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -457,6 +458,8 @@ export function MessageItem({ message, compact, flash, shared }: { message: Mess
                   <button
                     type="button"
                     className={by.includes(meId) ? "reaction mine" : "reaction"}
+                    // one of these is yours: pressing it again takes it back
+                    aria-pressed={by.includes(meId)}
                     onClick={() => react(r.emoji)}
                     disabled={locked}
                     title={by.map((id) => shared.names.get(id) ?? t("someone")).join(", ")}
@@ -900,7 +903,7 @@ export function Room({
     const target = document.getElementById(`m-${id}`);
     if (!target) return false;
     pinned.current = false;
-    target.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    target.scrollIntoView({ block: "center", behavior: smooth ? glide() : "auto" });
     setFlash(id);
     setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
     return true;
@@ -939,7 +942,7 @@ export function Room({
     setBelow(0);
     if (!past.current) {
       const el = scroller.current;
-      if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: glide() });
       return;
     }
     try {
@@ -1168,8 +1171,11 @@ export function Room({
             )}
           </div>
         )}
-        {/* said aloud as it arrives; an older page being read in is not news */}
-        <ol role="log" aria-live={loading ? "off" : "polite"} aria-busy={loading} aria-label={t("Messages in {room}", { room: title })}>
+        {/* said aloud as it arrives; an older page being read in is not news,
+            and nor is a count of reactions changing. The log is around the
+            list, not the list itself: a list of messages stays a list */}
+        <div role="log" aria-live={loading ? "off" : "polite"} aria-relevant="additions" aria-busy={loading} aria-label={t("Messages in {room}", { room: title })}>
+        <ol>
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const newDay = !prev || dayKey(prev.createdAt, local) !== dayKey(m.createdAt, local);
@@ -1180,14 +1186,17 @@ export function Room({
               !m.replyTo &&
               prev.userId === m.userId &&
               new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
+            // a new day, and where the new messages begin, are items of the
+            // list like the messages, read in their place: a list holds
+            // items and nothing else, a separator included
             return [
               newDay && (
-                <li key={`day-${m.id}`} className="day" role="separator">
+                <li key={`day-${m.id}`} className="day">
                   <span>{dayLabel(m.createdAt, local)}</span>
                 </li>
               ),
               fresh && (
-                <li key="new-line" id="new-line" className="day new-line" role="separator">
+                <li key="new-line" id="new-line" className="day new-line">
                   <span>{t("new since you were here")}</span>
                 </li>
               ),
@@ -1195,6 +1204,7 @@ export function Room({
             ];
           })}
         </ol>
+        </div>
         {hasNewer && (
           <button type="button" className="ghost earlier" onClick={later} disabled={loading}>
             <Icon name="down" size={15} /> {loading ? t("fetching…") : t("later messages")}

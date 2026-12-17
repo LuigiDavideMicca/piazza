@@ -8,6 +8,7 @@ import { CALLS } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { reading } from "@/lib/threads";
 import { draftKey } from "@/lib/drafts";
+import { glide } from "@/lib/viewport";
 
 const GROUP_WITHIN = 5 * 60_000;
 
@@ -56,6 +57,17 @@ export function ThreadPlace({
   const [edit, setEdit] = useState({ id: 0, tick: 0 });
   const [touched, setTouched] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
+  // closed, the thread hands the keyboard back to whatever opened it - the
+  // "answers" under a message, or its menu - and not to the top of the page
+  const place = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const box = place.current;
+    return () => {
+      const now = document.activeElement;
+      if (before && document.contains(before) && (!now || now === document.body || box?.contains(now))) before.focus();
+    };
+  }, []);
   const pinned = useRef(true);
   const keep = useRef<number | null>(null);
   // where to stand once a page is on the screen: an answer, or -1 for the end
@@ -233,7 +245,7 @@ export function ThreadPlace({
     onJump: (id) => {
       const target = document.getElementById(`t-${id}`);
       if (!target) return;
-      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      target.scrollIntoView({ block: "center", behavior: glide() });
       setFlash(id);
       setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
     },
@@ -251,6 +263,7 @@ export function ThreadPlace({
 
   return (
     <aside
+      ref={place}
       className="thread-place"
       role="dialog"
       aria-label={t("Thread")}
@@ -292,7 +305,8 @@ export function ThreadPlace({
                 <Icon name="up" size={15} /> {loading ? t("fetching…") : t("earlier answers")}
               </button>
             )}
-            <ol role="log" aria-live={loading ? "off" : "polite"} aria-label={t("Answers")}>
+            <div role="log" aria-live={loading ? "off" : "polite"} aria-relevant="additions" aria-label={t("Answers")}>
+            <ol>
               {answers.map((m, i) => {
                 const prev = answers[i - 1];
                 const fresh = m.id === firstNew;
@@ -301,7 +315,7 @@ export function ThreadPlace({
                   Boolean(prev) && !fresh && !quoted && prev.userId === m.userId && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_WITHIN;
                 return [
                   fresh && (
-                    <li key="new-line" id="t-new-line" className="day new-line" role="separator">
+                    <li key="new-line" id="t-new-line" className="day new-line">
                       <span>{t("new since you were here")}</span>
                     </li>
                   ),
@@ -309,6 +323,7 @@ export function ThreadPlace({
                 ];
               })}
             </ol>
+            </div>
             {hasNewer && (
               <button type="button" className="ghost earlier" onClick={() => page(`after=${latest.current}`, false)} disabled={loading}>
                 <Icon name="down" size={15} /> {loading ? t("fetching…") : t("later answers")}
