@@ -1,0 +1,23 @@
+// Spanish: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "Una llave de acceso es tu segundo paso, después de tu contraseña: el nombre de este servidor y tu huella, tu rostro o el PIN del dispositivo que la guarda, y nada que un sitio parecido pueda pedirte. En este servidor no te hace entrar por sí sola.",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "Una llave de acceso también es un segundo paso, después de tu contraseña: tu huella, tu rostro o el PIN del dispositivo que la guarda, y nada que un sitio parecido pueda pedirte.",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "Ninguna todavía. Una llave de acceso la guarda tu teléfono, tu ordenador o una llave de seguridad, y te la pide con tu huella, tu rostro o tu PIN: en este servidor, un segundo paso después de tu contraseña. Nada que escribir, y nada que un sitio parecido pueda pedirte.",
+  "Passkeys: {state}": "Llaves de acceso: {state}",
+  "the second step after the password only - PASSKEYS=second-step": "solo el segundo paso después de la contraseña - PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "un inicio de sesión por sí solas, o el segundo paso después de la contraseña",
+  "off - PUBLIC_URL must name this server's host": "desactivadas - PUBLIC_URL debe nombrar el host de este servidor",
+  "a passkey alone does not sign in here": "aquí una llave de acceso sola no inicia sesión",
+  "a passkey here is the step after your password: sign in with the password first": "aquí una llave de acceso es el paso después de tu contraseña: inicia sesión primero con la contraseña",
+  "Files are sealed where they are kept from now on, with key": "Desde ahora los archivos se cifran allí donde se guardan, con la clave",
+  "The key files are sealed with changed:": "La clave con la que se cifran los archivos cambió:",
+  "Every file kept before is sealed now:": "Todo archivo guardado antes está cifrado ahora:",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "Desde ahora los archivos se guardan tal como llegan: el servidor arrancó sin DATA_KEY",
+  "Every sealed file was written back as it came:": "Todo archivo cifrado se reescribió tal como llegó:",
+  "Files at rest": "Archivos almacenados",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "clave {key}: {sealed} cifrados que se guardaban tal como llegaron, {again} cifrados de nuevo, {bad} que no se pueden abrir",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "{files} archivos, las palabras de {words}, y {bad} que no se pueden abrir",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "ya no abre {rooms}: archivadas, hechas privadas, o fuera del alcance de quien escribió la regla. Guárdala de nuevo con las salas que debe abrir.",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "tokens SCIM: ninguno sale del servidor que abre. Un propietario crea uno nuevo aquí, en Proveedor de identidad, y se lo da al proveedor con la dirección de este servidor",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "reglas del proveedor de identidad, o personas y grupos que mantiene, que este servidor no acepta o ya tiene",
+};
