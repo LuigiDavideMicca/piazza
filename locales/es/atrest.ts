@@ -5,7 +5,7 @@ export const atrest: Record<string, string> = {
   "Files are kept as they were sent, on this server's disk or in the storage it uses.":
     "Los archivos se guardan tal como se enviaron, en el disco de este servidor o en el almacenamiento que usa.",
   "Files at rest: {state}":
-    "Archivos almacenados: {state}",
+    "Archivos en reposo: {state}",
   "kept as they were sent - set DATA_KEY to seal them":
     "guardados tal como se enviaron - configura DATA_KEY para cifrarlos",
   "sealed with key {key}, and what was kept before is being sealed":

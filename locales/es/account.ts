@@ -145,7 +145,7 @@ export const account: Record<string, string> = {
   Address: "Dirección",
   "2 to 39 characters: letters, digits and dashes": "De 2 a 39 caracteres: letras, dígitos y guiones",
   Open: "Crear",
-  "Opening a workspace: {why}.": "Crear un espacio de trabajo: {why}.",
+  "Opening a workspace: {why}.": "No se pudo crear el espacio de trabajo: {why}.",
   "the letter could not be sent": "no se pudo enviar el correo",
   "could not create the workspace": "no se pudo crear el espacio de trabajo",
 
@@ -158,7 +158,7 @@ export const account: Record<string, string> = {
     "Algo falló de nuestro lado al responder. Al recargar no se pierde nada de lo que escribiste; inténtalo de nuevo en un momento.",
 
   // you: the face and the name
-  "Your face": "Tu cara",
+  "Your face": "Tu imagen",
   "uploading…": "subiendo…",
   "Change the picture": "Cambiar la imagen",
   "Upload a picture": "Subir una imagen",
@@ -210,7 +210,7 @@ export const account: Record<string, string> = {
   "the two new passwords are not the same": "las dos contraseñas nuevas no coinciden",
 
   // you: this browser, and the others
-  "This browser, and the others": "Este navegador, y los demás",
+  "This browser, and the others": "Este navegador y los demás",
   Notifications: "Notificaciones",
   "When somebody mentions you or writes to you face to face and you are not looking: with a tab in the background, and with every tab closed, on this device. What is sent is sealed for this browser alone.":
     "Cuando alguien te menciona o te escribe en una conversación directa y no estás mirando: con una pestaña en segundo plano, y con todas las pestañas cerradas, en este dispositivo. Lo que se envía va cifrado solo para este navegador.",
@@ -385,7 +385,7 @@ export const account: Record<string, string> = {
   "Account deleted.": "Cuenta eliminada.",
   "Workspace deleted, with its rooms and files.": "Espacio de trabajo eliminado, con sus salas y archivos.",
   "Work": "Trabajo",
-  "Letters": "Cartas",
+  "Letters": "Correos",
   "Pushes to closed browsers": "Avisos a navegadores cerrados",
   "Outgoing webhooks": "Webhooks salientes",
   "Link cards": "Vistas previas de enlaces",
@@ -412,7 +412,7 @@ export const account: Record<string, string> = {
     "Entrarías como {role} hasta el {date}, y verías las salas a las que te den acceso.",
   // the security log
   "signed in with the password": "inició sesión con la contraseña",
-  "signed in through the sign-in service": "inició sesión con el servicio de acceso",
+  "signed in through the sign-in service": "inició sesión con el servicio de inicio de sesión",
   "signed in with the second step": "inició sesión con el segundo paso",
   "signed out": "cerró sesión",
   "signed a browser out": "cerró la sesión de un navegador",
@@ -448,7 +448,7 @@ export const account: Record<string, string> = {
   "wrote a password reset link for": "escribió un enlace para restablecer la contraseña de",
   "deleted the account of": "eliminó la cuenta de",
   "A sign-in with the password failed": "Falló un inicio de sesión con la contraseña",
-  "A sign-in through the sign-in service failed": "Falló un inicio de sesión con el servicio de acceso",
+  "A sign-in through the sign-in service failed": "Falló un inicio de sesión con el servicio de inicio de sesión",
   "A second step at sign-in failed": "Falló un segundo paso al iniciar sesión",
   "A change of password was refused": "Se rechazó un cambio de contraseña",
   "A change of email address was refused": "Se rechazó un cambio de dirección de correo",
@@ -459,8 +459,8 @@ export const account: Record<string, string> = {
   "the account is suspended": "la cuenta está suspendida",
   "wrong code": "código incorrecto",
   "too many codes tried": "demasiados códigos probados",
-  "the sign-in service did not answer": "el servicio de acceso no respondió",
-  "the sign-in service said no": "el servicio de acceso dijo que no",
+  "the sign-in service did not answer": "el servicio de inicio de sesión no respondió",
+  "the sign-in service said no": "el servicio de inicio de sesión dijo que no",
   "the address is not verified there": "la dirección no está verificada allí",
   "an address this server does not take": "una dirección que este servidor no acepta",
   "Sign-ins": "Inicios de sesión",
@@ -477,7 +477,7 @@ export const account: Record<string, string> = {
   "The workspace itself": "El propio espacio de trabajo",
   "What instance admins did": "Lo que hicieron los administradores de la instancia",
   "Accounts deleted": "Cuentas eliminadas",
-  "after the sign-in service": "después del servicio de acceso",
+  "after the sign-in service": "después del servicio de inicio de sesión",
   "after the password": "después de la contraseña",
   "An instance admin": "Un administrador de la instancia",
   "Somebody": "Alguien",
@@ -500,7 +500,7 @@ export const account: Record<string, string> = {
   "the old one opens nothing from then on.": "a partir de ese momento, la antigua ya no abre nada.",
   "And if you have no second step yet, set one up: a password alone is one secret, and it was not kept.": "Y si aún no tienes un segundo paso, configúralo: una contraseña sola es un único secreto, y ha dejado de serlo.",
   "Security log": "Registro de seguridad",
-  "Sign-ins and failed ones, keys made and used, and what admins and owners did, newest first: each with the network it came from, cut to its /24 or /48, and the browser's family. Never a password, a code, a token or anything anybody said.": "Inicios de sesión y los fallidos, claves creadas y usadas, y lo que hicieron administradores y propietarios, lo más reciente primero: cada uno con la red de la que vino, reducida a su /24 o /48, y la familia del navegador. Nunca una contraseña, un código, un token ni nada de lo que alguien escribió.",
+  "Sign-ins and failed ones, keys made and used, and what admins and owners did, newest first: each with the network it came from, cut to its /24 or /48, and the browser's family. Never a password, a code, a token or anything anybody said.": "Inicios de sesión, también los fallidos, claves creadas y usadas, y lo que hicieron administradores y propietarios, lo más reciente primero: cada uno con la red de la que vino, reducida a su /24 o /48, y la familia del navegador. Nunca una contraseña, un código, un token ni nada de lo que alguien escribió.",
   "A line is kept {n} days.": "Cada línea se conserva {n} días.",
   "Every line is kept.": "Se conservan todas las líneas.",
   "a password signs in only the instance's admins named for the day the sign-in service is down": "una contraseña solo da acceso a los administradores de la instancia designados para el día en que el servicio de inicio de sesión no funcione",
@@ -556,5 +556,5 @@ export const account: Record<string, string> = {
   // signing in with the directory (LDAP)
   "Sign in with your {ldap}.": "Inicia sesión con tu {ldap}.",
   "Sign in with a password of this server": "Iniciar sesión con una contraseña de este servidor",
-  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "Este servidor solo permite iniciar sesión con la {ldap}: el directorio comprueba la contraseña y piazza nunca la guarda.",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "Este servidor solo permite iniciar sesión con tu {ldap}: el directorio comprueba la contraseña y piazza nunca la guarda.",
 };

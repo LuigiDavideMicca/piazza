@@ -32,7 +32,7 @@ export const voice: Record<string, string> = {
   "Sound and picture go from browser to browser, encrypted between them. The server does not receive them, and nothing is recorded.":
     "El sonido y la imagen van de navegador a navegador, cifrados entre ellos. El servidor no los recibe, y no se graba nada.",
   "A call holds up to {n} people: every browser sends to every other. A larger call needs a media server, which this piazza does not have.":
-    "En una llamada caben hasta {n} personas: cada navegador envía a todos los demás. Una llamada más grande necesita un servidor de medios, que esta piazza no tiene.",
+    "En una llamada caben hasta {n} personas: cada navegador envía a todos los demás. Una llamada más grande necesita un servidor de medios, que este piazza no tiene.",
   "Mute your microphone": "Apagar el micrófono",
   "Unmute your microphone": "Volver a encender el micrófono",
   "Turn your camera off": "Apagar la cámara",
@@ -67,7 +67,7 @@ export const voice: Record<string, string> = {
   "You are already in a call. Leave it first.": "Ya estás en una llamada. Sal de ella primero.",
   "This browser cannot make calls.": "Este navegador no puede hacer llamadas.",
   "This call is full: {n} people is the most a call holds here. A larger call needs a media server, which this piazza does not have.":
-    "Esta llamada está llena: aquí en una llamada caben {n} personas como máximo. Una llamada más grande necesita un servidor de medios, que esta piazza no tiene.",
+    "Esta llamada está llena: aquí en una llamada caben {n} personas como máximo. Una llamada más grande necesita un servidor de medios, que este piazza no tiene.",
   "Could not join the call.": "No fue posible unirse a la llamada.",
   "The server stopped hearing from this browser, and you left the call.": "El servidor dejó de recibir señales de este navegador, y saliste de la llamada.",
   "They cannot talk right now.": "Ahora mismo no puede hablar.",
