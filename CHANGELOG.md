@@ -2,6 +2,34 @@
 
 What each version changes for whoever runs or uses piazza. Versions follow the tags, and so does `:latest`; `:edge` follows `main`.
 
+## Unreleased
+
+### What 0.8 left open: passkeys, files at rest, the identity provider
+
+No migration. One new setting, `PASSKEYS`; with nothing set a passkey does what it did in 0.8. The image carries `pg_dump`, for the nightly backup.
+
+**Passkeys**
+
+- **`PASSKEYS=second-step` keeps a passkey to the step after the password.** For an operator who counts the device and the password as the two steps, and a device's PIN as neither. The sign-in page then offers no passkey before the password; on the server, the challenge for a sign-in by passkey alone is refused, and so is the answer to one handed out before the switch was turned, each a line of the security log (`signin.passkey`, *a passkey alone does not sign in here*). Passkeys already made go on as the second step; Settings stops saying they sign in by themselves; `/admin` says which it is. `sign-in`, the default, is 0.8's behaviour. Any other value stops the boot. [configuration](docs/configuration.md)
+- **A passkey among the suggestions of the name's field.** Where the browser can list passkeys there (WebAuthn's conditional mediation: Safari, Chrome, Edge and Firefox of the last two years), touching *Username or email* on the sign-in page offers this server's passkeys beside the names the browser remembers; one picked signs in as *Sign in with a passkey* does. The field is marked for it only once the browser says it can, so one that cannot keeps a plain field; the request waits with a challenge of its own, renewed before its five minutes run out, and steps aside while the button asks. Never where `PASSKEYS=second-step`, nor after a right password.
+
+**Files at rest**
+
+- **The nightly backup profile seals.** Its container ran in the Postgres image, which had no way to seal, and left fourteen plain dumps and tarballs on the machine. It now runs piazza's own image, which carries `pg_dump` 18, and sends the dump and the tarball through `backup-seal` as `backup.sh` does, into `.dump.age` and `.files.tar.gz.age`, nothing plain on the way, wherever `BACKUP_RECIPIENTS` or `BACKUP_PASSPHRASE_FILE` is set. Without either it writes them plain, as before, and says so every night; a setting it cannot seal with writes nothing that night rather than a plain copy. The plain copies of the nights before are left where they are, counted in the log each night, to be deleted by hand once a sealed one has been opened. [Backups](docs/self-hosting.md#sealed-before-they-leave)
+- **The way back: `piazza unseal-files`.** With the key moved to `DATA_KEY_PREVIOUS`, it writes every sealed file back as it came and keeps the words read out of files readable again, while the app goes on working; then the database's secrets are sealed with the key derived from `SESSION_SECRET`, and nothing kept needs `DATA_KEY` any more. Going back no longer needs a backup from before 0.8. Refused while a `DATA_KEY` still seals. [Going back](docs/files-at-rest.md#going-back)
+- **What seals the files is in the security log.** Sealing turned on, with the key's name; the key changed, from which to which; the pass through every kind of file for a key, with how many it sealed, sealed again and could not open - the moment the previous key may go; files kept plain again; `unseal-files` through. `files.*`, read by the instance's admins. [docs/security-log.md](docs/security-log.md)
+- **A plain file is never taken for a sealed one.** On a server without a key, a file uploaded that began with the eight bytes a sealed file begins with was taken for one and would not open. A file written plain that begins with them is now written behind a nine-byte head that says it is plain, and read back without it: whether a file is sealed is what the store wrote, never a guess from what somebody sent.
+
+**The identity provider**
+
+- **A rule's rooms are checked when it is applied**, not only when it is saved. A room deleted or archived since, or a private one whose writer has left it or is no longer an admin - a room made private since, for one - lets nobody new in; nobody the rule let in before is taken out of it for that. The server's log says it once a day, and the identity provider's page lists the rooms a rule *no longer opens*. A rule saved again over another is now checked by the hand that saves it.
+- **The export carries what the provider decided**, and an import brings it back: the rules with their rooms and writers, the owner's word that the provider decides, the roles and rooms it gave, and the people and groups SCIM holds, under the ids the provider knows - so that once an owner makes a SCIM token where the workspace lands and the provider is given it, the provider goes on where it was. Never a SCIM token nor its hash: the import report says how many there were, to be made again. A placeholder claimed takes what the provider held of it.
+- **SCIM as Entra and Okta send it**, tested from their documentation: the enterprise extension with a manager, every attribute replaced by its path, members added and taken away by value and by a path filter, a group renamed by a value that carries its id, booleans as strings both ways, people and groups a page at a time, operators in capitals. Nothing failed; the docs now say which of Entra's default mappings piazza does not keep and should be removed.
+
+**For whoever runs piazza:** take the new `docker-compose.yml` with the new image, as the installer does: the backup profile runs `PIAZZA_IMAGE`, and an image before 0.9 has no `pg_dump` - the profile then writes nothing and says why. With a passphrase file, mount it into the `backup` container too. A plain dump written by the installer before an update is not sealed yet.
+
+**Not yet:** back-channel logout from the provider still waits for borgo's `oidc` to verify logout tokens; [FRICTION.md](FRICTION.md) (F39) says what that takes, check by check. Passkeys and the field's suggestions have not been tried on a real iPhone by the tests.
+
 ## 0.8.0
 
 ### A phone that rings
