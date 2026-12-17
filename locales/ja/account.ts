@@ -549,4 +549,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "がワークスペースのエクスポートを要求",
   "brought the workspace in from an archive": "がアーカイブからワークスペースを取り込み",
   "claimed what an import kept for": "がインポートで保管されていた分を受け取り：",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "{ldap}でサインインします。",
+  "Sign in with a password of this server": "このサーバーのパスワードでサインイン",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "このサーバーには{ldap}でのみサインインできます。パスワードはディレクトリが確認し、piazzaが保存することはありません。",
 };

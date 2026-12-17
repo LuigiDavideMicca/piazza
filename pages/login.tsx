@@ -34,6 +34,8 @@ export async function loader(context: LoaderContext) {
     next,
     note: NOTES[url.searchParams.get("note") ?? ""] ?? "",
     sso: instance.sso,
+    saml: instance.saml,
+    ldap: instance.ldap,
     providerOnly: instance.signin === "provider",
     opens: instance.signups === "open" || instance.empty,
     // offered before the password only where a passkey signs somebody in
@@ -47,6 +49,7 @@ export async function action({ request, api }: ActionContext) {
   const username = String(form.get("username") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const code = String(form.get("code") ?? "").trim();
+  if (form.get("door") === "ldap") return ldapAction(api, username, password, String(form.get("next") ?? ""));
   try {
     await api("POST /api/login", { body: { username, password, code } });
   } catch (error) {
@@ -74,6 +77,22 @@ export async function action({ request, api }: ActionContext) {
   return redirect(safeNext(String(form.get("next") ?? "")));
 }
 
+// The name and password of the directory (LDAP): the api checks them with the
+// directory, and keeps neither. Where piazza asks its own second step after
+// it, the sign-in waits at /login/code, as after any provider
+async function ldapAction(api: ActionContext["api"], username: string, password: string, next: string) {
+  try {
+    const out = await api("POST /api/login/ldap", { body: { username, password, next: safeNext(next) } });
+    return redirect(out.held ? "/login/code" : safeNext(out.next));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return { error: "wrong name or password", username, door: "ldap" };
+    if (error instanceof ApiError && [403, 429, 503].includes(error.status)) {
+      return { error: said(error).error ?? "that did not work", username, door: "ldap" };
+    }
+    throw error;
+  }
+}
+
 // the challenge a right password earned for one of the account's passkeys
 function passkeyOf(error: ApiError): PasskeyOptions | null {
   try {
@@ -84,12 +103,14 @@ function passkeyOf(error: ApiError): PasskeyOptions | null {
   }
 }
 
-type Data = { error?: string; username?: string; needsCode?: boolean; passkey?: PasskeyOptions | null };
+type Data = { error?: string; username?: string; needsCode?: boolean; passkey?: PasskeyOptions | null; door?: "ldap" };
 
 export default function Login({
   next,
   note,
   sso,
+  saml,
+  ldap,
   providerOnly,
   opens,
   passkeys,
@@ -98,6 +119,8 @@ export default function Login({
   next: string;
   note: string;
   sso: string;
+  saml: string;
+  ldap: string;
   providerOnly: boolean;
   opens: boolean;
   passkeys: boolean;
@@ -106,47 +129,110 @@ export default function Login({
   const t = useT();
   const carry = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`;
   // a full page load on purpose: the address answers with a redirect to another site
-  const provider = (className: string) => (
-    <a className={className} href={`/api/sso/start?next=${encodeURIComponent(next)}`}>
-      {t("Continue with {sso}", { sso })}
+  const provider = (className: string, way: "sso" | "saml", name: string) => (
+    <a className={className} href={`/api/${way}/start?next=${encodeURIComponent(next)}`}>
+      {t("Continue with {sso}", { sso: name })}
     </a>
   );
+  // the providers that send the browser away, one button each
+  const buttons = (className: string) => (
+    <>
+      {sso && <p>{provider(className, "sso", sso)}</p>}
+      {saml && <p>{provider(className, "saml", saml)}</p>}
+    </>
+  );
+  const ldapData = actionData?.door === "ldap" ? actionData : undefined;
+  const passwordData = actionData?.door === "ldap" ? undefined : actionData;
+  const shown = note && !actionData && (
+    <p className="notice" role="status">
+      {t(note)}
+    </p>
+  );
   if (providerOnly) {
-    // SIGNIN=provider: the provider is the door. The password is kept folded
-    // away for the instance's admins on the day the provider is down
+    // SIGNIN=provider: the providers are the door. The password is kept
+    // folded away for the instance's admins on the day they are down
+    const first = sso || saml;
     return (
       <Plaza>
         <h1>{t("Welcome back")}</h1>
-        {note && !actionData && (
-          <p className="notice" role="status">
-            {t(note)}
-          </p>
+        {shown}
+        {ldap ? (
+          <>
+            <p className="lead">{t("This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.", { ldap })}</p>
+            <LdapForm next={next} ldap={ldap} actionData={ldapData} autoFocus />
+          </>
+        ) : (
+          <p className="lead">{t("This server signs people in through {sso}, and only that way: no password is asked here.", { sso: first })}</p>
         )}
-        <p className="lead">{t("This server signs people in through {sso}, and only that way: no password is asked here.", { sso })}</p>
-        <p>{provider("button")}</p>
-        {opens && <p className="quiet">{t("New here? The first time you continue with {sso}, your account is made.", { sso })}</p>}
-        <details className="fold" open={Boolean(actionData) || undefined}>
+        {buttons(ldap ? "button quiet" : "button")}
+        {opens && first && !ldap && <p className="quiet">{t("New here? The first time you continue with {sso}, your account is made.", { sso: first })}</p>}
+        <details className="fold" open={Boolean(passwordData) || undefined}>
           <summary>{t("Sign-in for the instance's admins, when the sign-in service is down")}</summary>
-          <PasswordForm next={next} actionData={actionData} />
+          <PasswordForm next={next} actionData={passwordData} />
         </details>
+      </Plaza>
+    );
+  }
+  if (ldap) {
+    // the directory's name and password first: it is how most people here
+    // sign in. A password of this server is folded under it
+    return (
+      <Plaza>
+        <h1>{t("Welcome back")}</h1>
+        {shown}
+        <LdapForm next={next} ldap={ldap} actionData={ldapData} autoFocus />
+        {buttons("button quiet")}
+        <details className="fold" open={Boolean(passwordData) || undefined}>
+          <summary>{t("Sign in with a password of this server")}</summary>
+          <PasswordForm next={next} actionData={passwordData} />
+          {passkeys && !passwordData?.needsCode && <PasskeyDoor next={next} />}
+        </details>
+        <p className="quiet">
+          {parts(t("New here? {link}."), { link: <a href={`/signup${carry}`}>{t("Create an account")}</a> })}
+        </p>
       </Plaza>
     );
   }
   return (
     <Plaza>
       <h1>{t("Welcome back")}</h1>
-      {note && !actionData && (
-        <p className="notice" role="status">
-          {t(note)}
-        </p>
-      )}
+      {shown}
       <PasswordForm next={next} actionData={actionData} autoFocus />
       {passkeys && !actionData?.needsCode && <PasskeyDoor next={next} />}
-      {sso && <p>{provider("button quiet")}</p>}
+      {buttons("button quiet")}
       <p className="quiet">
         {parts(t("New here? {link}."), { link: <a href={`/signup${carry}`}>{t("Create an account")}</a> })}
       </p>
     </Plaza>
+  );
+}
+
+// the name and password of the organisation's directory (LDAP)
+function LdapForm({ next, ldap, actionData, autoFocus }: { next: string; ldap: string; actionData?: Data; autoFocus?: boolean }) {
+  const t = useT();
+  return (
+    <form method="post" className="stack" data-door="ldap">
+      <CsrfField />
+      <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="door" value="ldap" />
+      <p>{t("Sign in with your {ldap}.", { ldap })}</p>
+      <label className="field">
+        <span>{t("Username")}</span>
+        <input name="username" defaultValue={actionData?.username} autoComplete="username" autoCapitalize="none" autoFocus={autoFocus} required />
+      </label>
+      <label className="field">
+        <span>{t("Password")}</span>
+        <input name="password" type="password" autoComplete="current-password" required />
+      </label>
+      {actionData?.error && (
+        <p className="error" role="alert">
+          {refused(t, actionData.error)}
+        </p>
+      )}
+      <button type="submit" className="button">
+        {t("Log in")}
+      </button>
+    </form>
   );
 }
 
@@ -293,7 +379,8 @@ function usePasskeyAutofill(next: string, setSaid: (why: string) => void): () =>
     const go = async () => {
       clearTimeout(renew);
       if (!live || !(await autofillHere())) return;
-      const field = document.querySelector<HTMLInputElement>('form input[name="username"]');
+      // the password form's, never the directory's: a passkey is of this server
+      const field = document.querySelector<HTMLInputElement>('form:not([data-door]) input[name="username"]');
       if (!field) return;
       field.setAttribute("autocomplete", "username webauthn");
       const res = await apiFetch("/api/login/passkey/begin", { method: "POST" }).catch(() => null);

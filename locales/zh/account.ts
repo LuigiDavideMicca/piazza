@@ -537,4 +537,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "请求导出工作区",
   "brought the workspace in from an archive": "从压缩包导入了工作区",
   "claimed what an import kept for": "认领了导入时为以下成员保留的内容：",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "使用你的{ldap}登录。",
+  "Sign in with a password of this server": "使用本服务器的密码登录",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "本服务器只能使用{ldap}登录：密码由目录服务验证，piazza 从不保存。",
 };

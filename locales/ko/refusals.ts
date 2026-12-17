@@ -378,4 +378,8 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "채널의 명령어를 불러오지 못했어요",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "디렉터리에 연결할 수 없습니다. 잠시 후 다시 시도하세요",
+  "too many tries for that name: wait a few minutes": "그 이름으로 너무 많이 시도했습니다. 몇 분 기다리세요",
+  "the directory holds no email address for you: ask whoever runs it to add one": "디렉터리에 이메일 주소가 없습니다. 관리자에게 추가를 요청하세요",
 };
