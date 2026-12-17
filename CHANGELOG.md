@@ -4,6 +4,19 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## Unreleased
 
+### A demo in one click
+
+A public server can now let people try piazza before they install it: `DEMO=on` puts **Try the demo** on the landing page, and one click, with no address and no password, takes whoever clicked into the workspace of Cobble Lane, a small made-up company, with a week of its talk in it. It is wiped and made again every night. Off as shipped. Migration `0200`. [The demo](docs/demo.md).
+
+- **What is in it**: five rooms, seven people with faces and two bots, threads, a question with votes, a pinned message, links at the top of a room, the workspace's own emoji, pictures, a checklist and a price list, a group, and a word of welcome to every visitor in a conversation of their own. Nobody in it is real and nothing names a real brand; the pictures are drawn by the server, shapes and colours only. Dated from the moment it is made, so it always reads as this week's.
+- **What a visitor may do is a list** (`api/demoroutes.go`), as for tokens: talking in the demo - writing, answering, reacting, voting, a small file (`DEMO_UPLOAD_KB`, 512 KB, ten an hour), conversations with its people, search. Every other route answers 403, and a route added later is closed to visitors until somebody decides (`TestEveryRouteIsDecidedForTheDemo`). No invite, workspace, import, token, bot, webhook, letter, push, call, gif search, link card, export, password, second step, passkey, provider or SCIM; no word to anybody outside the demo; and nothing that would change it for the next visitor - its rooms, topics, links, pins, emoji, settings, or their own name. A visitor's request for any workspace but the demo's is refused before it reaches a handler.
+- **At the door**: five visits an hour and twenty a day from one address, with the server's own limits; `DEMO_VISITORS` (100) at once; a visitor nobody has used for two hours is let go; somebody signed in is asked to sign out first and is never signed out by it. A banner on every page of the demo says it is wiped every night and not to write anything private.
+- **The night**: at 03:00 UTC, on borgo's schedule, the demo workspace and every account of the demo go, files included, and Cobble Lane is made again, in one transaction a visitor walking in waits for. Turned off, what an earlier run left is taken away at the next start.
+- **Counted nowhere on the real instance**: its statistics, the about page, the admin pages and the security log leave the demo out; an empty server stays empty, so its first real account is still its admin. No letter is ever written to an `.invalid` address, the demo's or any other. Backups include the demo as it was that night (it weighs about 100 KB); nobody can export it.
+- **Tested** in `api/demo_test.go` (the list, the gate, the making, the caps, the night), by `probes/demo.ts` against a server booted with `DEMO=on` in CI (a visitor tries each of 33 forbidden things), and in `e2e/demo.e2e.ts` and `e2e/phone-demo.e2e.ts`.
+
+**For whoever runs piazza:** nothing changes unless `.env` says `DEMO=on`. The demo stays off where `SIGNIN=provider` or `REQUIRE_TWO_STEP` would keep a visitor out, and needs the address `/w/demo`. [How big a server](docs/sizing.md) is new too: what was measured - 2,200 people connected at once and about 35 messages a second on 2 cores, the app under 200 MiB, a lower bound - what it does not cover, and `scripts/load.ts` to measure your own.
+
 ### Links at the top of a room, and a look of your own
 
 A room keeps the few links everybody in it needs at hand in a bar under its head, and each person chooses how piazza looks: light, dark or as the system says, roomy or compact, and with more contrast. Migrations `0190` and `0191` run by themselves; no new setting. [docs/using-piazza.md](docs/using-piazza.md#how-piazza-looks)
