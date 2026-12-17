@@ -123,6 +123,93 @@ type Server struct {
 	SCIM string
 
 	// a string, optional: nil when unset
+	LDAP_URL *string
+
+	// a boolean, default false
+	LDAP_STARTTLS bool
+
+	// a boolean, default false
+	LDAP_INSECURE bool
+
+	// a string, optional: nil when unset
+	LDAP_CA_FILE *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_DN *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_PASSWORD *string
+
+	// a string, optional: nil when unset
+	LDAP_BIND_PASSWORD_FILE *string
+
+	// a string, optional: nil when unset
+	LDAP_USER_BASE *string
+
+	// a string, default "(uid={username})"
+	LDAP_USER_FILTER string
+
+	// a string, default "uid"
+	LDAP_USERNAME_ATTRIBUTE string
+
+	// a string, default "mail"
+	LDAP_EMAIL_ATTRIBUTE string
+
+	// a string, default "cn"
+	LDAP_NAME_ATTRIBUTE string
+
+	// a string, optional: nil when unset
+	LDAP_ID_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_BASE *string
+
+	// a string, optional: nil when unset
+	LDAP_GROUP_FILTER *string
+
+	// a boolean, default false
+	LDAP_NESTED_GROUPS bool
+
+	// a string, default "cn"
+	LDAP_GROUP_NAME string
+
+	// a string, default "directory account"
+	LDAP_NAME string
+
+	// a string, optional: nil when unset
+	SAML_IDP_METADATA_URL *string
+
+	// a string, optional: nil when unset
+	SAML_IDP_METADATA_FILE *string
+
+	// a boolean, default false
+	SAML_METADATA_INSECURE bool
+
+	// a string, optional: nil when unset
+	SAML_SP_KEY_FILE *string
+
+	// a string, optional: nil when unset
+	SAML_SP_CERT_FILE *string
+
+	// a string, default "SAML single sign-on"
+	SAML_NAME string
+
+	// a string, optional: nil when unset
+	SAML_EMAIL_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	SAML_NAME_ATTRIBUTE *string
+
+	// a string, optional: nil when unset
+	SAML_GROUPS_ATTRIBUTE *string
+
+	// a boolean, default false
+	SAML_IDP_INITIATED bool
+
+	// a string, optional: nil when unset
 	SIGNUP_DOMAINS *string
 
 	// a string, default "off"
@@ -283,6 +370,35 @@ var vars = []borgo.EnvVar{
 	{Name: "OIDC_GROUPS_CLAIM", Type: "string", Optional: true},
 	{Name: "OIDC_RECHECK", Type: "string", Default: "off"},
 	{Name: "SCIM", Type: "string", Default: "off"},
+	{Name: "LDAP_URL", Type: "string", Optional: true},
+	{Name: "LDAP_STARTTLS", Type: "boolean", Default: false},
+	{Name: "LDAP_INSECURE", Type: "boolean", Default: false},
+	{Name: "LDAP_CA_FILE", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_DN", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_PASSWORD", Type: "string", Optional: true},
+	{Name: "LDAP_BIND_PASSWORD_FILE", Type: "string", Optional: true},
+	{Name: "LDAP_USER_BASE", Type: "string", Optional: true},
+	{Name: "LDAP_USER_FILTER", Type: "string", Default: "(uid={username})"},
+	{Name: "LDAP_USERNAME_ATTRIBUTE", Type: "string", Default: "uid"},
+	{Name: "LDAP_EMAIL_ATTRIBUTE", Type: "string", Default: "mail"},
+	{Name: "LDAP_NAME_ATTRIBUTE", Type: "string", Default: "cn"},
+	{Name: "LDAP_ID_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_BASE", Type: "string", Optional: true},
+	{Name: "LDAP_GROUP_FILTER", Type: "string", Optional: true},
+	{Name: "LDAP_NESTED_GROUPS", Type: "boolean", Default: false},
+	{Name: "LDAP_GROUP_NAME", Type: "string", Default: "cn"},
+	{Name: "LDAP_NAME", Type: "string", Default: "directory account"},
+	{Name: "SAML_IDP_METADATA_URL", Type: "string", Optional: true},
+	{Name: "SAML_IDP_METADATA_FILE", Type: "string", Optional: true},
+	{Name: "SAML_METADATA_INSECURE", Type: "boolean", Default: false},
+	{Name: "SAML_SP_KEY_FILE", Type: "string", Optional: true},
+	{Name: "SAML_SP_CERT_FILE", Type: "string", Optional: true},
+	{Name: "SAML_NAME", Type: "string", Default: "SAML single sign-on"},
+	{Name: "SAML_EMAIL_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_NAME_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_GROUPS_ATTRIBUTE", Type: "string", Optional: true},
+	{Name: "SAML_IDP_INITIATED", Type: "boolean", Default: false},
 	{Name: "SIGNUP_DOMAINS", Type: "string", Optional: true},
 	{Name: "REQUIRE_TWO_STEP", Type: "string", Default: "off"},
 	{Name: "SSO_SECOND_STEP", Type: "string", Default: "provider"},
@@ -413,6 +529,69 @@ func Load() (Server, error) {
 	}
 	s.OIDC_RECHECK = v["OIDC_RECHECK"].(string)
 	s.SCIM = v["SCIM"].(string)
+	if x, ok := v["LDAP_URL"].(string); ok {
+		s.LDAP_URL = &x
+	}
+	s.LDAP_STARTTLS = v["LDAP_STARTTLS"].(bool)
+	s.LDAP_INSECURE = v["LDAP_INSECURE"].(bool)
+	if x, ok := v["LDAP_CA_FILE"].(string); ok {
+		s.LDAP_CA_FILE = &x
+	}
+	if x, ok := v["LDAP_BIND_DN"].(string); ok {
+		s.LDAP_BIND_DN = &x
+	}
+	if x, ok := v["LDAP_BIND_PASSWORD"].(string); ok {
+		s.LDAP_BIND_PASSWORD = &x
+	}
+	if x, ok := v["LDAP_BIND_PASSWORD_FILE"].(string); ok {
+		s.LDAP_BIND_PASSWORD_FILE = &x
+	}
+	if x, ok := v["LDAP_USER_BASE"].(string); ok {
+		s.LDAP_USER_BASE = &x
+	}
+	s.LDAP_USER_FILTER = v["LDAP_USER_FILTER"].(string)
+	s.LDAP_USERNAME_ATTRIBUTE = v["LDAP_USERNAME_ATTRIBUTE"].(string)
+	s.LDAP_EMAIL_ATTRIBUTE = v["LDAP_EMAIL_ATTRIBUTE"].(string)
+	s.LDAP_NAME_ATTRIBUTE = v["LDAP_NAME_ATTRIBUTE"].(string)
+	if x, ok := v["LDAP_ID_ATTRIBUTE"].(string); ok {
+		s.LDAP_ID_ATTRIBUTE = &x
+	}
+	if x, ok := v["LDAP_GROUP_ATTRIBUTE"].(string); ok {
+		s.LDAP_GROUP_ATTRIBUTE = &x
+	}
+	if x, ok := v["LDAP_GROUP_BASE"].(string); ok {
+		s.LDAP_GROUP_BASE = &x
+	}
+	if x, ok := v["LDAP_GROUP_FILTER"].(string); ok {
+		s.LDAP_GROUP_FILTER = &x
+	}
+	s.LDAP_NESTED_GROUPS = v["LDAP_NESTED_GROUPS"].(bool)
+	s.LDAP_GROUP_NAME = v["LDAP_GROUP_NAME"].(string)
+	s.LDAP_NAME = v["LDAP_NAME"].(string)
+	if x, ok := v["SAML_IDP_METADATA_URL"].(string); ok {
+		s.SAML_IDP_METADATA_URL = &x
+	}
+	if x, ok := v["SAML_IDP_METADATA_FILE"].(string); ok {
+		s.SAML_IDP_METADATA_FILE = &x
+	}
+	s.SAML_METADATA_INSECURE = v["SAML_METADATA_INSECURE"].(bool)
+	if x, ok := v["SAML_SP_KEY_FILE"].(string); ok {
+		s.SAML_SP_KEY_FILE = &x
+	}
+	if x, ok := v["SAML_SP_CERT_FILE"].(string); ok {
+		s.SAML_SP_CERT_FILE = &x
+	}
+	s.SAML_NAME = v["SAML_NAME"].(string)
+	if x, ok := v["SAML_EMAIL_ATTRIBUTE"].(string); ok {
+		s.SAML_EMAIL_ATTRIBUTE = &x
+	}
+	if x, ok := v["SAML_NAME_ATTRIBUTE"].(string); ok {
+		s.SAML_NAME_ATTRIBUTE = &x
+	}
+	if x, ok := v["SAML_GROUPS_ATTRIBUTE"].(string); ok {
+		s.SAML_GROUPS_ATTRIBUTE = &x
+	}
+	s.SAML_IDP_INITIATED = v["SAML_IDP_INITIATED"].(bool)
 	if x, ok := v["SIGNUP_DOMAINS"].(string); ok {
 		s.SIGNUP_DOMAINS = &x
 	}

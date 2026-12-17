@@ -173,8 +173,14 @@ type Instance struct {
 	Gifs            bool   `json:"gifs"`
 	// the name of the identity provider people may sign in through, "" for none
 	SSO string `json:"sso"`
-	// the provider says which of its groups somebody is in (OIDC_GROUPS_CLAIM),
-	// and a workspace may hear of its people over SCIM: the privacy page says so
+	// the name of the SAML identity provider people may sign in through,
+	// and of the directory whose accounts sign in here (LDAP), "" for none:
+	// the sign-in page offers each
+	SAML string `json:"saml"`
+	LDAP string `json:"ldap"`
+	// a provider says which of its groups somebody is in (OIDC_GROUPS_CLAIM,
+	// LDAP_GROUP_*, SAML_GROUPS_ATTRIBUTE), and a workspace may hear of its
+	// people over SCIM: the privacy page says so
 	SSOGroups bool `json:"ssoGroups"`
 	SCIM      bool `json:"scim"`
 	// where an address must be for a new account, empty for anywhere
@@ -257,7 +263,9 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		MaxMembers:        live().maxMembers,
 		Gifs:              env.Must().GIPHY_API_KEY != nil,
 		SSO:               ssoName(),
-		SSOGroups:         sso != nil && directoryConf.groupsClaim != "",
+		SSOGroups:         len(groupIssuers()) > 0,
+		SAML:              samlName(),
+		LDAP:              ldapName(),
 		SCIM:              directoryConf.scim,
 		SignupDomains:     domainList(),
 		RequireTwoStep:    string(instance.requireTwoStep),
@@ -324,6 +332,20 @@ func ssoName() string {
 		return ""
 	}
 	return strings.TrimSpace(env.Must().OIDC_NAME)
+}
+
+func samlName() string {
+	if samlConf == nil {
+		return ""
+	}
+	return samlConf.name
+}
+
+func ldapName() string {
+	if ldapConf == nil {
+		return ""
+	}
+	return ldapConf.name
 }
 
 func domainList() []string {

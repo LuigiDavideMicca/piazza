@@ -139,6 +139,7 @@ func init() {
 	borgo.Handle("POST /api/imports", createImport)
 	borgo.Handle("POST /api/imports/{id}/start", startImport)
 	borgo.Handle("POST /api/invites/{token}/accept", acceptInvite)
+	borgo.Handle("POST /api/login/ldap", ldapSignIn)
 	borgo.Handle("POST /api/login/passkey", passkeySignIn)
 	borgo.Handle("POST /api/login/passkey/begin", beginPasskeySignIn)
 	borgo.Handle("POST /api/password/forgot", forgotPassword)

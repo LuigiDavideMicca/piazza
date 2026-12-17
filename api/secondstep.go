@@ -164,6 +164,18 @@ func ssoStepSet(w http.ResponseWriter, token string, maxAge int) {
 // signed in yet: it returns true having sent the browser to be asked for the
 // code. An error is the account not being readable, and signs nobody in.
 func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, error) {
+	held, err := ssoHold(w, r, me, next)
+	if held {
+		http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
+		http.Redirect(w, r, "/login/code", http.StatusSeeOther)
+	}
+	return held, err
+}
+
+// ssoHold is ssoHeld for whichever provider: it holds the sign-in and sets
+// the cookie that names it, and the caller sends the browser to /login/code
+// - by a redirect, or by saying so to the page that asked (api/ldap.go)
+func ssoHold(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, error) {
 	if instance.ssoSecondStep != secondstep.Piazza {
 		return false, nil
 	}
@@ -178,8 +190,6 @@ func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, 
 		return false, nil
 	}
 	ssoStepSet(w, ssoWait(me, next), int(ssoStepWait/time.Second))
-	http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
-	http.Redirect(w, r, "/login/code", http.StatusSeeOther)
 	return true, nil
 }
 
@@ -217,7 +227,7 @@ type SSOSignedIn struct {
 //
 //borgo:route POST /api/sso/second-step
 func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
-	if sso == nil {
+	if !anyProvider() {
 		fail(w, http.StatusNotFound, "this server signs nobody in that way")
 		return
 	}

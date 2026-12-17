@@ -70,6 +70,7 @@ func StartSchedule() {
 func sweepAll(ctx context.Context) {
 	sweepUploads(ctx)
 	sweepEmailTokens(ctx)
+	sweepSAML(ctx)
 	sweepOld(ctx)
 	sweepSecurityLog(ctx)
 	sweepTransfers(ctx)

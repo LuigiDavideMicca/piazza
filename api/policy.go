@@ -28,8 +28,8 @@ func init() {
 	// read after the provider was: package variables are all set before
 	// any init runs
 	if instance.signin == policy.Provider {
-		if sso == nil {
-			log.Fatalf(`piazza: SIGNIN is "provider" and no identity provider is set: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET, or nobody could sign in`)
+		if !anyProvider() {
+			log.Fatalf(`piazza: SIGNIN is "provider" and no identity provider is set: OIDC (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET), SAML (SAML_IDP_METADATA_URL or _FILE) or LDAP (LDAP_URL), or nobody could sign in`)
 		}
 		// an invite makes an account with a password, which this refuses: the
 		// two together would let nobody new in, and say nothing about it

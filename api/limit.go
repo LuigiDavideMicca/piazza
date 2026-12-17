@@ -133,6 +133,15 @@ var Matcher = []string{"/*"}
 func Middleware(next http.Handler) http.Handler {
 	guarded := guardAPI(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// a SAML provider's answer, posted from the provider's own page: borgo
+		// refuses a post to /api from another site, after this middleware, and
+		// this one is answered here, before. It carries no authority of a
+		// session - its signature is what it is worth - and api/saml.go checks
+		// it, and the browser it comes back to, as nothing else (api/saml.go)
+		if r.Method == http.MethodPost && path.Clean(r.URL.Path) == "/api/saml/acs" {
+			samlACS(w, r)
+			return
+		}
 		if p := path.Clean(r.URL.Path); p == "/api" || strings.HasPrefix(p, "/api/") {
 			guarded.ServeHTTP(w, r)
 			return

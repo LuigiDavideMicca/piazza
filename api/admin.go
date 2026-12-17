@@ -36,7 +36,7 @@ type AdminOverview struct {
 	// how far the pass that seals what was kept before is (atrest.go)
 	FilesAtRest RestReport `json:"filesAtRest"`
 	// REQUIRE_TWO_STEP and SSO_SECOND_STEP as this server read them, and the
-	// provider's name, "" where nobody signs in through one
+	// providers' names (OIDC, SAML, LDAP), "" where nobody signs in through one
 	RequireTwoStep string `json:"requireTwoStep"`
 	SSOSecondStep  string `json:"ssoSecondStep"`
 	SSO            string `json:"sso"`
@@ -116,7 +116,7 @@ func adminOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	o := AdminOverview{
 		Version: Version, Signups: live().signups, Mail: mailEnabled(), RateLimits: instance.rateLimits,
-		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: ssoName(),
+		RequireTwoStep: string(instance.requireTwoStep), SSOSecondStep: string(instance.ssoSecondStep), SSO: providerNames(),
 		SecurityLogDays: live().securityLogDays,
 		Signin:          string(instance.signin), BreakGlass: len(instance.admins),
 		SessionLifetimeMinutes: minutes(instance.sessions.Lifetime), SessionIdleMinutes: minutes(instance.sessions.Idle),

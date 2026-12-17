@@ -169,7 +169,8 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 		ssoBack(w, r, "sso-unverified")
 		return
 	}
-	me, note := ssoAccount(ctx, claims, lang.FromBrowser(r.Header.Get("Accept-Language")))
+	person := personOfClaims(claims)
+	me, note := ssoAccount(ctx, person, lang.FromBrowser(r.Header.Get("Accept-Language")))
 	if note != "" {
 		ssoBack(w, r, note)
 		return
@@ -177,7 +178,7 @@ func ssoCallback(w http.ResponseWriter, r *http.Request) {
 	// the provider vouched for them now, and said which groups they are in:
 	// the workspaces whose rules name those groups hear of it
 	// (api/directory.go), before the browser is let in anywhere
-	directoryAtSignIn(ctx, me.UserID, claims)
+	directoryAtSignIn(ctx, me.UserID, person)
 	// SSO_SECOND_STEP: where the second step is piazza's and this account
 	// has one, the provider's word is half a sign-in, and the code is asked
 	held, err := ssoHeld(w, r, me, trip.Next)
@@ -227,12 +228,35 @@ func signOutEverywhere(ctx context.Context, userID int64) error {
 
 var notUsername = regexp.MustCompile(`[^a-z0-9._-]+`)
 
+// providerPerson is somebody an identity provider vouched for, whichever
+// way it speaks: OIDC here, SAML (api/saml.go), an LDAP directory
+// (api/ldap.go). The same rules find their account and apply their groups,
+// whichever it was.
+type providerPerson struct {
+	// who the provider is, and who it says this is there: together they
+	// name the person in user_identities
+	Issuer, Subject string
+	// the address the provider vouched for, and the name it gave
+	Email, Name string
+	// what the account's name here is made from, where one is made: "" for
+	// the address's local part
+	Username string
+	// the groups it said, and whether it said anything of groups at all
+	Groups      []string
+	GroupsKnown bool
+}
+
+func personOfClaims(claims oidc.Claims) providerPerson {
+	groups, known := groupsOf(claims.Raw, directoryConf.groupsClaim)
+	return providerPerson{Issuer: sso.Issuer, Subject: claims.Subject, Email: claims.Email, Name: claims.Name, Groups: groups, GroupsKnown: known}
+}
+
 // ssoAccount finds the account a provider's person has here, or makes one:
 // by who the provider says they are, then by the address it verified, then
 // - where this server takes new accounts - a new one. The second return is
 // the note the sign-in page shows when there is none to be had. browser is
 // the language the browser asked for, for an account made here
-func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, string) {
+func ssoAccount(ctx context.Context, claims providerPerson, browser string) (Me, string) {
 	var me Me
 	var suspended bool
 	// the language they chose rides in the session, as it does after a password
@@ -241,7 +265,7 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 	}
 	err := scan(db.DB.QueryRowContext(ctx,
 		`select u.id, u.username, u.display_name, u.suspended_at is not null, u.language
-		   from user_identities i join users u on u.id = i.user_id where i.issuer = $1 and i.subject = $2`, sso.Issuer, claims.Subject))
+		   from user_identities i join users u on u.id = i.user_id where i.issuer = $1 and i.subject = $2`, claims.Issuer, claims.Subject))
 	if errors.Is(err, sql.ErrNoRows) {
 		if !domainAllowed(claims.Email) {
 			return Me{}, "sso-domain"
@@ -271,7 +295,7 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 			// the provider vouched for the address: from now on this person
 			// is found by who they are there, whatever address they carry
 			_, err = db.DB.ExecContext(ctx,
-				`insert into user_identities (issuer, subject, user_id) values ($1, $2, $3) on conflict do nothing`, sso.Issuer, claims.Subject, me.UserID)
+				`insert into user_identities (issuer, subject, user_id) values ($1, $2, $3) on conflict do nothing`, claims.Issuer, claims.Subject, me.UserID)
 			if err == nil {
 				_, err = db.DB.ExecContext(ctx, `update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1`, me.UserID)
 			}
@@ -298,9 +322,13 @@ func ssoAccount(ctx context.Context, claims oidc.Claims, browser string) (Me, st
 // the hash is one no password matches, until its owner sets one by mail.
 // browser is the language the browser asked for, for the letters to the
 // account it makes: "" for none piazza speaks
-func ssoCreate(ctx context.Context, claims oidc.Claims, browser string) (Me, error) {
+func ssoCreate(ctx context.Context, claims providerPerson, browser string) (Me, error) {
 	local := claims.Email[:strings.IndexByte(claims.Email, '@')]
-	base := strings.Trim(notUsername.ReplaceAllString(strings.ToLower(local), "-"), "-._")
+	from := local
+	if claims.Username != "" {
+		from = claims.Username
+	}
+	base := strings.Trim(notUsername.ReplaceAllString(strings.ToLower(from), "-"), "-._")
 	if len(base) < 2 {
 		base = "member"
 	}

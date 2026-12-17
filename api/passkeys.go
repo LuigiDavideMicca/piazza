@@ -845,7 +845,7 @@ type SecondStepWanted struct {
 //borgo:route GET /api/sso/second-step/passkey
 func ssoSecondStepPasskey(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if sso == nil || !passkeysOn() {
+	if !anyProvider() || !passkeysOn() {
 		fail(w, http.StatusNotFound, passkeysOff)
 		return
 	}

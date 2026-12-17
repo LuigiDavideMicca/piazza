@@ -84,7 +84,7 @@ func TestWhoMaySSOLinksOnlyAConfirmedAddress(t *testing.T) {
 	address := emailOf(t, squat.UserID)
 	claims := oidc.Claims{Subject: "newhire-" + randomHex(4), Issuer: sso.Issuer, Email: address, EmailVerified: true}
 
-	if _, note := ssoAccount(w.ctx, claims, ""); note != "sso-unconfirmed" {
+	if _, note := ssoAccount(w.ctx, personOfClaims(claims), ""); note != "sso-unconfirmed" {
 		t.Errorf("an address typed into a form and never confirmed was linked: %q", note)
 	}
 	if n := countOf(t, `select count(*) from user_identities where user_id = $1`, squat.UserID); n != 0 {
@@ -93,7 +93,7 @@ func TestWhoMaySSOLinksOnlyAConfirmedAddress(t *testing.T) {
 
 	// confirmed, it is the person's own: linked, the other browsers out
 	w.exec(`update users set email_verified_at = now() where id = $1`, squat.UserID)
-	me, note := ssoAccount(w.ctx, claims, "")
+	me, note := ssoAccount(w.ctx, personOfClaims(claims), "")
 	if note != "" || me.UserID != squat.UserID {
 		t.Fatalf("a confirmed address was not linked: %q %d", note, me.UserID)
 	}
@@ -104,7 +104,7 @@ func TestWhoMaySSOLinksOnlyAConfirmedAddress(t *testing.T) {
 	// a shell SCIM or an import made, never used, is linked as it is
 	shell := w.user("Shell", false)
 	shellClaims := oidc.Claims{Subject: "shell-" + randomHex(4), Issuer: sso.Issuer, Email: emailOf(t, shell), EmailVerified: true}
-	if me, note := ssoAccount(w.ctx, shellClaims, ""); note != "" || me.UserID != shell {
+	if me, note := ssoAccount(w.ctx, personOfClaims(shellClaims), ""); note != "" || me.UserID != shell {
 		t.Errorf("an account nobody ever used was not linked: %q", note)
 	}
 
