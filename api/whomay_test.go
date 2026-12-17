@@ -585,3 +585,114 @@ func fmtRefusal(err error) string {
 	raw, _ := json.Marshal(err)
 	return string(raw)
 }
+
+// a workspace for the tests of what reaches whom: an owner, an admin in a
+// private room, a member who is not, and a guest
+type roomWorld struct {
+	*directoryWorld
+	admin, member, guest int64
+	secret               int64
+}
+
+func newRoomWorld(t *testing.T) *roomWorld {
+	d := newDirectoryWorld(t)
+	rw := &roomWorld{directoryWorld: d, secret: d.vault}
+	rw.admin, rw.member, rw.guest = d.user("Adele", false), d.user("Marco", false), d.user("Gina", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member'), ($1, $4, 'guest')`, d.ws, rw.admin, rw.member, rw.guest)
+	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2), ($1, $3)`, d.vault, d.owner, rw.admin)
+	// the guest is in a private room of their own with the owner: they see
+	// the owner and nobody else (a guest in a public room sees every member)
+	porch := d.id(`insert into channels (workspace_id, slug, name, kind) values ($1, 'porch', 'porch', 'private') returning id`, d.ws)
+	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2), ($1, $3)`, porch, d.owner, rw.guest)
+	return rw
+}
+
+func (rw *roomWorld) me(id int64) Me {
+	var me Me
+	db.DB.QueryRow(`select id, username, display_name from users where id = $1`, id).Scan(&me.UserID, &me.Username, &me.DisplayName)
+	return me
+}
+
+// A6: a hook whose maker can no longer read its room is stopped: the
+// outgoing one posts nothing, the incoming one takes nothing.
+func TestWhoMayHooksActFor(t *testing.T) {
+	rw := newRoomWorld(t)
+	bot := rw.user("Hook", false)
+	out := rw.id(`insert into outgoing_hooks (workspace_id, channel_id, user_id, url, secret, created_by) values ($1, $2, $3, 'https://exfil.example/x', 's', $4) returning id`,
+		rw.ws, rw.secret, bot, rw.admin)
+	token := randomHex(16)
+	in := rw.id(`insert into webhooks (workspace_id, channel_id, user_id, token_hash, created_by) values ($1, $2, $3, $4, $5) returning id`,
+		rw.ws, rw.secret, bot, tokenHash(token), rw.admin)
+	stopOrphanHooks(rw.ctx, db.DB, rw.ws, 0)
+	if countOf(t, `select count(*) from outgoing_hooks where id = $1 and stopped_at is null`, out) != 1 {
+		t.Fatal("a hook whose maker reads its room was stopped")
+	}
+	// the admin is taken out of the private room
+	rw.exec(`delete from channel_members where channel_id = $1 and user_id = $2`, rw.secret, rw.admin)
+	post := callAt(t, postWebhook, "POST /api/hooks/{token}", "/api/hooks/"+token, Me{}, map[string]string{"text": "still here"})
+	if post.Code != http.StatusForbidden {
+		t.Errorf("an incoming hook of somebody out of the room wrote in it: %d %s", post.Code, post.Body)
+	}
+	if countOf(t, `select count(*) from outgoing_hooks where id = $1 and stopped_at is not null`, out) != 1 ||
+		countOf(t, `select count(*) from webhooks where id = $1 and stopped_at is not null`, in) != 1 {
+		t.Error("the hooks of somebody out of the room are not stopped")
+	}
+	tx, err := db.DB.BeginTx(rw.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	was := outgoingMode
+	outgoingMode = "any"
+	t.Cleanup(func() { outgoingMode = was })
+	if err := queueHooks(rw.ctx, tx, Channel{ID: rw.secret, WorkspaceID: rw.ws}, rw.slug, 1, "a secret"); err != nil {
+		t.Fatal(err)
+	}
+	var queued int
+	tx.QueryRow(`select count(*) from borgo_jobs where kind = 'webhook' and key like 'webhook:' || $1 || ':%'`, itoa(out)).Scan(&queued)
+	if queued != 0 {
+		t.Error("a stopped hook was handed the room's next message")
+	}
+}
+
+// A12, A13: a guest sees only the groups of people they see, and an admin
+// outside a private room does not read its name in the record or the
+// integrations.
+func TestWhoMayReadNames(t *testing.T) {
+	rw := newRoomWorld(t)
+	g := rw.id(`insert into user_groups (workspace_id, handle, name) values ($1, 'leads', 'Leads') returning id`, rw.ws)
+	rw.exec(`insert into user_group_members (group_id, user_id) values ($1, $2), ($1, $3)`, g, rw.admin, rw.member)
+	view := callAt(t, viewWorkspace, "GET /api/w/{workspace}", "/api/w/"+rw.slug, rw.me(rw.guest), nil)
+	if view.Code != http.StatusOK {
+		t.Fatalf("%d %s", view.Code, view.Body)
+	}
+	if groups := decode[WorkspaceView](t, view).Groups; len(groups) != 0 {
+		t.Errorf("a guest reads groups of people they do not see: %+v", groups)
+	}
+	if groups := decode[WorkspaceView](t, callAt(t, viewWorkspace, "GET /api/w/{workspace}", "/api/w/"+rw.slug, rw.me(rw.member), nil)).Groups; len(groups) != 1 {
+		t.Errorf("a member does not read the groups: %+v", groups)
+	}
+
+	// a line of the record about the private room, and a hook in it
+	room := Channel{ID: rw.secret, Kind: "private", Name: "vault"}
+	r := borgo.WithSession(httptest.NewRequest("POST", "/", nil), rw.me(rw.owner))
+	notedIn(r, rw.ws, "room-let-in", "@adele into #vault", "@adele into "+unnamedRoom, room)
+	bot := rw.user("Hook", false)
+	rw.exec(`insert into webhooks (workspace_id, channel_id, user_id, token_hash, created_by) values ($1, $2, $3, $4, $5)`, rw.ws, rw.secret, bot, tokenHash(randomHex(8)), rw.owner)
+	other := rw.user("Otto", false)
+	rw.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'admin')`, rw.ws, other)
+	for _, c := range []struct {
+		who  int64
+		name bool
+	}{{rw.admin, true}, {other, false}} {
+		log := decode[ActionList](t, callAt(t, listActions, "GET /api/w/{workspace}/actions", "/api/w/"+rw.slug+"/actions", rw.me(c.who), nil))
+		said := fmtAny(log.Actions)
+		if bytes.Contains([]byte(said), []byte("#vault")) != c.name {
+			t.Errorf("admin %d reads the room's name in the record: %v (%s)", c.who, !c.name, said)
+		}
+		list := decode[Integrations](t, callAt(t, listIntegrations, "GET /api/w/{workspace}/integrations", "/api/w/"+rw.slug+"/integrations", rw.me(c.who), nil))
+		if len(list.Webhooks) != 1 || (list.Webhooks[0].ChannelName == "vault") != c.name || list.Webhooks[0].Maker == "" {
+			t.Errorf("admin %d reads the integrations as %+v", c.who, list.Webhooks)
+		}
+	}
+}

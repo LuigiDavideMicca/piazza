@@ -281,4 +281,6 @@ func dropPersonalTokens(r *http.Request, workspaceID, userID int64) {
 	if n, _ := res.RowsAffected(); n > 0 {
 		audit(r, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
+	// the hooks they made act no more where they no longer read (api/integrations.go)
+	stopOrphanHooks(r.Context(), db.DB, workspaceID, 0)
 }

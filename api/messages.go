@@ -1027,7 +1027,7 @@ func deleteMessage(w http.ResponseWriter, r *http.Request) {
 	// somebody else's words taken away is written down: who, whose, in which
 	// room and when - never what they were
 	if msg.UserID != me.UserID {
-		noted(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c))
+		notedIn(r, m.WorkspaceID, "message-deleted", "of "+nameOf(r.Context(), msg.UserID)+" in "+roomLabel(c), "of "+nameOf(r.Context(), msg.UserID)+" in "+unnamedRoom, c)
 		audit(r, Event{Kind: "message.deleted", Workspace: m.WorkspaceID, Subject: msg.UserID, Target: roomLabel(c)})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})

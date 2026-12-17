@@ -461,6 +461,12 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		view.Groups, err = groupsFor(r.Context(), m.WorkspaceID)
 	}
+	// a guest knows only the people they share a room with: of the groups,
+	// only those people, and only the groups that have any (attack round
+	// A12). The rest of the workspace's directory is not theirs to read
+	if err == nil && m.Role == RoleGuest {
+		view.Groups = groupsSeenBy(view.Groups, view.Members)
+	}
 	if err == nil {
 		var levels access.Levels
 		if levels, err = levelsOf(r.Context(), m.WorkspaceID); err == nil {
@@ -629,7 +635,7 @@ func createChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	revalidateStats()
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-opened", "#"+c.Name+" ("+c.Kind+")")
+	notedIn(r, m.WorkspaceID, "room-opened", "#"+c.Name+" ("+c.Kind+")", unnamedRoom+" ("+c.Kind+")", c)
 	borgo.JSON(w, http.StatusCreated, c)
 }
 
@@ -962,7 +968,7 @@ func patchChannel(w http.ResponseWriter, r *http.Request) {
 		workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, wasDefault, c))
+	notedIn(r, m.WorkspaceID, "room-changed", "#"+c.Name+changed(in, was, wasDefault, c), unnamedRoom, c)
 	// what changes who reads a room, or whether anything more is said in it,
 	// is the security log's too: a private room opened to everybody shows
 	// them all that was said in it
@@ -1036,7 +1042,7 @@ func deleteChannel(w http.ResponseWriter, r *http.Request) {
 	workspaceChanged(c.WorkspaceID, r.PathValue("workspace"))
 	// whoever had it open is holding the topic of a room that is gone
 	recheckTopic(topicOf("channel:", c.ID))
-	noted(r, m.WorkspaceID, "room-deleted", "#"+c.Name)
+	notedIn(r, m.WorkspaceID, "room-deleted", "#"+c.Name, unnamedRoom, c)
 	audit(r, Event{Kind: "room.deleted", Workspace: m.WorkspaceID, Target: "#" + c.Name})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
@@ -1096,7 +1102,7 @@ func addChannelMember(w http.ResponseWriter, r *http.Request) {
 	}
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(person.ID, r.PathValue("workspace"))
-	noted(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name)
+	notedIn(r, m.WorkspaceID, "room-let-in", "@"+person.Username+" into #"+c.Name, "@"+person.Username+" into "+unnamedRoom, c)
 	// let into a private room, somebody reads everything said in it so far
 	if c.Kind != "public" {
 		audit(r, Event{Kind: "room.member-added", Workspace: m.WorkspaceID, Subject: person.ID, Target: "#" + c.Name})
@@ -1152,8 +1158,10 @@ func removeChannelMember(w http.ResponseWriter, r *http.Request) {
 	channelChanged(r.Context(), c, r.PathValue("workspace"))
 	userChanged(target, r.PathValue("workspace"))
 	recheckSockets(target)
+	// and a hook they made there acts no more (api/integrations.go)
+	stopOrphanHooks(r.Context(), db.DB, m.WorkspaceID, c.ID)
 	if target != me.UserID {
-		noted(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name)
+		notedIn(r, m.WorkspaceID, "room-shown-out", nameOf(r.Context(), target)+" from #"+c.Name, nameOf(r.Context(), target)+" from "+unnamedRoom, c)
 		audit(r, Event{Kind: "room.member-removed", Workspace: m.WorkspaceID, Subject: target, Target: "#" + c.Name})
 	}
 	borgo.JSON(w, http.StatusOK, Done{OK: true})

@@ -261,6 +261,29 @@ func groupsFor(ctx context.Context, workspaceID int64) ([]UserGroup, error) {
 	return out, rows.Err()
 }
 
+// groupsSeenBy is the groups as somebody who sees only these people sees
+// them: each with those of its people, and none that has nobody of them
+func groupsSeenBy(groups []UserGroup, people []Person) []UserGroup {
+	seen := make(map[int64]bool, len(people))
+	for _, p := range people {
+		seen[p.ID] = true
+	}
+	out := []UserGroup{}
+	for _, g := range groups {
+		var ids []int64
+		for _, id := range g.UserIDs {
+			if seen[id] {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			g.UserIDs = ids
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // groupMentioned is who a message calls through a group's name, among the
 // people in the room: a group is a way to name them, not a way in
 func groupMentioned(ctx context.Context, workspaceID int64, body string, readers map[int64]string) map[int64]bool {

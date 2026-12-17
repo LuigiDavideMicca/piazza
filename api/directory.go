@@ -510,6 +510,7 @@ func dropTokensFrom(ctx context.Context, workspaceID, userID int64) {
 	if n, _ := res.RowsAffected(); n > 0 {
 		auditFrom(ctx, Event{Kind: "token.personal-revoked", Workspace: workspaceID, Subject: userID, Target: strconv.FormatInt(n, 10) + " personal tokens"})
 	}
+	stopOrphanHooks(ctx, db.DB, workspaceID, 0)
 }
 
 // ---------------------------------------------------------------------------
