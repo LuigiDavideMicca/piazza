@@ -46,9 +46,9 @@ test("a visitor walks into the demo from the landing, is told what it is, and ta
   await expect(page.getByRole("button", { name: "Pin", exact: true })).toHaveCount(0);
 
   // a page outside the demo brings them back into it
-  for (const elsewhere of ["/app", "/settings", "/admin", "/import"]) {
+  for (const elsewhere of ["/app", "/settings", "/admin", "/import", "/w/demo/tokens", "/w/demo/settings", "/w/demo/statistics"]) {
     await page.goto(elsewhere);
-    await expect(page, `${elsewhere} brings a visitor back`).toHaveURL(/\/w\/demo/);
+    await expect(page, `${elsewhere} brings a visitor back`).toHaveURL(/\/w\/demo(\/c\/\d+)?$/);
   }
   await context.close();
 });
