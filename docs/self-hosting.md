@@ -17,7 +17,9 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 It creates `./piazza/` with `docker-compose.yml`, `Caddyfile` and a `.env` whose `SESSION_SECRET` and `POSTGRES_PASSWORD` it generated, pulls the image and starts everything. Read the script before piping it into a shell if you would rather: it is short.
 
-Open `http://<the machine>:3000` and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says.
+What it fetches is checked: each file against the `SHA256SUMS` of the release it belongs to, and the image is written in `.env` as `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza@sha256:...`, the digest it pulled, so that what runs is what was checked. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) installed it checks `SHA256SUMS` and the image against the signature of piazza's release workflow too ([verifying-a-release.md](verifying-a-release.md)), and changes nothing when either does not match.
+
+Without a domain the app listens on `127.0.0.1:3000`, this machine only: open `http://localhost:3000` there (or through an ssh tunnel, `ssh -L 3000:localhost:3000 the-machine`) and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says. To reach it from other machines, give it a domain (below); `PIAZZA_BIND=0.0.0.0` in `.env` opens the port to every address, as plain http, which is for a network of your own and not for the internet - a port docker publishes goes around the machine's firewall.
 
 By hand, the same thing:
 

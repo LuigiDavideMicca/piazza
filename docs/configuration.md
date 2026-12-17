@@ -49,7 +49,7 @@ Changing the key without losing anything is in [self-hosting](self-hosting.md#th
 | `PIAZZA_DOMAIN` | unset | Compose, https profile: the domain Caddy gets a certificate for. |
 | `PIAZZA_ACCESS_LOG` | `off` | Compose, https profile. `on`: Caddy writes an access log to `/data/logs/access.log` in Caddy's data volume, with each address cut to its network (/24, or /48 for IPv6), what follows a `?` removed from the address and from the `Referer`, and cookies and the `Authorization` header dropped. A new file every day, none kept longer than thirty days. Any other value stops Caddy at start. |
 | `BORGO_NOINDEX` | unset | `1`: no search engine is asked to list this instance. Every answer carries `X-Robots-Tag: noindex, nofollow` and `/robots.txt` disallows everything, whatever `public/robots.txt` says. For a server that is a family's or a company's and nobody else's. From 0.7. |
-| `PIAZZA_BIND`, `PIAZZA_PORT` | `0.0.0.0`, `3000` | Compose: the interface and port the app is published on. `127.0.0.1` once a proxy is in front. |
+| `PIAZZA_BIND`, `PIAZZA_PORT` | `127.0.0.1`, `3000` | Compose: the interface and port the app is published on. From 0.9 this machine only, as shipped: caddy reaches the app on the compose network, and a port docker publishes goes around the machine's firewall. `0.0.0.0` opens it to every address, as plain http - for a network of your own. Before 0.9 the default was `0.0.0.0`; an `.env` that sets it keeps what it says. |
 | `PIAZZA_IMAGE` | `ghcr.io/luigidavidemicca/piazza:latest` | Compose: the image to run. Pin a version here. |
 | `UPLOAD_DIR` | `uploads` (`/data/uploads` in the image) | Where files and profile pictures are kept with `STORAGE=disk`. A volume. |
 
@@ -134,6 +134,8 @@ Voice, video and a shared screen, in a conversation face to face or in a room. T
 | `VOICE_TURN_URLS` | unset | A relay for the calls that cannot connect directly. Comma separated, `turn:host:port`, `turns:host:port`, with `?transport=udp` or `tcp` if you like. Needs `VOICE_TURN_SECRET`; one without the other is refused at boot. |
 | `VOICE_TURN_SECRET` | unset | The secret the relay shares with piazza (coturn's `static-auth-secret`), 16 characters or more: `openssl rand -hex 24`. It never reaches a browser. Each person who joins a call is handed a credential made from it - a name that is the hour it stops being good and their user id, and that name signed with the secret (HMAC-SHA1, the "TURN REST API" scheme) - which the relay accepts for an hour; a call that goes on is handed a fresh one every 45 minutes. |
 | `VOICE_TURN_EXTERNAL_IP` | unset | Compose, voice profile. The public address of this machine, for the relay, when the machine is behind NAT and its own address is not the one the internet reaches it at. |
+| `VOICE_TURN_LISTEN_IPS` | unset | Compose, voice profile, from 0.9. This machine's own addresses, comma separated: the relay listens and relays on these alone, and never relays to them. Unset, it listens on every address of the machine - the Docker bridges included - and relays to anything public but the ranges below. Set it on a server with public addresses of its own. |
+| `VOICE_TURN_DENY_IPS` | unset | Compose, voice profile, from 0.9. More addresses the relay never relays to, comma separated, as single addresses or `a-b` ranges. Already refused, whatever is set: the private, loopback, link-local, shared, documentation, benchmarking and reserved IPv4 ranges, multicast, and in IPv6 loopback, unique-local, link-local, multicast, Teredo, 6to4, NAT64 and every IPv4 address written the IPv6 way (`::ffff:a.b.c.d`). The relay relays UDP only (`--no-tcp-relay`): browsers use nothing else. |
 | `BORGO_PERMISSIONS_POLICY` | compose: `camera=(self), microphone=(self), display-capture=(self)` | borgo's: the `Permissions-Policy` header. The shipped compose file sets it so that only piazza's own pages may ask for the microphone, the camera and the screen, and nothing embedded in them can. Without compose it is unset, and a browser's defaults apply, which are the same for these three. Calls need nothing added to the Content-Security-Policy: a connection between two browsers is not something `connect-src` governs, and what arrives is played from a stream, not fetched from an address. |
 
 The microphone, the camera and the screen are offered by browsers only on a page served over https (or on `localhost`). On a plain `http://` address a person can join a call and listen, and is told why nobody hears them.
@@ -185,7 +187,9 @@ What mail changes: a forgotten password is reset by letter; a new account is sen
 | Variable | Default | What it caps |
 | --- | --- | --- |
 | `MAX_UPLOAD_MB` | `25` | One file. `0` is refused at boot: a file needs a size limit. Above 30, raise `BORGO_MAX_BODY` (bytes; the front reads 32 MB by default) and the proxy's body limit with it: `PIAZZA_MAX_BODY` (`30MB`) with the `https` profile. |
-| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. The small copies of pictures are not counted. |
+| `MAX_STORAGE_MB` | `0` | The files one workspace keeps. A full workspace takes no more until messages with files are deleted. The small copies of pictures are not counted. From 0.9 the sum and the new file are counted under one lock of the workspace, so that uploads sent together cannot each find room only one of them has. |
+| `MAX_UPLOAD_DAY_MB` | `2048` | From 0.9. What one account may upload in a day, in every workspace together, sent or not: files, voice messages. Past it the upload is refused until the next day (the database's calendar day). `0` is no limit. Also at `/admin` -> Settings. A file uploaded and never sent is swept after an hour (before 0.9, a day). |
+| `DISK_FREE_MIN_MB` | `1024` | From 0.9. The free space the disk under `UPLOAD_DIR` keeps: below it no file, face, emoji or archive is taken (507, "short of disk space"), and the log says so every ten minutes, so that the database on the same disk does not run out of room. With `STORAGE=s3` it guards the archives being imported, which wait on the disk. Read on Linux and macOS; `0` is off. |
 | `MAX_WORKSPACES_PER_USER` | `0` | The workspaces one account owns. Instance admins are exempt. |
 | `MAX_MEMBERS` | `0` | The people in one workspace. Whoever is deactivated holds no place, and is brought back only into a free one. A list of addresses longer than the places left is refused whole. |
 | `IMPORT_MAX_MB` | `1024` | The size of an archive brought in at `/import`. What it unpacks to is held to ten times this, and to 500,000 entries; an archive past either is refused whole. It is sent in pieces of 8 MB, so `BORGO_MAX_BODY` and the proxy's body limit need not change. While it is received it is kept beside the uploads, for a day at most. `0` is refused at boot. |
@@ -224,7 +228,7 @@ What the page may set, and nothing else:
 | | |
 | --- | --- |
 | Who comes in | `SIGNUPS`, `WORKSPACE_CREATION`, `WORKSPACE_IMPORT` |
-| Limits | `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, `MAX_WORKSPACES_PER_USER`, `MAX_MEMBERS`, `IMPORT_MAX_MB` |
+| Limits | `MAX_UPLOAD_MB`, `MAX_STORAGE_MB`, `MAX_UPLOAD_DAY_MB`, `MAX_WORKSPACES_PER_USER`, `MAX_MEMBERS`, `IMPORT_MAX_MB` |
 | What is switched on | `VOICE_MESSAGES`, `VOICE_MESSAGE_SECONDS`, `FILE_SEARCH`, `PERSONAL_TOKENS`, `MESSAGE_REPORTS` |
 | How long things are kept | `SECURITY_LOG_DAYS`, `DRAFT_DAYS`, `STATS_MIN_COUNT`, `RETENTION_DEFAULT_DAYS` |
 | What the public pages say | `REPORT_CONTACT`, `ACCESSIBILITY_STATUS`, `ACCESSIBILITY_NOTES` |
@@ -243,7 +247,7 @@ Counted in the database, per address for whoever is not signed in and per accoun
 
 | What | Limit |
 | --- | --- |
-| Signing in | 10 a minute and 60 an hour, per address |
+| Signing in | 10 a minute and 60 an hour, per address; from 0.9 also 20 failed an hour per account, from every address together, counted by the name typed whether or not an account answers to it and given back when the password was right |
 | Creating an account | 10 an hour, per address |
 | Asking for a password reset | 5 an hour per address, 3 an hour per inbox |
 | Opening a reset or confirmation link | 30 a minute, per address |
@@ -257,7 +261,7 @@ Three limits are counted whatever `RATE_LIMITS` says: the codes of a second step
 
 The failed sign-ins of an address are also counted by borgo itself, `BORGO_LOGIN_ATTEMPTS` a minute (10 unset, `0` off), whatever `RATE_LIMITS` says, in the same table.
 
-Behind a proxy the address is the last one in `X-Forwarded-For` the proxies did not write for themselves, believed only when the connection comes from a peer `BORGO_TRUSTED_PROXIES` names - unset, loopback and the private ranges, which is where the shipped compose file's proxy is. The proxy must write that header from the peer, as the shipped `Caddyfile` does. borgo counts by the same address what one client may hold at once - 1000 sockets and event streams in the shipped compose file, where borgo alone says 200 (`BORGO_MAX_CONNECTIONS_PER_CLIENT`), 64 requests with a body in flight (`BORGO_MAX_BODIES_PER_CLIENT`) - so a proxy it does not believe makes every visitor one client. Each open tab of piazza holds one socket, and an office reaches piazza from one public address: 1000 is room for a few hundred people with a few tabs each; a larger office raises it.
+Behind a proxy the address is the last one in `X-Forwarded-For` the proxies did not write for themselves, believed only when the connection comes from a peer `BORGO_TRUSTED_PROXIES` names. borgo, left unset, believes loopback and every private range, and behind Docker Desktop, rootless Docker or Podman - whose port forwarders hand the app a private peer - every client could then choose its own address. From 0.9 the shipped compose file sets it to the app itself and caddy's address on the network the two share (`PIAZZA_EDGE_CADDY`, `10.213.77.2` in `PIAZZA_EDGE_SUBNET`, `10.213.77.0/29`; move both where that network is taken), and nobody else; set it in `.env` for a proxy of your own. The proxy must write that header from the peer, as the shipped `Caddyfile` does. borgo counts by the same address what one client may hold at once - 1000 sockets and event streams in the shipped compose file, where borgo alone says 200 (`BORGO_MAX_CONNECTIONS_PER_CLIENT`), 64 requests with a body in flight (`BORGO_MAX_BODIES_PER_CLIENT`) - so a proxy it does not believe makes every visitor one client. Each open tab of piazza holds one socket, and an office reaches piazza from one public address: 1000 is room for a few hundred people with a few tabs each; a larger office raises it.
 
 ## What a notification says
 
@@ -307,7 +311,7 @@ Read by `deploy/install.sh` from the shell that runs it, not from `.env`.
 | --- | --- | --- |
 | `PIAZZA_DOMAIN` | unset | First install: the domain to come up on, with https. |
 | `PIAZZA_DIR` | `piazza` | The directory the install lives in. |
-| `PIAZZA_REF` | the release the script belongs to | The tag the compose file, the Caddyfile and `.env.example` are taken from. |
-| `PIAZZA_REPO` | the repository on GitHub, at `PIAZZA_REF` | The address those files are fetched from. |
+| `PIAZZA_REF` | the release the script belongs to | The release whose files and image are installed: its compose file, Caddyfile and example `.env`, each checked against the release's `SHA256SUMS`, and its image, named in `.env` by the digest that was pulled. With `cosign` on the machine, `SHA256SUMS` and the image are checked against the release workflow's signature too, and nothing is changed if either fails. 0.9 and later. |
+| `PIAZZA_RELEASE` | the release's page on GitHub, at `PIAZZA_REF` | The address those files are fetched from: a mirror of the release's assets. They are checked against `SHA256SUMS` wherever they come from. |
 | `PIAZZA_NO_BACKUP` | unset | `1`: go on with an update even if the database could not be dumped first. When the database is not running nothing is dumped and the update goes on, with a line saying so. |
 | `PIAZZA_KEEP` | unset | `1`, on the first run over an install made by an older installer: keep the compose file and the Caddyfile that are there, and write the release's beside them as `.new`. Later runs need no telling: a file edited by hand is kept. |
