@@ -45,7 +45,7 @@ test("a visitor chooses the language of the public pages, and it stays chosen", 
   await picker.locator("summary").tap();
   const links = picker.locator("ul a");
   await expect(links).toHaveText(NAMES);
-  expect(await links.evaluateAll((all) => all.map((a) => [a.getAttribute("lang"), a.getAttribute("hreflang")]))).toEqual(["en", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"].map((c) => [c, c]));
+  expect(await links.evaluateAll((all) => all.map((a) => [a.getAttribute("lang"), a.getAttribute("hreflang")]))).toEqual(["en", "de", "fr", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"].map((c) => [c, c]));
   await expect(picker.locator('a[aria-current="true"]')).toHaveText("English");
   await expect(picker.locator("ul")).toHaveAttribute("aria-label", "Language");
   // open, it is on the screen and takes a finger; the header keeps its width

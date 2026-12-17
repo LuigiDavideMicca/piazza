@@ -38,8 +38,8 @@ const INSTALL = "curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/p
 // the same, as it is shown: on three lines, as a shell reads it. The button copies the one line
 const INSTALL_LINES = INSTALL.replace(" https", " \\\n    https").replace(" | sh", " \\\n    | sh");
 
-// the nine languages, each in its own words: nothing to translate
-const TONGUES = ["English", "Italiano", "Español", "Português", "Русский", "中文", "日本語", "한국어", "Afrikaans"];
+// the eleven languages, each in its own words: nothing to translate
+const TONGUES = ["English", "Deutsch", "Français", "Italiano", "Español", "Português", "Русский", "中文", "日本語", "한국어", "Afrikaans"];
 
 export const head = ({ instance }: { instance: Instance }, context: HeadContext): Head => {
   const lang = localeOf(context);
@@ -476,7 +476,7 @@ export default function Landing({ instance }: { instance: Instance }) {
           <ul className="proof">
             <li>{parts(t("{n} command to install it"), { n: <b>1</b> })}</li>
             <li>{parts(t("{n} trackers, ads or outside scripts"), { n: <b>0</b> })}</li>
-            <li>{parts(t("{n} languages"), { n: <b>9</b> })}</li>
+            <li>{parts(t("{n} languages"), { n: <b>11</b> })}</li>
             <li>{parts(t("{n} edition: every feature is free"), { n: <b>1</b> })}</li>
           </ul>
         </div>

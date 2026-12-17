@@ -11,7 +11,7 @@ export const TOWNSFOLK: Villager[] = Array.from({ length: 22 }, (_, i) => ({
   online: [0, 1, 3, 4, 7, 8, 12, 15, 18].includes(i),
 }));
 
-// The language of the pages, chosen where anybody can: nine links, each in
+// The language of the pages, chosen where anybody can: eleven links, each in
 // its own language, behind the name of the one in use. Links and nothing
 // else - they work with no script, by keyboard, and read aloud - to an
 // address that keeps the choice in a cookie and comes back (api/tongue.go).

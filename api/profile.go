@@ -414,7 +414,7 @@ type LanguageChoice struct {
 }
 
 // the languages the interface is written in: lib/i18n.tsx has the same list
-var languages = map[string]bool{"": true, "en": true, "it": true, "es": true, "pt": true, "ru": true, "zh": true, "ja": true, "ko": true, "af": true}
+var languages = map[string]bool{"": true, "en": true, "de": true, "fr": true, "it": true, "es": true, "pt": true, "ru": true, "zh": true, "ja": true, "ko": true, "af": true}
 
 //borgo:route PUT /api/profile/language
 func setLanguage(w http.ResponseWriter, r *http.Request) {

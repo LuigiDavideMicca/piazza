@@ -232,7 +232,7 @@ test("every language renders its pages, hydrates cleanly, and leaves no {mark} u
   });
   const base = BASE;
   const pages = [room, `/w/${slug}/people`, `/w/${slug}/rooms`, `/w/${slug}/settings`, `/w/${slug}/inbox`, `/w/${slug}/threads`, `/w/${slug}/later`, `/w/${slug}/files`, `/w/${slug}/search?q=here`, "/settings", "/app"];
-  for (const code of ["es", "pt", "ru", "zh", "ja", "ko", "af"]) {
+  for (const code of ["de", "fr", "es", "pt", "ru", "zh", "ja", "ko", "af"]) {
     const csrf = (await olga.context.cookies(base)).find((c) => c.name === "borgo_csrf")?.value ?? "";
     const put = await olga.context.request.put(`${base}/api/profile/language`, { data: { language: code }, headers: { origin: base, "x-csrf-token": csrf } });
     expect(put.ok(), code).toBe(true);

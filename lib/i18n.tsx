@@ -6,6 +6,8 @@ import { createContext, useContext, type ReactNode } from "react";
 // its own.
 export const LOCALES = {
   en: "English",
+  de: "Deutsch",
+  fr: "Français",
   it: "Italiano",
   es: "Español",
   pt: "Português",

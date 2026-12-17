@@ -69,7 +69,7 @@ func TestLettersInEveryLanguage(t *testing.T) {
 		t.Fatal("no tables: run bun scripts/locales.ts first")
 	}
 	defer func() { lang.Unheard = nil }()
-	for _, code := range []string{"it", "es", "pt", "ru", "zh", "ja", "ko", "af"} {
+	for _, code := range []string{"de", "fr", "it", "es", "pt", "ru", "zh", "ja", "ko", "af"} {
 		lang.Unheard = func(c, text string) { t.Errorf("%s: no words for %q", c, text) }
 		for name, l := range everyLetter(code) {
 			whole := l.Subject + "\n" + l.Body

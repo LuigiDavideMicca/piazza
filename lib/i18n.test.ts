@@ -67,7 +67,7 @@ describe("the tables as they are written", () => {
     expect(JSON.parse(forServer({ ok: "sì", odd: 3 as unknown as string }))).toEqual({ ok: "sì" });
   });
   test("every language piazza speaks has a table for the server", () => {
-    expect(Object.keys(tables).sort()).toEqual(["af", "es", "it", "ja", "ko", "pt", "ru", "zh"]);
+    expect(Object.keys(tables).sort()).toEqual(["af", "de", "es", "fr", "it", "ja", "ko", "pt", "ru", "zh"]);
     for (const table of Object.values(tables)) expect(Object.keys(JSON.parse(forServer(table))).length).toBeGreaterThan(500);
   });
 });
