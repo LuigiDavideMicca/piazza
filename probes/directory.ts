@@ -56,6 +56,15 @@ for (const [method, path] of [["GET", `${W}/directory`], ["PUT", `${W}/directory
 }
 
 // --- somebody the provider puts in a group ---------------------------------------------
+// a rule lets in only whom the workspace asked for: an invite waits for
+// Nora's address. Somebody in the same group whom nobody invited is not
+// pulled in (attack round A8)
+r = await call(olga, "POST", `${W}/invites`, { role: "member", email: `nora.dir.${run}@example.test` });
+expect(r.status === 201, `the owner invites Nora by her address (${r.status})`);
+const stray = await browser();
+await provider.walk(stray, { sub: `dir-${run}-stray`, email: `stray.dir.${run}@example.test`, email_verified: true, groups: ["eng", "leads"] });
+r = await call(stray, "GET", W);
+expect(r.status === 404, `somebody in the group of a rule whom the workspace never asked for is not let in (${r.status})`);
 const nora = await browser();
 let w = await provider.walk(nora, { sub: `dir-${run}-nora`, email: `nora.dir.${run}@example.test`, email_verified: true, name: "Nora", groups: ["eng"] });
 r = await call(nora, "GET", W);

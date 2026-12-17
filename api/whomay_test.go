@@ -391,3 +391,78 @@ func TestWhoMayActOnAnotherAccount(t *testing.T) {
 		t.Errorf("an admin with a second step confirmed with the password alone: %d", out.Code)
 	}
 }
+
+// A4, A5, A10: the provider's groups name admins and owners only as an
+// owner's rules say, and an admin reaches no admin through them: a group
+// the provider keeps over SCIM is not changed by hand, a rule does not
+// lower an admin an owner named, and an owner the directory put away and
+// brought back is an owner still.
+func TestWhoMayNameAdminsThroughTheDirectory(t *testing.T) {
+	d := newDirectoryWorld(t)
+	admin := d.user("Adele", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'admin')`, d.ws, admin)
+	staff := d.id(`insert into user_groups (workspace_id, handle, name) values ($1, 'staff', 'Staff') returning id`, d.ws)
+	d.exec(`insert into scim_groups (workspace_id, id, group_id, display_name) values ($1, $2, $3, 'Staff')`, d.ws, randomHex(8), staff)
+
+	// A4: the admin cannot add somebody to the provider's group
+	carol := d.user("Carol", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, carol)
+	me := Me{UserID: admin, Username: "adele"}
+	put := callAt(t, changeGroup, "PUT /api/w/{workspace}/groups/{id}", "/api/w/"+d.slug+"/groups/"+itoa(staff), me,
+		GroupForm{Name: "Staff", UserIDs: []int64{carol}})
+	if put.Code != http.StatusConflict || countOf(t, `select count(*) from user_group_members where group_id = $1`, staff) != 0 {
+		t.Errorf("an admin changed the provider's group by hand: %d", put.Code)
+	}
+	if del := callAt(t, removeGroup, "DELETE /api/w/{workspace}/groups/{id}", "/api/w/"+d.slug+"/groups/"+itoa(staff), me, nil); del.Code != http.StatusConflict {
+		t.Errorf("an admin removed the provider's group: %d", del.Code)
+	}
+
+	// A5: dave, an admin the owner named, in Staff; an admin's rule makes
+	// Staff guests, and dave stays an admin
+	dave := d.user("Dave", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'admin')`, d.ws, dave)
+	d.exec(`insert into scim_users (workspace_id, id, user_id, user_name, active) values ($1, $2, $3, 'dave', true)`, d.ws, randomHex(8), dave)
+	d.exec(`insert into user_group_members (group_id, user_id) values ($1, $2)`, staff, dave)
+	d.exec(`insert into directory_rules (workspace_id, group_name, role, created_by) values ($1, 'Staff', 'guest', $2)`, d.ws, admin)
+	if _, err := settle(d.ctx, d.ws, dave, false); err != nil {
+		t.Fatal(err)
+	}
+	if d.role(dave) != "admin" {
+		t.Errorf("an admin's rule made the owner's admin %q", d.role(dave))
+	}
+
+	// A10: erin, a second owner, put away by the provider and brought back
+	erin := d.user("Erin", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'owner')`, d.ws, erin)
+	scimErin := randomHex(8)
+	d.exec(`insert into scim_users (workspace_id, id, user_id, user_name, active) values ($1, $2, $3, 'erin', false)`, d.ws, scimErin, erin)
+	d.exec(`insert into user_group_members (group_id, user_id) values ($1, $2)`, staff, erin)
+	d.exec(`update directory_rules set role = 'member' where workspace_id = $1`, d.ws)
+	settle(d.ctx, d.ws, erin, false)
+	if d.role(erin) != "away:directory" {
+		t.Fatalf("Erin, inactive in the directory: %q", d.role(erin))
+	}
+	d.exec(`update scim_users set active = true where workspace_id = $1 and id = $2`, d.ws, scimErin)
+	settle(d.ctx, d.ws, erin, false)
+	if d.role(erin) != "owner" {
+		t.Errorf("an owner put away and brought back by the directory came back %q", d.role(erin))
+	}
+}
+
+// A8: a workspace's group rules let in nobody it did not ask for: on a
+// server where anybody opens one, a stranger's rule does not pull the
+// provider's people in.
+func TestWhoMayARuleLetIn(t *testing.T) {
+	d := newDirectoryWorld(t)
+	d.exec(`insert into directory_rules (workspace_id, group_name, role, created_by) values ($1, 'Engineering', 'member', $2)`, d.ws, d.owner)
+	stranger, invited := d.user("Stranger", false), d.user("Invited", false)
+	d.invite(invited)
+	d.signIn(stranger, "stranger-"+randomHex(3), "Engineering")
+	d.signIn(invited, "invited-"+randomHex(3), "Engineering")
+	if d.role(stranger) != "" {
+		t.Errorf("a rule pulled a stranger in, as %q", d.role(stranger))
+	}
+	if d.role(invited) != "member" {
+		t.Errorf("a rule did not let in whom the workspace invited: %q", d.role(invited))
+	}
+}
