@@ -2,7 +2,7 @@
 
 From 0.8 the organisation's identity provider can say, for each workspace, who is in it, with which role and in which rooms, and take somebody out when they leave the organisation. It says so in two ways, which add up:
 
-- **At each sign-in**, the provider's token says which groups the person is in. Whoever runs piazza names the claim it is read from (`OIDC_GROUPS_CLAIM`).
+- **At each sign-in**, the provider's token says which groups the person is in. Whoever runs piazza names the claim it is read from (`OIDC_GROUPS_CLAIM`). Through SAML, the attribute (`SAML_GROUPS_ATTRIBUTE`); through an LDAP directory, `memberOf`, a group search or Active Directory's nested groups (`LDAP_GROUP_*`). Each provider's groups count only while it is read; where somebody comes in more than one way, the groups of the latest to vouch for them count. [ldap-and-saml.md](ldap-and-saml.md)
 - **Over SCIM 2.0** (RFC 7643 and 7644), the provider tells a workspace as things change: it makes people, changes them, deactivates and deletes them, and keeps its groups. An owner of the workspace connects it, where whoever runs piazza allows it (`SCIM=on`).
 
 A workspace's admins write **rules** that turn the provider's groups into a role and rooms, on *Workspace settings* → *Identity provider*. An owner may say the provider **decides who is in** at all. Nothing of this changes anything until somebody sets it: an upgrade to 0.8 reads no groups, takes no SCIM and has no rules.

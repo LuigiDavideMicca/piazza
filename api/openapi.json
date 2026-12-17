@@ -71,6 +71,9 @@
       "name": "read"
     },
     {
+      "name": "saml"
+    },
+    {
       "name": "scim"
     },
     {
@@ -2137,6 +2140,51 @@
         }
       }
     },
+    "/api/login/ldap": {
+      "post": {
+        "operationId": "ldapSignIn",
+        "summary": "A sign-in with the name and password of the directory.",
+        "description": "A sign-in with the name and password of the directory. Wrong name and wrong password are one answer, and each name is held to five tries in a quarter of an hour: a guesser here would otherwise lock the person out of the directory, and of everything else it opens.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "login"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LDAPSignIn$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LDAPSignedIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/login/passkey": {
       "post": {
         "operationId": "passkeySignIn",
@@ -3862,6 +3910,134 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saml/acs": {
+      "post": {
+        "operationId": "post_api_saml_acs",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "saml"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "responses": {
+          "303": {
+            "description": "A page to go to, in `Location`."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saml/finish": {
+      "get": {
+        "operationId": "get_api_saml_finish",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "saml"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "A page to go to, in `Location`."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saml/metadata": {
+      "get": {
+        "operationId": "get_api_saml_metadata",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "saml"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saml/start": {
+      "get": {
+        "operationId": "get_api_saml_start",
+        "description": "No token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "saml"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "parameters": [
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",
@@ -15030,6 +15206,12 @@
           "sso": {
             "type": "string"
           },
+          "saml": {
+            "type": "string"
+          },
+          "ldap": {
+            "type": "string"
+          },
           "ssoGroups": {
             "type": "boolean"
           },
@@ -15130,6 +15312,8 @@
           "maxMembers",
           "gifs",
           "sso",
+          "saml",
+          "ldap",
           "ssoGroups",
           "scim",
           "signupDomains",
@@ -15430,6 +15614,46 @@
             ]
           }
         },
+        "additionalProperties": false
+      },
+      "LDAPSignIn$Request": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LDAPSignedIn": {
+        "type": "object",
+        "properties": {
+          "next": {
+            "type": "string"
+          },
+          "held": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "next",
+          "held"
+        ],
         "additionalProperties": false
       },
       "LanguageChoice": {

@@ -16,7 +16,6 @@ import (
 	"unicode"
 
 	"github.com/LuigiDavideMicca/borgo"
-	"github.com/LuigiDavideMicca/borgo/oidc"
 
 	"piazza/db"
 	"piazza/directory"
@@ -76,8 +75,11 @@ var directoryConf = func() directoryConfig {
 
 func init() {
 	// read after the provider was: package variables are set before any init
-	if sso == nil && (directoryConf.groupsClaim != "" || directoryConf.recheck > 0) {
-		log.Fatalf("piazza: OIDC_GROUPS_CLAIM or OIDC_RECHECK is set and no identity provider is: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET")
+	if sso == nil && directoryConf.groupsClaim != "" {
+		log.Fatalf("piazza: OIDC_GROUPS_CLAIM is set and no OIDC provider is: OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET")
+	}
+	if !anyProvider() && directoryConf.recheck > 0 {
+		log.Fatalf("piazza: OIDC_RECHECK is set and no identity provider is: OIDC, SAML (SAML_IDP_METADATA_URL or _FILE) or LDAP (LDAP_URL)")
 	}
 }
 
@@ -143,14 +145,17 @@ func groupsOf(raw map[string]json.RawMessage, claim string) ([]string, bool) {
 // the groups it said they are in, and applies the workspaces' rules to
 // them. What it changes is the workspaces' business: the sign-in goes on
 // whatever it found.
-func directoryAtSignIn(ctx context.Context, userID int64, claims oidc.Claims) {
-	groups, known := groupsOf(claims.Raw, directoryConf.groupsClaim)
-	if directoryConf.groupsClaim != "" && !known {
+func directoryAtSignIn(ctx context.Context, userID int64, p providerPerson) {
+	groups, known := p.Groups, p.GroupsKnown
+	if groups == nil {
+		groups = []string{}
+	}
+	if p.Issuer == directoryIssuer() && directoryConf.groupsClaim != "" && !known {
 		log.Printf("directory: a token of the provider had no %q claim: the groups it said before are kept", directoryConf.groupsClaim)
 	}
 	if _, err := db.DB.ExecContext(ctx,
 		`update user_identities set vouched_at = now(), groups = case when $4 then $3::text[] else groups end
-		  where issuer = $1 and subject = $2`, sso.Issuer, claims.Subject, groups, known); err != nil {
+		  where issuer = $1 and subject = $2`, p.Issuer, p.Subject, groups, known); err != nil {
 		log.Printf("directory: %v", err)
 		return
 	}
@@ -188,7 +193,7 @@ func settlePerson(ctx context.Context, userID int64) {
 // ---------------------------------------------------------------------------
 // one person, one workspace
 
-// the issuer whose identities count: none where no provider is set
+// the OIDC provider's issuer: none where it is not set
 func directoryIssuer() string {
 	if sso == nil {
 		return ""
@@ -209,8 +214,9 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 		`select w.slug, w.directory_decides,
 		        coalesce((select role from memberships where workspace_id = w.id and user_id = $2), ''),
 		        coalesce((select why from memberships_away where workspace_id = w.id and user_id = $2), ''),
-		        exists (select 1 from user_identities where user_id = $2 and issuer = $3),
-		        coalesce((select array_to_json(groups)::text from user_identities where user_id = $2 and issuer = $3 and groups is not null), ''),
+		        exists (select 1 from user_identities where user_id = $2 and issuer = any($3)),
+		        coalesce((select array_to_json(groups)::text from user_identities
+		                   where user_id = $2 and issuer = any($4) and groups is not null order by vouched_at desc limit 1), ''),
 		        (select active from scim_users where workspace_id = w.id and user_id = $2),
 		        (select coalesce(json_agg(n), '[]')::text from (
 		            select g.display_name as n from scim_groups g join user_group_members m on m.group_id = g.group_id
@@ -223,13 +229,15 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 		        coalesce((select role from memberships_away where workspace_id = w.id and user_id = $2), ''),
 		        exists (select 1 from invites i join users u on u.id = $2
 		                 where i.workspace_id = w.id and lower(i.email) = u.email and u.email_verified_at is not null and `+inviteAlive+`)
-		   from workspaces w where w.id = $1`, workspaceID, userID, directoryIssuer()).Scan(
+		   from workspaces w where w.id = $1`, workspaceID, userID, directoryIssuers(), groupIssuers()).Scan(
 		&slug, &f.Decides, &f.Role, &f.Away, &f.Linked, &providerGroups, &scimActive, &scimGroups, &f.OtherOwners, &f.Granted, &f.AwayRole, &f.Invited)
 	if err != nil {
 		return f, "", err
 	}
 	hasProviderGroups = providerGroups != ""
-	if hasProviderGroups && directoryConf.groupsClaim != "" {
+	// the groups count only from a provider whose groups are read now: the
+	// last of them to vouch for the person said them
+	if hasProviderGroups {
 		f.ProviderKnown = json.Unmarshal([]byte(providerGroups), &f.ProviderGroups) == nil
 	}
 	f.SCIM, f.SCIMActive = scimActive.Valid, scimActive.Bool
@@ -525,10 +533,10 @@ func concerned(ctx context.Context, workspaceID int64) ([]int64, error) {
 		 union select user_id from memberships_away where workspace_id = $1 and why = 'directory'
 		 union select user_id from scim_users where workspace_id = $1
 		 union select i.user_id from user_identities i
-		        where $3 and i.issuer = $2 and i.groups is not null
+		        where i.issuer = any($2) and i.groups is not null
 		          and exists (select 1 from directory_rules r, unnest(i.groups) g
 		                       where r.workspace_id = $1 and r.role is not null and lower(r.group_name) = lower(g))
-		 order by 1 limit 100000`, workspaceID, directoryIssuer(), directoryConf.groupsClaim != "")
+		 order by 1 limit 100000`, workspaceID, groupIssuers())
 	if err != nil {
 		return nil, err
 	}
@@ -601,14 +609,21 @@ func settleSoon(workspaceID int64) {
 // ---------------------------------------------------------------------------
 // OIDC_RECHECK
 
-// lapsed is a clause true of an account, read as alias, whose provider has
-// not vouched for it within OIDC_RECHECK; "false" where there is no limit
+// lapsed is a clause true of an account, read as alias, that came through
+// an identity provider - OIDC, SAML or LDAP - and that none of them has
+// vouched for within OIDC_RECHECK; "false" where there is no limit
 func lapsed(alias string) string {
-	if directoryConf.recheck == 0 || sso == nil {
+	if directoryConf.recheck == 0 || !anyProvider() {
 		return "false"
 	}
-	return `exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer = ` + sqlString(sso.Issuer) +
-		` and li.vouched_at < now() - interval '` + strconv.FormatInt(int64(directoryConf.recheck/time.Second), 10) + ` seconds')`
+	quoted := []string{}
+	for _, issuer := range directoryIssuers() {
+		quoted = append(quoted, sqlString(issuer))
+	}
+	in := strings.Join(quoted, ", ")
+	return `(exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer in (` + in + `))
+	   and not exists (select 1 from user_identities li where li.user_id = ` + alias + `.id and li.issuer in (` + in + `)
+	                    and li.vouched_at >= now() - interval '` + strconv.FormatInt(int64(directoryConf.recheck/time.Second), 10) + ` seconds'))`
 }
 
 // a string as a SQL literal: the issuer is the operator's, read once at
@@ -619,7 +634,7 @@ func sqlString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") 
 // provider has not vouched for within OIDC_RECHECK. Every request already
 // finds them nobody's (api/security.go); this ends what lingers.
 func sweepUnvouched(ctx context.Context) {
-	if directoryConf.recheck == 0 || sso == nil {
+	if directoryConf.recheck == 0 || !anyProvider() {
 		return
 	}
 	rows, err := db.DB.QueryContext(ctx,
@@ -681,8 +696,9 @@ type DirectoryView struct {
 	// the server signs people in through an identity provider, and its name
 	Provider     bool   `json:"provider"`
 	ProviderName string `json:"providerName"`
-	// the claim the groups are read from, "" for none: rules then act
-	// through SCIM alone
+	// where the groups are read from - the OIDC claim, the LDAP attribute
+	// or search, the SAML attribute - "" for none: rules then act through
+	// SCIM alone
 	GroupsClaim string `json:"groupsClaim"`
 	// hours a sign-in through the provider vouches for an account, 0 for no limit
 	RecheckHours int             `json:"recheckHours"`
@@ -705,12 +721,10 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DirectoryView{
-		Provider: sso != nil, GroupsClaim: directoryConf.groupsClaim, RecheckHours: int(directoryConf.recheck / time.Hour),
+		Provider: anyProvider(), GroupsClaim: groupsSource(), RecheckHours: int(directoryConf.recheck / time.Hour),
 		SCIM: directoryConf.scim, SCIMURL: link("/api/scim/v2"), Rules: []DirectoryRule{}, Tokens: []SCIMToken{},
 	}
-	if sso != nil {
-		out.ProviderName = env.Must().OIDC_NAME
-	}
+	out.ProviderName = providerNames()
 	const broke = "could not read the directory"
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select w.directory_decides, (select count(*) from scim_users where workspace_id = w.id), (select count(*) from scim_groups where workspace_id = w.id)

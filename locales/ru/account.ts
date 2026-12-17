@@ -551,4 +551,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "запрашивает экспорт пространства",
   "brought the workspace in from an archive": "переносит пространство из архива",
   "claimed what an import kept for": "забирает сохранённое импортом для:",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "Войдите с помощью {ldap}.",
+  "Sign in with a password of this server": "Войти с паролем этого сервера",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "На этом сервере вход возможен только с {ldap}: пароль проверяет каталог, а piazza его никогда не хранит.",
 };

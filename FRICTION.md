@@ -1132,3 +1132,47 @@ both. The typed `href` and the form actions needed no entry: piazza's
 internal links on the workspace's pages now go through `href`, checked by
 `tsc` against `.borgo/page-routes.d.ts`, and its pages already posted
 their forms by actions.
+
+### F42 — MISSING · SAML and LDAP sign-in, as packages beside `oidc`
+
+**Doing:** piazza 0.9 signs people in through SAML 2.0 and against an LDAP
+directory, beside OIDC - every organisation that runs Active Directory, or
+buys Entra ID or Okta, asks for one of the two before it asks for anything
+else, and other borgo apps will be asked the same.
+**Found:** borgo has `oidc` and nothing for the other two, so piazza wrote
+them as packages of its own, built to move: `saml/` and `ldap/` import
+nothing of piazza's, and know nothing of accounts - each says who the
+provider vouched for, and the app decides what that opens. The API that
+emerged:
+
+```go
+// saml: an SP for one IdP. Metadata by URL (https only) or file
+p, err := saml.New(saml.Config{EntityID, ACSURL, MetadataURL | MetadataFile, Key, Cert, Replay})
+to, requestID, err := p.AuthURL(ctx)        // HTTP-Redirect, signed where there is a key
+a, err := p.Verify(ctx, form["SAMLResponse"]) // -> Assertion{ID, InResponseTo, Issuer, NameID, NameIDFormat, Attributes, Encrypted}
+p.Metadata()                                  // the SP's own, for the IdP
+type Replay interface{ Seen(ctx, id string, until time.Time) (bool, error) } // the app's store; an error refuses
+
+// ldap: one directory
+d, err := ldap.New(ldap.Config{URL, StartTLS, Insecure, CAFile, BindDN, BindPassword, UserBase, UserFilter, ...attributes, Group*})
+person, err := d.Authenticate(ctx, username, password) // ErrInvalid | ErrUnavailable
+```
+
+`saml` stands on gosaml2 and goxmldsig (Apache-2.0, maintained), and
+checks what they leave to the caller: exactly one assertion, a signature
+covering it, audience restrictions present, NotBefore/NotOnOrAfter with a
+skew, the Response's InResponseTo agreeing with the assertion's, replay,
+and SHA-1, RSA v1.5 and 3DES refused. `samltest` signs, encrypts and
+wraps, for an app's own tests. `ldap` stands on go-ldap (MIT).
+
+**Found, and only borgo can fix:** the IdP posts its answer from its own
+page: a cross-site form POST, which borgo's `/api` CSRF check refuses -
+rightly, for every other route. piazza serves `POST /api/saml/acs` from its
+app middleware, which runs before the check, and that is a hole an app
+should not have to know how to cut. A `borgo.HandleCrossSite("POST
+/api/saml/acs", h)` - a route declared to take a post from any site, with
+no session lent to it (the cookie is not read, `GetSession` answers
+nothing) - would say it in the route table, where a reviewer sees it.
+The other half - the answer kept a few minutes under a token, and the
+browser bounced to a GET where its SameSite=Lax cookie is sent, to bind the
+answer to the browser that asked - would move with the package.

@@ -120,7 +120,7 @@ func (d *directoryWorld) signIn(user int64, subject string, groups ...string) {
 	raw, _ := json.Marshal(map[string]any{"groups": groups})
 	var claims map[string]json.RawMessage
 	json.Unmarshal(raw, &claims)
-	directoryAtSignIn(d.ctx, user, oidc.Claims{Subject: subject, Issuer: sso.Issuer, Raw: claims})
+	directoryAtSignIn(d.ctx, user, personOfClaims(oidc.Claims{Subject: subject, Issuer: sso.Issuer, Raw: claims}))
 }
 
 func TestDirectoryRulesLetInAndPutAway(t *testing.T) {
@@ -197,7 +197,7 @@ func TestAProviderThatSaysNothingPutsNobodyAway(t *testing.T) {
 	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, eve)
 	d.exec(`insert into user_identities (issuer, subject, user_id) values ($1, 'eve', $2)`, sso.Issuer, eve)
 	// a token with no groups claim at all
-	directoryAtSignIn(d.ctx, eve, oidc.Claims{Subject: "eve", Issuer: sso.Issuer, Raw: map[string]json.RawMessage{}})
+	directoryAtSignIn(d.ctx, eve, personOfClaims(oidc.Claims{Subject: "eve", Issuer: sso.Issuer, Raw: map[string]json.RawMessage{}}))
 	if d.role(eve) != "member" {
 		t.Errorf("Eve, of whose groups nothing was said: %q", d.role(eve))
 	}

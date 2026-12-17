@@ -378,4 +378,8 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "no se pudieron leer los comandos de la sala",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "no se pudo contactar con el directorio: inténtalo de nuevo en un momento",
+  "too many tries for that name: wait a few minutes": "demasiados intentos con ese nombre: espera unos minutos",
+  "the directory holds no email address for you: ask whoever runs it to add one": "el directorio no tiene ninguna dirección de correo tuya: pide a quien lo gestiona que añada una",
 };

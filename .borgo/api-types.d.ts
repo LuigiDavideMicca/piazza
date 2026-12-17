@@ -345,6 +345,8 @@ export interface Instance {
   maxMembers: number;
   gifs: boolean;
   sso: string;
+  saml: string;
+  ldap: string;
   ssoGroups: boolean;
   scim: boolean;
   signupDomains: Array<string> | null;
@@ -384,6 +386,21 @@ export interface Workspace {
   slug: string;
   name: string;
   role: "owner" | "admin" | "member" | "guest";
+}
+
+// LDAPSignIn as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface LDAPSignIn$Request {
+  username?: string | null;
+  password?: string | null;
+  next?: string | null;
+}
+
+export interface LDAPSignedIn {
+  next: string;
+  held: boolean;
 }
 
 // PasskeyCredential as encoding/json reads it, which is not
@@ -2185,6 +2202,7 @@ declare module "borgo-framework" {
     "POST /api/invites/{token}/accept": { response: Workspace };
     "GET /api/language": { response: unknown };
     "POST /api/login": { response: unknown };
+    "POST /api/login/ldap": { response: LDAPSignedIn; request: LDAPSignIn$Request };
     "POST /api/login/passkey": { response: Me; request: PasskeySignIn$Request };
     "POST /api/login/passkey/begin": { response: PasskeyOptions };
     "POST /api/logout": { response: unknown };
@@ -2224,6 +2242,10 @@ declare module "borgo-framework" {
     "DELETE /api/push/subscriptions": { response: Done; request: PushGone$Request };
     "POST /api/push/subscriptions": { response: Done; request: PushSubscription$Request };
     "POST /api/read": { response: ReadAllDone };
+    "POST /api/saml/acs": { response: unknown };
+    "GET /api/saml/finish": { response: unknown };
+    "GET /api/saml/metadata": { response: unknown };
+    "GET /api/saml/start": { response: unknown };
     "GET /api/scim/v2/Groups": { response: unknown };
     "POST /api/scim/v2/Groups": { response: unknown };
     "DELETE /api/scim/v2/Groups/{id}": { response: unknown };

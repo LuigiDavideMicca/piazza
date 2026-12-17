@@ -99,6 +99,7 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/login` | no | - |  |  | `200` not JSON |  |
+| `POST` | `/api/login/ldap` | no | - |  | `LDAPSignIn$Request` | `200` `LDAPSignedIn` | A sign-in with the name and password of the directory. |
 | `POST` | `/api/login/passkey` | no | - |  | `PasskeySignIn$Request` | `200` `Me` | The answer of a passkey at the door |
 | `POST` | `/api/login/passkey/begin` | no | - |  |  | `200` `PasskeyOptions` | For a sign-in by passkey alone |
 
@@ -173,6 +174,15 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | | Route | Signed in | Token | Query | Takes | Answers | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST` | `/api/read` | yes | - |  |  | `200` `ReadAllDone` | Every room of every workspace this person is in, read. |
+
+## saml
+
+| | Route | Signed in | Token | Query | Takes | Answers | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/saml/acs` | no | - |  |  | `303` |  |
+| `GET` | `/api/saml/finish` | no | - | `t` |  | `303` |  |
+| `GET` | `/api/saml/metadata` | no | - |  |  | `200` not JSON |  |
+| `GET` | `/api/saml/start` | no | - | `next` |  | `303` |  |
 
 ## scim
 
@@ -658,7 +668,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `HookDone`: `ok` boolean, `id` number
 - `HookPost$Request`: `text?` string | null, `body?` string | null, `thread?` number | null, `alsoInRoom?` boolean | null
 - `ImportList`: `may` boolean, `why` string, `maxBytes` number, `chunk` number, `imports` Transfer[] | null
-- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `ssoGroups` boolean, `scim` boolean, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `passkeySignIn` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
+- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `saml` string, `ldap` string, `ssoGroups` boolean, `scim` boolean, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `passkeySignIn` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
 - `Integrations`: `bots` Bot[] | null, `webhooks` Webhook[] | null, `outgoing` Outgoing[] | null, `outgoingTo` string
 - `Invite`: `id` number, `token` string, `role` "owner" | "admin" | "member" | "guest", `expiresAt` string, `createdBy` string, `email` string, `sent` boolean, `maxUses` number, `uses` number, `until` string | null, `rooms` string[] | null, `usedBy` InviteUse[] | null
 - `InviteInfo`: `workspace` string, `slug` string, `role` "owner" | "admin" | "member" | "guest", `invitedBy` string, `until` string | null
@@ -667,6 +677,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `InvitesWritten`: `invites` Invite[] | null
 - `Keywords`: `words` string[] | null
 - `Keywords$Request`: `words?` string[] | null
+- `LDAPSignIn$Request`: `username?` string | null, `password?` string | null, `next?` string | null
+- `LDAPSignedIn`: `next` string, `held` boolean
 - `LanguageChoice`: `language` string, `browser` string
 - `LanguageChoice$Request`: `language?` string | null, `browser?` string | null
 - `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number

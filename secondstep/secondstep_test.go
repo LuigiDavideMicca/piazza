@@ -115,6 +115,10 @@ func TestOpen(t *testing.T) {
 		{"GET", "/api/sso/start", true},
 		{"GET", "/api/sso/callback", true},
 		{"POST", "/api/sso/second-step", true},
+		{"POST", "/api/login/ldap", true},
+		{"GET", "/api/saml/start", true},
+		{"POST", "/api/saml/acs", true},
+		{"GET", "/api/saml/finish", true},
 		// what a letter's link opens
 		{"POST", "/api/password/forgot", true},
 		{"GET", "/api/password/reset/abc123", true},

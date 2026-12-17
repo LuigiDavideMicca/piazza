@@ -378,4 +378,8 @@ export const refusals: Record<string, string> = {
 
   // slash commands
   "could not read the room's commands": "ルームのコマンドを読み込めませんでした",
+  // signing in with the directory (LDAP)
+  "the directory could not be reached: try again in a moment": "ディレクトリに接続できませんでした。しばらくしてからもう一度お試しください",
+  "too many tries for that name: wait a few minutes": "その名前での試行が多すぎます。数分待ってください",
+  "the directory holds no email address for you: ask whoever runs it to add one": "ディレクトリにあなたのメールアドレスが登録されていません。管理者に追加を依頼してください",
 };

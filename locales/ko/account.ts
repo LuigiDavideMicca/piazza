@@ -548,4 +548,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "워크스페이스 내보내기 요청",
   "brought the workspace in from an archive": "압축 파일에서 워크스페이스 가져옴",
   "claimed what an import kept for": "가져오기로 보관된 내용 받아 감:",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "{ldap}(으)로 로그인하세요.",
+  "Sign in with a password of this server": "이 서버의 비밀번호로 로그인",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "이 서버는 {ldap}(으)로만 로그인할 수 있습니다. 비밀번호는 디렉터리가 확인하며 piazza는 절대 저장하지 않습니다.",
 };

@@ -552,4 +552,8 @@ export const account: Record<string, string> = {
   "asked for the export of the workspace": "vra vir die uitvoer van die werkruimte",
   "brought the workspace in from an archive": "bring die werkruimte uit 'n argief in",
   "claimed what an import kept for": "eis op wat 'n invoer bewaar het vir",
+  // signing in with the directory (LDAP)
+  "Sign in with your {ldap}.": "Meld aan met jou {ldap}.",
+  "Sign in with a password of this server": "Meld aan met 'n wagwoord van hierdie bediener",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "Hierdie bediener meld mense slegs met hul {ldap} aan: die gids kontroleer die wagwoord, en piazza hou dit nooit nie.",
 };
