@@ -415,7 +415,7 @@ const again = socket(marco, `channel:${noise.id}`);
 expect(await again.opened, "he holds its topic again");
 await say(olga, noise.id, "@channel welcome back");
 await settle();
-expect(outside.rung(noise.id).at(-1)?.data.mention === true && again.heard("message").length === 1, "and hears it, and is called with everybody");
+expect(outside.rung(noise.id).at(-1)?.data.mention === true && again.heard("message").filter((e) => e.data.body === "@channel welcome back").length === 1, "and hears it, and is called with everybody");
 expect((await call(marco, "POST", `${N}/messages`, { body: "back inside" })).status === 201 && (await call(marco, "POST", `${N}/join`)).status === 200, "he writes in it; joining twice is joining once");
 again.ws.close();
 

@@ -153,7 +153,9 @@ expect(r.status === 200 && r.body.root.id === topic.id && r.body.answers.length 
 expect(pieroThread.heard("message").some((e) => e.data.id === usual.id && e.data.body === "the usual place"), "whoever has the thread open hears the answer");
 const mark = pieroRoom.heard("thread").find((e) => e.data.rootId === topic.id);
 expect(mark?.data.answers === 1 && mark.data.faces.length === 1 && Boolean(mark.data.lastAnswerAt), `the room hears that the count moved (${JSON.stringify(mark?.data)})`);
-expect(pieroRoom.heard("message").length === 0 && !JSON.stringify(pieroRoom.events).includes("the usual place"), "and not what was said");
+// (a socket opened within a busy room's tenth of a second may also hear the message just
+// before it, in the batch it joins; what matters is that the answer never reaches the room)
+expect(!pieroRoom.heard("message").some((e) => e.data.id === usual.id) && !JSON.stringify(pieroRoom.events).includes("the usual place"), "and not what was said");
 
 // who it waits for
 let o = await frame(olga);
