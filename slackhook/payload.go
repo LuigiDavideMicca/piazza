@@ -275,7 +275,13 @@ func Render(raw []byte, limit int, own string) (string, error) {
 		}
 		body = line + "\n" + body
 	}
-	return Clip(Quiet(printable(body)), limit), nil
+	// what was sent may be nothing but bytes that are not text, which the
+	// cleaning drops: that is said, not stored as an empty message (I13)
+	out := Clip(Quiet(printable(body)), limit)
+	if out == "" {
+		return "", Error("no_text: the payload holds no valid text")
+	}
+	return out, nil
 }
 
 func (p *page) attachment(a attachment, cap int) error {
