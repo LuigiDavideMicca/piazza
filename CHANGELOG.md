@@ -4,6 +4,11 @@ What each version changes for whoever runs or uses piazza. Versions follow the t
 
 ## Unreleased
 
+### Eleven languages
+
+- **German and French.** piazza now speaks German (*du*) and French (*vous*) as well: the interface, the letters the server sends, the refusals of the api, the dates (*Heute*, *Aujourd'hui*) and the way numbers are grouped. Both are chosen in settings, from the language picker of the public pages, or by the browser, as the others are.
+- **Every language read again.** Each of the ten translations was read in full by a native speaker for this release, not only the new sentences: one word for each thing across every page, sentences that hold whatever name or number fills them, each language's own quotation marks, spaces and dashes, the real names of the menus on a Mac and an iPhone, and a handful of meanings that had gone wrong. The English source was read too, and 33 of its sentences were made clearer; integrations that compare a refusal's words see the new ones.
+
 ### A demo in one click
 
 A public server can now let people try piazza before they install it: `DEMO=on` puts **Try the demo** on the landing page, and one click, with no address and no password, takes whoever clicked into the workspace of Cobble Lane, a small made-up company, with a week of its talk in it. It is wiped and made again every night. Off as shipped. Migration `0200`. [The demo](docs/demo.md).
@@ -40,7 +45,7 @@ The landing page at `/` says more, sooner, and shows what came since 0.6. It sti
 - **New since 0.6**: passkeys and files sealed at rest; LDAP, Active Directory, SAML, OpenID Connect and SCIM, free; moving in from Slack, Mattermost and Discord; roles of your own and room moderators; links at the top of a room; dark at night or as you like; calls with a shared screen; voice messages. Each with a small picture of the app drawn in the page's own paper, ink and tiles, so it follows the visitor's theme and hour and weighs nothing; the words beside it say what it shows, and the pictures are hidden from screen readers.
 - **On a phone, and on a desk**: the phone beside the app's window with its own title bar and the number on its icon, and what the desktop app does.
 - **Where piazza is not there yet**: no end-to-end encryption and message bodies not sealed at rest, one server with no published capacity, no federation, calls up to twelve with no recording, no app in a store and no test on a real iPhone, one maker and no outside audit - said plainly, before anybody moves in.
-- The rest is as it was: threads and search, the everyday things (six, now that roles and calls have their own place), privacy and protection, the four hours, the command, who makes it. Every new sentence is in the nine languages; the eight translations wait for a native speaker's pass.
+- The rest is as it was: threads and search, the everyday things (six, now that roles and calls have their own place), privacy and protection, the four hours, the command, who makes it. Every new sentence is in all eleven languages, each read by a native speaker.
 
 ### For everyone: WCAG 2.1 AA
 
