@@ -11,6 +11,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/lang"
 )
 
 const maxAvatarBytes = 4 << 20
@@ -212,6 +213,13 @@ func uploadAvatar(w http.ResponseWriter, r *http.Request) {
 	form, err := borgo.BindMultipartMax[AvatarForm](r, maxAvatarBytes)
 	if err != nil {
 		borgo.BindError(w, err)
+		return
+	}
+	if tooManyPixels(form.File, maxFaceSide) {
+		failField(w, http.StatusBadRequest, "file", lang.Say("a face is at most {n} pixels on a side", "n", maxFaceSide))
+		return
+	}
+	if filesOnDisk() && diskShort(w, form.File.Size) {
 		return
 	}
 	stored, err := avatars.Save(r.Context(), form.File)

@@ -520,7 +520,8 @@ func ParseFilter(raw string) (Filter, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	if len(raw) > 1024 {
+	// a NUL is no text the database keeps: the filter is refused, not run
+	if len(raw) > 1024 || strings.ContainsRune(raw, 0) {
 		return nil, errFilter
 	}
 	var out Filter

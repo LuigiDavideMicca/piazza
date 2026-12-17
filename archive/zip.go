@@ -8,6 +8,7 @@ package archive
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -220,8 +221,12 @@ func (c *counted) Read(p []byte) (int, error) {
 
 func (c *counted) Close() error { return c.rc.Close() }
 
-// ReadJSON unpacks one entry of at most max bytes as JSON into v.
-func (z *Zip) ReadJSON(name string, max int64, v any) error {
+// ReadJSON unpacks one entry of at most max bytes, holding at most elems
+// elements of arrays in all, as JSON into v. The bytes alone do not bound
+// what a decode costs: "{}," is three bytes and becomes a struct of a few
+// hundred in a slice, so a 64 MiB list of them asks for gigabytes. The
+// elements are counted on the raw bytes, before anything is made of them.
+func (z *Zip) ReadJSON(name string, max int64, elems int, v any) error {
 	if size := z.Size(name); size > max {
 		return fmt.Errorf("%w: %s is %d bytes", ErrTooBig, cut(name, 80), size)
 	}
@@ -230,11 +235,74 @@ func (z *Zip) ReadJSON(name string, max int64, v any) error {
 		return err
 	}
 	defer rc.Close()
-	if err := json.NewDecoder(io.LimitReader(rc, max)).Decode(v); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(rc, max+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(raw)) > max {
+		return fmt.Errorf("%w: %s is more than %d bytes", ErrTooBig, cut(name, 80), max)
+	}
+	if err := decodeBounded(raw, elems, v); err != nil {
 		if errors.Is(err, ErrTooBig) {
-			return err
+			return fmt.Errorf("%w: %s", err, cut(name, 80))
 		}
 		return fmt.Errorf("%s is not what it should be: %w", cut(name, 80), err)
 	}
 	return nil
+}
+
+// decodeBounded decodes raw into v when its arrays hold at most elems
+// elements in all, and refuses it with ErrTooBig when they hold more.
+func decodeBounded(raw []byte, elems int, v any) error {
+	if err := countElements(raw, elems); err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, v)
+}
+
+// countElements walks raw's tokens and counts every value that is an element
+// of an array, at any depth. It keeps only a stack of where it is, so what
+// it costs is the size of raw and not what raw would decode to. Raw that is
+// not JSON is left to the decode that follows, which says why.
+func countElements(raw []byte, elems int) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	// for each open container: whether it is an array, and for an object
+	// whether the next token is a key
+	type level struct{ array, key bool }
+	stack := []level{}
+	n := 0
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return nil
+		}
+		if dl, ok := tok.(json.Delim); ok && (dl == ']' || dl == '}') {
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+			continue
+		}
+		if len(stack) > 0 {
+			top := &stack[len(stack)-1]
+			switch {
+			case top.array:
+				n++
+				if n > elems {
+					return fmt.Errorf("%w: more than %d elements", ErrTooBig, elems)
+				}
+			case top.key:
+				// a key: its value comes next
+				top.key = false
+				continue
+			default:
+				top.key = true
+			}
+		}
+		if dl, ok := tok.(json.Delim); ok {
+			stack = append(stack, level{array: dl == '[', key: dl == '{'})
+		}
+	}
 }

@@ -96,6 +96,7 @@ func readInstance(e env.Server) instanceConfig {
 		"WORKSPACE_IMPORT":        e.WORKSPACE_IMPORT,
 		"MAX_UPLOAD_MB":           number(e.MAX_UPLOAD_MB),
 		"MAX_STORAGE_MB":          number(e.MAX_STORAGE_MB),
+		"MAX_UPLOAD_DAY_MB":       number(e.MAX_UPLOAD_DAY_MB),
 		"MAX_WORKSPACES_PER_USER": number(e.MAX_WORKSPACES_PER_USER),
 		"MAX_MEMBERS":             number(e.MAX_MEMBERS),
 		"IMPORT_MAX_MB":           number(e.IMPORT_MAX_MB),

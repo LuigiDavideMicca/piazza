@@ -9,8 +9,10 @@ const password = "correct horse battery staple";
 type Client = { cookies: Map<string, string>; username: string };
 const cookieHeader = (c: Client) => [...c.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
 
-async function call(c: Client, method: string, path: string, body?: unknown) {
+async function call(c: Client, method: string, path: string, body?: unknown, from?: string) {
   const headers: Record<string, string> = { origin, cookie: cookieHeader(c) };
+  // as a proxy borgo believes would say it: the probe runs on this machine
+  if (from) headers["x-forwarded-for"] = from;
   const csrf = c.cookies.get("borgo_csrf");
   if (csrf) headers["x-csrf-token"] = csrf;
   if (body !== undefined) headers["content-type"] = "application/json";
@@ -79,6 +81,14 @@ const guesser: Client = { cookies: new Map(), username: "guesser" };
 await call(guesser, "GET", "/login");
 got = await until429(() => call(guesser, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }), 40);
 expect(got.passed === 10 && got.retryAfter > 0, `ten tries a minute at signing in, from one ip address (${got.passed})`);
+
+// --- signing in, by account, from every address together (0.9) ------------------------------
+// a guesser with many addresses - or a forged X-Forwarded-For past a proxy
+// that believes it - is stopped by the account's own count: twenty failed an
+// hour, the ten above among them
+let address = 0;
+got = await until429(() => call(guesser, "POST", "/api/login", { username: ada.username, password: "a wrong guess" }, `198.51.100.${++address}`), 40);
+expect(got.passed === 10 && got.retryAfter > 0, `twenty failed sign-ins an hour for one account, from every address together (${got.passed} after the ten)`);
 
 console.log(failures.length ? `\n${failures.length} failed` : "\nall held");
 process.exit(failures.length ? 1 : 0);

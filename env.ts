@@ -212,6 +212,13 @@ export const env = defineEnv({
     MAX_UPLOAD_MB: { type: "number", default: 25 },
     // megabytes of files one workspace may keep
     MAX_STORAGE_MB: { type: "number", default: 0 },
+    // megabytes of files one account may upload in a day, across every
+    // workspace it is in, sent or not: what one person can put on the disk
+    MAX_UPLOAD_DAY_MB: { type: "number", default: 2048 },
+    // megabytes the disk under UPLOAD_DIR keeps free: below it no file,
+    // face, emoji or archive is taken, so that the database beside it does
+    // not run out of room. 0 turns the floor off
+    DISK_FREE_MIN_MB: { type: "number", default: 1024 },
     // workspaces one person may own
     MAX_WORKSPACES_PER_USER: { type: "number", default: 0 },
     // people in one workspace

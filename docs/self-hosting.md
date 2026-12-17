@@ -17,7 +17,9 @@ curl -fsSL https://raw.githubusercontent.com/LuigiDavideMicca/piazza/main/deploy
 
 It creates `./piazza/` with `docker-compose.yml`, `Caddyfile` and a `.env` whose `SESSION_SECRET` and `POSTGRES_PASSWORD` it generated, pulls the image and starts everything. Read the script before piping it into a shell if you would rather: it is short.
 
-Open `http://<the machine>:3000` and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says.
+What it fetches is checked: each file against the `SHA256SUMS` of the release it belongs to, and the image is written in `.env` as `PIAZZA_IMAGE=ghcr.io/luigidavidemicca/piazza@sha256:...`, the digest it pulled, so that what runs is what was checked. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) installed it checks `SHA256SUMS` and the image against the signature of piazza's release workflow too ([verifying-a-release.md](verifying-a-release.md)), and changes nothing when either does not match.
+
+Without a domain the app listens on `127.0.0.1:3000`, this machine only: open `http://localhost:3000` there (or through an ssh tunnel, `ssh -L 3000:localhost:3000 the-machine`) and **create the first account: it is the instance's admin**, and it is let in whatever `SIGNUPS` says. To reach it from other machines, give it a domain (below); `PIAZZA_BIND=0.0.0.0` in `.env` opens the port to every address, as plain http, which is for a network of your own and not for the internet - a port docker publishes goes around the machine's firewall.
 
 By hand, the same thing:
 
@@ -207,9 +209,12 @@ VOICE_TURN_URLS=turn:chat.example.com:3478,turn:chat.example.com:3478?transport=
 VOICE_STUN_URLS=stun:chat.example.com:3478
 # only where the machine sits behind NAT and does not know its own public address:
 # VOICE_TURN_EXTERNAL_IP=203.0.113.7
+# the machine's own public addresses: the relay listens and relays on these alone,
+# and never relays to them (ip -brief address shows them)
+VOICE_TURN_LISTEN_IPS=203.0.113.7,2001:db8:1234::1
 ```
 
-then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after six hours, and a browser that has to reconnect later asks for a new one.
+then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after an hour; a call that goes on is handed a fresh one every 45 minutes, and a browser that has to reconnect asks for a new one.
 
 **Ports to open** on the machine's firewall, and at your provider's:
 
@@ -218,13 +223,31 @@ then `docker compose --profile voice up -d` (with the other profiles you use: `-
 | `3478` udp and tcp | STUN, and the way onto the relay |
 | `49160`-`49200` udp | the relayed calls themselves: two ports for each pair of people relayed. Forty-one ports are about twenty pairs at once; widen the range in `docker-compose.yml` for more |
 
-The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It refuses to relay to private addresses, so nobody uses it to reach your own network, and it starts only when `VOICE_TURN_SECRET` is set.
+The relay runs on the host's network (`network_mode: host`), because publishing a range of UDP ports through Docker is slow and hides the addresses the relay must see; that works on Linux, which is where a server runs. It starts only when `VOICE_TURN_SECRET` is set.
+
+A relay is a way out from your machine for whoever holds a credential, and anybody who can sit in a call can get one. So, as shipped, it relays UDP only - what browsers use - and never to a private, loopback, link-local, shared, documentation or reserved address, to a multicast one, to an IPv6 address that stands for an IPv4 one (`::ffff:a.b.c.d`, NAT64, 6to4, Teredo), nor to the addresses in `VOICE_TURN_LISTEN_IPS`; `VOICE_TURN_DENY_IPS` adds your own. It does not say its version, and does not offer the NAT discovery of RFC 5780. The image is coturn 4.19.2, named by digest; versions before 4.13 let an IPv4 address written the IPv6 way past the list of refused peers. **After changing the relay, make a real call through it** - from a phone on a mobile network to a computer on another - before you count on it.
 
 Caddy is not in the path: the relay speaks its own protocol on its own port. A `turns:` address (TURN over TLS, port 5349, for networks that pass only TLS) needs a certificate given to coturn, which the profile does not set up; `turn:...?transport=tcp` on 3478 already passes most firewalls that block UDP.
 
 **Without the relay, and with nothing configured, calls work on the same network and between machines whose addresses reach each other, and fail across ordinary NAT.** Say so to the people you run it for, or run the relay.
 
 To have no calls at all: `VOICE=off`.
+
+## The containers
+
+Each service of the compose file is held to what it needs, and a bug in one of them gets no further than that:
+
+| Service | Capabilities | Writes | Memory (`.env`) | Processes |
+| --- | --- | --- | --- | --- |
+| app | none | its volumes (`/data/uploads`, `/data/tmp`), `/tmp` and the cache of pages in memory | 1 GB (`PIAZZA_MEMORY`), Go told to give back from 640 MiB (`GOMEMLIMIT`) | 512 |
+| db | what its entrypoint takes to become postgres | its volume | 768 MB (`PIAZZA_DB_MEMORY`) | 256 |
+| caddy | binding 80 and 443 | its volumes | 256 MB (`PIAZZA_CADDY_MEMORY`) | 128 |
+| turn | none | nothing | 256 MB (`PIAZZA_TURN_MEMORY`) | 128 |
+| backup | reading the app's files | `./backups`, `/tmp` | 512 MB (`PIAZZA_BACKUP_MEMORY`) | 64 |
+
+None of them may gain a privilege (`no-new-privileges`). Every log is rotated by docker, five files of 50 MB per service. The app's code in the image is root's, so the app reads it and cannot change it. caddy still runs as root inside its container, with one capability and no other: its volumes from before 0.9 are root's, and a caddy of another user would not read the certificates it already has.
+
+caddy and the app share a network of their own, `edge` (`10.213.77.0/29`, caddy at `.6`); the app believes `X-Forwarded-For` from caddy's address and from itself, and from no one else (`BORGO_TRUSTED_PROXIES`). Where that network is taken on the machine, `PIAZZA_EDGE_SUBNET`, `PIAZZA_EDGE_RANGE` (the part docker hands out by itself, `10.213.77.0/30`) and `PIAZZA_EDGE_CADDY` (outside that part) move it. The app's port is published on `127.0.0.1` as shipped (`PIAZZA_BIND`): a port docker publishes goes around the machine's firewall.
 
 ## Backups
 

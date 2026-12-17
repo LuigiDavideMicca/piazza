@@ -45,7 +45,7 @@ func TestICEServers(t *testing.T) {
 	if len(got) != 2 || got[0].Username != "" || got[0].Credential != "" || got[0].URLs[0] != "stun:stun.example.org:3478" {
 		t.Fatalf("stun first, and without a credential: %v", got)
 	}
-	wantName := "1700021600:7" // six hours on
+	wantName := "1700003600:7" // an hour on
 	if got[1].Username != wantName || len(got[1].URLs) != 2 {
 		t.Fatalf("turn: got %+v, want username %s", got[1], wantName)
 	}

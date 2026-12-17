@@ -11,6 +11,7 @@ import (
 
 	"piazza/access"
 	"piazza/db"
+	"piazza/lang"
 )
 
 // A workspace's own emoji: small pictures its keepers upload, written
@@ -111,6 +112,13 @@ func addEmoji(w http.ResponseWriter, r *http.Request) {
 	}
 	if have >= maxEmoji {
 		fail(w, http.StatusConflict, "a workspace keeps up to 200 of its own: remove one first")
+		return
+	}
+	if tooManyPixels(form.File, maxEmojiSide) {
+		failField(w, http.StatusBadRequest, "file", lang.Say("an emoji is at most {n} pixels on a side", "n", maxEmojiSide))
+		return
+	}
+	if filesOnDisk() && diskShort(w, form.File.Size) {
 		return
 	}
 	stored, err := emojiFiles.Save(r.Context(), form.File)

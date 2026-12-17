@@ -45,9 +45,11 @@ type liveSettings struct {
 	workspaceImport string
 	maxUploadBytes  int64
 	maxStorageBytes int64
-	maxWorkspaces   int
-	maxMembers      int
-	importMaxBytes  int64
+	// what one account may upload in a day, across workspaces; 0 for no limit
+	maxUploadDayBytes int64
+	maxWorkspaces     int
+	maxMembers        int
+	importMaxBytes    int64
 	// a message said into the microphone: whether one may be sent, and the
 	// longest one may be, in seconds
 	voiceMessages       bool
@@ -206,6 +208,7 @@ var settingRules = []settingRule{
 	// a file and an archive need a limit: 0 is refused, here as in .env
 	megs("MAX_UPLOAD_MB", 0.001, maxMegabytes, func(l *liveSettings, b int64) { l.maxUploadBytes = b }),
 	megs("MAX_STORAGE_MB", 0, maxMegabytes, func(l *liveSettings, b int64) { l.maxStorageBytes = b }),
+	megs("MAX_UPLOAD_DAY_MB", 0, maxMegabytes, func(l *liveSettings, b int64) { l.maxUploadDayBytes = b }),
 	whole("MAX_WORKSPACES_PER_USER", "limits", "", 0, 100000, func(l *liveSettings, n int) { l.maxWorkspaces = n }),
 	whole("MAX_MEMBERS", "limits", "", 0, 1000000, func(l *liveSettings, n int) { l.maxMembers = n }),
 	megs("IMPORT_MAX_MB", 0.001, maxMegabytes, func(l *liveSettings, b int64) { l.importMaxBytes = b }),

@@ -360,10 +360,20 @@ func (s *skips) list() []Skip {
 // piazza's own, read
 
 const (
-	// workspace.json: people and rooms, never what was said
-	maxManifest = 64 << 20
+	// workspace.json: people and rooms, never what was said. A workspace of
+	// some thousands of people writes a few MB
+	maxManifest = 32 << 20
+	// and the elements of its lists, all of them: people, groups and their
+	// members, rooms and theirs, emoji, the directory's rules. Each becomes a
+	// struct of up to a few hundred bytes, so this is what bounds the memory
+	// a manifest costs (I1 of the attack round: a 65 KB zip of "{}," asked
+	// for 8 GB)
+	maxManifestElems = 250_000
 	// one line of a room: a message of 8,000 characters, its edits, its reactions
 	maxLine = 4 << 20
+	// and the elements of a line's lists: files, reactions and who gave
+	// them, edits, a poll's options and votes
+	maxLineElems = 20_000
 )
 
 type piazzaArchive struct {
@@ -380,7 +390,7 @@ func ReadPiazza(z *Zip) (Source, error) {
 	if !z.Has(ManifestName) {
 		return nil, fmt.Errorf("%w: %s", ErrMissing, ManifestName)
 	}
-	if err := z.ReadJSON(ManifestName, maxManifest, &a.m); err != nil {
+	if err := z.ReadJSON(ManifestName, maxManifest, maxManifestElems, &a.m); err != nil {
 		return nil, err
 	}
 	if a.m.Format != Format {
@@ -413,7 +423,9 @@ func (a *piazzaArchive) Messages(room *Room, _ Names, fn func(*Message) error) e
 	defer rc.Close()
 	return eachLine(rc, func(line []byte) error {
 		var m Message
-		if err := json.Unmarshal(line, &m); err != nil {
+		if err := decodeBounded(line, maxLineElems, &m); errors.Is(err, ErrTooBig) {
+			return fmt.Errorf("%w: a message of %s", err, cut(room.Messages, 80))
+		} else if err != nil {
 			return fmt.Errorf("a message of %s is not what it should be: %w", cut(room.Messages, 80), err)
 		}
 		return fn(&m)

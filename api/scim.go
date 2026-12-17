@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"mime"
 	"net/http"
@@ -139,12 +141,21 @@ func scimBody(r *http.Request, into any) error {
 	if ct != scim.ContentType && ct != "application/json" {
 		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is application/scim+json"}
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, scimMaxBody))
-	if err := dec.Decode(into); err != nil {
+	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, scimMaxBody))
+	if err != nil {
 		var big *http.MaxBytesError
 		if errors.As(err, &big) {
 			return &scim.Error{Status: 413, Detail: "the body is larger than a megabyte"}
 		}
+		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is not a SCIM resource"}
+	}
+	// a NUL is no text Postgres keeps: refused as the provider's mistake,
+	// not failed as the server's (I10 of the attack round)
+	if escapedNUL(raw) {
+		return &scim.Error{Status: 400, Type: "invalidValue", Detail: "a NUL character is not text"}
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(into); err != nil {
 		var e *scim.Error
 		if errors.As(err, &e) {
 			return e
@@ -152,6 +163,22 @@ func scimBody(r *http.Request, into any) error {
 		return &scim.Error{Status: 400, Type: "invalidSyntax", Detail: "the body is not a SCIM resource"}
 	}
 	return nil
+}
+
+// escapedNUL says whether JSON holds \u0000 in a string: the escape itself,
+// not a backslash that escapes the backslash before a "u0000"
+func escapedNUL(raw []byte) bool {
+	for i := 0; i+5 < len(raw); i++ {
+		if raw[i] != '\\' {
+			continue
+		}
+		if raw[i+1] == 'u' && string(raw[i+2:i+6]) == "0000" {
+			return true
+		}
+		// whatever follows a backslash is the escape's, and is skipped
+		i++
+	}
+	return false
 }
 
 func scimTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }

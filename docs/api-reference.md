@@ -814,7 +814,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `ThreadRead`: `workspace` string, `rootId` number
 - `ThreadUnread`: `rootId` number, `unread` number
 - `Transfer`: `id` string, `kind` string, `state` string, `address` string, `name` string, `size` number, `bytes` number, `progress` TransferProgress, `report` TransferReport | null, `error` string, `downloaded` boolean, `createdAt` string, `expiresAt` string
-- `TransferProgress`: `rooms` number, `roomsDone` number, `messages` number, `files` number
+- `TransferProgress`: `rooms` number, `roomsDone` number, `messages` number, `files` number, `unreadable?` number
 - `TransferReport`: `workspace` string, `rooms` number, `messages` number, `files` number, `people` number, `matched` number, `placeholders` number, `skipped` Skip[] | null
 - `TwoStepBegin`: `secret` string, `uri` string
 - `TwoStepCode$Request`: `code?` string | null

@@ -99,6 +99,11 @@ export function ExportPanel({ slug, exports }: { slug: string; exports: Transfer
         {t("Conversations face to face are not in it: they belong to the people in them, who each take their own from their account. The export holds the address of each person, so that an import finds them again: keep it as you would keep their addresses. Taking it is written in the security log.")}
       </p>
       {transfer && !transfer.downloaded && <Progress transfer={transfer} />}
+      {transfer?.state === "done" && !transfer.downloaded && (transfer.progress.unreadable ?? 0) > 0 && (
+        <p className="quiet" role="note">
+          {t("{n} files could not be read on this server and are not in the export: their messages still name them, and the server's log says which.", { n: transfer.progress.unreadable ?? 0 })}
+        </p>
+      )}
       {transfer?.state === "done" && !transfer.downloaded ? (
         <p>
           <a className="button small" href={`/api/transfers/${transfer.id}/download`} download onClick={() => setTimeout(() => setTransfer({ ...transfer, downloaded: true }), 500)}>
@@ -198,6 +203,9 @@ export function ImportForm({ maxBytes, chunk, initial }: { maxBytes: number; chu
         if (!put?.ok) {
           // a dropped connection: ask where it stands, and go on from there
           if (++tries > 5) throw new Error("the connection dropped");
+          // a piece that is still arriving from the try before is answered 409
+          // until it has landed: a moment longer each time
+          await new Promise((done) => setTimeout(done, 1000 * tries));
           const now = await apiFetch(`/api/transfers/${made.id}`).catch(() => null);
           if (now?.ok) at = (await now.json()).bytes;
           continue;

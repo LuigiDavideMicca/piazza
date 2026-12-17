@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -440,5 +441,55 @@ func TestAtRestTheLogSaysWhatSealsAndUnsealFilesGoesBack(t *testing.T) {
 	out.Reset()
 	if err := UnsealFiles(&out); err != nil || !strings.Contains(out.String(), "0 files written back as they came, 2 were already") {
 		t.Errorf("a second run: %v %s", err, out.String())
+	}
+}
+
+// I8 of the attack round, what 0.9 can do for the files 0.8 kept: a member's
+// file that begins as a sealed file does, on a server with no DATA_KEY, is
+// left out of the workspace's export - counted, and named in the log as what
+// it likely is - and the rest of the export is written
+func TestAnExportLeavesOutAFileThatOnlyLooksSealed(t *testing.T) {
+	openForLog(t)
+	useStore(t)
+	ctx := context.Background()
+	was := sealed.Ring()
+	defer sealed.Use(was)
+	src, _ := sealed.SessionSecret("a session secret of forty characters.....")
+	ring, _ := sealed.New(src)
+	sealed.Use(ring)
+	store = storage.Sealed(store, ring.Files())
+
+	w := &world{t: t, ctx: ctx}
+	defer w.cleanup()
+	owner := w.user("Olga", false)
+	ws := w.id(`insert into workspaces (slug, name) values ($1, 'Looks') returning id`, "looks-"+randomHex(4))
+	w.wss = append(w.wss, ws)
+	w.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'owner')`, ws, owner)
+	room := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2) returning id`, ws, owner)
+	msg := w.id(`insert into messages (channel_id, user_id, body) values ($1, $2, 'two files') returning id`, room, owner)
+	// as 0.8 kept it: the bytes as they came, the sealed head and all
+	odd, fine := randomHex(16), randomHex(16)
+	if _, err := storage.Raw(store).Put(ctx, odd, strings.NewReader("\x89PZF\r\n\x1a\n\x01abcd and then some text"), -1, storage.PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := uploads.Put(ctx, fine, []byte("an ordinary file")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uploads.Open(ctx, odd); !errors.Is(err, storage.ErrLooksSealed) || !errors.Is(err, sealed.ErrUnknownKey) {
+		t.Fatalf("the odd file opens as %v", err)
+	}
+	for _, key := range []string{odd, fine} {
+		w.exec(`insert into attachments (id, message_id, channel_id, user_id, filename, mime, bytes) values ($1, $2, $3, $4, 'f.txt', 'text/plain', 10)`, key, msg, room, owner)
+	}
+	var last TransferProgress
+	var out bytes.Buffer
+	if err := writeWorkspaceArchive(ctx, &out, ws, func(p TransferProgress) { last = p }); err != nil {
+		t.Fatalf("the export failed on one file: %v", err)
+	}
+	if last.Unreadable != 1 || last.Files != 1 {
+		t.Errorf("%+v: one file left out and one written, expected", last)
+	}
+	if !bytes.Contains(out.Bytes(), []byte("files/"+fine)) || bytes.Contains(out.Bytes(), []byte("files/"+odd)) {
+		t.Error("the archive does not hold what it should")
 	}
 }

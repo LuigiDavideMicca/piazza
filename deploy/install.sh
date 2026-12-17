@@ -15,12 +15,24 @@
 # update the database is dumped to backups/.
 set -eu
 
-# The compose file and the Caddyfile come from the release this script
-# belongs to, not from main: the image it starts is :latest, which follows
-# the tags, and files from a main that has moved on can name what that image
-# does not have yet. Changed with each release.
-REF="${PIAZZA_REF:-v0.8.0}"
-REPO="${PIAZZA_REPO:-https://raw.githubusercontent.com/LuigiDavideMicca/piazza/$REF}"
+# The compose file, the Caddyfile and the example .env come from the release
+# this script belongs to, not from main: the image it starts is that
+# release's, and files from a main that has moved on can name what that
+# image does not have yet. Changed with each release.
+#
+# From 0.9 they come from the release's page, with SHA256SUMS beside them,
+# and every file is checked against it before it is used. SHA256SUMS is
+# signed by the workflow that built the release: with cosign on this
+# machine (https://docs.sigstore.dev/cosign/system_config/installation/)
+# the signature is checked too, and so is the image's, which is then named
+# in .env by its digest - what runs is what was checked, and a tag that is
+# moved later moves nothing here.
+REF="${PIAZZA_REF:-v0.9.0}"
+OWNER_REPO="LuigiDavideMicca/piazza"
+RELEASE="${PIAZZA_RELEASE:-https://github.com/$OWNER_REPO/releases/download/$REF}"
+IMAGE_NAME="ghcr.io/luigidavidemicca/piazza"
+IDENTITY="https://github.com/$OWNER_REPO/.github/workflows/release.yml@refs/tags/$REF"
+ISSUER="https://token.actions.githubusercontent.com"
 DIR="${PIAZZA_DIR:-piazza}"
 DOMAIN="${PIAZZA_DOMAIN:-}"
 
@@ -43,21 +55,46 @@ secret() {
 mkdir -p "$DIR"
 cd "$DIR"
 
-fetch() {
+download() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$REPO/$1" -o "$2"
+    curl -fsSL "$RELEASE/$1" -o "$2"
   else
-    wget -qO "$2" "$REPO/$1"
+    wget -qO "$2" "$RELEASE/$1"
   fi
 }
 
-# a fingerprint of a file, by whatever this machine has for it
+# a fingerprint of a file: sha256, by whatever this machine has for it
 sum() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
   elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | sed 's/.* //'
-  else cksum "$1" | cut -d' ' -f1
+  else die "no sha256sum, shasum or openssl here: the files fetched cannot be checked"
   fi
+}
+
+HAS_COSIGN=0
+command -v cosign >/dev/null 2>&1 && HAS_COSIGN=1
+
+# the release's sums first, and their signature when cosign can read it
+mkdir -p .piazza
+download SHA256SUMS .piazza/SHA256SUMS || die "could not fetch $RELEASE/SHA256SUMS: is $REF a release of piazza (0.9 or later)?"
+if [ "$HAS_COSIGN" = 1 ]; then
+  download SHA256SUMS.sigstore.json .piazza/SHA256SUMS.sigstore.json || die "could not fetch the signature of SHA256SUMS"
+  cosign verify-blob --bundle .piazza/SHA256SUMS.sigstore.json \
+    --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" .piazza/SHA256SUMS >/dev/null 2>&1 \
+    || die "SHA256SUMS of $REF is not signed by piazza's release workflow: nothing was changed"
+  say "piazza: the release's files are signed by its release workflow (cosign)"
+else
+  say "piazza: cosign is not installed: the files are checked against the release's SHA256SUMS, not against its signature"
+fi
+
+# fetch NAME DEST: a file of the release, refused unless it is what
+# SHA256SUMS says it is
+fetch() {
+  download "$1" "$2" || die "could not fetch $RELEASE/$1"
+  want="$(awk -v n="$1" '$2 == n || $2 == "*" n { print $1 }' .piazza/SHA256SUMS)"
+  [ -n "$want" ] || die "$1 is not in the release's SHA256SUMS"
+  [ "$(sum "$2")" = "$want" ] || { rm -f "$2"; die "$1 is not the file the release names (its sha256 differs): nothing was changed"; }
 }
 
 # install NAME: put the release's file in place, unless the one here was
@@ -120,7 +157,7 @@ fi
 say "piazza: fetching the compose file"
 install docker-compose.yml
 install Caddyfile
-fetch .env.example .env.example
+fetch env.example .env.example
 
 if [ -f .env ]; then
   say "piazza: .env is already here and is kept as it is"
@@ -147,11 +184,14 @@ else
   # a key of its own for what the database keeps sealed, from the first day:
   # the example has the line commented, for the installs that came before it
   sed "s|^# DATA_KEY=.*|DATA_KEY=$(secret 32)|" .env > .env.tmp && mv .env.tmp .env
+  # the app's port on this machine only, with a domain or without: docker
+  # publishes a port around the firewall, and without a domain it is plain
+  # http. Opened to other machines by hand (PIAZZA_BIND=0.0.0.0), knowingly
+  set_var PIAZZA_BIND 127.0.0.1
   if [ -n "$DOMAIN" ]; then
     set_var PIAZZA_DOMAIN "$DOMAIN"
     set_var PUBLIC_URL "https://$DOMAIN"
     set_var SESSION_SECURE 1
-    set_var PIAZZA_BIND 127.0.0.1
   else
     set_var PUBLIC_URL "http://localhost:3000"
   fi
@@ -162,6 +202,35 @@ fi
 
 PROFILES="--profile backup"
 [ -n "$DOMAIN" ] && PROFILES="$PROFILES --profile https"
+
+# The image: this release's, pulled by its tag, and from then on named by
+# the digest that was pulled - checked against the release workflow's
+# signature first, when cosign is here. An .env that names an image of its
+# own (a registry mirror, a build of yours) is left to name it
+say "piazza: pulling the image of $REF"
+current="$(sed -n 's/^PIAZZA_IMAGE=//p' .env | head -n 1)"
+case "$current" in
+  ""|"$IMAGE_NAME"|"$IMAGE_NAME":*|"$IMAGE_NAME"@sha256:*)
+    docker pull --quiet "$IMAGE_NAME:${REF#v}" >/dev/null || die "could not pull $IMAGE_NAME:${REF#v}"
+    pinned="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE_NAME:${REF#v}" | grep "^$IMAGE_NAME@sha256:" | head -n 1)"
+    [ -n "$pinned" ] || die "the image of $REF has no digest from the registry"
+    if [ "$HAS_COSIGN" = 1 ]; then
+      cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$pinned" >/dev/null 2>&1 \
+        || die "$pinned is not signed by piazza's release workflow at $REF: nothing was started"
+      say "piazza: the image is signed by the release workflow of $REF (cosign)"
+    fi
+    if grep -q '^PIAZZA_IMAGE=' .env; then
+      sed "s|^PIAZZA_IMAGE=.*|PIAZZA_IMAGE=$pinned|" .env > .env.tmp && mv .env.tmp .env
+    else
+      printf '\n# the image, by the digest deploy/install.sh pulled and checked: run it again to update\nPIAZZA_IMAGE=%s\n' "$pinned" >> .env
+    fi
+    chmod 600 .env
+    say "piazza: .env names the image by its digest: $pinned"
+    ;;
+  *)
+    say "piazza: .env names an image of its own ($current): it is kept"
+    ;;
+esac
 
 say "piazza: pulling and starting"
 # shellcheck disable=SC2086
@@ -174,14 +243,17 @@ if [ -n "$DOMAIN" ]; then
   say "piazza is starting at https://$DOMAIN"
   say "The certificate takes a few seconds the first time."
 else
-  say "piazza is starting at http://localhost:3000"
+  say "piazza is starting at http://localhost:3000, on this machine only."
+  say "To reach it from elsewhere: run this again with PIAZZA_DOMAIN=chat.example.com"
+  say "(https, the way for the internet), or set PIAZZA_BIND=0.0.0.0 in .env for a"
+  say "network of your own - plain http, which the internet should not be given."
 fi
 say ""
 say "The first account created is the admin of this instance: create it now."
 say "Everything else is in $(pwd)/.env - mail, who may sign up, limits."
 say "After changing it:  docker compose $PROFILES up -d"
-say "To update piazza:   run this installer again, or"
-say "                    docker compose $PROFILES pull && docker compose $PROFILES up -d"
+say "To update piazza:   run the installer of the new release: it checks the files"
+say "                    and the image, and names the new image by its digest"
 say "A dump of the database is written to $(pwd)/backups every night."
 if [ -n "$KEPT" ]; then
   say ""

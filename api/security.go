@@ -272,6 +272,9 @@ func (h *heldResponse) send(w http.ResponseWriter) {
 	w.Write(h.body.Bytes())
 }
 
+// failed sign-ins one account takes in an hour, from all addresses together
+const signInsPerAccount = 20
+
 // The password is borgo's to check - its limit, its hash slot, its events.
 // What it answers is held: for an account with a second step, a right
 // password is not yet a sign-in, and the cookie it earned is sent only with
@@ -288,6 +291,19 @@ func login(w http.ResponseWriter, r *http.Request) {
 		Code     string `json:"code"`
 	}
 	_ = json.Unmarshal(raw, &form)
+	// what one account may be guessed at, from every address together: the
+	// limits per address (api/limit.go, borgo's) say nothing to a guesser
+	// who has many, or forges X-Forwarded-For past a proxy that believes it
+	// (I5 of the attack round). Counted by the name typed, whether or not
+	// an account answers to it, so that the refusal says nothing about
+	// which names exist; given back when the password was not wrong
+	account := ""
+	if name := strings.ToLower(strings.TrimSpace(form.Username)); name != "" && len(name) <= 320 {
+		account = "signin-account|name|" + name
+		if !throttle(w, account, signInsPerAccount, time.Hour, "too many failed sign-ins for this account") {
+			return
+		}
+	}
 	probe := &loginProbe{code: strings.TrimSpace(form.Code)}
 	inner := r.WithContext(context.WithValue(r.Context(), probeKey{}, probe))
 	inner.Body = io.NopCloser(bytes.NewReader(raw))
@@ -296,6 +312,8 @@ func login(w http.ResponseWriter, r *http.Request) {
 	signedIn := held.status == 0 || held.status == http.StatusOK
 	if held.status == http.StatusUnauthorized {
 		failedSignIn(r, probe, form.Username)
+	} else if account != "" {
+		limits.Forgive(r.Context(), account)
 	}
 	// SIGNIN=provider: the password is checked all the same, so that a wrong
 	// one and a right one cost the same and are answered in the same words.

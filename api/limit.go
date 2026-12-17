@@ -143,6 +143,18 @@ func Middleware(next http.Handler) http.Handler {
 
 func guardAPI(next http.Handler) http.Handler {
 	return withToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Postgres keeps no NUL in text: a path or a query that carries one
+		// is refused here, for every route at once, instead of failing at
+		// the database with a 500 (I10 of the attack round). Bodies are
+		// borgo's to bind, and SCIM's are read in api/scim.go
+		if hasNUL(r) {
+			if strings.HasPrefix(path.Clean(r.URL.Path), "/api/scim/") {
+				scimRefuse(w, http.StatusBadRequest, "invalidValue", "a NUL character is not text")
+				return
+			}
+			fail(w, http.StatusBadRequest, "a NUL character is not text")
+			return
+		}
 		if !secondStepGate(w, r) {
 			return
 		}
@@ -163,4 +175,11 @@ func guardAPI(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	}))
+}
+
+// hasNUL says whether a request's path or query holds a NUL, written as
+// such or as %00
+func hasNUL(r *http.Request) bool {
+	return strings.ContainsRune(r.URL.Path, 0) || strings.Contains(r.URL.RawQuery, "%00") ||
+		strings.Contains(r.URL.RawPath, "%00") || strings.ContainsRune(r.URL.RawQuery, 0)
 }
