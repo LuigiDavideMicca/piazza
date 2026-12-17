@@ -82,6 +82,76 @@ func TestTokenStreamTapCopiesOnlyWhatIsListed(t *testing.T) {
 	}
 }
 
+// a bus as a test holds one: what is published waits until the test lets it
+// come back, and what another process said can be brought in by hand
+type heldBus struct {
+	published []said
+	arrived   func(topic, event string, data json.RawMessage)
+}
+
+func (b *heldBus) Publish(topic, event string, data json.RawMessage) error {
+	b.published = append(b.published, said{topic, event, data})
+	return nil
+}
+
+func (b *heldBus) Listen(arrived func(topic, event string, data json.RawMessage)) {
+	b.arrived = arrived
+}
+
+// With several processes on a bus, a stream hears what is said where the
+// bus brings it back - what this process said, once, and what another said,
+// which never passed through this process's Push at all.
+func TestTokenStreamHearsWhatTheBusBrings(t *testing.T) {
+	borgo.Realtime() // the relay Push and Deliver need, as Serve mounts it
+	wants, _ := wantedEvents("message")
+	s := &tokenStream{wants: wants, queue: make(chan said, 8), wake: make(chan struct{}, 1)}
+	streams.Lock()
+	streams.all[s] = struct{}{}
+	streams.n.Add(1)
+	streams.Unlock()
+	bus := &heldBus{}
+	useBus(bus)
+	defer func() {
+		useBus(nil)
+		streams.Lock()
+		delete(streams.all, s)
+		streams.n.Add(-1)
+		streams.Unlock()
+	}()
+
+	if err := borgo.Push("channel:1", "message", map[string]any{"id": 1, "body": "said here"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(bus.published) != 1 {
+		t.Fatalf("a Push goes to the bus: %d published", len(bus.published))
+	}
+	if len(s.queue) != 0 {
+		t.Fatal("what is said here is not heard on its way out: the bus brings it back, and it would be heard twice")
+	}
+	// the bus brings it back, and an event another process said
+	for _, ev := range bus.published {
+		bus.arrived(ev.topic, ev.event, ev.data)
+	}
+	bus.arrived("channel:1", "message", raw(map[string]any{"id": 2, "body": "said elsewhere"}))
+	var got []string
+	for len(s.queue) > 0 {
+		ev := <-s.queue
+		got = append(got, string(ev.data))
+	}
+	if len(got) != 2 || !strings.Contains(got[0], "said here") || !strings.Contains(got[1], "said elsewhere") {
+		t.Errorf("the stream hears each event once, as the bus brings it: %v", got)
+	}
+
+	// and with the bus taken away, a Push is let straight in again
+	useBus(nil)
+	if err := borgo.Push("channel:1", "message", map[string]any{"id": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.queue) != 1 || len(bus.published) != 1 {
+		t.Errorf("without a bus a Push reaches the stream directly: %d queued, %d on the old bus", len(s.queue), len(bus.published))
+	}
+}
+
 type streamWorld struct {
 	*world
 	ws, bot, olga, marco int64
