@@ -127,6 +127,7 @@ services:
       REQUIRE_TWO_STEP:
       SSO_SECOND_STEP:
       SIGNIN:
+      PASSKEYS:
       SESSION_LIFETIME:
       SESSION_IDLE:
       PASSWORD_MIN_LENGTH:
@@ -259,44 +260,98 @@ services:
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
     restart: unless-stopped
 
-  # every night into ./backups: a compressed dump of the database and a
-  # tarball of the files, the last fourteen of each kept, under the names
-  # deploy/backup.sh writes and deploy/restore.sh reads. On this machine
-  # only: docs/self-hosting.md says how to copy them off it. With
+  # every night into ./backups: a dump of the database and a tarball of the
+  # files, the last fourteen of each kept, under the names deploy/backup.sh
+  # writes and deploy/restore.sh reads. Sealed before they are written, as
+  # backup.sh seals them, where .env says how (BACKUP_RECIPIENTS, or
+  # BACKUP_PASSPHRASE_FILE): piazza-<stamp>.dump.age and .files.tar.gz.age,
+  # and nothing plain on the way. Without either they are written plain, as
+  # before 0.9, and the log says so every night. On this machine only:
+  # docs/self-hosting.md#backups says how to copy them off it. With
   # STORAGE=s3 the files are in the bucket, not in the volume: there is no
   # tarball, and the bucket is backed up the bucket's way
   backup:
     profiles: ["backup"]
-    image: postgres:18
+    # piazza's own image, from 0.9: it carries pg_dump for Postgres 18 beside
+    # the app's backup-seal, so that the dump goes from one into the other
+    # and is never kept plain. Before 0.9 this ran in postgres:18, which had
+    # no way to seal, and left fourteen plain copies on the machine
+    image: "${PIAZZA_IMAGE:-ghcr.io/luigidavidemicca/piazza:latest}"
+    # as root, as postgres:18 ran it: ./backups was made by it and is root's,
+    # and what is written there is readable by root alone
+    user: "0:0"
     environment:
       PGPASSWORD: "${POSTGRES_PASSWORD}"
+      # what the app's binary reads at its start, whatever it is asked to do,
+      # and where pg_dump finds the database
+      DATABASE_URL: "postgres://piazza:${POSTGRES_PASSWORD}@db:5432/piazza?sslmode=disable"
       BACKUP_KEEP: "${BACKUP_KEEP:-14}"
       STORAGE: "${STORAGE:-disk}"
+      # how a backup is sealed, as the app is told: a passphrase file must be
+      # mounted here too (docs/self-hosting.md#backups)
+      BACKUP_RECIPIENTS:
+      BACKUP_PASSPHRASE_FILE:
     volumes:
       - ./backups:/backups
       - attachments:/data/uploads:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        umask 077
+        # keep FILE COMMAND...: what the command prints, into FILE.age sealed or
+        # into FILE plain, moved onto its name only when whole: a dump that
+        # stopped half way is not sealed into a file that looks like a backup
+        keep() {
+          out="$$1"
+          shift
+          if [ "$$seal" = 1 ]; then
+            if { if "$$@"; then s=0; else s=$$?; fi; echo "$$s" > /tmp/backup.status; } | /app/dist/api backup-seal > "$$out.age.part" \
+               && [ "$$(cat /tmp/backup.status)" = 0 ]; then
+              mv "$$out.age.part" "$$out.age"
+              echo "backup: wrote $${out#/backups/}.age"
+            else
+              rm -f "$$out.age.part"
+              echo "backup: $${out#/backups/} failed, and nothing of it is kept" >&2
+            fi
+          elif "$$@" > "$$out.part"; then
+            mv "$$out.part" "$$out"
+            echo "backup: wrote $${out#/backups/}"
+          else
+            rm -f "$$out.part"
+            echo "backup: $${out#/backups/} failed, and nothing of it is kept" >&2
+          fi
+        }
         while true; do
           stamp=$$(date +%Y%m%d-%H%M%S)
-          if pg_dump -h db -U piazza -d piazza --format=custom --file=/backups/piazza-$$stamp.dump.part; then
-            mv /backups/piazza-$$stamp.dump.part /backups/piazza-$$stamp.dump
-            echo "backup: wrote piazza-$$stamp.dump"
-            ls -1t /backups/piazza-*.dump | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+          # 0: it seals; 3: no way to seal is set; anything else: .env says
+          # how and it cannot, and nothing is written rather than a plain copy
+          /app/dist/api backup-seal --check
+          case $$? in
+            0) seal=1 ;;
+            3) seal=0; echo "backup: WARNING: no BACKUP_RECIPIENTS or BACKUP_PASSPHRASE_FILE in .env: tonight's backup is written plain (docs/self-hosting.md#backups)" >&2 ;;
+            *) seal=none ;;
+          esac
+          if ! command -v pg_dump > /dev/null; then
+            echo "backup: this image has no pg_dump: PIAZZA_IMAGE names a piazza from before 0.9, which the backup profile cannot run. Nothing is written" >&2
+          elif [ "$$seal" = none ]; then
+            echo "backup: the backup cannot be sealed as .env says (above), and none is written tonight" >&2
           else
-            rm -f /backups/piazza-$$stamp.dump.part
-            echo "backup: pg_dump failed" >&2
-          fi
-          if [ "$$STORAGE" = "s3" ]; then
-            echo "backup: STORAGE=s3, the files are in the bucket: no tarball (docs/self-hosting.md#files-in-a-bucket)"
-          elif tar -czf /backups/piazza-$$stamp.files.tar.gz.part -C /data uploads; then
-            mv /backups/piazza-$$stamp.files.tar.gz.part /backups/piazza-$$stamp.files.tar.gz
-            echo "backup: wrote piazza-$$stamp.files.tar.gz"
-            ls -1t /backups/piazza-*.files.tar.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
-          else
-            rm -f /backups/piazza-$$stamp.files.tar.gz.part
-            echo "backup: tar of the files failed" >&2
+            keep /backups/piazza-$$stamp.dump pg_dump --dbname="$$DATABASE_URL" --format=custom
+            if [ "$$STORAGE" = "s3" ]; then
+              echo "backup: STORAGE=s3, the files are in the bucket: no tarball (docs/self-hosting.md#files-in-a-bucket)"
+            else
+              keep /backups/piazza-$$stamp.files.tar.gz tar -czf - -C /data uploads
+            fi
+            for kind in dump dump.age files.tar.gz files.tar.gz.age; do
+              ls -1t /backups/piazza-*.$$kind 2>/dev/null | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm --
+            done
+            # the plain copies of the nights before the backups were sealed are
+            # left where they are, and said: they go by hand, once a sealed one
+            # has been opened (docs/self-hosting.md#backups)
+            if [ "$$seal" = 1 ]; then
+              plain=$$(ls -1 /backups/piazza-*.dump /backups/piazza-*.files.tar.gz 2>/dev/null | wc -l)
+              [ "$$plain" -eq 0 ] || echo "backup: $$plain plain backups from before they were sealed are still in ./backups: delete them once a sealed one has been opened" >&2
+            fi
           fi
           sleep 86400
         done

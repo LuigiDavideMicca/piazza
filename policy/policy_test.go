@@ -19,6 +19,20 @@ func TestParseSignin(t *testing.T) {
 	}
 }
 
+func TestParsePasskeys(t *testing.T) {
+	for raw, want := range map[string]Passkeys{"sign-in": PasskeySignIn, "second-step": PasskeySecondStep, " Second-Step ": PasskeySecondStep} {
+		if got, err := ParsePasskeys(raw); err != nil || got != want {
+			t.Errorf("ParsePasskeys(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	// a typo is not "sign-in": the looser reading is never the one guessed
+	for _, raw := range []string{"", "on", "off", "second step", "2fa", "signin"} {
+		if got, err := ParsePasskeys(raw); err == nil {
+			t.Errorf("ParsePasskeys(%q) = %q; want it refused", raw, got)
+		}
+	}
+}
+
 func TestParseLength(t *testing.T) {
 	for raw, want := range map[string]time.Duration{"30m": 30 * time.Minute, "12h": 12 * time.Hour, "14d": 14 * 24 * time.Hour, " 2D ": 48 * time.Hour} {
 		if got, err := ParseLength("X", raw, false); err != nil || got != want {

@@ -20,6 +20,7 @@ import (
 
 	"piazza/db"
 	"piazza/passkey"
+	"piazza/policy"
 	"piazza/secondstep"
 )
 
@@ -33,11 +34,11 @@ const passkeyOrigin = "https://chat.example.test"
 func passkeyServer(t *testing.T) {
 	t.Helper()
 	openForLog(t)
-	was, wasRequire := instance.publicURL, instance.requireTwoStep
+	was, wasRequire, wasUse := instance.publicURL, instance.requireTwoStep, instance.passkeys
 	instance.publicURL = passkeyOrigin
 	partyOnce = sync.OnceValues(func() (passkey.Party, error) { return passkey.PartyOf(instance.publicURL) })
 	t.Cleanup(func() {
-		instance.publicURL, instance.requireTwoStep = was, wasRequire
+		instance.publicURL, instance.requireTwoStep, instance.passkeys = was, wasRequire, wasUse
 		partyOnce = sync.OnceValues(func() (passkey.Party, error) { return passkey.PartyOf(instance.publicURL) })
 	})
 }
@@ -472,5 +473,54 @@ func TestNoPasskeysWithoutAName(t *testing.T) {
 	}
 	if r := call(t, beginPasskeySignIn, "POST", "/api/login/passkey/begin", Me{}, nil); r.Code != http.StatusNotFound {
 		t.Errorf("a sign-in by passkey began: %d", r.Code)
+	}
+}
+
+// PASSKEYS=second-step: a passkey is the step after the password and never
+// the whole sign-in. No challenge is handed out for a sign-in by passkey
+// alone, one handed out before the switch was turned opens nothing, the
+// page is told not to offer it, and the second step goes on working.
+func TestPasskeysOnlyAsTheSecondStep(t *testing.T) {
+	passkeyServer(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	ada := w.withPassword("Ada")
+	phone := newTestDevice(t)
+	w.addPasskey(ada, phone)
+
+	// a challenge taken while a passkey still signed in by itself
+	before := decode[PasskeyOptions](t, call(t, beginPasskeySignIn, "POST", "/api/login/passkey/begin", Me{}, nil))
+	instance.passkeys = policy.PasskeySecondStep
+
+	if r := call(t, beginPasskeySignIn, "POST", "/api/login/passkey/begin", Me{}, nil); r.Code != http.StatusForbidden {
+		t.Errorf("a challenge for a sign-in by passkey alone was handed out: %d %s", r.Code, r.Body)
+	}
+	if r := call(t, passkeySignIn, "POST", "/api/login/passkey", Me{}, PasskeySignIn{Credential: phone.sign(before)}); r.Code != http.StatusForbidden || len(r.Result().Cookies()) != 0 {
+		t.Errorf("a passkey alone signed in past PASSKEYS=second-step: %d %s", r.Code, r.Body)
+	}
+	if countOf(t, `select count(*) from security_events where kind = 'signin.passkey' and outcome = 'failed' and reason = 'passkey alone refused'`) == 0 {
+		t.Error("the refusal is not in the security log")
+	}
+	info := decode[Instance](t, call(t, readInstanceInfo, "GET", "/api/instance", Me{}, nil))
+	if !info.Passkeys || info.PasskeySignIn {
+		t.Errorf("the instance says passkeys %v, alone %v", info.Passkeys, info.PasskeySignIn)
+	}
+
+	// the step after the password is what a passkey is here, and it works
+	door := call(t, login, "POST", "/api/login", Me{}, map[string]string{"username": ada.Username, "password": testPassword})
+	wanted := decode[SecondStepWanted](t, door)
+	if door.Code != http.StatusUnauthorized || wanted.Passkey == nil {
+		t.Fatalf("no passkey asked after the password: %d %s", door.Code, door.Body)
+	}
+	in := call(t, passkeySignIn, "POST", "/api/login/passkey", Me{}, PasskeySignIn{Credential: phone.sign(*wanted.Passkey)})
+	if in.Code != http.StatusOK || decode[Me](t, in).UserID != ada.UserID {
+		t.Fatalf("the second step did not sign her in: %d %s", in.Code, in.Body)
+	}
+
+	// back to "sign-in", and a passkey is the whole sign-in again
+	instance.passkeys = policy.PasskeySignIn
+	options := decode[PasskeyOptions](t, call(t, beginPasskeySignIn, "POST", "/api/login/passkey/begin", Me{}, nil))
+	if r := call(t, passkeySignIn, "POST", "/api/login/passkey", Me{}, PasskeySignIn{Credential: phone.sign(options)}); r.Code != http.StatusOK {
+		t.Errorf("a passkey alone did not sign in once allowed again: %d %s", r.Code, r.Body)
 	}
 }

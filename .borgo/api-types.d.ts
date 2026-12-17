@@ -64,6 +64,7 @@ export interface AdminOverview {
   ssoSecondStep: string;
   sso: string;
   withoutTwoStep: number;
+  passkeys: string;
   securityLogDays: number;
   signin: string;
   breakGlass: number;
@@ -335,6 +336,7 @@ export interface Instance {
   signin: string;
   passwordMin: number;
   passkeys: boolean;
+  passkeySignIn: boolean;
   voice: boolean;
   voiceMax: number;
   voiceRelay: boolean;

@@ -202,7 +202,7 @@ export function parseRouteWords(files: Record<string, string>): Map<string, stri
 //
 // borgogen records what a route binds and answers, not the query it reads,
 // the status it answers with, or whether it asks for a session (FRICTION.md
-// F39). Those are read here from the handlers' own source, the way borgogen
+// F40). Those are read here from the handlers' own source, the way borgogen
 // reads a body: from the handler and every function of the package it calls
 // that takes the request or the writer, so that a helper reading ?before=
 // for three routes is read once for each. gofmt's layout is what makes a

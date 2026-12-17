@@ -1,0 +1,23 @@
+// Portuguese: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "Uma chave de acesso é a sua segunda etapa, depois da sua senha: o nome deste servidor e a sua digital, o seu rosto ou o PIN do dispositivo que a guarda, e nada que um site parecido possa pedir. Neste servidor ela não faz você entrar sozinha.",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "Uma chave de acesso também é uma segunda etapa, depois da sua senha: a sua digital, o seu rosto ou o PIN do dispositivo que a guarda, e nada que um site parecido possa pedir.",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "Nenhuma ainda. Uma chave de acesso fica guardada no seu celular, no seu computador ou numa chave de segurança, e é pedida com a sua digital, o seu rosto ou o seu PIN: neste servidor, uma segunda etapa depois da senha. Nada para digitar, e nada que um site parecido possa pedir.",
+  "Passkeys: {state}": "Chaves de acesso: {state}",
+  "the second step after the password only - PASSKEYS=second-step": "só a segunda etapa depois da senha - PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "uma entrada sozinhas, ou a segunda etapa depois da senha",
+  "off - PUBLIC_URL must name this server's host": "desativadas - PUBLIC_URL deve indicar o host deste servidor",
+  "a passkey alone does not sign in here": "aqui uma chave de acesso sozinha não faz entrar",
+  "a passkey here is the step after your password: sign in with the password first": "aqui uma chave de acesso é a etapa depois da sua senha: entre primeiro com a senha",
+  "Files are sealed where they are kept from now on, with key": "De agora em diante os arquivos são cifrados onde são guardados, com a chave",
+  "The key files are sealed with changed:": "A chave com que os arquivos são cifrados mudou:",
+  "Every file kept before is sealed now:": "Todo arquivo guardado antes agora está cifrado:",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "De agora em diante os arquivos são guardados como chegam: o servidor iniciou sem DATA_KEY",
+  "Every sealed file was written back as it came:": "Todo arquivo cifrado foi reescrito como chegou:",
+  "Files at rest": "Arquivos armazenados",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "chave {key}: {sealed} cifrados que eram guardados como chegaram, {again} cifrados de novo, {bad} que não podem ser abertos",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "{files} arquivos, as palavras de {words}, e {bad} que não podem ser abertos",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "não abre mais {rooms}: arquivadas, tornadas privadas, ou fora do alcance de quem escreveu a regra. Salve-a de novo com as salas que ela deve abrir.",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "tokens SCIM: nenhum sai do servidor que abre. Um proprietário cria um novo aqui, em Provedor de identidade, e o dá ao provedor com o endereço deste servidor",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "regras do provedor de identidade, ou pessoas e grupos que ele mantém, que este servidor não aceita ou já tem",
+};

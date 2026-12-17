@@ -567,7 +567,7 @@ export default function Settings({
           asked={profile.passkeys === 0 && (instance.requireTwoStep === "everyone" || (instance.requireTwoStep === "admins" && profile.instanceAdmin))}
           passkeys={profile.passkeys}
         />
-        <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} />
+        <Passkeys initial={passkeys.passkeys ?? []} password={passkeys.password} on={passkeys.on} others={profile.twoStep} alone={instance.passkeySignIn} />
         <Browsers initial={sessions} />
         <RecentActivity events={activity} />
         <div className="switch-row" id="others">

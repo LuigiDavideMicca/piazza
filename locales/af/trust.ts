@@ -1,0 +1,23 @@
+// Afrikaans: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "'n Wagwoordsleutel is jou tweede stap, ná jou wagwoord: hierdie bediener se naam en jou vingerafdruk, gesig of die PIN van die toestel wat dit hou, en niks wat 'n naaperwebwerf kan vra nie. Op hierdie bediener teken dit jou nie op sy eie in nie.",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "'n Wagwoordsleutel is ook 'n tweede stap, ná jou wagwoord: jou vingerafdruk, gesig of die PIN van die toestel wat dit hou, en niks wat 'n naaperwebwerf kan vra nie.",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "Nog geen. 'n Wagwoordsleutel word deur jou foon, jou rekenaar of 'n sekuriteitsleutel gehou, en met jou vingerafdruk, gesig of PIN gevra: op hierdie bediener 'n tweede stap ná jou wagwoord. Niks om te tik nie, en niks wat 'n naaperwebwerf kan vra nie.",
+  "Passkeys: {state}": "Wagwoordsleutels: {state}",
+  "the second step after the password only - PASSKEYS=second-step": "net die tweede stap ná die wagwoord - PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "'n intekening op hul eie, of die tweede stap ná die wagwoord",
+  "off - PUBLIC_URL must name this server's host": "af - PUBLIC_URL moet hierdie bediener se gasheer noem",
+  "a passkey alone does not sign in here": "'n wagwoordsleutel alleen teken nie hier in nie",
+  "a passkey here is the step after your password: sign in with the password first": "'n wagwoordsleutel is hier die stap ná jou wagwoord: teken eers met die wagwoord in",
+  "Files are sealed where they are kept from now on, with key": "Lêers word van nou af geënkripteer waar hulle bewaar word, met sleutel",
+  "The key files are sealed with changed:": "Die sleutel waarmee lêers geënkripteer word, het verander:",
+  "Every file kept before is sealed now:": "Elke lêer wat vroeër bewaar is, is nou geënkripteer:",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "Lêers word van nou af bewaar soos hulle kom: die bediener het sonder DATA_KEY begin",
+  "Every sealed file was written back as it came:": "Elke geënkripteerde lêer is teruggeskryf soos dit gekom het:",
+  "Files at rest": "Gebergde lêers",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "sleutel {key}: {sealed} geënkripteer wat bewaar is soos hulle gekom het, {again} weer geënkripteer, {bad} wat nie oopgemaak kan word nie",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "{files} lêers, die woorde van {words}, en {bad} wat nie oopgemaak kan word nie",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "maak nie meer {rooms} oop nie: geargiveer, privaat gemaak, of buite bereik van wie die reël geskryf het. Stoor dit weer met die kamers wat dit moet oopmaak.",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "SCIM-tokens: geeneen verlaat die bediener wat dit oopmaak nie. 'n Eienaar maak hier 'n nuwe een, onder Identiteitsverskaffer, en gee dit vir die verskaffer met hierdie bediener se adres",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "reëls van die identiteitsverskaffer, of mense en groepe wat dit hou, wat hierdie bediener nie aanneem nie of reeds hou",
+};

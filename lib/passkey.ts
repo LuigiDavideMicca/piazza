@@ -70,9 +70,71 @@ export async function makePasskey(options: PasskeyOptions): Promise<PasskeyCrede
   };
 }
 
-// a passkey's answer to a challenge, as the api reads it
+// a passkey's answer to a challenge, as the api reads it. A browser holds
+// one request for a passkey at a time: the one waiting in the name's
+// suggestions is let go first, and the page may ask for it again after
 export async function signWithPasskey(options: PasskeyOptions): Promise<PasskeyCredential> {
+  stopAutofill("button");
   const got = (await navigator.credentials.get({ publicKey: requestOptions(options) })) as PublicKeyCredential | null;
+  return answerOf(got);
+}
+
+// ---------------------------------------------------------------------------
+// the passkey among the suggestions of the name's field
+//
+// WebAuthn's conditional mediation: the request waits, showing nothing,
+// until somebody touches the field marked "username webauthn", and the
+// browser lists this server's passkeys beside the names it remembers. One
+// picked answers the request; none picked, it waits on. A browser that does
+// not know it says so through isConditionalMediationAvailable, or has no
+// such function, and the field stays a field.
+
+let waiting: { controller: AbortController; why: "" | "button" | "renew" } | null = null;
+
+// whether this browser lists passkeys among a field's suggestions
+export async function autofillHere(): Promise<boolean> {
+  if (!passkeysHere()) return false;
+  const can = (window.PublicKeyCredential as unknown as { isConditionalMediationAvailable?: () => Promise<boolean> }).isConditionalMediationAvailable;
+  if (typeof can !== "function") return false;
+  try {
+    return await can.call(window.PublicKeyCredential);
+  } catch {
+    return false;
+  }
+}
+
+// the request that waits in the field. Resolves with the answer of the
+// passkey picked, or with null when it was let go: by the button, which
+// asks with a sheet of its own ("button"), or for a fresh challenge before
+// this one runs out ("renew")
+export async function passkeyFromAutofill(options: PasskeyOptions): Promise<{ credential: PasskeyCredential | null; why: "" | "button" | "renew" }> {
+  stopAutofill("renew");
+  const mine = { controller: new AbortController(), why: "" as "" | "button" | "renew" };
+  waiting = mine;
+  try {
+    const got = (await navigator.credentials.get({
+      mediation: "conditional",
+      publicKey: { ...requestOptions(options), allowCredentials: [] },
+      signal: mine.controller.signal,
+    } as CredentialRequestOptions)) as PublicKeyCredential | null;
+    return { credential: answerOf(got), why: "" };
+  } catch (error) {
+    if (mine.why) return { credential: null, why: mine.why };
+    throw error;
+  } finally {
+    if (waiting === mine) waiting = null;
+  }
+}
+
+// lets the request in the field go, saying why
+export function stopAutofill(why: "button" | "renew") {
+  if (!waiting) return;
+  waiting.why = why;
+  waiting.controller.abort();
+  waiting = null;
+}
+
+function answerOf(got: PublicKeyCredential | null): PasskeyCredential {
   if (!got) throw new Error("no passkey answered");
   const response = got.response as AuthenticatorAssertionResponse;
   return {

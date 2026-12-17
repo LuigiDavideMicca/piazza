@@ -91,6 +91,12 @@ const DID: Record<string, string> = {
   "directory.decides": "decided whether the identity provider decides who is in:",
   "directory.token-created": "made a SCIM token",
   "directory.token-revoked": "withdrew a SCIM token",
+  // what the server did to the files it keeps, said of no account
+  "files.sealing-on": "Files are sealed where they are kept from now on, with key",
+  "files.key-changed": "The key files are sealed with changed:",
+  "files.sealed": "Every file kept before is sealed now:",
+  "files.sealing-off": "Files are kept as they come from now on: the server started without DATA_KEY",
+  "files.unsealed": "Every sealed file was written back as it came:",
 };
 
 // what was tried and did not happen, said with nobody in front of it
@@ -124,6 +130,7 @@ const WHY: Record<string, string> = {
   "wrong signature": "the passkey's signature was not right",
   "counter went back": "a copy of the passkey, by its counter",
   "too many tries": "too many tries",
+  "passkey alone refused": "a passkey alone does not sign in here",
   unreadable: "what the browser sent could not be read",
   "inactive in the directory": "inactive in the directory",
   "in a group of a rule": "in a group of a rule",
@@ -158,13 +165,14 @@ export const GROUPS: Record<string, string> = {
   admin: "What instance admins did",
   account: "Accounts deleted",
   directory: "The identity provider",
+  files: "Files at rest",
 };
 
 // the groups a workspace's own lines fall in
 export const WORKSPACE_GROUPS = ["token", "webhook", "outgoing", "export", "import", "role", "member", "invite", "settings", "workspace", "message", "room", "hold", "report", "directory"];
 
 // lines with nobody in front of them: the identity provider did it, to no account
-const ALONE = new Set(["directory.group-made", "directory.group-removed"]);
+const ALONE = new Set(["directory.group-made", "directory.group-removed", "files.sealing-on", "files.key-changed", "files.sealed", "files.sealing-off", "files.unsealed"]);
 
 // where the thing happened is said after whose it was, set apart from it
 const PLACED = new Set(["message.deleted", "poll.closed", "room.member-added", "room.member-removed", "token.personal-revoked"]);
@@ -177,6 +185,15 @@ function targetOf(e: SecurityEvent, t: Translate) {
     return to ? `${t(from)} → ${t(to)}` : e.target;
   }
   if (PLACED.has(e.kind) && e.target) return `· ${e.target}`;
+  // the counts the server wrote in its own words, said in the reader's
+  if (e.kind === "files.key-changed") {
+    const [from, to] = e.target.split(" to ");
+    return to ? `${from} → ${to}` : e.target;
+  }
+  const passed = e.kind === "files.sealed" && /^key (\w+): (\d+) sealed, (\d+) sealed again, (\d+) cannot be opened$/.exec(e.target);
+  if (passed) return t("key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened", { key: passed[1], sealed: passed[2], again: passed[3], bad: passed[4] });
+  const back = e.kind === "files.unsealed" && /^(\d+) files opened, (\d+) words opened, (\d+) cannot be opened$/.exec(e.target);
+  if (back) return t("{files} files, the words of {words}, and {bad} that cannot be opened", { files: back[1], words: back[2], bad: back[3] });
   return e.target;
 }
 

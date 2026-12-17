@@ -138,6 +138,10 @@ export const env = defineEnv({
     // nobody in, makes no account and is not reset, except for the accounts
     // named in INSTANCE_ADMINS: the way in when the provider is down
     SIGNIN: { default: "password" },
+    // what a passkey may do at the door: "sign-in" (by itself, with the
+    // PIN or fingerprint its device asks, or as the second step after a
+    // password) or "second-step" (only after the password, never instead)
+    PASSKEYS: { default: "sign-in" },
     // how long a browser stays signed in from the moment it signed in, and
     // how long it may sit unused before it is signed out ("off": no limit).
     // A number and m, h or d: "30m", "12h", "14d". A workspace's owner may

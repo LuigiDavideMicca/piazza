@@ -1,0 +1,23 @@
+// Japanese: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "パスキーは、パスワードのあとの2段階認証です。このサーバーの名前と、保存しているデバイスの指紋・顔・PIN を使い、そっくりなサイトに盗まれるものはありません。このサーバーでは、それだけではログインできません。",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "パスキーも、パスワードのあとの2段階認証になります。保存しているデバイスの指紋・顔・PIN を使い、そっくりなサイトに盗まれるものはありません。",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "まだありません。パスキーはスマートフォン、パソコン、セキュリティキーに保存され、指紋・顔・PIN で使います。このサーバーでは、パスワードのあとの2段階認証です。入力するものはなく、そっくりなサイトに盗まれるものもありません。",
+  "Passkeys: {state}": "パスキー：{state}",
+  "the second step after the password only - PASSKEYS=second-step": "パスワードのあとの2段階認証のみ - PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "それだけでのログイン、またはパスワードのあとの2段階認証",
+  "off - PUBLIC_URL must name this server's host": "オフ - PUBLIC_URL にこのサーバーのホスト名が必要です",
+  "a passkey alone does not sign in here": "ここではパスキーだけではログインできない",
+  "a passkey here is the step after your password: sign in with the password first": "ここではパスキーはパスワードのあとの2段階認証です。先にパスワードでログインしてください",
+  "Files are sealed where they are kept from now on, with key": "これからファイルを保管場所で暗号化。鍵",
+  "The key files are sealed with changed:": "ファイルを暗号化する鍵を変更：",
+  "Every file kept before is sealed now:": "以前から保管されていたファイルをすべて暗号化：",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "これからファイルは送信されたときのまま保管：サーバーが DATA_KEY なしで起動",
+  "Every sealed file was written back as it came:": "暗号化されたファイルをすべて送信されたときのままに書き戻し：",
+  "Files at rest": "保管中のファイル",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "鍵 {key}：送信されたときのまま保管されていた {sealed} 件を暗号化、{again} 件を再暗号化、開けないもの {bad} 件",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "ファイル {files} 件、{words} 件から読み取った文字、開けないもの {bad} 件",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "{rooms} はもう開きません：アーカイブされたか、プライベートになったか、ルールを作成した人が入れなくなりました。開くべきルームを指定して、もう一度保存してください。",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "件：SCIMトークン（どれも、それが開くサーバーの外には出ません）。オーナーがここの「IDプロバイダー」で新しいトークンを作り、このサーバーのアドレスと一緒にプロバイダーに渡します",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "件：IDプロバイダーのルール、またはプロバイダーが管理する人とグループのうち、このサーバーが受け付けないか、すでにあるもの",
+};

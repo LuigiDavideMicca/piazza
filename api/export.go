@@ -27,7 +27,8 @@ import (
 // is how an import finds them again; the groups, the workspace's emoji, and
 // what its owner decided. A private room the owner is not in is in it: the
 // export is the workspace, for whoever is answerable for it, and taking one
-// is written in the security log.
+// is written in the security log. What the identity provider decided is in
+// it too (exportDirectory), and never a SCIM token.
 //
 // Conversations face to face, and between a few people, are not in it, nor
 // their files: they belong to the people in them, who each take their own
@@ -167,6 +168,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		return err
 	}
 
+	var err error
 	var roomIDs []int64
 	if err := eachRow(ctx, `select c.id, c.name, c.slug, c.kind, c.topic, c.archived_at is not null, c.posting, c.calling,
 	                               c.is_default, c.created_by, c.created_at, c.retention_days
@@ -199,6 +201,9 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		}); err != nil {
 			return err
 		}
+	}
+	if m.Directory, err = exportDirectory(ctx, workspaceID, ref); err != nil {
+		return err
 	}
 	if err := out.Manifest(&m); err != nil {
 		return err
@@ -346,6 +351,101 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 	}
 	tell()
 	return out.Close()
+}
+
+// exportDirectory is what the identity provider decided in a workspace, for
+// its export: nil where it decided nothing. People are named by their refs
+// in the archive, rooms by theirs, groups by their handles; a rule's room
+// that is gone, or a person the export does not name, is left out. The
+// SCIM tokens are counted, never written: neither a token nor its hash
+// leaves the server it opens.
+func exportDirectory(ctx context.Context, workspaceID int64, ref func(sql.NullInt64) string) (*archive.Directory, error) {
+	d := archive.Directory{Rules: []archive.DirectoryRule{}, Granted: []archive.DirectoryGrant{}, Rooms: []archive.DirectoryRoom{},
+		People: []archive.SCIMPerson{}, Groups: []archive.SCIMGroup{}}
+	if err := db.DB.QueryRowContext(ctx,
+		`select directory_decides, (select count(*) from scim_tokens where workspace_id = w.id) from workspaces w where id = $1`, workspaceID).
+		Scan(&d.Decides, &d.Tokens); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select r.group_name, coalesce(r.role, ''), r.created_by,
+		        coalesce((select array_to_string(array_agg(c.id order by c.id), ',') from channels c
+		                   where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.kind <> 'dm'), '')
+		   from directory_rules r where r.workspace_id = $1 order by r.id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var rule archive.DirectoryRule
+			var by sql.NullInt64
+			var rooms string
+			if err := rows.Scan(&rule.Group, &rule.Role, &by, &rooms); err != nil {
+				return err
+			}
+			rule.CreatedBy, rule.Rooms = ref(by), []string{}
+			for _, id := range idsOf(rooms) {
+				rule.Rooms = append(rule.Rooms, roomRef(id))
+			}
+			d.Rules = append(d.Rules, rule)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx, `select user_id, role from directory_roles where workspace_id = $1 order by user_id`, []any{workspaceID}, func(rows *sql.Rows) error {
+		var g archive.DirectoryGrant
+		var user sql.NullInt64
+		if err := rows.Scan(&user, &g.Role); err != nil {
+			return err
+		}
+		if g.Person = ref(user); g.Person != "" {
+			d.Granted = append(d.Granted, g)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select d.channel_id, d.user_id from directory_rooms d join channels c on c.id = d.channel_id
+		  where c.workspace_id = $1 and c.kind <> 'dm' order by d.channel_id, d.user_id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var room int64
+			var user sql.NullInt64
+			if err := rows.Scan(&room, &user); err != nil {
+				return err
+			}
+			if p := ref(user); p != "" {
+				d.Rooms = append(d.Rooms, archive.DirectoryRoom{Room: roomRef(room), Person: p})
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made
+		   from scim_users where workspace_id = $1 order by id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var p archive.SCIMPerson
+			var user sql.NullInt64
+			if err := rows.Scan(&p.ID, &user, &p.ExternalID, &p.UserName, &p.Email, &p.GivenName, &p.FamilyName, &p.DisplayName, &p.Active, &p.Made); err != nil {
+				return err
+			}
+			if p.Person = ref(user); p.Person != "" {
+				d.People = append(d.People, p)
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := eachRow(ctx,
+		`select s.id, g.handle, s.external_id, s.display_name from scim_groups s join user_groups g on g.id = s.group_id
+		  where s.workspace_id = $1 order by s.id`, []any{workspaceID}, func(rows *sql.Rows) error {
+			var g archive.SCIMGroup
+			if err := rows.Scan(&g.ID, &g.Group, &g.ExternalID, &g.DisplayName); err != nil {
+				return err
+			}
+			d.Groups = append(d.Groups, g)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if !d.Decides && d.Tokens == 0 && len(d.Rules) == 0 && len(d.Granted) == 0 && len(d.Rooms) == 0 && len(d.People) == 0 && len(d.Groups) == 0 {
+		return nil, nil
+	}
+	return &d, nil
 }
 
 // writeHolds adds what the legal holds of a workspace are and were, and

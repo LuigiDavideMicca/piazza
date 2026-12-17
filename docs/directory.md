@@ -16,6 +16,8 @@ A rule names a group as the provider writes it - a name for Okta, Authentik and 
 
 A rule may also name rooms its people are let into: public rooms, and private rooms the admin who writes it is in, as an invite may. A room the directory let somebody into is taken back when no rule names it for them any more; a room they joined by themselves is never taken back. Groups are compared without case.
 
+The rooms are checked when the rule is saved and again each time it is applied (from 0.9): a room deleted or archived since, or a private one - made private since, or private all along - whose writer has left it or is no longer an admin here, lets nobody new in. Nobody the rule let in before is taken out of it for that, the server's log says it once a day, and the page lists the rule's rooms it *no longer opens*. Saving the rule again checks its rooms by the hand that saves it.
+
 What a rule never does:
 
 - change an owner's role, or put the last owner away;
@@ -51,7 +53,7 @@ piazza does not ask the provider in the background whether somebody still exists
 
 **Okta.** In the app integration, *Provisioning* → *SCIM connection*: SCIM 2.0 base URL as above, unique identifier field `userName` (or `email`), supported actions *Push New Users*, *Push Profile Updates*, *Push Groups*; authentication *HTTP Header*, with the token. Then *To App*: *Create Users*, *Update User Attributes*, *Deactivate Users*. Okta deactivates and never deletes.
 
-**Microsoft Entra.** In the enterprise application, *Provisioning* → *Automatic*: *Tenant URL* as above, *Secret Token* the token, *Test Connection*. Entra matches people by `userName` and groups by `displayName`, and asks for a group's members one at a time. Rules name Entra's groups by their object id, which is also what its tokens carry in `groups`.
+**Microsoft Entra.** In the enterprise application, *Provisioning* → *Automatic*: *Tenant URL* as above, *Secret Token* the token, *Test Connection*. Entra matches people by `userName` and groups by `displayName`, and asks for a group's members one at a time. Rules name Entra's groups by their object id, which is also what its tokens carry in `groups`. piazza keeps the attributes it uses - `userName`, `externalId`, the work address, the name, `displayName`, `active` - and takes the rest Entra's default mappings send (title, department, phone numbers, addresses, manager, roles, the enterprise extension) without keeping them: remove those mappings from the application's *Attribute Mapping*, or Entra, which finds them missing when it reads a person back, sends them again on later cycles.
 
 **Authentik.** A *SCIM provider* with the base address and the token, attached to the application, with the users and groups it should sync. Authentik reads `/ServiceProviderConfig` first.
 
@@ -67,7 +69,7 @@ What the provider never does: change an account's address, password or second st
 
 ### What is spoken
 
-`GET /ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`; `GET`, `POST` `/Users` and `/Groups`; `GET`, `PUT`, `PATCH`, `DELETE` `/Users/{id}` and `/Groups/{id}`. Filters are `attribute op "value"` joined by `and`, with `eq`, `ne`, `co`, `sw`, `ew` and `pr`, as the providers send them: `userName eq "..."`, `externalId eq "..."`, `emails[type eq "work"].value eq "..."`, `displayName eq "..."`, `id eq "..." and members eq "..."`. Patches with and without a path, Entra's capitals and its booleans written as strings. `excludedAttributes=members` is honoured; pages are `startIndex` and `count`, 100 by default and 200 at most.
+`GET /ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`; `GET`, `POST` `/Users` and `/Groups`; `GET`, `PUT`, `PATCH`, `DELETE` `/Users/{id}` and `/Groups/{id}`. Filters are `attribute op "value"` joined by `and`, with `eq`, `ne`, `co`, `sw`, `ew` and `pr`, as the providers send them: `userName eq "..."`, `externalId eq "..."`, `emails[type eq "work"].value eq "..."`, `displayName eq "..."`, `id eq "..." and members eq "..."`. Patches with and without a path, Entra's capitals and its booleans written as strings. From 0.9 the tests hold the shapes Entra's and Okta's documentation show, as they send them: the enterprise extension with a manager in it, every attribute replaced by its path, members added and taken away by value and by a path filter (`members[value eq "..."]`), a group renamed by a value that carries its id, people and groups a page at a time, operators and attributes in capitals. `excludedAttributes=members` is honoured; pages are `startIndex` and `count`, 100 by default and 200 at most.
 
 Not spoken: bulk, sorting, ETags, `or` and parentheses in filters, changing a password. `/Me` is not served.
 
@@ -81,10 +83,11 @@ Twelve hundred requests a minute per token; thirty a minute per address with a t
 - The groups the provider said somebody is in at their last sign-in are kept with their account (`user_identities.groups`), to apply the rules of a workspace when they change; the next sign-in replaces them. What SCIM sends of a person is kept for that workspace alone, and goes when the provider deletes them or the workspace closes. The privacy page says both, where they apply.
 - Every change the provider's word makes is a line of the security log with nobody as who did it (`directory.*`, [security-log.md](security-log.md)), and of the workspace's record.
 - No token, a bot's or a person's, reaches any of it; a SCIM token reaches SCIM and nothing else.
+- The workspace's export (from 0.9) carries the rules, the owner's word, the roles and rooms the directory gave, and the people and groups SCIM holds, under the ids the provider knows; an import brings them back, each checked as piazza would have made it. It carries no SCIM token, nor a token's hash, only how many there were: an owner makes a new one where the workspace lands and gives it to the provider with the new address, and the provider goes on where it was.
 
 ## Not yet
 
-- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens.
+- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens: [FRICTION.md](../FRICTION.md) (F39) says what that needs, check by check.
 - **Asking the provider whether somebody still exists**, between sign-ins: the package keeps no refresh token. `OIDC_RECHECK` and SCIM stand for it.
 - **Entra's group overage**: somebody in more than 200 groups gets a note instead of the groups in their token; piazza keeps what it knew. Use SCIM, or Entra's *groups assigned to the application* option.
 - **Several providers** at once.

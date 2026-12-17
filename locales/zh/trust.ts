@@ -1,0 +1,23 @@
+// Chinese: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "通行密钥是你在密码之后的两步验证：凭这台服务器的名称，加上你的指纹、面容或保存它的设备的 PIN，仿冒网站也骗不走什么。在这台服务器上，它不能单独让你登录。",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "通行密钥也是一种两步验证，在密码之后：凭你的指纹、面容或保存它的设备的 PIN，仿冒网站也骗不走什么。",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "还没有。通行密钥保存在你的手机、电脑或安全密钥上，用你的指纹、面容或 PIN 来调用：在这台服务器上，它是密码之后的两步验证。无需输入任何东西，仿冒网站也骗不走什么。",
+  "Passkeys: {state}": "通行密钥：{state}",
+  "the second step after the password only - PASSKEYS=second-step": "仅作为密码之后的两步验证——PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "单独登录，或作为密码之后的两步验证",
+  "off - PUBLIC_URL must name this server's host": "关闭——PUBLIC_URL 必须写明这台服务器的主机名",
+  "a passkey alone does not sign in here": "在这里不能只凭通行密钥登录",
+  "a passkey here is the step after your password: sign in with the password first": "在这里，通行密钥是密码之后的一步：请先用密码登录",
+  "Files are sealed where they are kept from now on, with key": "从现在起，文件在存放处加密保存，所用密钥",
+  "The key files are sealed with changed:": "加密文件所用的密钥已更换：",
+  "Every file kept before is sealed now:": "之前保存的文件现已全部加密：",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "从现在起，文件按原样保存：服务器启动时没有 DATA_KEY",
+  "Every sealed file was written back as it came:": "所有已加密的文件已按原样写回：",
+  "Files at rest": "存储中的文件",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "密钥 {key}：原样保存的 {sealed} 个已加密，{again} 个重新加密，{bad} 个无法打开",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "{files} 个文件，{words} 个文件中读取的文字，{bad} 个无法打开",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "不再打开 {rooms}：已归档、已设为私密，或写这条规则的人已无法触及。请带上它应打开的房间重新保存。",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "项：SCIM 令牌——没有一个会离开它所开启的服务器。所有者在这里的“身份提供方”下生成新令牌，并连同这台服务器的地址交给提供方",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "项：这台服务器不接受或已经有的身份提供方规则，或提供方管理的人和群组",
+};

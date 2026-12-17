@@ -204,6 +204,14 @@ func mergePlaceholder(ctx context.Context, tx *sql.Tx, from, to, workspaceID int
 		`update channels set created_by = $2 where created_by = $1`,
 		`update user_groups set created_by = $2 where created_by = $1`,
 		`update custom_emoji set created_by = $2 where created_by = $1`,
+		// what the identity provider held of the placeholder, brought with
+		// an import: its SCIM person, unless the claimer has one here, the
+		// role and the rooms the directory gave, the rules it wrote
+		`update scim_users s set user_id = $2 where s.user_id = $1
+		    and not exists (select 1 from scim_users x where x.workspace_id = s.workspace_id and x.user_id = $2)`,
+		`insert into directory_roles (workspace_id, user_id, role) select workspace_id, $2, role from directory_roles where user_id = $1 on conflict do nothing`,
+		`insert into directory_rooms (channel_id, user_id) select channel_id, $2 from directory_rooms where user_id = $1 on conflict do nothing`,
+		`update directory_rules set created_by = $2 where created_by = $1`,
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q, from, to); err != nil {

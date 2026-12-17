@@ -289,3 +289,136 @@ func TestSealedOverSealedSealsOnce(t *testing.T) {
 		t.Fatal("sealed with the keys of the store underneath")
 	}
 }
+
+// A file kept plain that begins as a sealed file does - one uploaded on
+// purpose, or a sealed file of another server - is kept behind the head that
+// says it is plain, and reads back whole: on a server without a key it is
+// never taken for a sealed one and refused, and with a key set later it is
+// sealed as any other. Its own bytes are what every offset reads.
+func TestAPlainFileThatLooksSealed(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	disk, err := New(Settings{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(s Store, k string) []byte {
+		t.Helper()
+		o, err := s.Open(ctx, k)
+		if err != nil {
+			t.Fatalf("open %s: %v", k, err)
+		}
+		defer o.Close()
+		b, err := io.ReadAll(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	first := filesWith(t, testKeyA)
+	// a sealed file of this very key, and of another: what somebody uploads
+	donor := key()
+	body := bytes.Repeat([]byte("a file of another server "), 5000)
+	if _, err := Sealed(disk, filesWith(t, testKeyB)).Put(ctx, donor, bytes.NewReader(body), int64(len(body)), PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	foreign := read(Raw(disk), donor)
+	magic := sealed.PlainHeader()[:8]
+	uploads := map[string][]byte{
+		"a sealed file of another key": foreign,
+		"the magic alone":              magic,
+		"the magic and version 1":      append(append([]byte(nil), magic...), 1, 0xde, 0xad, 0xbe, 0xef),
+		"the magic and version 0":      append(append([]byte(nil), magic...), 0, 'x'),
+		"seven bytes of it":            magic[:7],
+		"nothing":                      {},
+	}
+
+	plain := Sealed(disk, (&sealed.Keyring{}).Files())
+	keys := map[string]string{}
+	for what, b := range uploads {
+		k := key()
+		keys[what] = k
+		info, err := plain.Put(ctx, k, bytes.NewReader(b), int64(len(b)), PutOptions{Max: int64(len(b)) + 1})
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if info.Size != int64(len(b)) {
+			t.Errorf("%s: put says %d bytes, not %d", what, info.Size, len(b))
+		}
+		if got := read(plain, k); !bytes.Equal(got, b) {
+			t.Errorf("%s: read back %d bytes, not the %d sent", what, len(got), len(b))
+		}
+		if _, isSealed, _ := Form(ctx, plain, k); isSealed {
+			t.Errorf("%s: taken for a sealed file", what)
+		}
+		if info, err := plain.Stat(ctx, k); err != nil || info.Size != int64(len(b)) {
+			t.Errorf("%s: stat %d %v", what, info.Size, err)
+		}
+	}
+	// marked only where it had to be: a file that does not begin with the
+	// magic is kept byte for byte as it came
+	if raw := read(Raw(disk), keys["seven bytes of it"]); !bytes.Equal(raw, magic[:7]) {
+		t.Errorf("a file that is not the magic was marked: %q", raw)
+	}
+	if raw := read(Raw(disk), keys["a sealed file of another key"]); !bytes.HasPrefix(raw, sealed.PlainHeader()) {
+		t.Error("a file that begins with the magic was kept unmarked")
+	}
+
+	// every offset of the file is its own, none of the head's
+	o, err := plain.Open(ctx, keys["a sealed file of another key"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at, err := o.Seek(100, io.SeekStart); err != nil || at != 100 {
+		t.Fatalf("seek: %d %v", at, err)
+	}
+	piece := make([]byte, 20)
+	io.ReadFull(o, piece)
+	if !bytes.Equal(piece, foreign[100:120]) {
+		t.Error("a range of a marked file is not the file's")
+	}
+	if at, err := o.Seek(-10, io.SeekEnd); err != nil || at != int64(len(foreign))-10 {
+		t.Errorf("seek from the end: %d %v", at, err)
+	}
+	if _, err := o.Seek(-1, io.SeekStart); err == nil {
+		t.Error("a seek before the start was let through")
+	}
+	if at, err := o.Seek(-int64(len(foreign))-5, io.SeekEnd); err == nil {
+		t.Errorf("a seek into the head was let through: %d", at)
+	}
+	o.Close()
+
+	// a key is set, and the pass seals them: they open as what was sent
+	s := Sealed(disk, first)
+	for what, k := range keys {
+		if err := Reseal(ctx, s, k); err != nil {
+			t.Fatalf("%s: reseal: %v", what, err)
+		}
+		if id, isSealed, _ := Form(ctx, s, k); !isSealed || id != first.KeyID() {
+			t.Errorf("%s: not sealed by the pass", what)
+		}
+		if !bytes.Equal(read(s, k), uploads[what]) {
+			t.Errorf("%s: sealed, does not read back", what)
+		}
+	}
+
+	// and unsealed again, the key only a previous one: plain, marked where
+	// it begins with the magic, and read back whole without any key
+	vars := map[string]string{"SESSION_SECRET": "a session secret of thirty two characters at least", "DATA_KEY_PREVIOUS": testKeyA}
+	ring, _, err := sealed.Load(func(k string) string { return vars[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ring.Files().Seals() {
+		t.Fatal("a previous key alone seals")
+	}
+	going := Sealed(disk, ring.Files())
+	for what, k := range keys {
+		if err := Reseal(ctx, going, k); err != nil {
+			t.Fatalf("%s: unseal: %v", what, err)
+		}
+		if !bytes.Equal(read(plain, k), uploads[what]) {
+			t.Errorf("%s: unsealed, does not read back without a key", what)
+		}
+	}
+}

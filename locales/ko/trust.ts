@@ -1,0 +1,23 @@
+// Korean: 0.9 - passkeys as a second step only, files at rest in the security log, the identity provider's rules and export
+export const trust: Record<string, string> = {
+  "A passkey is your second step, after your password: this server's name and your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for. On this server it does not sign you in by itself.": "패스키는 비밀번호 다음의 2단계 인증이에요. 이 서버의 이름과, 패스키를 보관한 기기의 지문·얼굴·PIN을 쓰고, 비슷하게 꾸민 사이트가 빼앗아 갈 것은 없어요. 이 서버에서는 그것만으로 로그인하지 않아요.",
+  "A passkey is a second step too, after your password: your fingerprint, face or the PIN of the device that keeps it, and nothing a look-alike site can ask for.": "패스키도 비밀번호 다음의 2단계 인증이 돼요. 패스키를 보관한 기기의 지문·얼굴·PIN을 쓰고, 비슷하게 꾸민 사이트가 빼앗아 갈 것은 없어요.",
+  "None yet. A passkey is kept by your phone, your computer or a security key, and asked for with your fingerprint, face or PIN: on this server, a second step after your password. Nothing to type, and nothing a look-alike site can ask for.": "아직 없어요. 패스키는 휴대폰, 컴퓨터, 보안 키에 보관되고 지문·얼굴·PIN으로 써요. 이 서버에서는 비밀번호 다음의 2단계 인증이에요. 입력할 것도 없고, 비슷하게 꾸민 사이트가 빼앗아 갈 것도 없어요.",
+  "Passkeys: {state}": "패스키: {state}",
+  "the second step after the password only - PASSKEYS=second-step": "비밀번호 다음의 2단계 인증만 - PASSKEYS=second-step",
+  "a sign-in by themselves, or the second step after the password": "그것만으로 로그인, 또는 비밀번호 다음의 2단계 인증",
+  "off - PUBLIC_URL must name this server's host": "꺼짐 - PUBLIC_URL에 이 서버의 호스트가 있어야 함",
+  "a passkey alone does not sign in here": "여기서는 패스키만으로 로그인할 수 없음",
+  "a passkey here is the step after your password: sign in with the password first": "여기서 패스키는 비밀번호 다음 단계예요. 먼저 비밀번호로 로그인하세요",
+  "Files are sealed where they are kept from now on, with key": "이제부터 파일을 보관하는 곳에서 암호화함, 키",
+  "The key files are sealed with changed:": "파일을 암호화하는 키가 바뀜:",
+  "Every file kept before is sealed now:": "이전에 보관된 파일을 모두 암호화함:",
+  "Files are kept as they come from now on: the server started without DATA_KEY": "이제부터 파일을 보낸 그대로 보관함: 서버가 DATA_KEY 없이 시작됨",
+  "Every sealed file was written back as it came:": "암호화된 파일을 모두 보낸 그대로 다시 씀:",
+  "Files at rest": "보관된 파일",
+  "key {key}: {sealed} sealed that were kept as they came, {again} sealed again, {bad} that cannot be opened": "키 {key}: 보낸 그대로 보관되어 있던 {sealed}개 암호화, {again}개 다시 암호화, 열 수 없는 파일 {bad}개",
+  "{files} files, the words of {words}, and {bad} that cannot be opened": "파일 {files}개, 파일 {words}개에서 읽어 낸 글자, 열 수 없는 파일 {bad}개",
+  "no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.": "더 이상 {rooms}에 들이지 않습니다: 보관되었거나, 비공개가 되었거나, 규칙을 작성한 사람이 닿을 수 없게 되었습니다. 열어야 할 방을 넣어 다시 저장하세요.",
+  "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address": "건: SCIM 토큰(어느 것도 자신이 여는 서버 밖으로 나가지 않음). 소유자가 여기 ID 공급자에서 새로 만들어 이 서버의 주소와 함께 공급자에게 줍니다",
+  "rules of the identity provider, or people and groups it holds, that this server does not take or holds already": "건: 이 서버가 받지 않거나 이미 가지고 있는 ID 공급자 규칙, 또는 공급자가 관리하는 사람과 그룹",
+};

@@ -4,11 +4,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -328,5 +330,99 @@ func TestTransferFromSlack(t *testing.T) {
 	}
 	if codes["slack-files"] != 1 || codes["thread-missing"] != 1 || codes["slack-notices"] != 1 {
 		t.Errorf("what was left out: %v", report.Skipped)
+	}
+}
+
+// What the identity provider decided goes with the workspace and comes back:
+// the rules, the owner's word, what it gave whom, the people and groups it
+// holds over SCIM under the provider's ids. A SCIM token does not: neither
+// it nor its hash is in the archive, and the report says it is to be made
+// again.
+func TestTransferCarriesTheDirectory(t *testing.T) {
+	openForLog(t)
+	ctx := context.Background()
+	useStore(t)
+	w := &world{t: t, ctx: ctx}
+	defer w.cleanup()
+
+	owner, member := w.user("Olga", true), w.user("Marco", false)
+	ws := w.id(`insert into workspaces (slug, name, directory_decides) values ($1, 'Origin', true) returning id`, "dirx-"+randomHex(4))
+	w.wss = append(w.wss, ws)
+	w.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')`, ws, owner, member)
+	general := w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2) returning id`, ws, owner)
+	w.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, general, member)
+	group := w.id(`insert into user_groups (workspace_id, handle, name, created_by) values ($1, 'engineering', 'Engineering', $2) returning id`, ws, owner)
+	w.exec(`insert into user_group_members (group_id, user_id) values ($1, $2)`, group, member)
+	w.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, 'Engineering', 'member', $2, $3), ($1, 'Readers', null, '{}', $3)`,
+		ws, []int64{general}, owner)
+	w.exec(`insert into directory_roles (workspace_id, user_id, role) values ($1, $2, 'member')`, ws, member)
+	w.exec(`insert into directory_rooms (channel_id, user_id) values ($1, $2)`, general, member)
+	personID, groupID := randomHex(16), randomHex(16)
+	w.exec(`insert into scim_users (workspace_id, id, user_id, external_id, user_name, email, given_name, family_name, display_name, active, made)
+	        values ($1, $2, $3, 'okta-00u1', 'marco@example.test', 'marco@example.test', 'Marco', 'Rossi', 'Marco R.', true, false)`, ws, personID, member)
+	w.exec(`insert into scim_groups (workspace_id, id, group_id, external_id, display_name) values ($1, $2, $3, 'okta-00g1', 'Engineering')`, ws, groupID, group)
+	tokenHash := "c0ffee" + randomHex(29)
+	w.exec(`insert into scim_tokens (workspace_id, token_hash, created_by) values ($1, $2, $3)`, ws, tokenHash, owner)
+
+	path := filepath.Join(t.TempDir(), "export.zip")
+	f, _ := os.Create(path)
+	if err := writeWorkspaceArchive(ctx, f, ws, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var whole strings.Builder
+	for _, e := range zr.File {
+		rc, _ := e.Open()
+		raw, _ := io.ReadAll(rc)
+		rc.Close()
+		whole.Write(raw)
+	}
+	zr.Close()
+	if strings.Contains(whole.String(), tokenHash) {
+		t.Fatal("a SCIM token's hash is in the export")
+	}
+	if !strings.Contains(whole.String(), personID) || !strings.Contains(whole.String(), `"scimTokens": 1`) {
+		t.Errorf("the export does not carry the directory: %.400s", whole.String())
+	}
+
+	report, copy, err := importInto(t, w, "import", path, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decides bool
+	var rules, roles, rooms, people, groups, tokens int
+	var ruleRooms, ruleBy string
+	db.DB.QueryRow(`select directory_decides,
+	                       (select count(*) from directory_rules where workspace_id = w.id),
+	                       (select count(*) from directory_roles where workspace_id = w.id and role = 'member'),
+	                       (select count(*) from directory_rooms d join channels c on c.id = d.channel_id where c.workspace_id = w.id and c.slug = 'general'),
+	                       (select count(*) from scim_users s where s.workspace_id = w.id and s.id = $2 and s.external_id = 'okta-00u1' and s.active),
+	                       (select count(*) from scim_groups s join user_groups g on g.id = s.group_id where s.workspace_id = w.id and s.id = $3 and g.handle = 'engineering'),
+	                       (select count(*) from scim_tokens where workspace_id = w.id),
+	                       (select coalesce(string_agg(c.slug, ','), '') from directory_rules r join channels c on c.id = any(r.rooms) where r.workspace_id = w.id),
+	                       (select coalesce(string_agg(distinct created_by::text, ','), '') from directory_rules where workspace_id = w.id)
+	                  from workspaces w where w.id = $1`, copy, personID, groupID).
+		Scan(&decides, &rules, &roles, &rooms, &people, &groups, &tokens, &ruleRooms, &ruleBy)
+	if !decides || rules != 2 || roles != 1 || rooms != 1 || people != 1 || groups != 1 || tokens != 0 || ruleRooms != "general" || ruleBy != strconv.FormatInt(owner, 10) {
+		t.Errorf("what came back: decides %v rules %d roles %d rooms %d people %d groups %d tokens %d rule rooms %q by %q",
+			decides, rules, roles, rooms, people, groups, tokens, ruleRooms, ruleBy)
+	}
+	saidTokens := false
+	for _, s := range report.Skipped {
+		saidTokens = saidTokens || (s.Code == "scim-tokens" && s.Count == 1)
+	}
+	if !saidTokens {
+		t.Errorf("the report does not say the SCIM token is to be made again: %+v", report.Skipped)
+	}
+
+	// a provider that decided nothing writes nothing
+	plain := w.id(`insert into workspaces (slug, name) values ($1, 'Plain') returning id`, "plain-"+randomHex(4))
+	w.wss = append(w.wss, plain)
+	if d, err := exportDirectory(ctx, plain, func(sql.NullInt64) string { return "" }); err != nil || d != nil {
+		t.Errorf("a workspace without a directory exports %+v %v", d, err)
 	}
 }

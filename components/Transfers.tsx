@@ -30,6 +30,8 @@ const SKIPPED: Record<string, string> = {
   "groups": "groups whose handle is taken or is not one",
   "emoji": "emoji whose name or picture this server does not take",
   "rooms": "rooms of a kind piazza does not have",
+  "scim-tokens": "SCIM tokens: none leaves the server it opens. An owner makes a new one here, under Identity provider, and gives it to the provider with this server's address",
+  directory: "rules of the identity provider, or people and groups it holds, that this server does not take or holds already",
 };
 
 const done = (t: Transfer) => t.state === "done" || t.state === "failed";

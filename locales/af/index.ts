@@ -15,6 +15,7 @@ import { bots } from "./bots";
 import { passkeys } from "./passkeys";
 import { directory } from "./directory";
 import { atrest } from "./atrest";
+import { trust } from "./trust";
 
 
-export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest };
+export const af: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust };
