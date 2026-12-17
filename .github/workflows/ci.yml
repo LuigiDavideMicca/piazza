@@ -191,7 +191,7 @@ jobs:
           OIDC_GROUPS_CLAIM: groups
           SCIM: "on"
           OUTGOING_HOOKS: any
-          INSTANCE_ADMINS: jobsadmin,dataadmin,govadmin
+          INSTANCE_ADMINS: jobsadmin,dataadmin,govadmin,moveadmin
         run: |
           bun run start > app5.log 2>&1 & echo $! > app.pid
           for i in $(seq 1 60); do curl -fs http://localhost:3000/login > /dev/null && break; sleep 1; done
@@ -200,6 +200,8 @@ jobs:
           bun probes/directory.ts http://localhost:3000
           bun probes/bots.ts http://localhost:3000
           bun probes/data.ts http://localhost:3000
+          # Mattermost, Discord and Slack with its files, brought in from the fixtures
+          bun probes/movein.ts http://localhost:3000
           bun probes/jobs.ts http://localhost:3000
           # an admin's deletion written down, what a token may call, retention by room and its preview,
           # legal holds, reports that open no room, and the settings of the admin page
