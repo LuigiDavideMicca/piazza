@@ -19,6 +19,7 @@ import { ownName, QUICK, rememberEmoji } from "@/lib/emoji";
 import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, useHydrated, type Inline } from "@/lib/format";
 import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
+import { fit, held, place, restore, WINDOW, type End, type Place } from "@/lib/window";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -733,7 +734,12 @@ export function Room({
   }, [touched]);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const keep = useRef<number | null>(null);
+  // where the reader stood, to stand there again once the page has changed
+  // above them: an earlier page read in, the oldest messages let go
+  const stood = useRef<Place | null>(null);
+  // which end of the window gives way when it is too long: the newest only
+  // right after an earlier page came in at its head
+  const drop = useRef<End>("older");
   const latest = useRef(0);
   latest.current = messages.length ? messages[messages.length - 1].id : 0;
   const past = useRef(false);
@@ -776,7 +782,9 @@ export function Room({
       try {
         for (let round = 0; round < 6; round++) {
           const res = await fetch(`${base}/messages?limit=200${latest.current ? `&after=${latest.current}` : ""}`);
-          if (!res.ok || gone) break;
+          // the window may have become one into the past meanwhile, holding
+          // the reader where they were: what follows is no longer its foot
+          if (!res.ok || gone || past.current) break;
           const page: MessageList = await res.json();
           const more = page.messages ?? [];
           if (more.length === 0) break;
@@ -994,12 +1002,26 @@ export function Room({
       const id = landing.current;
       landing.current = 0;
       show(id, false);
-    } else if (keep.current !== null) {
-      el.scrollTop = el.scrollHeight - keep.current;
-      keep.current = null;
+    } else if (stood.current) {
+      restore(el, "m-", stood.current);
+      stood.current = null;
     } else if (pinned.current) {
       el.scrollTop = el.scrollHeight;
     }
+    // the page holds a window of the room, not all of it read so far: past
+    // WINDOW messages it lets go of one end, and says there is more there.
+    // Never of the message being read, edited, touched, shown or focused
+    const end = drop.current;
+    drop.current = "older";
+    if (messages.length <= WINDOW) return;
+    const here = pinned.current ? null : place(el, "m-");
+    const cut = fit(messages, end, [flash, touched, here?.id ?? 0, ...held(el, "m-")].filter(Boolean));
+    if (cut.list === messages) return;
+    stood.current = here;
+    if (cut.older) setHasMore(true);
+    // a window into the past, as after a jump: what is said now is counted
+    if (cut.newer) setHasNewer(true);
+    setMessages(cut.list);
   }, [messages]);
 
   async function earlier() {
@@ -1010,7 +1032,8 @@ export function Room({
       if (res.ok) {
         const page: MessageList = await res.json();
         const el = scroller.current;
-        if (el) keep.current = el.scrollHeight - el.scrollTop;
+        stood.current = el ? place(el, "m-") : null;
+        drop.current = "newer";
         noteWaits(page);
         setMessages((list) => merge(list, page.messages ?? []));
         setHasMore(page.hasMore);

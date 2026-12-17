@@ -8,6 +8,7 @@ import { CALLS } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { reading } from "@/lib/threads";
 import { draftKey } from "@/lib/drafts";
+import { fit, held, place, restore, WINDOW, type End, type Place } from "@/lib/window";
 
 const GROUP_WITHIN = 5 * 60_000;
 
@@ -57,7 +58,9 @@ export function ThreadPlace({
   const [touched, setTouched] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const keep = useRef<number | null>(null);
+  // where the reader stood, and which end of the window gives way: as in the room
+  const stood = useRef<Place | null>(null);
+  const drop = useRef<End>("older");
   // where to stand once a page is on the screen: an answer, or -1 for the end
   const landing = useRef(0);
   const past = useRef(false);
@@ -186,12 +189,23 @@ export function ThreadPlace({
         pinned.current = true;
         el.scrollTop = el.scrollHeight;
       }
-    } else if (keep.current !== null) {
-      el.scrollTop = el.scrollHeight - keep.current;
-      keep.current = null;
+    } else if (stood.current) {
+      restore(el, "t-", stood.current);
+      stood.current = null;
     } else if (pinned.current) {
       el.scrollTop = el.scrollHeight;
     }
+    // a window of the thread, as the room holds one of the room
+    const end = drop.current;
+    drop.current = "older";
+    if (answers.length <= WINDOW) return;
+    const here = pinned.current ? null : place(el, "t-");
+    const cut = fit(answers, end, [flash, touched, here?.id ?? 0, ...held(el, "t-")].filter(Boolean));
+    if (cut.list === answers) return;
+    stood.current = here;
+    if (cut.older) setHasMore(true);
+    if (cut.newer) setHasNewer(true);
+    setAnswers(cut.list);
   }, [answers, root]);
 
   const page = async (query: string, older: boolean) => {
@@ -202,7 +216,10 @@ export function ThreadPlace({
       if (!res.ok) return;
       const found: Thread = await res.json();
       const el = scroller.current;
-      if (older && el) keep.current = el.scrollHeight - el.scrollTop;
+      if (older && el) {
+        stood.current = place(el, "t-");
+        drop.current = "newer";
+      }
       setAnswers((list) => merge(list, found.answers ?? []));
       if (older) setHasMore(found.hasMore);
       else setHasNewer(found.hasNewer);
@@ -232,7 +249,18 @@ export function ThreadPlace({
     onReply: (message) => setReplyingTo(message.id === rootId ? null : message),
     onJump: (id) => {
       const target = document.getElementById(`t-${id}`);
-      if (!target) return;
+      if (!target) {
+        // an answer the window has let go of, or never held: read with what surrounds it
+        fetch(`${at}?around=${id}`)
+          .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+          .then((found: Thread) => {
+            take(found, id);
+            setFlash(id);
+            setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
+          })
+          .catch(() => {});
+        return;
+      }
       target.scrollIntoView({ block: "center", behavior: "smooth" });
       setFlash(id);
       setTimeout(() => setFlash((now) => (now === id ? 0 : now)), 2600);
