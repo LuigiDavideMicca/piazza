@@ -247,7 +247,7 @@ Each service of the compose file is held to what it needs, and a bug in one of t
 
 None of them may gain a privilege (`no-new-privileges`). Every log is rotated by docker, five files of 50 MB per service. The app's code in the image is root's, so the app reads it and cannot change it. caddy still runs as root inside its container, with one capability and no other: its volumes from before 0.9 are root's, and a caddy of another user would not read the certificates it already has.
 
-caddy and the app share a network of their own, `edge` (`10.213.77.0/29`, caddy at `.2`); the app believes `X-Forwarded-For` from caddy's address and from itself, and from no one else (`BORGO_TRUSTED_PROXIES`). Where that network is taken on the machine, `PIAZZA_EDGE_SUBNET` and `PIAZZA_EDGE_CADDY` move it. The app's port is published on `127.0.0.1` as shipped (`PIAZZA_BIND`): a port docker publishes goes around the machine's firewall.
+caddy and the app share a network of their own, `edge` (`10.213.77.0/29`, caddy at `.6`); the app believes `X-Forwarded-For` from caddy's address and from itself, and from no one else (`BORGO_TRUSTED_PROXIES`). Where that network is taken on the machine, `PIAZZA_EDGE_SUBNET`, `PIAZZA_EDGE_RANGE` (the part docker hands out by itself, `10.213.77.0/30`) and `PIAZZA_EDGE_CADDY` (outside that part) move it. The app's port is published on `127.0.0.1` as shipped (`PIAZZA_BIND`): a port docker publishes goes around the machine's firewall.
 
 ## Backups
 

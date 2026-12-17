@@ -47,7 +47,7 @@ A round of attacks on 0.8.0 (input, resources and the view from outside) found w
 - **Calls through your relay must be tried after the update**, from a phone on a mobile network, before you count on them: the relay is a new version with new flags. Set `VOICE_TURN_LISTEN_IPS` to this machine's public addresses (an IPv4 and an IPv6, `ip -brief address`).
 - **`PIAZZA_BIND`**: an `.env` that sets it keeps what it says. One that set `0.0.0.0` with a domain in front should now say `127.0.0.1`; one without a domain that needs the port from other machines sets `0.0.0.0` knowingly.
 - **A proxy of your own** in front of the app, instead of the shipped caddy: set `BORGO_TRUSTED_PROXIES` to its address, or the attempt limits count every visitor as the proxy.
-- **The network `10.213.77.0/29`**: where it is taken on this machine, set `PIAZZA_EDGE_SUBNET` and `PIAZZA_EDGE_CADDY` (an address in it) in `.env`.
+- **The network `10.213.77.0/29`**: where it is taken on this machine, set `PIAZZA_EDGE_SUBNET`, `PIAZZA_EDGE_RANGE` and `PIAZZA_EDGE_CADDY` in `.env` (`.env.example` says how they go together).
 - **Memory**: the app 1 GB, the database 768 MB, caddy and the relay 256 MB, the backup 512 MB, each settable (`.env.example`, *the containers*). A database with a large `shared_buffers` of its own needs `PIAZZA_DB_MEMORY` raised with it.
 - **The containers' hardening** is new for the database in particular: try the update on a copy first if your database is large or its volume was made by hand.
 
