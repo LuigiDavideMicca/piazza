@@ -4,7 +4,7 @@ What you need, the one command, and what comes after it: a domain, mail, who may
 
 ## What it takes
 
-- A machine that runs Docker: a small VPS, a mini pc under a desk, a Raspberry Pi 4 or 5 (the image is built for amd64 and arm64). 1 GB of memory is enough for a team; the disk is whatever your files will weigh.
+- A machine that runs Docker: a small VPS, a mini pc under a desk, a Raspberry Pi 4 or 5 (the image is built for amd64 and arm64). [How big a server](sizing.md) has what was measured: 2,200 people connected at once and about 35 messages a second, on 2 cores, with the app under 200 MiB. The disk is whatever your files will weigh.
 - For https: a domain whose DNS points at the machine, and ports 80 and 443 reachable from the internet.
 
 piazza is three containers: the app (one Go binary answering the port, one Bun process rendering pages behind it), Postgres 18, and - when you ask for https - Caddy in front. The backup profile, which the installer starts, adds a fourth that writes the nightly backups.

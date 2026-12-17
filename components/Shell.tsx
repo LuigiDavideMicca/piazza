@@ -533,7 +533,7 @@ export function Shell({
               {view.reportsOpen > 0 && <span className="badge mention">{view.reportsOpen}</span>}
             </a>
           )}
-          {view.personalTokens && view.workspace.role !== "guest" && (
+          {view.personalTokens && view.workspace.role !== "guest" && !me.demo && (
             <a href={href("/w/[slug]/tokens", { slug })} className={active === "tokens" ? "row current" : "row"}>
               <Icon name="lock" size={16} /> {t("Your tokens")}
             </a>
@@ -594,7 +594,7 @@ export function Shell({
         </section>
 
         <footer className="portico-foot">
-          <a className="me" href="/settings" title={t("Your profile and settings")}>
+          <a className="me" href={me.demo ? undefined : "/settings"} title={me.demo ? undefined : t("Your profile and settings")}>
             <Tile id={me.userId} name={self?.displayName ?? me.displayName} src={self?.avatar} online />
             <span className="row-name">
               {self?.displayName ?? me.displayName}
@@ -606,10 +606,13 @@ export function Shell({
           </a>
           <div className="foot-actions">
             <PhaseSwitch />
-            <a href="/app" className="ghost" title={t("All your workspaces")}>
-              <Icon name="arrow" size={16} />
-              <span>{t("workspaces")}</span>
-            </a>
+            {/* a visitor of the demo has no other workspace, and no account to keep */}
+            {!me.demo && (
+              <a href="/app" className="ghost" title={t("All your workspaces")}>
+                <Icon name="arrow" size={16} />
+                <span>{t("workspaces")}</span>
+              </a>
+            )}
             <button type="button" className="ghost" onClick={logout}>
               {t("log out")}
             </button>
@@ -619,6 +622,14 @@ export function Shell({
 
       <div className="scrim" onClick={() => setOpen(false)} />
       <div className="stage">
+        {me.demo && (
+          // a visitor of the demo is told, on every page, what it is (api/demo.go)
+          <p className="demo-banner" role="note">
+            <Icon name="clock" size={16} />
+            <span>{t("This is a demo: it is wiped every night. Don't write anything private.")}</span>
+            <a href="/#host">{t("Host your own")}</a>
+          </p>
+        )}
         {view.voice && <VoiceBar members={members} meId={me.userId} />}
         {children}
       </div>

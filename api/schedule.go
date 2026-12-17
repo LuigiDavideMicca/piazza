@@ -65,6 +65,10 @@ func StartSchedule() {
 	borgo.Cron("@every 1m", "piazza.settings", func(ctx context.Context) error {
 		return loadSettings(ctx)
 	})
+
+	// DEMO=on: the demo made at the start and again every night, and its
+	// visitors let go when nobody uses them (api/demo.go)
+	demoSchedule(shared)
 }
 
 func sweepAll(ctx context.Context) {

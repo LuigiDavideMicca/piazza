@@ -138,6 +138,7 @@ func init() {
 	borgo.Handle("POST /api/admin/users/{user}/reset-link", adminResetLink)
 	borgo.Handle("POST /api/admin/users/{user}/suspend", adminSuspend)
 	borgo.Handle("POST /api/admin/users/{user}/two-step-off", adminOffTwoStep)
+	borgo.Handle("POST /api/demo", enterDemo)
 	borgo.Handle("POST /api/hooks/{token}", postWebhook)
 	borgo.Handle("POST /api/hooks/{token}/slack", postSlackWebhook)
 	borgo.Handle("POST /api/imports", createImport)

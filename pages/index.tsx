@@ -191,10 +191,16 @@ export default function Landing({ instance }: { instance: Instance }) {
           <p className="lead">{t("The team chat you run yourself: workspaces, rooms, threads, calls and files on one small server, with every word kept where you put it.")}</p>
           <div className="cta">
             {enter}
+            {instance.demo && (
+              <a className="button quiet-button" href="/demo">
+                {t("Try the demo")}
+              </a>
+            )}
             <a className="button quiet-button" href="#host">
               {t("Host it yourself")}
             </a>
           </div>
+          {instance.demo && <p className="hero-note">{t("The demo needs no account, and is wiped every night.")}</p>}
           {!open && (
             <p className="hero-note">
               {instance.signups === "invite" ? t("Accounts on this server start from an invite link.") : t("This server is not taking new accounts.")}

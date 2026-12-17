@@ -22,8 +22,10 @@ type Stats struct {
 func stats(w http.ResponseWriter, r *http.Request) {
 	var s Stats
 	err := db.DB.QueryRowContext(r.Context(),
-		`select (select count(*) from workspaces), (select count(*) from channels),
-		        (select count(*) from messages where deleted_at is null), (select count(*) from users)`,
+		// the demo's are made up, and counted nowhere
+		`select (select count(*) from workspaces where not demo), (select count(*) from channels c where `+outsideDemo("c")+`),
+		        (select count(*) from messages m join channels c on c.id = m.channel_id where m.deleted_at is null and `+outsideDemo("c")+`),
+		        (select count(*) from users where demo = '')`,
 	).Scan(&s.Workspaces, &s.Channels, &s.Messages, &s.People)
 	if err != nil {
 		borgo.JSON(w, http.StatusInternalServerError, ErrorBody{Error: "could not read the numbers"})

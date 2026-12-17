@@ -154,6 +154,11 @@ func sendMail(ctx context.Context, ex jobs.Executor, key, to, subject, body stri
 	if !mailEnabled() {
 		return nil
 	}
+	// .invalid is a name no letter reaches (RFC 2606): the addresses of the
+	// demo's people, of bots and of placeholders. Not even tried
+	if undeliverable(to) {
+		return nil
+	}
 	body += "\n\n--\n" + instance.publicURL + "\n"
 	return enqueue(ctx, ex, "mail", key, letterJob{To: to, Subject: subject, Body: body})
 }
@@ -248,4 +253,9 @@ func sweepEmailTokens(ctx context.Context) {
 		`delete from email_tokens where expires_at < now() - interval '1 day' or used_at < now() - interval '1 day'`); err != nil {
 		borgo.LogContext(ctx).Error("sweep email tokens", "err", err)
 	}
+}
+
+// undeliverable says whether an address is one no letter can reach
+func undeliverable(to string) bool {
+	return strings.HasSuffix(strings.ToLower(strings.TrimSpace(to)), ".invalid")
 }

@@ -11,6 +11,8 @@ declare module "borgo-framework" {
     sso?: boolean;
     // which of its person's sign-ins this browser is
     sid?: string;
+    // a visitor of the demo (api/demo.go): the pages say so on every screen
+    demo?: boolean;
   }
 }
 

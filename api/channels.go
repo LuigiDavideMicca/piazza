@@ -452,7 +452,7 @@ func peopleFor(ctx context.Context, m Membership) ([]Person, error) {
 
 //borgo:route GET /api/w/{workspace}
 func viewWorkspace(w http.ResponseWriter, r *http.Request) {
-	_, m, ok := require(w, r, RoleGuest)
+	me, m, ok := require(w, r, RoleGuest)
 	if !ok {
 		return
 	}
@@ -460,6 +460,10 @@ func viewWorkspace(w http.ResponseWriter, r *http.Request) {
 		Voice: voiceConfig.On, VoiceMax: voiceConfig.Max, VoiceRelay: voiceConfig.Relay(),
 		VoiceMessages: live().voiceMessages, VoiceMessageSeconds: live().voiceMessageSeconds, FileSearch: live().fileSearch,
 		Reports: live().reports, ReportsOpen: reportsWaiting(r.Context(), m), ReportContact: reportContact(), PersonalTokens: live().personalTokens}
+	// a visitor of the demo is offered no call and no token: api/demoroutes.go closes both
+	if me.Demo {
+		view.Voice, view.PersonalTokens = false, false
+	}
 	err := db.DB.QueryRowContext(r.Context(), `select name from workspaces where id = $1`, m.WorkspaceID).Scan(&view.Workspace.Name)
 	if err == nil {
 		view.Channels, err = channelsFor(r.Context(), m)

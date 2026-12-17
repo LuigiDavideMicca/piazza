@@ -234,11 +234,13 @@ type Instance struct {
 	// files are sealed where they are kept: the privacy page says so, and
 	// says what that does not hide
 	FilesSealed bool `json:"filesSealed"`
+	// DEMO=on: the landing offers "Try the demo" (api/demo.go)
+	Demo bool `json:"demo"`
 }
 
 func instanceEmpty(ctx context.Context) bool {
 	var any bool
-	if err := db.DB.QueryRowContext(ctx, `select exists (select 1 from users)`).Scan(&any); err != nil {
+	if err := db.DB.QueryRowContext(ctx, `select exists (select 1 from users where demo = '')`).Scan(&any); err != nil {
 		return false
 	}
 	return !any
@@ -291,6 +293,7 @@ func readInstanceInfo(w http.ResponseWriter, r *http.Request) {
 		AccessibilityStatus:  live().accessibilityStatus,
 		AccessibilityNotes:   live().accessibilityNotes,
 		FilesSealed:          sealed.Ring().Files().Seals(),
+		Demo:                 demoOn(),
 	})
 }
 
