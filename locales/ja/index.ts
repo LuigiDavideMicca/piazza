@@ -21,5 +21,7 @@ import { limits } from "./limits";
 import { moving } from "./moving";
 import { look } from "./look";
 import { roles } from "./roles";
+import { desktop } from "./desktop";
+import { front } from "./front";
 
-export const ja: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles };
+export const ja: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz, ...limits, ...moving, ...look, ...roles, ...desktop, ...front };
