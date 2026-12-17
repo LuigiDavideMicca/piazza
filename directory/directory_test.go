@@ -94,3 +94,19 @@ func with(f Facts, change func(*Facts)) Facts {
 	change(&f)
 	return f
 }
+
+// A room a rule names and no longer opens - deleted, archived, made private
+// since - lets nobody new in, and what the rule let in before is kept: the
+// decision carries it apart from the rooms to open.
+func TestARoomARuleNoLongerOpensIsKeptNotOpened(t *testing.T) {
+	stale := []Rule{{Group: "Engineering", Role: Member, Rooms: []int64{7}, Stale: []int64{13}}, {Group: "Design", Stale: []int64{13, 21}}}
+	d := Decide(Facts{Linked: true, ProviderKnown: true, ProviderGroups: []string{"engineering", "design"}, Rules: stale})
+	if d.Move != Join || !slices.Equal(d.Rooms, []int64{7}) || !slices.Equal(d.Kept, []int64{13, 21}) {
+		t.Errorf("%+v", d)
+	}
+	// in no group of those rules, nothing is kept for them
+	d = Decide(Facts{Role: Member, Linked: true, ProviderKnown: true, ProviderGroups: []string{"sales"}, Rules: stale})
+	if len(d.Kept) != 0 || !d.SettleRooms {
+		t.Errorf("%+v", d)
+	}
+}

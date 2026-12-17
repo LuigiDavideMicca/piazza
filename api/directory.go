@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -235,9 +237,29 @@ func facts(ctx context.Context, q querier, workspaceID, userID int64) (directory
 	return f, slug, err
 }
 
+// ruleRoomsOpen is the rooms of a rule (r) that it still opens when it is
+// applied, as a list of ids. The rooms were checked when the rule was saved,
+// by the hand that wrote it, as an invite's are (checkInviteRooms); here
+// they are checked again for what may have changed since. A room deleted
+// is gone from channels, and one archived opens nothing. A public room
+// opens as it did. A private room opens only while the rule's writer is
+// still an admin here and still in it: a room made private since, or one
+// its writer has left or may no longer open to others, is skipped, and so
+// is every private room of a rule whose writer's account is gone.
+const ruleRoomsOpen = `
+	coalesce((select array_to_string(array_agg(c.id order by c.id), ',') from channels c
+	  where c.workspace_id = r.workspace_id and c.id = any(r.rooms) and c.kind in ('public', 'private') and c.archived_at is null
+	    and (c.kind = 'public' or exists (
+	         select 1 from memberships o join channel_members cm on cm.user_id = o.user_id and cm.channel_id = c.id
+	          where o.workspace_id = c.workspace_id and o.user_id = r.created_by and o.role in ('admin', 'owner')))), '')`
+
+// rulesOf is a workspace's rules as they apply now: each with the rooms it
+// still opens, and apart from them the rooms it names and no longer opens,
+// which are said once in the server's log and skipped
 func rulesOf(ctx context.Context, q querier, workspaceID int64) ([]directory.Rule, error) {
 	rows, err := q.QueryContext(ctx,
-		`select group_name, coalesce(role, ''), array_to_string(rooms, ',') from directory_rules where workspace_id = $1 order by id`, workspaceID)
+		`select r.id, r.group_name, coalesce(r.role, ''), array_to_string(r.rooms, ','), `+ruleRoomsOpen+`
+		   from directory_rules r where r.workspace_id = $1 order by r.id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,14 +267,37 @@ func rulesOf(ctx context.Context, q querier, workspaceID int64) ([]directory.Rul
 	var out []directory.Rule
 	for rows.Next() {
 		var r directory.Rule
-		var rooms string
-		if err := rows.Scan(&r.Group, &r.Role, &rooms); err != nil {
+		var id int64
+		var named, open string
+		if err := rows.Scan(&id, &r.Group, &r.Role, &named, &open); err != nil {
 			return nil, err
 		}
-		r.Rooms = idsOf(rooms)
+		r.Rooms = idsOf(open)
+		for _, room := range idsOf(named) {
+			if !slices.Contains(r.Rooms, room) {
+				r.Stale = append(r.Stale, room)
+			}
+		}
+		if len(r.Stale) > 0 {
+			saySkipped(workspaceID, id, r.Group, r.Stale)
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// what was said of the rooms a rule skips, and when: once a day for each
+// rule and its rooms, not once for every person it is applied to
+var skippedSaid sync.Map
+
+func saySkipped(workspaceID, ruleID int64, group string, rooms []int64) {
+	key := fmt.Sprint(ruleID, rooms)
+	if at, ok := skippedSaid.Load(key); ok && time.Since(at.(time.Time)) < 24*time.Hour {
+		return
+	}
+	skippedSaid.Store(key, time.Now())
+	log.Printf("piazza: directory: workspace %d: the rule for the group %q names rooms %v it no longer opens - deleted, archived, made private, or out of reach of whoever wrote it - and nobody new is let into them. Save the rule again with the rooms it should open",
+		workspaceID, group, rooms)
 }
 
 // Settled is what applying the word changed, for whoever asked.
@@ -360,7 +405,7 @@ func settle(ctx context.Context, workspaceID, userID int64, dry bool) (Settled, 
 		}
 	}
 	if d.SettleRooms && d.Move != directory.Leave {
-		if out.Joined, out.Left, err = settleRooms(ctx, tx, workspaceID, userID, d.Rooms); err != nil {
+		if out.Joined, out.Left, err = settleRooms(ctx, tx, workspaceID, userID, d.Rooms, d.Kept); err != nil {
 			return out, err
 		}
 	}
@@ -374,10 +419,14 @@ func settle(ctx context.Context, workspaceID, userID int64, dry bool) (Settled, 
 // settleRooms lets the person into the rooms the rules name that still
 // stand, and out of the ones the rules once let them into and name no
 // more. A room they were already in by themselves is not written down as
-// the directory's, and so is never taken from them.
-func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, rooms []int64) (int, int, error) {
+// the directory's, and so is never taken from them; one a rule still names
+// and no longer opens (kept) lets nobody new in and takes nobody out.
+func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, rooms, kept []int64) (int, int, error) {
 	if rooms == nil {
 		rooms = []int64{}
+	}
+	if kept == nil {
+		kept = []int64{}
 	}
 	var joined, left int
 	err := tx.QueryRowContext(ctx,
@@ -393,12 +442,12 @@ func settleRooms(ctx context.Context, tx *sql.Tx, workspaceID, userID int64, roo
 		     delete from channel_left where user_id = $2 and channel_id in (select id from standing)),
 		  stale as (
 		     delete from directory_rooms d using channels c
-		      where d.user_id = $2 and c.id = d.channel_id and c.workspace_id = $1 and not (d.channel_id = any($3))
+		      where d.user_id = $2 and c.id = d.channel_id and c.workspace_id = $1 and not (d.channel_id = any($3)) and not (d.channel_id = any($4))
 		      returning d.channel_id),
 		  gone as (
 		     delete from channel_members cm where cm.user_id = $2 and cm.channel_id in (select channel_id from stale)
 		      returning cm.channel_id)
-		 select (select count(*) from joined), (select count(*) from gone)`, workspaceID, userID, rooms).Scan(&joined, &left)
+		 select (select count(*) from joined), (select count(*) from gone)`, workspaceID, userID, rooms, kept).Scan(&joined, &left)
 	return joined, left, err
 }
 
@@ -603,6 +652,10 @@ type DirectoryRoom struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// the rule still opens it. False for a room archived, made private or
+	// out of reach of whoever wrote the rule since it was saved: the page
+	// says so, and nobody new is let in
+	Opens bool `json:"opens"`
 }
 
 type DirectoryRule struct {
@@ -663,8 +716,9 @@ func readDirectory(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select r.id, r.group_name, coalesce(r.role, ''),
-		        coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'kind', c.kind) order by c.name)
-		                    from channels c where c.id = any(r.rooms) and c.workspace_id = r.workspace_id and c.archived_at is null), '[]')::text
+		        coalesce((select json_agg(json_build_object('id', c.id, 'name', c.name, 'kind', c.kind,
+		                                                    'opens', c.id::text = any(string_to_array(`+ruleRoomsOpen+`, ','))) order by c.name)
+		                    from channels c where c.id = any(r.rooms) and c.workspace_id = r.workspace_id), '[]')::text
 		   from directory_rules r where r.workspace_id = $1 order by lower(r.group_name)`, m.WorkspaceID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
@@ -775,7 +829,8 @@ func saveDirectoryRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
 		`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, $2, nullif($3, ''), $4, $5)
-		 on conflict (workspace_id, lower(group_name)) do update set group_name = excluded.group_name, role = excluded.role, rooms = excluded.rooms`,
+		 on conflict (workspace_id, lower(group_name)) do update set group_name = excluded.group_name, role = excluded.role, rooms = excluded.rooms,
+		    created_by = excluded.created_by`,
 		m.WorkspaceID, group, string(role), rooms, me.UserID); err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return

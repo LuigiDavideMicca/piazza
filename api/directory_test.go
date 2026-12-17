@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LuigiDavideMicca/borgo"
 	"github.com/LuigiDavideMicca/borgo/oidc"
 
 	"piazza/db"
@@ -114,9 +115,12 @@ func (d *directoryWorld) signIn(user int64, subject string, groups ...string) {
 
 func TestDirectoryRulesLetInAndPutAway(t *testing.T) {
 	d := newDirectoryWorld(t)
-	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms) values
-	          ($1, 'Engineering', 'member', $2), ($1, 'eng-leads', 'admin', '{}'), ($1, 'Vault keepers', null, $3)`,
-		d.ws, []int64{d.eng}, []int64{d.vault, 999999})
+	// written by the owner, who is in the vault: a private room a rule
+	// opens is one its writer is in
+	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, d.vault, d.owner)
+	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values
+	          ($1, 'Engineering', 'member', $2, $4), ($1, 'eng-leads', 'admin', '{}', $4), ($1, 'Vault keepers', null, $3, $4)`,
+		d.ws, []int64{d.eng}, []int64{d.vault, 999999}, d.owner)
 	ada, bob, cyd := d.user("Ada", false), d.user("Bob", false), d.user("Cyd", false)
 	// Bob joined the vault by himself before any rule named it
 	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'member')`, d.ws, bob)
@@ -330,7 +334,8 @@ func TestSCIMAsOktaSpeaksIt(t *testing.T) {
 	}
 
 	// a group, a rule that names it, and a member added and taken out
-	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms) values ($1, 'Test SCIMv2', 'admin', $2)`, d.ws, []int64{d.vault})
+	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2) on conflict do nothing`, d.vault, d.owner)
+	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, 'Test SCIMv2', 'admin', $2, $3)`, d.ws, []int64{d.vault}, d.owner)
 	status, out = c.do("POST", "/api/scim/v2/Groups", `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"Test SCIMv2","members":[]}`)
 	if status != 201 || out["id"] == nil {
 		t.Fatalf("a group: %d %v", status, out)
@@ -495,4 +500,67 @@ func eventually(ok func() bool) bool {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return false
+}
+
+// The rooms of a rule are checked again each time it is applied: a room
+// archived since, made private where its writer is not, or whose writer is
+// no longer an admin, lets nobody new in, and is said once in the log and
+// on the page; somebody the rule let in before is not taken out for it.
+func TestARuleSkipsTheRoomsItNoLongerOpens(t *testing.T) {
+	d := newDirectoryWorld(t)
+	admin := d.user("Adele", false)
+	d.exec(`insert into memberships (workspace_id, user_id, role) values ($1, $2, 'admin')`, d.ws, admin)
+	d.exec(`insert into channel_members (channel_id, user_id) values ($1, $2)`, d.vault, admin)
+	lounge := d.id(`insert into channels (workspace_id, slug, name, kind) values ($1, 'lounge', 'lounge', 'public') returning id`, d.ws)
+	d.exec(`insert into directory_rules (workspace_id, group_name, role, rooms, created_by) values ($1, 'Engineering', 'member', $2, $3)`,
+		d.ws, []int64{d.eng, d.vault, lounge}, admin)
+	ada, bea := d.user("Ada", false), d.user("Bea", false)
+
+	d.signIn(ada, "ada", "Engineering")
+	if !d.in(d.eng, ada) || !d.in(d.vault, ada) || !d.in(lounge, ada) {
+		t.Fatalf("Ada, before anything changed: eng %v vault %v lounge %v", d.in(d.eng, ada), d.in(d.vault, ada), d.in(lounge, ada))
+	}
+	// since: the lounge archived, #eng made private with nobody of the
+	// rule's in it, and the writer of the rule an admin no more
+	d.exec(`update channels set archived_at = now() where id = $1`, lounge)
+	d.exec(`update channels set kind = 'private' where id = $1`, d.eng)
+	d.exec(`update memberships set role = 'member' where workspace_id = $1 and user_id = $2`, d.ws, admin)
+
+	rules, err := rulesOf(d.ctx, db.DB, d.ws)
+	if err != nil || len(rules) != 1 || len(rules[0].Rooms) != 0 || len(rules[0].Stale) != 3 {
+		t.Fatalf("the rule as it applies now: %+v %v", rules, err)
+	}
+	d.signIn(bea, "bea", "Engineering")
+	if d.role(bea) != "member" || d.in(d.eng, bea) || d.in(d.vault, bea) || d.in(lounge, bea) {
+		t.Errorf("Bea, let into rooms the rule no longer opens: %q eng %v vault %v lounge %v", d.role(bea), d.in(d.eng, bea), d.in(d.vault, bea), d.in(lounge, bea))
+	}
+	d.signIn(ada, "ada", "Engineering")
+	if !d.in(d.eng, ada) || !d.in(d.vault, ada) {
+		t.Errorf("Ada, taken out of what the rule gave her before: eng %v vault %v", d.in(d.eng, ada), d.in(d.vault, ada))
+	}
+	// the page says which rooms it no longer opens
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/w/{workspace}/directory", readDirectory)
+	view := httptest.NewRecorder()
+	mux.ServeHTTP(view, borgo.WithSession(httptest.NewRequest("GET", "/api/w/"+d.slug+"/directory", nil), Me{UserID: d.owner}))
+	var got DirectoryView
+	if err := json.Unmarshal(view.Body.Bytes(), &got); err != nil || len(got.Rules) != 1 {
+		t.Fatalf("%d %s", view.Code, view.Body)
+	}
+	for _, room := range got.Rules[0].Rooms {
+		if room.Opens {
+			t.Errorf("the page says the rule opens #%s", room.Name)
+		}
+	}
+	if len(got.Rules[0].Rooms) != 3 {
+		t.Errorf("the page lists %d of the rule's rooms", len(got.Rules[0].Rooms))
+	}
+
+	// the writer an admin again and in the vault: it opens again, and the
+	// rule saved again by an admin is checked by that admin's hand
+	d.exec(`update memberships set role = 'admin' where workspace_id = $1 and user_id = $2`, d.ws, admin)
+	d.signIn(bea, "bea", "Engineering")
+	if !d.in(d.vault, bea) || d.in(d.eng, bea) {
+		t.Errorf("Bea, once the writer may again: vault %v eng %v", d.in(d.vault, bea), d.in(d.eng, bea))
+	}
 }

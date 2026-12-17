@@ -16,6 +16,8 @@ A rule names a group as the provider writes it - a name for Okta, Authentik and 
 
 A rule may also name rooms its people are let into: public rooms, and private rooms the admin who writes it is in, as an invite may. A room the directory let somebody into is taken back when no rule names it for them any more; a room they joined by themselves is never taken back. Groups are compared without case.
 
+The rooms are checked when the rule is saved and again each time it is applied (from 0.9): a room deleted or archived since, or a private one - made private since, or private all along - whose writer has left it or is no longer an admin here, lets nobody new in. Nobody the rule let in before is taken out of it for that, the server's log says it once a day, and the page lists the rule's rooms it *no longer opens*. Saving the rule again checks its rooms by the hand that saves it.
+
 What a rule never does:
 
 - change an owner's role, or put the last owner away;

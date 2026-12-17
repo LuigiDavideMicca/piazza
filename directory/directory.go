@@ -32,6 +32,12 @@ type Rule struct {
 	Group string
 	Role  string
 	Rooms []int64
+	// rooms the rule names and no longer opens: deleted, archived, made
+	// private or out of reach of the hand that wrote it since it was saved.
+	// Nobody new is let into them, and nobody the rule let in before is
+	// taken out of them for it: a room the directory gave stays given until
+	// no rule names it at all
+	Stale []int64
 }
 
 // Facts is what is true of one person and one workspace before the word is
@@ -87,6 +93,9 @@ type Decision struct {
 	// the person's groups
 	Rooms       []int64
 	SettleRooms bool
+	// rooms a matching rule still names but no longer opens: what the
+	// directory let them into before is kept, and no more
+	Kept []int64
 	// why, in a few fixed words, for the security log
 	Why string
 	// the role a rule gives them, to be remembered as the directory's; and
@@ -152,15 +161,21 @@ func Highest(rules []Rule) string {
 func Decide(f Facts) Decision {
 	matched := Matching(f.Rules, f.Groups())
 	role := Highest(matched)
-	var rooms []int64
+	var rooms, kept []int64
 	for _, r := range matched {
 		for _, id := range r.Rooms {
 			if !slices.Contains(rooms, id) {
 				rooms = append(rooms, id)
 			}
 		}
+		for _, id := range r.Stale {
+			if !slices.Contains(kept, id) {
+				kept = append(kept, id)
+			}
+		}
 	}
 	slices.Sort(rooms)
+	slices.Sort(kept)
 
 	var d Decision
 	switch {
@@ -214,7 +229,7 @@ func Decide(f Facts) Decision {
 	// the rooms are settled for whoever ends up inside, and only when the
 	// provider has said which groups they are in
 	if d.Move != Leave && (inside || d.Move == Join || d.Move == Back) && f.Known() {
-		d.Rooms, d.SettleRooms = rooms, true
+		d.Rooms, d.Kept, d.SettleRooms = rooms, kept, true
 	}
 	return d
 }

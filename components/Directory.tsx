@@ -56,8 +56,19 @@ export function Directory({ dir }: { dir: DirectoryView }) {
         <strong className="group-name">{r.group}</strong>
         <p className="quiet">
           {t("makes its people {what}", { what: t(MAKES[r.role] ?? r.role) })}
-          {(r.rooms ?? []).length > 0 && <> · {t("lets them into {rooms}", { rooms: (r.rooms ?? []).map((c) => `#${c.name}`).join(", ") })}</>}
+          {(r.rooms ?? []).some((c) => c.opens) && (
+            <> · {t("lets them into {rooms}", { rooms: (r.rooms ?? []).filter((c) => c.opens).map((c) => `#${c.name}`).join(", ") })}</>
+          )}
         </p>
+        {/* a room archived, made private or out of the writer's reach since:
+            the rule skips it when applied, and says so here */}
+        {(r.rooms ?? []).some((c) => !c.opens) && (
+          <p className="quiet">
+            {t("no longer opens {rooms}: archived, made private, or out of reach of whoever wrote the rule. Save it again with the rooms it should open.", {
+              rooms: (r.rooms ?? []).filter((c) => !c.opens).map((c) => `#${c.name}`).join(", "),
+            })}
+          </p>
+        )}
       </div>
       {(owner || r.role !== "admin") && (
         <form
