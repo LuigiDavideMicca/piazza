@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "geen herinnering van jou onder daardie nommer nie",
   "no such attachment": "so 'n aanhegsel bestaan nie",
   "no such bot": "so 'n bot bestaan nie",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "hierdie bot is in 'n private kamer of 'n gesprek waarin jy nie is nie: net iemand wat almal lees, mag dit 'n nuwe sleutel gee",
   "no such browser of yours is signed in": "daardie blaaier van jou is nie ingeteken nie",
   "no such channel": "so 'n kamer bestaan nie",
   "no such emoji": "so 'n emoji bestaan nie",

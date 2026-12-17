@@ -644,7 +644,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `AvatarForm$Request`: `file?` file | null
 - `AwayList`: `people` AwayMember[] | null
 - `AwayMember`: `id` number, `username` string, `displayName` string, `avatar` string, `role` "owner" | "admin" | "member" | "guest", `why` string, `since` string, `until` string | null, `by` string, `claimEmail` string
-- `Bot`: `id` number, `name` string, `username` string, `lastUsed` string | null
+- `Bot`: `id` number, `name` string, `username` string, `lastUsed` string | null, `rekey` boolean
 - `Can`: `openPublicRoom` boolean, `openPrivateRoom` boolean, `invite` boolean, `callRoom` boolean, `pin` boolean, `addEmoji` boolean, `manageIntegrations` boolean, `manageGroups` boolean, `handleReports` boolean, `moderateRooms` boolean, `seeStatistics` boolean, `readRecord` boolean
 - `Changed`: `workspace` string
 - `Channel`: `id` number, `workspaceId` number, `slug` string, `name` string, `kind` string, `topic` string, `archived` boolean, `unread` number, `mentions` number, `muted` boolean, `peerId` number, `peerName` string, `peerAvatar` string, `group` boolean, `posting` string, `calling` string, `default` boolean, `left` boolean, `starred` boolean, `notify` string

@@ -14745,13 +14745,17 @@
               "string",
               "null"
             ]
+          },
+          "rekey": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
           "username",
-          "lastUsed"
+          "lastUsed",
+          "rekey"
         ],
         "additionalProperties": false
       },

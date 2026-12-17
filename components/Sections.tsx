@@ -166,7 +166,7 @@ export function RoomLists({ slug, live, sections, setSections, active, online, a
           {/* what a badge counts is said in words to whoever cannot see it */}
           {c.mentions > 0 ? (
             <span className="badge mention">
-              @{c.mentions}
+              @{c.mentions > 99 ? "99+" : c.mentions}
               <span className="sr-only"> {t("naming you")}</span>
             </span>
           ) : c.muted ? (

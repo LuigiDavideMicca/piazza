@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "你没有该编号的提醒",
   "no such attachment": "没有这个附件",
   "no such bot": "没有这个机器人",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "这个机器人在你不在的私密房间或对话中：只有能读到所有这些地方的人才能给它新的密钥",
   "no such browser of yours is signed in": "你没有这样一个已登录的浏览器",
   "no such channel": "没有这个频道",
   "no such emoji": "没有这个表情",

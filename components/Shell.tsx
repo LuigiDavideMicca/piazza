@@ -101,7 +101,7 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
               >
                 {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" /> : <ChannelMark kind={c.kind} />}
                 <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
-                {c.unread > 0 && <span className="badge">{c.unread}</span>}
+                {c.unread > 0 && <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>}
               </a>
             </li>
           ))}
@@ -366,6 +366,12 @@ export function Shell({
       } catch {}
     };
     const mine = subscribe(`user:${me.userId}`, (event, data) => {
+      // the room open beside the sidebar hears what concerns its threads from
+      // here, on this socket: a second socket on the same topic would carry
+      // every word said to this person twice
+      if (event === "thread-activity" || event === "thread-read" || event === "read-all") {
+        window.dispatchEvent(new CustomEvent("piazza:own", { detail: { event, data } }));
+      }
       if (event === "changed" && data.workspace === slug) refresh();
       // a draft changed on another device or tab, or where drafts are kept:
       // the composers on this page hear it from here, on this socket

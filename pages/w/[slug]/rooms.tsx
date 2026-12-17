@@ -68,7 +68,7 @@ export default function Rooms({ elsewhere, actionData }: { elsewhere: Channel[];
                     {c.default && !c.archived && <span className="role role-guest">{t("newcomers start here")}</span>}
                   </span>
                   <span className="room-topic">{c.archived ? t("archived") : c.topic || t("no topic yet")}</span>
-                  {c.unread > 0 && <span className="badge">{c.unread}</span>}
+                  {c.unread > 0 && <span className="badge">{c.unread > 99 ? "99+" : c.unread}</span>}
                 </a>
               </li>
             ))}

@@ -74,7 +74,7 @@ func queue() *jobs.Queue {
 			return sealed.Open(sealed.Purpose(sealJob, key), stored)
 		}
 		for _, k := range workKinds {
-			q.Register(k)
+			q.Register(countJobs(k))
 		}
 		work.Store(q)
 	})
@@ -140,7 +140,10 @@ func enqueue(ctx context.Context, ex jobs.Executor, kind, key string, payload an
 	if err != nil {
 		return err
 	}
-	_, err = queue().Enqueue(ctx, ex, kind, kind+":"+key, string(raw))
+	written, err := queue().Enqueue(ctx, ex, kind, kind+":"+key, string(raw))
+	if c, ok := jobStats[kind]; ok && written {
+		c.enqueued.Inc()
+	}
 	return err
 }
 

@@ -108,15 +108,18 @@ export function Integrations({ list }: { list: List }) {
               <strong>{b.name}</strong> <span className="quiet">@{b.username}</span>
               <p className="quiet">{used(b.lastUsed)}</p>
             </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const secret = (await send(`/bots/${b.id}/token`, "POST")) as Secret | null;
-                if (secret) setMade({ ...secret, what: "Its new token" });
-              }}
-            >
-              <ConfirmButton sure={t("yes: the token in use stops working")}>{t("new token")}</ConfirmButton>
-            </form>
+            {/* a new key reads the bot's rooms: offered only to someone who reads all of them */}
+            {b.rekey && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const secret = (await send(`/bots/${b.id}/token`, "POST")) as Secret | null;
+                  if (secret) setMade({ ...secret, what: "Its new token" });
+                }}
+              >
+                <ConfirmButton sure={t("yes: the token in use stops working")}>{t("new token")}</ConfirmButton>
+              </form>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();

@@ -188,6 +188,7 @@ export const refusals: Record<string, string> = {
   "no reminder of yours under that number": "その番号のリマインダーはありません",
   "no such attachment": "その添付ファイルはありません",
   "no such bot": "そのボットはありません",
+  "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key": "このボットは、あなたが入っていない非公開ルームか会話にいます。そのすべてを読める人だけが新しいキーを渡せます",
   "no such browser of yours is signed in": "そのブラウザーはログインしていません",
   "no such channel": "そのルームはありません",
   "no such emoji": "その絵文字はありません",

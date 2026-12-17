@@ -20,6 +20,7 @@ import { CALLS, clockTime, dateTime, dayKey, dayLabel, fileSize, plain, rich, us
 import { refused, useT } from "@/lib/i18n";
 import { Sheet } from "./Sheet";
 import { glide } from "@/lib/viewport";
+import { fit, held, place, restore, WINDOW, type End, type Place } from "@/lib/window";
 
 const GROUP_WITHIN = 5 * 60_000;
 const TYPING_FOR = 4500;
@@ -736,7 +737,12 @@ export function Room({
   }, [touched]);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const keep = useRef<number | null>(null);
+  // where the reader stood, to stand there again once the page has changed
+  // above them: an earlier page read in, the oldest messages let go
+  const stood = useRef<Place | null>(null);
+  // which end of the window gives way when it is too long: the newest only
+  // right after an earlier page came in at its head
+  const drop = useRef<End>("older");
   const latest = useRef(0);
   latest.current = messages.length ? messages[messages.length - 1].id : 0;
   const past = useRef(false);
@@ -779,7 +785,9 @@ export function Room({
       try {
         for (let round = 0; round < 6; round++) {
           const res = await fetch(`${base}/messages?limit=200${latest.current ? `&after=${latest.current}` : ""}`);
-          if (!res.ok || gone) break;
+          // the window may have become one into the past meanwhile, holding
+          // the reader where they were: what follows is no longer its foot
+          if (!res.ok || gone || past.current) break;
           const page: MessageList = await res.json();
           const more = page.messages ?? [];
           if (more.length === 0) break;
@@ -797,19 +805,26 @@ export function Room({
     // read from outside, a room is a page: what is said in it as it is said
     // is for the people in it, and the api would refuse the topic
     const listen: typeof subscribe = channel.left ? () => ({ close() {} }) as ReturnType<typeof subscribe> : subscribe;
+    const said = (data: Message) => {
+      if (past.current) {
+        // appended here it would sit after a gap the page does not hold.
+        // Somebody else's is counted; your own takes you to where it is
+        if (data.userId === me.userId) goLatest.current();
+        else setBelow((n) => n + 1);
+        return;
+      }
+      setMessages((list) => merge(list, [data]));
+      setTyping(({ [data.userId]: _, ...rest }) => rest);
+      if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
+      markRead();
+    };
     const room = listen(`channel:${channel.id}`, (event, data) => {
       if (event === "message") {
-        if (past.current) {
-          // appended here it would sit after a gap the page does not hold.
-          // Somebody else's is counted; your own takes you to where it is
-          if (data.userId === me.userId) goLatest.current();
-          else setBelow((n) => n + 1);
-          return;
-        }
-        setMessages((list) => merge(list, [data]));
-        setTyping(({ [data.userId]: _, ...rest }) => rest);
-        if (!pinned.current && data.userId !== me.userId) setBelow((n) => n + 1);
-        markRead();
+        said(data);
+      } else if ((event as string) === "messages") {
+        // a busy room's messages come a few at a time, in the order they
+        // were said (api/fanout.go)
+        for (const m of (data as unknown as { messages: Message[] }).messages ?? []) said(m);
       } else if (event === "message-edited") {
         setMessages((list) => list.map((m) => (m.id === data.id ? data : m)));
       } else if (event === "message-deleted") {
@@ -843,12 +858,15 @@ export function Room({
         if (reconnected) readRoom(slug, channel.id);
       },
     });
-    // which threads wait for this reader is said to them alone
-    const own = subscribe(`user:${me.userId}`, (event, data) => {
+    // which threads wait for this reader is said to them alone, on the
+    // sidebar's socket (Shell), which passes it on here
+    const own = (e: Event) => {
+      const { event, data } = (e as CustomEvent<{ event: string; data: any }>).detail;
       if (event === "thread-activity" && data.channelId === channel.id) setWaits((known) => new Map(known).set(data.rootId, (known.get(data.rootId) ?? 0) + 1));
       if (event === "thread-read" && data.workspace === slug) setWaits((known) => (data.rootId ? new Map([...known].filter(([root]) => root !== data.rootId)) : new Map()));
       if (event === "read-all" && data.workspace === slug) setWaits(new Map());
-    });
+    };
+    window.addEventListener("piazza:own", own);
     const reread = async () => {
       if (gone || past.current) return;
       const res = await fetch(`${base}/messages`).catch(() => null);
@@ -891,7 +909,7 @@ export function Room({
       clearInterval(tick);
       window.removeEventListener("piazza:unread", heldUnread);
       room.close();
-      own.close();
+      window.removeEventListener("piazza:own", own);
       document.removeEventListener("visibilitychange", awake);
       window.removeEventListener("online", catchUp);
       window.removeEventListener("online", wire);
@@ -997,12 +1015,26 @@ export function Room({
       const id = landing.current;
       landing.current = 0;
       show(id, false);
-    } else if (keep.current !== null) {
-      el.scrollTop = el.scrollHeight - keep.current;
-      keep.current = null;
+    } else if (stood.current) {
+      restore(el, "m-", stood.current);
+      stood.current = null;
     } else if (pinned.current) {
       el.scrollTop = el.scrollHeight;
     }
+    // the page holds a window of the room, not all of it read so far: past
+    // WINDOW messages it lets go of one end, and says there is more there.
+    // Never of the message being read, edited, touched, shown or focused
+    const end = drop.current;
+    drop.current = "older";
+    if (messages.length <= WINDOW) return;
+    const here = pinned.current ? null : place(el, "m-");
+    const cut = fit(messages, end, [flash, touched, here?.id ?? 0, ...held(el, "m-")].filter(Boolean));
+    if (cut.list === messages) return;
+    stood.current = here;
+    if (cut.older) setHasMore(true);
+    // a window into the past, as after a jump: what is said now is counted
+    if (cut.newer) setHasNewer(true);
+    setMessages(cut.list);
   }, [messages]);
 
   async function earlier() {
@@ -1013,7 +1045,8 @@ export function Room({
       if (res.ok) {
         const page: MessageList = await res.json();
         const el = scroller.current;
-        if (el) keep.current = el.scrollHeight - el.scrollTop;
+        stood.current = el ? place(el, "m-") : null;
+        drop.current = "newer";
         noteWaits(page);
         setMessages((list) => merge(list, page.messages ?? []));
         setHasMore(page.hasMore);
