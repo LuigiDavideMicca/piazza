@@ -137,7 +137,7 @@ export const governance: Record<string, string> = {
   "Tokens of a member's own": "成员的个人令牌",
   "Everybody's tokens": "所有人的令牌",
   "A token lets a script of yours read and write in this workspace as you, by sending {header} to the same api this page uses. It opens the rooms you can read and nothing else: no settings, no people, no other workspace. Give it the least it needs and the shortest life that will do.":
-    "令牌可以让你的脚本以你的身份在此工作区中读取和写入，方法是向此页面所用的同一个 api 发送 {header}。它能打开你可以阅读的频道，仅此而已：不能访问设置、成员或其他工作区。请只给它必需的权限，并选择够用的最短有效期。",
+    "令牌可以让你的脚本以你的身份在此工作区中读取和写入，方法是向此页面所用的同一套 API 发送 {header}。它只能打开你可以阅读的频道，仅此而已：不能访问设置、成员或其他工作区。请只给它必需的权限，并选择够用的最短有效期。",
   "As an owner you see the tokens people made here, never the tokens themselves, and can withdraw any of them. Making, withdrawing and each day's first use are in the security log.":
     "作为所有者，你能看到成员在这里创建的令牌，但看不到令牌本身，并且可以撤销其中任何一个。创建、撤销和每天的首次使用都会记入安全日志。",
   "Personal tokens are switched off on this server: the ones listed open nothing.": "此服务器已关闭个人令牌：列出的令牌打不开任何东西。",

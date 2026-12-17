@@ -99,7 +99,7 @@ export const refusals: Record<string, string> = {
   "could not list where you are signed in": "无法列出你已登录的设备",
   "could not make the bot": "无法创建机器人",
   "could not make the group": "无法创建用户组",
-  "could not make the webhook": "无法创建 webhook",
+  "could not make the webhook": "无法创建 Webhook",
   "could not mark it unread": "无法标为未读",
   "could not mark the channel read": "无法将频道标为已读",
   "could not mark the thread read": "无法将话题标为已读",
@@ -151,7 +151,7 @@ export const refusals: Record<string, string> = {
   "could not search": "无法搜索",
   "could not search for gifs": "无法搜索动图",
   "could not sign that browser out": "无法让该浏览器退出登录",
-  "could not sign the other sessions out": "无法让其他会话退出登录",
+  "could not sign the other sessions out": "无法让其他浏览器退出登录",
   "could not sign you in": "无法让你登录",
   "could not start the call": "无法发起通话",
   "could not store the picture": "无法存储图片",
@@ -199,7 +199,7 @@ export const refusals: Record<string, string> = {
   "no such permission": "没有这项权限",
   "no such picture": "没有这张图片",
   "no such room": "没有这个频道",
-  "no such webhook": "没有这个 webhook",
+  "no such webhook": "没有这个 Webhook",
   "no such workspace": "没有这个工作区",
   "not found": "未找到",
   "nothing of yours waits under that number": "你没有该编号的待发消息",
@@ -381,7 +381,7 @@ export const refusals: Record<string, string> = {
   // signing in with the directory (LDAP)
   "the directory could not be reached: try again in a moment": "无法连接目录服务：请稍后再试",
   "too many tries for that name: wait a few minutes": "该名称尝试次数过多：请等几分钟",
-  "the directory holds no email address for you: ask whoever runs it to add one": "目录中没有你的电子邮件地址：请联系管理员添加",
+  "the directory holds no email address for you: ask whoever runs it to add one": "目录中没有你的邮箱地址：请联系目录的管理者添加",
   // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
   "the server is busy: try again in a moment": "服务器正忙：请稍后再试",
   // the identity provider signing people out (back-channel logout), past its limit
