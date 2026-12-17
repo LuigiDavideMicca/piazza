@@ -103,9 +103,11 @@ const (
 // somebody the provider vouched for, who has not yet shown piazza's code:
 // who they will be, and where they were going
 type ssoWaiter struct {
-	me    Me
-	next  string
-	until time.Time
+	me   Me
+	next string
+	// the provider's session they signed in with, "" for none
+	providerSession string
+	until           time.Time
 }
 
 // Held in this process, like the attempt limits and for as long: five
@@ -116,7 +118,7 @@ var ssoWaiting = struct {
 	byToken map[string]ssoWaiter
 }{byToken: map[string]ssoWaiter{}}
 
-func ssoWait(me Me, next string) string {
+func ssoWait(me Me, next, providerSession string) string {
 	token := randomHex(24)
 	now := time.Now()
 	ssoWaiting.Lock()
@@ -126,8 +128,20 @@ func ssoWait(me Me, next string) string {
 			delete(ssoWaiting.byToken, t)
 		}
 	}
-	ssoWaiting.byToken[token] = ssoWaiter{me: me, next: next, until: now.Add(ssoStepWait)}
+	ssoWaiting.byToken[token] = ssoWaiter{me: me, next: next, providerSession: providerSession, until: now.Add(ssoStepWait)}
 	return token
+}
+
+// forgetWaiting drops the sign-ins held for the second step that the
+// provider has since signed out (api/backchannel.go)
+func forgetWaiting(gone func(ssoWaiter) bool) {
+	ssoWaiting.Lock()
+	defer ssoWaiting.Unlock()
+	for t, w := range ssoWaiting.byToken {
+		if gone(w) {
+			delete(ssoWaiting.byToken, t)
+		}
+	}
 }
 
 func ssoWaiterOf(token string) (ssoWaiter, bool) {
@@ -163,10 +177,9 @@ func ssoStepSet(w http.ResponseWriter, token string, maxAge int) {
 // is. Where the second step is piazza's and this account has one, nobody is
 // signed in yet: it returns true having sent the browser to be asked for the
 // code. An error is the account not being readable, and signs nobody in.
-func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, error) {
-	held, err := ssoHold(w, r, me, next)
+func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next, providerSession string) (bool, error) {
+	held, err := ssoHold(w, r, me, next, providerSession)
 	if held {
-		http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/api/sso", MaxAge: -1})
 		http.Redirect(w, r, "/login/code", http.StatusSeeOther)
 	}
 	return held, err
@@ -175,7 +188,7 @@ func ssoHeld(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, 
 // ssoHold is ssoHeld for whichever provider: it holds the sign-in and sets
 // the cookie that names it, and the caller sends the browser to /login/code
 // - by a redirect, or by saying so to the page that asked (api/ldap.go)
-func ssoHold(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, error) {
+func ssoHold(w http.ResponseWriter, r *http.Request, me Me, next, providerSession string) (bool, error) {
 	if instance.ssoSecondStep != secondstep.Piazza {
 		return false, nil
 	}
@@ -189,21 +202,22 @@ func ssoHold(w http.ResponseWriter, r *http.Request, me Me, next string) (bool, 
 	if !secondstep.AsksAfterProvider(instance.ssoSecondStep, probe.wanted) {
 		return false, nil
 	}
-	ssoStepSet(w, ssoWait(me, next), int(ssoStepWait/time.Second))
+	ssoStepSet(w, ssoWait(me, next, providerSession), int(ssoStepWait/time.Second))
 	return true, nil
 }
 
 // the session of somebody the provider signed in, and its row among the
-// browsers they are signed in with
-func ssoSignIn(w http.ResponseWriter, r *http.Request, me Me) error {
+// browsers they are signed in with. providerSession is the provider's
+// session it came from, which a back-channel logout names: "" for none
+func ssoSignIn(w http.ResponseWriter, r *http.Request, me Me, providerSession string) error {
 	me.SID = randomHex(16)
 	me.SSO = true
 	if err := borgo.SetSession(w, me, auth.MaxAge); err != nil {
 		return err
 	}
 	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into sessions (id, user_id, user_agent, ip) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r)); err != nil {
+		`insert into sessions (id, user_id, user_agent, ip, provider_session) values ($1, $2, $3, $4, nullif($5, '')) on conflict (id) do nothing`,
+		me.SID, me.UserID, cutTo(r.UserAgent(), 200), borgo.ClientIP(r), cutTo(providerSession, 200)); err != nil {
 		borgo.Log(r).Error("session row", "err", err)
 	}
 	return nil
@@ -291,7 +305,7 @@ func ssoSecondStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ssoStepSet(w, "", -1)
-	if err := ssoSignIn(w, r, waiting.me); err != nil {
+	if err := ssoSignIn(w, r, waiting.me, waiting.providerSession); err != nil {
 		fail(w, http.StatusInternalServerError, "could not sign you in")
 		return
 	}

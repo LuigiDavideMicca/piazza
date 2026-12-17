@@ -2269,8 +2269,8 @@
     "/api/logout": {
       "post": {
         "operationId": "logout",
-        "summary": "borgo's own, with a line in the security log for whoever was signed in",
-        "description": "borgo's own, with a line in the security log for whoever was signed in\n\nNo token reaches it: it is for a person, in a browser.",
+        "summary": "borgo's own, with a line in the security log for whoever was signed in.",
+        "description": "borgo's own, with a line in the security log for whoever was signed in. The session is ended on the server by auth.OnLogout, which borgo calls before it clears the cookie\n\nNo token reaches it: it is for a person, in a browser.",
         "tags": [
           "logout"
         ],
@@ -4699,6 +4699,34 @@
         }
       }
     },
+    "/api/sso/backchannel": {
+      "post": {
+        "operationId": "ssoBackChannel",
+        "summary": "ssoBackChannel is the provider's server calling",
+        "description": "ssoBackChannel is the provider's server calling: no cookie, no browser. Its answers are the specification's - 200 when it was done, 400 for a token not believed - and the reason is in the log, not in the answer.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "sso"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sso/callback": {
       "get": {
         "operationId": "ssoCallback",
@@ -4709,27 +4737,9 @@
         "x-piazza-token": "never",
         "x-piazza-session": "none",
         "security": [],
-        "parameters": [
-          {
-            "name": "code",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
-          "303": {
-            "description": "A page to go to, in `Location`."
+          "200": {
+            "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
             "description": "A refusal.",
@@ -4834,19 +4844,9 @@
         "x-piazza-token": "never",
         "x-piazza-session": "none",
         "security": [],
-        "parameters": [
-          {
-            "name": "next",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
-          "303": {
-            "description": "A page to go to, in `Location`."
+          "200": {
+            "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
             "description": "A refusal.",

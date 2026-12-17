@@ -288,7 +288,7 @@ func TestWhoMaySSOSecondStepFailsClosed(t *testing.T) {
 	dave := w.withPassword("Dave")
 	w.exec(`update users set totp_secret = 'enc:v1:nokey:AAAA', totp_enabled_at = now() where id = $1`, dave.UserID)
 	rec := httptest.NewRecorder()
-	held, err := ssoHeld(rec, httptest.NewRequest("GET", "/api/sso/callback", nil), dave, "/app")
+	held, err := ssoHeld(rec, httptest.NewRequest("GET", "/api/sso/callback", nil), dave, "/app", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -113,6 +113,7 @@ piazza can hand the sign-in to a provider that speaks OpenID Connect: Google Wor
 
    The issuer is written exactly as the provider writes it in its tokens; piazza reads the rest from `/.well-known/openid-configuration` under it. It has to be `https`. `OIDC_NAME` is what the button says after "Continue with"; without it the button says "Continue with single sign-on".
 4. `docker compose up -d`. The sign-in and sign-up pages now have the button.
+5. Optional, for a provider that speaks back-channel logout (Keycloak, Auth0, Okta, Authentik; not Entra ID): give it `PUBLIC_URL/api/sso/backchannel` as the client's back-channel logout address, and somebody who signs out there, or is disabled there, is signed out of piazza at once. [How it works](directory.md#signed-out-at-the-provider-back-channel-logout).
 
 If the three `OIDC_` values are set and `PUBLIC_URL` is not, the app refuses to start and says so in the log.
 

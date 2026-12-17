@@ -363,7 +363,7 @@ func samlFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	directoryAtSignIn(ctx, me.UserID, p)
 	next := safeNextPath(trip.Next)
-	held, err := ssoHold(w, r, me, next)
+	held, err := ssoHold(w, r, me, next, "")
 	if err != nil {
 		borgo.Log(r).Error("saml", "err", err)
 		samlBack(w, r, "sso-failed")
@@ -374,7 +374,7 @@ func samlFinish(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login/code", http.StatusSeeOther)
 		return
 	}
-	if err := ssoSignIn(w, r, me); err != nil {
+	if err := ssoSignIn(w, r, me, ""); err != nil {
 		samlBack(w, r, "sso-failed")
 		return
 	}

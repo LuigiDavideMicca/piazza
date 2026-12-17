@@ -70,7 +70,7 @@ jobs:
       # the export, and a report shows an admin nothing of a room they are not in; and the files kept
       # before a DATA_KEY are sealed behind the app, and sealed again for a new key, the words read out of
       # them too
-      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey|Everyday|Directory|SCIM|ProviderThatSaysNothing|TheGroupsAToken|AnAccountTheProvider|SAML'
+      - run: go test ./api -run 'SecurityLog|Transfer|Voice|FileWords|Snippet|Sections|Drafts|Statistics|Telling|Wire|Presence|MessageKey|NotifyDetail|Waiting|PushSession|Settings|Token|Retention|Hold|Report|AtRest|Passkey|Everyday|Directory|SCIM|ProviderThatSaysNothing|BackChannel|TheGroupsAToken|AnAccountTheProvider|SAML'
       - run: bun run build
       # after the build, which writes the language tables the go side embeds: every refusal
       # the api answers with has words in every language, and every letter and note is

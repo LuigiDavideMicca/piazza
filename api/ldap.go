@@ -166,7 +166,7 @@ func ldapSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	directoryAtSignIn(r.Context(), me.UserID, p)
 	next := safeNextPath(in.Next)
-	held, err := ssoHold(w, r, me, next)
+	held, err := ssoHold(w, r, me, next, "")
 	if err != nil {
 		borgo.Log(r).Error("ldap", "err", err)
 		fail(w, http.StatusInternalServerError, "could not sign you in")
@@ -176,7 +176,7 @@ func ldapSignIn(w http.ResponseWriter, r *http.Request) {
 		borgo.JSON(w, http.StatusOK, LDAPSignedIn{Held: true})
 		return
 	}
-	if err := ssoSignIn(w, r, me); err != nil {
+	if err := ssoSignIn(w, r, me, ""); err != nil {
 		fail(w, http.StatusInternalServerError, "could not sign you in")
 		return
 	}

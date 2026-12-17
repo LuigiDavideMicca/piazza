@@ -58,7 +58,21 @@ Before switching it on, *See whom it would put away* lists them, as the rules st
 
 It is meant for `SIGNIN=provider`. With passwords open, an account that came through the provider and lets the time run out can still sign in with a password, and is signed out again within the minute.
 
-piazza does not ask the provider in the background whether somebody still exists: the borgo `oidc` package piazza signs in with keeps no refresh token, and a provider's back-channel logout is not taken yet (below). SCIM is the way for the provider to say it the moment it happens.
+piazza does not ask the provider in the background whether somebody still exists (below). A provider that speaks back-channel logout says it the moment it happens, and so does SCIM.
+
+## Signed out at the provider: back-channel logout
+
+From 0.9, a provider that speaks [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) - Keycloak, Auth0, Okta, Authentik among others; Entra ID does not - signs people out of piazza the moment they sign out there, or are disabled there. At the provider, set the client's *back-channel logout URL* to `PUBLIC_URL/api/sso/backchannel`, and, where it asks, say that it sends the session (`backchannel_logout_session_required`). Nothing is set on piazza's side.
+
+- The provider's server posts a logout token there. borgo's `oidc` package believes it as the specification says: signed by the provider's key (never `none`), its issuer, its audience (piazza's client id), its times, the logout event, no nonce - an id token is never taken for one - and an id (`jti`) piazza has not seen. A token seen before is refused: the ids taken are kept in the database (`oidc_logouts_seen`) until each token runs out, so every piazza on it, and a restart, refuse a replay. A token not believed is answered `400` and the reason is in the server's log, not in the answer.
+- **A token that names a session** (`sid`) signs out the browsers signed in with that session of the provider's, and no other browser of the person's: each browser's row keeps the session it came from (`sessions.provider_session`). Their sockets close at once.
+- **A token that names only the person** (`sub`) signs them out of every browser, the ones they signed in to with a password included, as *Sign out everywhere* does.
+- A person the provider names and piazza does not know is nothing to do, and the provider is answered `200`.
+- Somebody between the provider and piazza's own second step (`SSO_SECOND_STEP=piazza`) when the token comes is sent back to the beginning.
+- Each sign-out is a line `directory.signed-out` in the security log, with nobody as who did it.
+- The address takes a burst - a provider disabling a group sends one token for each - up to 600 a minute from one address.
+
+Browsers signed in through the provider before 0.9 have no provider session in their row: a token naming a session does not reach them, one naming the person does.
 
 ## SCIM
 
@@ -104,7 +118,6 @@ Twelve hundred requests a minute per token; thirty a minute per address with a t
 
 ## Not yet
 
-- **Back-channel logout** (OpenID Connect Back-Channel Logout 1.0). The provider's logout token carries no nonce, and borgo's `oidc` package believes an id token only with one: taking it would mean verifying tokens a second way in piazza, which is what moving to borgo's package was for. It waits for the package to verify logout tokens: [FRICTION.md](../FRICTION.md) (F39) says what that needs, check by check.
-- **Asking the provider whether somebody still exists**, between sign-ins: the package keeps no refresh token. `OIDC_RECHECK` and SCIM stand for it.
+- **Asking the provider whether somebody still exists**, between sign-ins. borgo's `oidc` can now renew the provider's tokens (`Provider.Refresh`), which is the way to ask; piazza does not, yet: it would keep a refresh token for every person - a long-lived credential to the provider, at rest - asked with `offline_access`, which many providers make an admin allow, and it would answer for OIDC alone where `OIDC_RECHECK` holds SAML and LDAP too. `OIDC_RECHECK`, back-channel logout and SCIM stand for it.
 - **Entra's group overage**: somebody in more than 200 groups gets a note instead of the groups in their token; piazza keeps what it knew. Use SCIM, or Entra's *groups assigned to the application* option.
 - **Several providers** at once.

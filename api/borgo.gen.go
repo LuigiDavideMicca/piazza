@@ -160,6 +160,7 @@ func init() {
 	borgo.Handle("POST /api/read", readAllWorkspaces)
 	borgo.Handle("POST /api/scim/v2/Groups", scimCreateGroup)
 	borgo.Handle("POST /api/scim/v2/Users", scimCreateUser)
+	borgo.Handle("POST /api/sso/backchannel", ssoBackChannel)
 	borgo.Handle("POST /api/sso/second-step", ssoSecondStep)
 	borgo.Handle("POST /api/verify/{token}", verifyEmail)
 	borgo.Handle("POST /api/w/{workspace}/bots", createBot)

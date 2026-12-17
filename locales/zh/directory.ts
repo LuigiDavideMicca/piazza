@@ -55,6 +55,7 @@ export const directory: Record<string, string> = {
   "was put away by the identity provider": "被身份提供方移出",
   "was given another role by the identity provider:": "被身份提供方改为另一个角色：",
   "was signed out: the identity provider has not vouched for them lately": "被登出：身份提供方近来没有为其担保",
+  "was signed out by the identity provider": "被身份提供方登出",
   "was given an account by the identity provider": "由身份提供方创建了账户",
   "was found by the identity provider": "被身份提供方认出",
   "was deleted by the identity provider": "被身份提供方删除",

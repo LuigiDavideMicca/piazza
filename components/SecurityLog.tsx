@@ -86,6 +86,7 @@ const DID: Record<string, string> = {
   "directory.out": "was put away by the identity provider",
   "directory.role": "was given another role by the identity provider:",
   "directory.lapsed": "was signed out: the identity provider has not vouched for them lately",
+  "directory.signed-out": "was signed out by the identity provider",
   "directory.account": "was given an account by the identity provider",
   "directory.linked": "was found by the identity provider",
   "directory.deleted": "was deleted by the identity provider",
