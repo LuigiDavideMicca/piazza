@@ -287,6 +287,52 @@ async function freshIce(p: Peer) {
   } catch {}
 }
 
+// A relay's credential lasts an hour (voice.CredentialLife): long enough for
+// a call to begin, short enough that one taken from a call is little use as
+// a proxy. A call that goes on is given a fresh one before it runs out, and
+// a connection that goes through the relay looks for its way again with it,
+// so that the relay is never asked to keep a credential that has expired
+const RELAY_RENEW_MS = 45 * 60 * 1000;
+let renewTimer: ReturnType<typeof setTimeout> | undefined;
+
+function renewRelay() {
+  clearTimeout(renewTimer);
+  if (!ice.some((s) => s.credential)) return;
+  const mine = generation;
+  renewTimer = setTimeout(async () => {
+    if (mine !== generation || !seat) return;
+    const res = await post("ice", { peer: seat }).catch(() => null);
+    if (mine !== generation) return;
+    if (res?.ok) {
+      ice = iceFrom(((await res.json()) as { ice: VoiceIceServer[] | null }).ice);
+      for (const p of peers.values()) {
+        try {
+          p.pc.setConfiguration({ iceServers: ice });
+        } catch {}
+        if (await relayed(p.pc)) p.pc.restartIce();
+      }
+    }
+    renewRelay();
+  }, RELAY_RENEW_MS);
+}
+
+// whether the pair of candidates a connection uses goes through a relay
+async function relayed(pc: RTCPeerConnection): Promise<boolean> {
+  try {
+    const stats = await pc.getStats();
+    let local = "";
+    stats.forEach((s) => {
+      if (s.type === "transport" && s.selectedCandidatePairId) {
+        const pair = stats.get(s.selectedCandidatePairId);
+        if (pair) local = pair.localCandidateId;
+      }
+    });
+    return local !== "" && stats.get(local)?.candidateType === "relay";
+  } catch {
+    return false;
+  }
+}
+
 async function reconnect(p: Peer) {
   if (peers.get(p.id) !== p || p.pc.connectionState === "connected") return;
   // three more tries, each with a new search for a way through, and then it is said
@@ -508,6 +554,7 @@ const stop = (track: MediaStreamTrack | null) => {
 // everything given back, whatever the reason: no device stays open after a call
 function release() {
   generation++;
+  clearTimeout(renewTimer);
   clearInterval(beatTimer);
   clearInterval(levelTimer);
   for (const socket of sockets) socket.close();
@@ -616,6 +663,7 @@ export async function joinVoice(where: Where, me: number) {
   const got = (await res.json()) as VoiceSeat;
   seat = got.peer;
   ice = iceFrom(got.ice);
+  renewRelay();
   mainOut = new MediaStream();
   screenOut = new MediaStream();
   lastRev = got.state.rev;

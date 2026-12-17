@@ -17,9 +17,12 @@ import (
 )
 
 // CredentialLife is how long a relay lets a browser in after it was handed
-// its credential. A call that is still relayed past it asks for another
-// when it next has to reconnect.
-const CredentialLife = 6 * time.Hour
+// its credential. A call that goes on is given a fresh one before it runs
+// out (lib/voice.ts, renewRelay), and asks for another whenever it has to
+// reconnect. An hour, not the six it was before 0.9: whoever sits alone in
+// a call and takes the credential away holds a way through the relay for
+// as long as it lasts (O2 of the attack round)
+const CredentialLife = time.Hour
 
 // Credential is the name and password a browser gives a TURN relay, made
 // the way relays that share a secret with the application expect ("TURN

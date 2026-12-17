@@ -209,7 +209,7 @@ VOICE_STUN_URLS=stun:chat.example.com:3478
 # VOICE_TURN_EXTERNAL_IP=203.0.113.7
 ```
 
-then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after six hours, and a browser that has to reconnect later asks for a new one.
+then `docker compose --profile voice up -d` (with the other profiles you use: `--profile https --profile voice`). The relay and the app are given the same secret from the same line. The app never sends the secret to a browser: whoever joins a call gets a credential made from it that names them and stops working after an hour; a call that goes on is handed a fresh one every 45 minutes, and a browser that has to reconnect asks for a new one.
 
 **Ports to open** on the machine's firewall, and at your provider's:
 
