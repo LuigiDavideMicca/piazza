@@ -163,7 +163,7 @@ export function RoomLists({ slug, live, sections, setSections, active, online, a
           {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" online={online.has(c.peerId)} away={away?.has(c.peerId)} /> : <ChannelMark kind={c.kind} />}
           <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
           {c.mentions > 0 ? (
-            <span className="badge mention">@{c.mentions}</span>
+            <span className="badge mention">@{c.mentions > 99 ? "99+" : c.mentions}</span>
           ) : c.muted ? (
             <span className="row-mark" title={c.notify === "nothing" ? t("Never rings") : t("Rings only when you are named")}>
               <Icon name="mute" size={14} />

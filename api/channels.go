@@ -214,6 +214,9 @@ func channelChanged(ctx context.Context, c Channel, slug string) {
 	}
 }
 
+// what an unread count counts to: shown as 99+
+const unreadCap = 100
+
 func revalidateStats() {
 	// the about page counts these: the copy everyone shares stops being
 	// true the moment the row lands
@@ -367,19 +370,25 @@ func listWorkspaces(w http.ResponseWriter, r *http.Request) {
 // the channels one member is in, each with what they have not read. A row in
 // channel_members holds the last read; without one, a public channel counts
 // from the day they joined the workspace. A public room they left is not
-// here, and so counts nothing: roomsLeft lists those
+// here, and so counts nothing: roomsLeft lists those.
+//
+// Each count stops at unreadCap: the pages say 99+ past 99, and a room
+// nobody opened in a year would otherwise be counted whole on every load of
+// the sidebar, for every room of it. The index of 0220 holds exactly the
+// messages a room shows, newest last, so the count reads at most the cap's
+// worth of it
 func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 	rows, err := db.DB.QueryContext(ctx,
 		`select `+channelColumns+`,
-		        (select count(*) from messages msg
+		        (select count(*) from (select 1 from messages msg
 		          where msg.channel_id = c.id and msg.deleted_at is null
 		            and msg.user_id is distinct from $2
 		            and (msg.thread_root is null or msg.also_in_room)
-		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
-		        (select count(*) from mentions mt join messages msg on msg.id = mt.message_id
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at) limit $3) unread),
+		        (select count(*) from (select 1 from mentions mt join messages msg on msg.id = mt.message_id
 		          where mt.user_id = $2 and msg.channel_id = c.id and msg.deleted_at is null
 		            and (msg.thread_root is null or msg.also_in_room)
-		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at)),
+		            and msg.created_at > coalesce(cm.last_read_at, mem.created_at) limit $3) named),
 		        case when peer.n = 1 then peer.id else 0 end, coalesce(peer.names, ''),
 		        case when peer.n = 1 then coalesce(peer.avatar, '') else '' end,
 		        coalesce(cm.muted, false), coalesce(peer.n, 0), coalesce(cm.starred, false), coalesce(cm.notify, 'all')
@@ -394,7 +403,7 @@ func channelsFor(ctx context.Context, m Membership) ([]Channel, error) {
 		   ) peer on true
 		  where c.workspace_id = $1 and `+access.InSQL+`
 		  order by c.archived_at is not null, c.name`,
-		m.WorkspaceID, m.UserID)
+		m.WorkspaceID, m.UserID, unreadCap)
 	if err != nil {
 		return nil, err
 	}
