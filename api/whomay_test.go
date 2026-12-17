@@ -3,7 +3,10 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"piazza/secondstep"
 )
 
 // The attack round on 0.8 (December 2026): who may do what. Each test is one
@@ -42,4 +45,53 @@ func TestWhoMaySignOutEndsTheSession(t *testing.T) {
 	}
 }
 
-var _ = http.StatusOK
+// A11: a person's own token is held by REQUIRE_TWO_STEP as its person is;
+// a bot's is not, and somebody the provider alone signs in is the
+// provider's to ask, as in a browser.
+func TestWhoMayPersonalTokensOweTheSecondStep(t *testing.T) {
+	passkeyServer(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	instance.requireTwoStep = secondstep.Everyone
+	alice := w.withPassword("Alice")
+	token := Me{UserID: alice.UserID, Username: alice.Username, Script: true, Personal: true}
+	if !secondStepPending(w.ctx, token) {
+		t.Error("the token of a person who owes a second step is let past it")
+	}
+	if secondStepPending(w.ctx, Me{UserID: alice.UserID, Script: true}) {
+		t.Error("a bot's token is asked for a second step")
+	}
+	// enrolled, the token goes on
+	w.exec(`update users set totp_secret = 'x', totp_enabled_at = now() where id = $1`, alice.UserID)
+	if secondStepPending(w.ctx, token) {
+		t.Error("the token of a person with a second step is held")
+	}
+	// the provider's people, where the step is the provider's
+	carol := w.user("Carol", false)
+	w.exec(`insert into user_identities (issuer, subject, user_id) values ('https://idp.example.test', $1, $2)`, randomHex(6), carol)
+	if secondStepPending(w.ctx, Me{UserID: carol, Script: true, Personal: true}) {
+		t.Error("the token of somebody the provider alone signs in is asked piazza's second step")
+	}
+}
+
+// A15: after the provider, a TOTP secret that no longer opens leaves the
+// second step wanted: the browser is asked for a code (a recovery code is
+// all that can answer it), never let in without one.
+func TestWhoMaySSOSecondStepFailsClosed(t *testing.T) {
+	passkeyServer(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	was := instance.ssoSecondStep
+	instance.ssoSecondStep = secondstep.Piazza
+	t.Cleanup(func() { instance.ssoSecondStep = was })
+	dave := w.withPassword("Dave")
+	w.exec(`update users set totp_secret = 'enc:v1:nokey:AAAA', totp_enabled_at = now() where id = $1`, dave.UserID)
+	rec := httptest.NewRecorder()
+	held, err := ssoHeld(rec, httptest.NewRequest("GET", "/api/sso/callback", nil), dave, "/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !held || rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login/code" {
+		t.Errorf("an unreadable secret let the provider's sign-in through: held %v, %d %s", held, rec.Code, rec.Header().Get("Location"))
+	}
+}
