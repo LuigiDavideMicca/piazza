@@ -41,7 +41,7 @@ export const refusals: Record<string, string> = {
   "a topic is up to 200 characters": "тема — не больше 200 символов",
   "a workspace keeps at least one owner": "у пространства должен остаться хотя бы один владелец",
   "a workspace keeps up to 200 of its own: remove one first": "у пространства может быть до 200 своих эмодзи: сначала удалите какой-нибудь",
-  "accounts here are created from an invite link: ask somebody inside for one": "аккаунты здесь создаются по ссылке-приглашению: попросите её у того, кто уже внутри",
+  "accounts here are created from an invite link: ask somebody inside for one": "аккаунты здесь создаются по ссылке-приглашению: попросите её у того, кто уже здесь",
   "accounts here are for addresses at {domains}": "аккаунты здесь — только для адресов в доменах: {domains}",
   "an emoji is a png, a jpeg, a webp or a gif": "эмодзи — это файл png, jpeg, webp или gif",
   "an http or https address, without a name and password in it": "адрес http или https, без имени и пароля внутри",
@@ -296,11 +296,11 @@ export const refusals: Record<string, string> = {
   "this server is not taking new accounts": "этот сервер не принимает новые аккаунты",
   "this server posts to nobody: its operator turned outgoing webhooks off": "этот сервер никуда не отправляет: его оператор отключил исходящие вебхуки",
   "this server sends no mail": "этот сервер не отправляет писем",
-  "this server sends no mail: ask whoever runs it for a reset link": "этот сервер не отправляет писем: попросите ссылку для сброса пароля у его администраторов",
+  "this server sends no mail: ask whoever runs it for a reset link": "этот сервер не отправляет писем: попросите ссылку для сброса пароля у того, кто им управляет",
   "this server signs nobody in that way": "на этом сервере так не входят",
   "this workspace has room for {n} more people on this server": "в этом пространстве на этом сервере осталось мест: {n}",
   "this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room": "это пространство заняло все {n} МБ, отведённые ему здесь под файлы: удаление сообщений с файлами освобождает место",
-  "this workspace has {n} people, which is as many as one holds on this server": "в этом пространстве уже {n} человек — больше на этом сервере в одно пространство не помещается",
+  "this workspace has {n} people, which is as many as one holds on this server": "в этом пространстве уже столько людей, сколько на этом сервере вмещает одно пространство: {n}",
   "this workspace is full: ask whoever invited you to make room": "в этом пространстве нет мест: попросите того, кто вас пригласил, освободить место",
   "too many accounts from this address": "слишком много аккаунтов с этого адреса",
   "too many attempts": "слишком много попыток",
@@ -383,7 +383,7 @@ export const refusals: Record<string, string> = {
   "too many tries for that name: wait a few minutes": "слишком много попыток для этого имени: подождите несколько минут",
   "the directory holds no email address for you: ask whoever runs it to add one": "в каталоге нет вашего адреса электронной почты: попросите администратора его добавить",
   // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
-  "the server is busy: try again in a moment": "сервер занят: попробуйте ещё раз через минуту",
+  "the server is busy: try again in a moment": "сервер занят: попробуйте ещё раз чуть позже",
   // the identity provider signing people out (back-channel logout), past its limit
   "too many sign-outs": "слишком много выходов из системы",
 };

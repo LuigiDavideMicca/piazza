@@ -57,11 +57,11 @@ export const account: Record<string, string> = {
 
   // sign up
   "By invitation": "По приглашению",
-  "The square is full": "Площадь полна",
+  "The square is full": "На площади нет мест",
   "Accounts on this server start from an invite link. Ask somebody who is already inside to write you one, and open it.":
-    "Аккаунты на этом сервере создаются по ссылке-приглашению. Попросите того, кто уже внутри, создать её для вас и откройте её.",
+    "Аккаунты на этом сервере создаются по ссылке-приглашению. Попросите того, кто уже здесь, создать её для вас, и откройте её.",
   "This server is not taking new accounts.": "Этот сервер не принимает новые аккаунты.",
-  "Whoever runs it answers at {link}.": "С его администраторами можно связаться по адресу {link}.",
+  "Whoever runs it answers at {link}.": "Связаться с тем, кто им управляет, можно по адресу {link}.",
   "Already have an account? {link}.": "Уже есть аккаунт? {link}.",
   "Already have one? {link}.": "Аккаунт уже есть? {link}.",
   "Take a house on the square": "Поселитесь на площади",
@@ -82,9 +82,9 @@ export const account: Record<string, string> = {
 
   // a forgotten password
   "This server sends no mail, so a reset link has to be handed to you. Ask whoever runs it at {link}: they can write you one from the admin page.":
-    "Этот сервер не отправляет писем, поэтому ссылку для сброса пароля вам должны передать лично. Напишите его администраторам по адресу {link}: её создают на странице администрирования.",
+    "Этот сервер не отправляет писем, поэтому ссылку для сброса пароля вам должны передать лично. Напишите тому, кто им управляет, по адресу {link}: такую ссылку создают на странице администрирования.",
   "This server sends no mail, so a reset link has to be handed to you. Ask whoever runs it: they can write you one from the admin page.":
-    "Этот сервер не отправляет писем, поэтому ссылку для сброса пароля вам должны передать лично. Обратитесь к его администраторам: её создают на странице администрирования.",
+    "Этот сервер не отправляет писем, поэтому ссылку для сброса пароля вам должны передать лично. Обратитесь к тому, кто им управляет: такую ссылку создают на странице администрирования.",
   "Back to log in": "Назад ко входу",
   "check your inbox": "проверьте почту",
   "A letter is on its way": "Письмо уже в пути",
@@ -100,7 +100,7 @@ export const account: Record<string, string> = {
     "Ссылка для сброса пароля работает один раз и ограниченное время. Эта уже использована или истекла.",
   "Ask for a new one": "Запросить новую",
   "Choose a new password": "Выберите новый пароль",
-  "Ciao {name}. Every browser signed in with the old one will be signed out.": "Ciao, {name}. Во всех браузерах, где вы вошли со старым паролем, сеанс будет завершён.",
+  "Ciao {name}. Every browser signed in with the old one will be signed out.": "Здравствуйте, {name}. Во всех браузерах, где вы вошли со старым паролем, сеанс будет завершён.",
   "And again": "И ещё раз",
   "the two passwords are not the same": "пароли не совпадают",
 
@@ -196,7 +196,7 @@ export const account: Record<string, string> = {
   "Nobody in your workspaces sees it.": "В ваших рабочих пространствах его никто не видит.",
   "It is where a password reset goes.": "На него приходит ссылка для сброса пароля.",
   "This server sends no mail: it is how whoever runs it knows the account is yours.":
-    "Этот сервер не отправляет писем: по адресу его администраторы понимают, что аккаунт ваш.",
+    "Этот сервер не отправляет писем: по адресу тот, кто им управляет, поймёт, что аккаунт ваш.",
   "Send the confirmation again": "Отправить подтверждение ещё раз",
   "Sent. Look in the spam folder too.": "Отправлено. Загляните и в папку «Спам».",
   "Change it": "Сменить",
@@ -258,7 +258,7 @@ export const account: Record<string, string> = {
   // you: the second step, and where you are signed in
   "A second step at sign-in": "Второй шаг при входе",
   "It is on. These ten codes are for the day the phone is not with you: each signs you in once, in place of the app's digits. Keep them somewhere that is not this computer. They are shown now and never again.":
-    "Включён. Эти десять кодов — на тот день, когда телефона не окажется под рукой: каждый позволяет войти один раз вместо цифр из приложения. Храните их где-нибудь не на этом компьютере. Они показываются сейчас и больше никогда.",
+    "Включён. Эти десять кодов — на тот день, когда телефона не окажется под рукой: каждый позволяет войти один раз вместо цифр из приложения. Храните их где-нибудь не на этом компьютере. Они показываются только сейчас.",
   "Recovery codes": "Коды восстановления",
   "I have kept them": "Коды сохранены",
   "On: after your password, the six digits your authenticator app shows are asked. Turning it off takes your password.":
@@ -407,7 +407,7 @@ export const account: Record<string, string> = {
   "Thrown away.": "Выброшено.",
 
   // a guest's invite, with a last day
-  "You would join as {role} until {date}, and see the rooms you are let into.": "Вы войдёте как {role} до {date} и увидите комнаты, в которые вас пустят.",
+  "You would join as {role} until {date}, and see the rooms you are let into.": "Ваша роль здесь: {role}, до {date}. Вы увидите комнаты, в которые вас впустят.",
   // the security log
   "signed in with the password": "входит с паролем",
   "signed in through the sign-in service": "входит через сервис входа",
@@ -484,7 +484,7 @@ export const account: Record<string, string> = {
   "What": "Что",
   "everything": "всё",
   "First day": "Первый день",
-  "Last day": "По день",
+  "Last day": "Последний день",
   "Download what is shown:": "Скачать то, что показано:",
   "Nothing in the log for that.": "В журнале ничего такого нет.",
   "Recent activity": "Недавняя активность",
@@ -493,7 +493,7 @@ export const account: Record<string, string> = {
   "This wasn't me": "Это не я",
   "Then somebody else may know your password. Do both, in this order:": "Значит, ваш пароль может знать кто-то ещё. Сделайте и то и другое, в таком порядке:",
   "Sign every other browser out": "Завершите сеансы во всех остальных браузерах",
-  "whoever it was is signed out wherever they are.": "кто бы это ни был, он выйдет, где бы ни находился.",
+  "whoever it was is signed out wherever they are.": "кто бы это ни был, его сеансы будут завершены везде.",
   "Change your password": "Смените пароль",
   "the old one opens nothing from then on.": "старый с этого момента ничего не открывает.",
   "And if you have no second step yet, set one up: a password alone is one secret, and it was not kept.": "А если второго шага у вас ещё нет, настройте его: пароль — это лишь один секрет, и его не уберегли.",
@@ -505,7 +505,7 @@ export const account: Record<string, string> = {
   "This server signs people in through {sso}, and only that way: no password is asked here.": "На этом сервере входят через {sso}, и только так: пароль здесь не спрашивают.",
   "New here? The first time you continue with {sso}, your account is made.": "Вы здесь впервые? При первом входе через {sso} ваш аккаунт будет создан.",
   "Sign-in for the instance's admins, when the sign-in service is down": "Вход для администраторов сервера, когда сервис входа не работает",
-  "Accounts on this server are made through {sso}, and only that way: continue with it, and yours is made the first time.": "Аккаунты на этом сервере создаются через {sso}, и только так: продолжите через {sso}, и ваш аккаунт будет создан при первом входе.",
+  "Accounts on this server are made through {sso}, and only that way: continue with it, and yours is made the first time.": "Аккаунты на этом сервере создаются через {sso}, и только так: продолжите через этот сервис, и при первом входе ваш аккаунт будет создан.",
   "at least {n} characters, not one of the most common, and without your name in it": "не меньше {n} символов, не из самых распространённых и без вашего имени внутри",
   "This server signs people in through {sso}, and only that way: there is no password here to forget.": "На этом сервере входят через {sso}, и только так: здесь нет пароля, который можно забыть.",
   "A reset link, for the instance's admins": "Ссылка для сброса — для администраторов сервера",
@@ -528,12 +528,12 @@ export const account: Record<string, string> = {
   "New passwords: {state}": "Новые пароли: {state}",
   "at least {n} characters, none of the {count} most common, and without the account's name": "не меньше {n} символов, не из {count} самых распространённых и без имени аккаунта",
   "Set in .env: SIGNIN, SESSION_LIFETIME, SESSION_IDLE, PASSWORD_MIN_LENGTH.": "Задаётся в .env: SIGNIN, SESSION_LIFETIME, SESSION_IDLE, PASSWORD_MIN_LENGTH.",
-  "this server signs people in through its identity provider only": "на этом сервере входят только через его провайдер идентификации",
+  "this server signs people in through its identity provider only": "на этом сервере входят только через провайдера удостоверений",
   "that password is one of the most common, and is tried first: choose another": "это один из самых распространённых паролей, его пробуют первым: выберите другой",
   "a password must not contain your username": "пароль не должен содержать ваше имя пользователя",
   "a password must not contain the name in your email address": "пароль не должен содержать имя из вашего адреса почты",
   "at most 1024 characters": "не больше 1024 символов",
-  "this server signs people in through its identity provider only: a password would open nothing for this account": "на этом сервере входят только через его провайдер идентификации: для этого аккаунта пароль ничего бы не открыл",
+  "this server signs people in through its identity provider only: a password would open nothing for this account": "на этом сервере входят только через провайдера удостоверений: для этого аккаунта пароль ничего бы не открыл",
   "turned off the membership of": "отключает участие:",
   "brought back the membership of": "возвращает участие:",
   "set the last day as a guest of": "задаёт последний день гостя:",
@@ -552,7 +552,7 @@ export const account: Record<string, string> = {
   "brought the workspace in from an archive": "переносит пространство из архива",
   "claimed what an import kept for": "забирает сохранённое импортом для:",
   // signing in with the directory (LDAP)
-  "Sign in with your {ldap}.": "Войдите с помощью {ldap}.",
+  "Sign in with your {ldap}.": "Для входа используйте: {ldap}.",
   "Sign in with a password of this server": "Войти с паролем этого сервера",
-  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "На этом сервере вход возможен только с {ldap}: пароль проверяет каталог, а piazza его никогда не хранит.",
+  "This server signs people in with their {ldap} only: the directory checks the password, and piazza never keeps it.": "На этом сервере вход возможен только так: {ldap}. Пароль проверяет каталог, а piazza никогда его не хранит.",
 };

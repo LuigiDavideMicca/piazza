@@ -164,7 +164,7 @@ export const governance: Record<string, string> = {
   reads: "читает",
   writes: "пишет",
   "It lasts": "Срок действия",
-  "{name} is made. It is shown now and never again: only a fingerprint of it is kept.": "Готово: {name}. Токен показывается сейчас и больше никогда: хранится только его отпечаток.",
+  "{name} is made. It is shown now and never again: only a fingerprint of it is kept.": "Готово: {name}. Токен показывается только сейчас: хранится лишь его отпечаток.",
   "runs out on {when}": "истекает {when}",
   "ran out on {when}": "истёк {when}",
   Withdraw: "Отозвать",
@@ -245,17 +245,17 @@ export const governance: Record<string, string> = {
   "What this server aims for, where it stands, and whom to tell when something is in your way.": "К чему стремится этот сервер, что уже достигнуто и кому сообщить, если что-то вам мешает.",
   "What it aims for": "К чему он стремится",
   "This server runs piazza {version}. piazza is built to be used with a keyboard alone, with a screen reader, at any zoom and with motion reduced, and aims at the Web Content Accessibility Guidelines (WCAG) 2.1, level AA, which is what the European standard EN 301 549 asks of a web application.":
-    "На этом сервере работает piazza {version}. Интерфейс piazza рассчитан на работу с одной только клавиатурой, с программой экранного доступа, при любом масштабе и с уменьшенным движением и ориентируется на Руководство по обеспечению доступности веб-контента (WCAG) 2.1, уровень AA, — именно этого требует от веб-приложения европейский стандарт EN 301 549.",
+    "На этом сервере работает piazza {version}. piazza рассчитана на работу с одной клавиатурой, с программой чтения с экрана, при любом масштабе и с уменьшенной анимацией и ориентируется на Руководство по обеспечению доступности веб-контента (WCAG) 2.1 уровня AA — именно этого европейский стандарт EN 301 549 требует от веб-приложений.",
   "Where it stands": "Как обстоят дела",
   "{operator} has not yet published an assessment of this server against WCAG 2.1. Until there is one, this page claims no level of conformance.":
-    "Оператор сервера, {operator}, пока не опубликовал оценку этого сервера на соответствие WCAG 2.1. Пока её нет, эта страница не заявляет никакого уровня соответствия.",
-  "{operator} states that this server fully conforms to WCAG 2.1, level AA.": "Оператор сервера, {operator}, заявляет, что этот сервер полностью соответствует WCAG 2.1, уровень AA.",
+    "Оценка этого сервера на соответствие WCAG 2.1 пока не опубликована — за неё отвечает {operator}. Пока её нет, эта страница не заявляет никакого уровня соответствия.",
+  "{operator} states that this server fully conforms to WCAG 2.1, level AA.": "{operator} заявляет, что этот сервер полностью соответствует WCAG 2.1 уровня AA.",
   "{operator} states that this server partly conforms to WCAG 2.1, level AA: most of it meets the guidelines, and what is listed below does not yet.":
-    "Оператор сервера, {operator}, заявляет, что этот сервер частично соответствует WCAG 2.1, уровень AA: большая его часть отвечает руководству, а перечисленное ниже — пока нет.",
+    "{operator} заявляет, что этот сервер частично соответствует WCAG 2.1 уровня AA: бо́льшая его часть отвечает руководству, а перечисленное ниже — пока нет.",
   "What is known not to work yet": "Что пока заведомо не работает",
   "Tell us": "Сообщите нам",
   "If something here cannot be reached, read or done with the tools you use, write to {operator} at {email}: say which page and what you use to browse. You will be answered by a person.":
-    "Если до чего-то здесь не удаётся добраться, что-то не читается или не выполняется с теми средствами, которыми вы пользуетесь, напишите оператору сервера ({operator}) по адресу {email}: укажите, какая страница и чем вы пользуетесь для просмотра. Вам ответит человек.",
+    "Если до чего-то здесь не удаётся добраться, что-то не читается или не выполняется с теми средствами, которыми вы пользуетесь, напишите по адресу {email} ({operator}): укажите, какая это страница и чем вы пользуетесь для просмотра. Вам ответит человек.",
   "If something here cannot be reached, read or done with the tools you use, tell whoever runs this server: say which page and what you use to browse.":
     "Если до чего-то здесь не удаётся добраться, что-то не читается или не выполняется с теми средствами, которыми вы пользуетесь, сообщите оператору этого сервера: укажите, какая страница и чем вы пользуетесь для просмотра.",
   "If you are not answered": "Если вам не ответили",
