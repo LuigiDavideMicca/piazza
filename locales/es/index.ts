@@ -16,5 +16,6 @@ import { passkeys } from "./passkeys";
 import { directory } from "./directory";
 import { atrest } from "./atrest";
 import { trust } from "./trust";
+import { authz } from "./authz";
 
-export const es: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust };
+export const es: Record<string, string> = { ...bots, ...governance, ...refusals, ...letters, ...pages, ...site, ...account, ...workspace, ...chat, ...voice, ...more, ...phone, ...everyday, ...passkeys, ...directory, ...atrest, ...trust, ...authz };
