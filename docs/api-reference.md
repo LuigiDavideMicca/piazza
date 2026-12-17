@@ -46,6 +46,12 @@ Every route of piazza's api, what it takes, what it gives back, and whether a to
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GET` | `/api/avatars/{key}` | yes | - |  |  | `200` not JSON | a face is shown to whoever is signed in |
 
+## demo
+
+| | Route | Signed in | Token | Query | Takes | Answers | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/demo` | no | - |  | `DemoEntry$Request` | `200` `DemoEntered`, `201` `DemoEntered` | Somebody walks in |
+
 ## emoji
 
 | | Route | Signed in | Token | Query | Takes | Answers | |
@@ -637,6 +643,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `Comeback$Request`: `until?` string | null
 - `CustomEmoji`: `name` string, `url` string, `by` number
 - `DeadJob`: `id` number, `kind` string, `key` string, `attempts` number, `lastError` string, `createdAt` string, `diedAt` string
+- `DemoEntered`: `workspace` string, `userId` number, `displayName` string
+- `DemoEntry$Request`: `language?` string | null, `chosen?` string | null
 - `DigestChoice`: `on` boolean
 - `DigestChoice$Request`: `on?` boolean | null
 - `DirectoryDecides$Request`: `decides?` boolean | null
@@ -671,7 +679,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `HookDone`: `ok` boolean, `id` number
 - `HookPost$Request`: `text?` string | null, `body?` string | null, `thread?` number | null, `alsoInRoom?` boolean | null
 - `ImportList`: `may` boolean, `why` string, `maxBytes` number, `chunk` number, `imports` Transfer[] | null
-- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `saml` string, `ldap` string, `ssoGroups` boolean, `scim` boolean, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `passkeySignIn` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean
+- `Instance`: `version` string, `publicUrl` string, `signups` string, `workspaceCreation` string, `empty` boolean, `mail` boolean, `hosted` boolean, `operatorName` string, `operatorEmail` string, `operatorCountry` string, `maxUploadMb` number, `maxStorageMb` number, `maxWorkspaces` number, `maxMembers` number, `gifs` boolean, `sso` string, `saml` string, `ldap` string, `ssoGroups` boolean, `scim` boolean, `signupDomains` string[] | null, `requireTwoStep` string, `ssoSecondStep` string, `signin` string, `passwordMin` number, `passkeys` boolean, `passkeySignIn` boolean, `voice` boolean, `voiceMax` number, `voiceRelay` boolean, `voiceStun` boolean, `voiceMessages` boolean, `voiceMessageSeconds` number, `draftDays` number, `statsMinCount` number, `reports` boolean, `reportContact` string, `personalTokens` boolean, `retentionDefaultDays` number, `accessibilityStatus` string, `accessibilityNotes` string, `filesSealed` boolean, `demo` boolean
 - `Integrations`: `bots` Bot[] | null, `webhooks` Webhook[] | null, `outgoing` Outgoing[] | null, `outgoingTo` string
 - `Invite`: `id` number, `token` string, `role` "owner" | "admin" | "member" | "guest", `expiresAt` string, `createdBy` string, `email` string, `sent` boolean, `maxUses` number, `uses` number, `until` string | null, `rooms` string[] | null, `usedBy` InviteUse[] | null
 - `InviteInfo`: `workspace` string, `slug` string, `role` "owner" | "admin" | "member" | "guest", `invitedBy` string, `until` string | null
@@ -688,7 +696,7 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `LegalHolds`: `holds` LegalHold[] | null
 - `Look`: `theme` "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
 - `Look$Request`: `theme?` "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
-- `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
+- `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean, `demo?` boolean
 - `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"
 - `Message`: `id` number, `channelId` number, `userId` number, `username` string, `displayName` string, `avatar` string, `body` string, `createdAt` string, `editedAt` string | null, `pinned` boolean, `replyTo` Quote | null, `threadRoot` number, `alsoInRoom` boolean, `deleted` boolean, `answers` number, `lastAnswerAt` string | null, `faces` Face[] | null, `attachments` Attachment[] | null, `reactions` Reaction[] | null, `forward` Forwarded | null, `poll` Poll | null, `previews` Preview[] | null, `callRefused` boolean, `voice` VoiceNote | null
 - `MessageEdit$Request`: `body?` string | null

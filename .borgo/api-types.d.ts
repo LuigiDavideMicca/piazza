@@ -235,6 +235,21 @@ export interface AdminWorkspaces {
   total: number;
 }
 
+export interface DemoEntered {
+  workspace: string;
+  userId: number;
+  displayName: string;
+}
+
+// DemoEntry as encoding/json reads it, which is not
+// the response it writes: a field the decoder never receives is not an
+// error, and neither is one that arrives null, so every property below
+// is optional and admits null whatever its Go type is.
+export interface DemoEntry$Request {
+  language?: string | null;
+  chosen?: string | null;
+}
+
 export interface Gif {
   id: string;
   title: string;
@@ -372,6 +387,7 @@ export interface Instance {
   accessibilityStatus: string;
   accessibilityNotes: string;
   filesSealed: boolean;
+  demo: boolean;
 }
 
 export interface InviteInfo {
@@ -436,6 +452,7 @@ export interface Me {
   script?: boolean;
   personal?: boolean;
   sso?: boolean;
+  demo?: boolean;
 }
 
 export interface PasskeyRef {
@@ -2237,6 +2254,7 @@ declare module "borgo-framework" {
     "GET /api/attachments/{id}": { response: unknown };
     "GET /api/attachments/{id}/thumb/{size}": { response: unknown };
     "GET /api/avatars/{key}": { response: unknown };
+    "POST /api/demo": { response: DemoEntered; request: DemoEntry$Request };
     "GET /api/emoji/{key}": { response: unknown };
     "GET /api/gifs": { response: GifResults };
     "GET /api/gifs/{id}/{size}": { response: unknown };

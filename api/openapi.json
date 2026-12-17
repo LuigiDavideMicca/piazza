@@ -26,6 +26,9 @@
       "name": "avatars"
     },
     {
+      "name": "demo"
+    },
+    {
       "name": "emoji"
     },
     {
@@ -1476,6 +1479,61 @@
         "responses": {
           "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo": {
+      "post": {
+        "operationId": "enterDemo",
+        "summary": "Somebody walks in",
+        "description": "Somebody walks in: an account with no address and no password, a member of the demo workspace, signed in on this browser. Counted by address with the server's own limits, and all together against DEMO_VISITORS.\n\nNo token reaches it: it is for a person, in a browser.",
+        "tags": [
+          "demo"
+        ],
+        "x-piazza-token": "never",
+        "x-piazza-session": "none",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoEntry$Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoEntered"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoEntered"
+                }
+              }
+            }
           },
           "default": {
             "description": "A refusal.",
@@ -14566,6 +14624,44 @@
         ],
         "additionalProperties": false
       },
+      "DemoEntered": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "number"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "userId",
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "DemoEntry$Request": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "DigestChoice": {
         "type": "object",
         "properties": {
@@ -15486,6 +15582,9 @@
           },
           "filesSealed": {
             "type": "boolean"
+          },
+          "demo": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -15530,7 +15629,8 @@
           "retentionDefaultDays",
           "accessibilityStatus",
           "accessibilityNotes",
-          "filesSealed"
+          "filesSealed",
+          "demo"
         ],
         "additionalProperties": false
       },
@@ -16043,6 +16143,9 @@
             "type": "boolean"
           },
           "sso": {
+            "type": "boolean"
+          },
+          "demo": {
             "type": "boolean"
           }
         },
