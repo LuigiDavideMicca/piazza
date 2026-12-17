@@ -671,7 +671,7 @@ func clearTwoStep(ctx context.Context, userID int64, everything bool) error {
 //borgo:route POST /api/admin/users/{user}/two-step-off
 func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	id, ok := adminTarget(w, r)
-	if !ok {
+	if !ok || !adminActing(w, r, id) {
 		return
 	}
 	if err := clearTwoStep(r.Context(), id, true); err != nil {
@@ -681,5 +681,6 @@ func adminOffTwoStep(w http.ResponseWriter, r *http.Request) {
 	recheckSockets(id)
 	record(r, "two-step-off", nameOf(r.Context(), id))
 	audit(r, Event{Kind: "twostep.off", Subject: id})
+	tellAccount(r, id, "took your second step at sign-in off, and every passkey: your password alone signs you in until you set it up again")
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }

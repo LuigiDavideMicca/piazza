@@ -23,6 +23,7 @@ var tokenRoutes = map[string]tokenNeed{
 	"DELETE /api/admin/jobs/{id}":                                               tokenNever,
 	"DELETE /api/admin/settings/{key}":                                          tokenNever,
 	"DELETE /api/admin/users/{user}":                                            tokenNever,
+	"POST /api/admin/confirm":                                                   tokenNever,
 	"DELETE /api/admin/workspaces/{id}":                                         tokenNever,
 	"DELETE /api/attachments/{id}":                                              tokenWrites,
 	"DELETE /api/profile/avatar":                                                tokenNever,

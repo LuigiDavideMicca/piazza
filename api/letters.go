@@ -66,6 +66,18 @@ func codesLetter(code, name, url string) letter {
 	}
 }
 
+// sent when an instance admin did something to the account: what, and who
+func adminDidLetter(code, name, admin, what string) letter {
+	return letter{
+		Subject: lang.T(code, "An admin of piazza changed your account"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "{admin}, an admin of this piazza, {what}.", "admin", admin, "what", what),
+			lang.T(code, "If you did not ask for it, write to whoever runs this server."),
+		),
+	}
+}
+
 func verifyLetter(code, name, url string) letter {
 	return letter{
 		Subject: lang.T(code, "Confirm your address on piazza"),

@@ -177,7 +177,6 @@ func TestWhoMayTurnOnASecondStep(t *testing.T) {
 	}
 }
 
-
 // The attack round on 0.8 (December 2026): who may do what. Each test is one
 // finding of the round's report, A1 to A16, as it was reproduced there, and
 // what is answered now. Against a database:
@@ -320,5 +319,75 @@ func TestWhoMayGuessCodes(t *testing.T) {
 	codeRight(w.ctx, ada.UserID)
 	if codesWait(w.ctx, ada.UserID) > 0 || countOf(t, `select code_misses from users where id = $1`, ada.UserID) != 0 {
 		t.Error("a right code did not start the count again")
+	}
+}
+
+// A7: an instance admin acts on another account only having shown again who
+// they are, within ten minutes; never on another instance admin, but for an
+// admin INSTANCE_ADMINS names; never on one INSTANCE_ADMINS names; and the
+// account is written to.
+func TestWhoMayActOnAnotherAccount(t *testing.T) {
+	passkeyServer(t)
+	withKeys(t)
+	withMail(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	t.Cleanup(func() { db_(t, `delete from borgo_jobs where kind = 'mail'`) })
+	wasAdmins := instance.admins
+	t.Cleanup(func() { instance.admins = wasAdmins })
+	rogue := w.withPassword("Rogue")
+	w.exec(`update users set instance_admin = true where id = $1`, rogue.UserID)
+	// signed in an hour ago: the sign-in itself no longer counts
+	w.exec(`update sessions set created_at = now() - interval '1 hour' where id = $1`, rogue.SID)
+	sysop := w.withPassword("Sysop")
+	w.exec(`update users set instance_admin = true, totp_secret = 'x', totp_enabled_at = now() where id = $1`, sysop.UserID)
+	victim := w.withPassword("Victim")
+	w.exec(`update users set totp_secret = 'x', totp_enabled_at = now() where id = $1`, victim.UserID)
+	off := func(by Me, target int64) int {
+		return callAt(t, adminOffTwoStep, "POST /api/admin/users/{user}/two-step-off", "/api/admin/users/"+itoa(target)+"/two-step-off", by, nil).Code
+	}
+
+	if code := off(rogue, victim.UserID); code != http.StatusForbidden {
+		t.Errorf("an admin's cookie alone took a second step off: %d", code)
+	}
+	if out := call(t, adminConfirm, "POST", "/api/admin/confirm", rogue, AdminConfirm{Password: "not it"}); out.Code != http.StatusForbidden {
+		t.Errorf("a wrong password confirmed: %d", out.Code)
+	}
+	if out := call(t, adminConfirm, "POST", "/api/admin/confirm", rogue, AdminConfirm{Password: testPassword}); out.Code != http.StatusOK {
+		t.Fatalf("confirm: %d %s", out.Code, out.Body)
+	}
+	if code := off(rogue, victim.UserID); code != http.StatusOK {
+		t.Errorf("a confirmed admin did not take the step off: %d", code)
+	}
+	if n := countOf(t, `select count(*) from borgo_jobs where kind = 'mail' and key like 'mail:admin-did:' || $1 || ':%'`, itoa(victim.UserID)); n != 1 {
+		t.Errorf("the account was written %d letters", n)
+	}
+	if code := off(rogue, sysop.UserID); code != http.StatusForbidden {
+		t.Errorf("one instance admin took another's second step off: %d", code)
+	}
+	reset := callAt(t, adminResetLink, "POST /api/admin/users/{user}/reset-link", "/api/admin/users/"+itoa(sysop.UserID)+"/reset-link", rogue, nil)
+	if reset.Code != http.StatusForbidden {
+		t.Errorf("one instance admin wrote a reset link for another: %d", reset.Code)
+	}
+
+	// an admin .env names answers for the others, and nobody for them
+	instance.admins = map[string]bool{rogue.Username: true}
+	if code := off(rogue, sysop.UserID); code != http.StatusOK {
+		t.Errorf("an admin .env names could not act on another admin: %d", code)
+	}
+	instance.admins = map[string]bool{rogue.Username: true, sysop.Username: true}
+	if code := off(rogue, sysop.UserID); code != http.StatusForbidden {
+		t.Errorf("an account .env names was acted on from the page: %d", code)
+	}
+
+	// with a second step, the code too
+	w.exec(`update users set totp_secret = null, totp_enabled_at = null where id = $1`, rogue.UserID)
+	begun := call(t, beginTwoStep, "POST", "/api/profile/two-step/begin", rogue, TwoStepStart{Password: testPassword})
+	secret := decode[TwoStepBegin](t, begun).Secret
+	if out := call(t, confirmTwoStep, "POST", "/api/profile/two-step/confirm", rogue, TwoStepCode{Code: totpNow(t, secret)}); out.Code != http.StatusOK {
+		t.Fatalf("two-step on: %d %s", out.Code, out.Body)
+	}
+	if out := call(t, adminConfirm, "POST", "/api/admin/confirm", rogue, AdminConfirm{Password: testPassword}); out.Code != http.StatusForbidden {
+		t.Errorf("an admin with a second step confirmed with the password alone: %d", out.Code)
 	}
 }

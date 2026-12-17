@@ -85,11 +85,11 @@ type ssoTrip struct {
 
 // why a sign-in through the provider ended without one, as the log says it
 var ssoReasons = map[string]string{
-	"sso-down":       "provider unreachable",
-	"sso-failed":     "provider refused",
-	"sso-unverified": "address not verified",
-	"sso-domain":     "address not allowed",
-	"sso-no-account": "no such account",
+	"sso-down":        "provider unreachable",
+	"sso-failed":      "provider refused",
+	"sso-unverified":  "address not verified",
+	"sso-domain":      "address not allowed",
+	"sso-no-account":  "no such account",
 	"sso-unconfirmed": "the account's address not confirmed",
 }
 
