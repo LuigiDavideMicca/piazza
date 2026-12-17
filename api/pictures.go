@@ -152,7 +152,9 @@ const backfillBatch = 50
 func thumbsLater(ctx context.Context, id string) {
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "thumb", id, thumbJob{Attachment: id}); err != nil {
 		log.Printf("thumb: %s: %v", id, err)
+		return
 	}
+	fairLater(context.WithoutCancel(ctx), "thumb", id, time.Second)
 }
 
 // backfillThumbs is asked for at every start: the pictures uploaded before

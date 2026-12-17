@@ -98,6 +98,30 @@ func StartWork() {
 	go startSealFiles()
 }
 
+// fairLater puts a file's job behind the ones its workspace already has
+// waiting, a slot for each: the thumbnails and the words of files are made
+// one at a time for the whole server, in the order they are due, and one
+// account's hundred files would otherwise come before everybody else's one
+// (I12 of the attack round). A workspace with nothing waiting is done at
+// once; one with n waiting gets its next in n slots, and whatever another
+// workspace sends meanwhile goes in between
+func fairLater(ctx context.Context, kind, attachment string, slot time.Duration) {
+	_, err := db.DB.ExecContext(ctx,
+		`update borgo_jobs j set run_at = now() + make_interval(secs => q.waiting * $3::float8)
+		   from (select count(*) as waiting
+		           from borgo_jobs o
+		           join attachments a on a.id = split_part(o.key, ':', 2)
+		           join channels c on c.id = a.channel_id
+		          where o.kind = $1 and o.state = 'ready' and o.key <> $1 || ':' || $2
+		            and c.workspace_id = (select c2.workspace_id from attachments a2
+		                                    join channels c2 on c2.id = a2.channel_id where a2.id = $2)) q
+		  where j.kind = $1 and j.key = $1 || ':' || $2 and j.state = 'ready' and q.waiting > 0`,
+		kind, attachment, slot.Seconds())
+	if err != nil {
+		log.Printf("%s: %s: in its turn: %v", kind, attachment, err)
+	}
+}
+
 // wakeWork is called after a transaction that wrote a job commits: it is
 // done now, not at the next look at the table. Before anything was written
 // there is no queue to wake, and none is made: it is made on the database,

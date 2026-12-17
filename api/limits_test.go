@@ -177,3 +177,49 @@ func TestTopicsAreAnsweredTogether(t *testing.T) {
 		}
 	}
 }
+
+// I12: one workspace's many files do not come before another's one
+func TestThumbnailsTakeTurnsBetweenWorkspaces(t *testing.T) {
+	openForLog(t)
+	useStore(t)
+	withFileKeys(t, strings.Repeat("k", 44))
+	ctx := context.Background()
+	w := &world{t: t, ctx: ctx}
+	defer w.cleanup()
+	user := w.user("Bulk Sender", false)
+	room := func(name string) int64 {
+		ws := w.id(`insert into workspaces (slug, name) values ($1, $2) returning id`, name+"-"+randomHex(4), name)
+		w.wss = append(w.wss, ws)
+		return w.id(`insert into channels (workspace_id, slug, name, kind, created_by) values ($1, 'general', 'general', 'public', $2) returning id`, ws, user)
+	}
+	busy, quiet := room("busy"), room("quiet")
+	file := func(channel int64) string {
+		id := randomHex(16)
+		w.exec(`insert into attachments (id, channel_id, user_id, filename, mime, bytes) values ($1, $2, $3, 'a.png', 'image/png', 1)`, id, channel, user)
+		t.Cleanup(func() { db.DB.Exec(`delete from borgo_jobs where key = 'thumb:' || $1`, id) })
+		return id
+	}
+	var many []string
+	for range 5 {
+		id := file(busy)
+		thumbsLater(ctx, id)
+		many = append(many, id)
+	}
+	one := file(quiet)
+	thumbsLater(ctx, one)
+	var order []string
+	rows, err := db.DB.Query(`select split_part(key, ':', 2) from borgo_jobs
+	  where kind = 'thumb' and split_part(key, ':', 2) = any($1) order by run_at, id`, append(many, one))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id string
+		rows.Scan(&id)
+		order = append(order, id)
+	}
+	rows.Close()
+	if len(order) != 6 || order[0] != many[0] || order[1] != one {
+		t.Errorf("the quiet workspace's file is not second: %v (busy %v, quiet %s)", order, many, one)
+	}
+}

@@ -58,7 +58,9 @@ func wordsLater(ctx context.Context, id string) {
 	}
 	if err := enqueue(context.WithoutCancel(ctx), db.DB, "words", id, wordsJob{Attachment: id}); err != nil {
 		log.Printf("words: %s: %v", id, err)
+		return
 	}
+	fairLater(context.WithoutCancel(ctx), "words", id, 3*time.Second)
 }
 
 // startWords is asked for at every start: with FILE_SEARCH on, the files
