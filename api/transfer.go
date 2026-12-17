@@ -689,6 +689,8 @@ func receiveImport(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, sql.ErrNoRows):
 		fail(w, http.StatusNotFound, "no such import, or it is no longer taking pieces")
 		return
+	case answerBusy(w, err):
+		return
 	case err != nil:
 		fail(w, http.StatusInternalServerError, broke)
 		return
@@ -703,7 +705,12 @@ var errPieceMoved = errors.New("transfer: the archive grew meanwhile")
 // transaction, for as long as a copy of at most importChunk bytes on this
 // disk takes
 func appendPiece(ctx context.Context, id string, userID, at int64, piece *os.File, n int64) (int64, error) {
-	tx, err := db.DB.BeginTx(ctx, nil)
+	conn, err := heldConn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}

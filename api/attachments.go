@@ -145,6 +145,9 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 			failField(w, http.StatusForbidden, "storage", storageFullWords())
 			return
 		}
+		if answerBusy(w, err) {
+			return
+		}
 		fail(w, http.StatusInternalServerError, "could not record the upload")
 		return
 	}
@@ -178,7 +181,14 @@ func recordAttachment(ctx context.Context, workspaceID int64, args ...any) (full
 		_, err = db.DB.ExecContext(ctx, insert, args...)
 		return false, err
 	}
-	tx, err := db.DB.BeginTx(ctx, nil)
+	// the uploads of a workspace wait on one another's lock, each holding a
+	// connection: the wait for one is bounded
+	conn, err := heldConn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}

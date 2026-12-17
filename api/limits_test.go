@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
 )
@@ -221,5 +225,17 @@ func TestThumbnailsTakeTurnsBetweenWorkspaces(t *testing.T) {
 	rows.Close()
 	if len(order) != 6 || order[0] != many[0] || order[1] != one {
 		t.Errorf("the quiet workspace's file is not second: %v (busy %v, quiet %s)", order, many, one)
+	}
+}
+
+// a route past its turn for a connection answers busy, quickly, and says
+// when to try again; any other error is left to the route
+func TestAPoolRunDryIsABusyAnswer(t *testing.T) {
+	rec := httptest.NewRecorder()
+	if !answerBusy(rec, fmt.Errorf("upload: %w", borgo.ErrPoolBusy)) || rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "1" {
+		t.Errorf("a pool run dry: %d %v", rec.Code, rec.Header())
+	}
+	if answerBusy(httptest.NewRecorder(), errors.New("something else")) {
+		t.Error("another error was answered as busy")
 	}
 }

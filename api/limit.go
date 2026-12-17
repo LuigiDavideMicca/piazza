@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"path"
 	"strconv"
@@ -190,4 +192,27 @@ func guardAPI(next http.Handler) http.Handler {
 func hasNUL(r *http.Request) bool {
 	return strings.ContainsRune(r.URL.Path, 0) || strings.Contains(r.URL.RawQuery, "%00") ||
 		strings.Contains(r.URL.RawPath, "%00") || strings.ContainsRune(r.URL.RawQuery, 0)
+}
+
+// A route that can hold a connection of the pool while it waits - on a
+// lock others hold, on a copy to the disk - takes it through heldConn: at
+// most poolWait is spent waiting for one, and past it the route answers
+// busy (answerBusy) and leaves the pool to everybody else. Twenty uploads
+// sent together, or an import's pieces, then cost a quick 503 to the ones
+// past the pool, and not every page of the server (borgo.PoolConn).
+const poolWait = 2 * time.Second
+
+func heldConn(ctx context.Context) (*sql.Conn, error) {
+	return borgo.PoolConn(ctx, db.DB, poolWait)
+}
+
+// answerBusy is the 503 for a route heldConn refused, and false for any
+// other error, which is the caller's to answer
+func answerBusy(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, borgo.ErrPoolBusy) {
+		return false
+	}
+	w.Header().Set("Retry-After", "1")
+	fail(w, http.StatusServiceUnavailable, "the server is busy: try again in a moment")
+	return true
 }

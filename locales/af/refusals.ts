@@ -382,4 +382,8 @@ export const refusals: Record<string, string> = {
   "the directory could not be reached: try again in a moment": "die gids kon nie bereik word nie: probeer oor 'n oomblik weer",
   "too many tries for that name: wait a few minutes": "te veel pogings vir daardie naam: wag 'n paar minute",
   "the directory holds no email address for you: ask whoever runs it to add one": "die gids hou geen e-posadres vir jou nie: vra wie dit bestuur om een by te voeg",
+  // a route that waits for a connection of the database, past its turn (borgo.PoolConn)
+  "the server is busy: try again in a moment": "die bediener is besig: probeer oor 'n oomblik weer",
+  // the identity provider signing people out (back-channel logout), past its limit
+  "too many sign-outs": "te veel afmeldings",
 };
