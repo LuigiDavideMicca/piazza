@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/LuigiDavideMicca/borgo"
 	"github.com/LuigiDavideMicca/borgo/jobs"
@@ -83,7 +84,7 @@ func transferPath(id string) string {
 // Transfer is an export or an import as its page shows it.
 type Transfer struct {
 	ID string `json:"id"`
-	// export, import (piazza's own archive) or slack
+	// export, import (piazza's own archive), slack, mattermost or discord
 	Kind string `json:"kind"`
 	// receiving, waiting, running, done or failed
 	State string `json:"state"`
@@ -482,7 +483,7 @@ func listImports(w http.ResponseWriter, r *http.Request) {
 	out := ImportList{May: why == "", Why: why, MaxBytes: live().importMaxBytes, Chunk: importChunk, Imports: []Transfer{}}
 	rows, err := db.DB.QueryContext(r.Context(),
 		`select `+transferColumns+` from transfers t
-		  where t.kind in ('import', 'slack') and t.user_id = $1 and t.expires_at > now()
+		  where t.kind <> 'export' and t.user_id = $1 and t.expires_at > now()
 		  order by t.created_at desc limit 5`, me.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not read the imports")
@@ -501,8 +502,14 @@ func listImports(w http.ResponseWriter, r *http.Request) {
 }
 
 type NewImport struct {
-	// "piazza", for an archive piazza wrote, or "slack"
+	// "piazza", for an archive piazza wrote; "slack", for Slack's export;
+	// "mattermost", for Mattermost's bulk export; "discord", for
+	// DiscordChatExporter's JSON export of a server
 	Source string `json:"source"`
+	// of an export that holds several, the Mattermost team or the Discord
+	// server that comes in, by its name; "" for the first team, or the
+	// server with the most channels
+	Team string `json:"team,omitempty"`
 	// the workspace it makes: an address nobody holds, and a name
 	Address string `json:"address"`
 	Name    string `json:"name"`
@@ -529,9 +536,14 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		borgo.BindError(w, err)
 		return
 	}
-	kind := map[string]string{"piazza": "import", "slack": "slack"}[in.Source]
+	kind := map[string]string{"piazza": "import", "slack": "slack", "mattermost": "mattermost", "discord": "discord"}[in.Source]
 	if kind == "" {
-		failField(w, http.StatusBadRequest, "source", `the archive is "piazza" or "slack"`)
+		failField(w, http.StatusBadRequest, "source", `the archive is "piazza", "slack", "mattermost" or "discord"`)
+		return
+	}
+	in.Team = strings.TrimSpace(in.Team)
+	if len(in.Team) > 80 || strings.ContainsFunc(in.Team, unicode.IsControl) || (in.Team != "" && kind != "mattermost" && kind != "discord") {
+		failField(w, http.StatusBadRequest, "team", "a team or a server is named for Mattermost or Discord only, up to 80 characters")
 		return
 	}
 	in.Address = strings.ToLower(strings.TrimSpace(in.Address))
@@ -551,7 +563,7 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 	var taken, busy bool
 	if err := db.DB.QueryRowContext(r.Context(),
 		`select exists (select 1 from workspaces where slug = $1),
-		        exists (select 1 from transfers where kind in ('import', 'slack') and user_id = $2
+		        exists (select 1 from transfers where kind <> 'export' and user_id = $2
 		                 and state in ('receiving', 'waiting', 'running') and expires_at > now())`, in.Address, me.UserID).Scan(&taken, &busy); err != nil {
 		fail(w, http.StatusInternalServerError, "could not begin the import")
 		return
@@ -578,6 +590,9 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := newTransfer(r.Context(), db.DB, kind, me.UserID, 0, "receiving", in.Address, in.Name, in.Size)
+	if err == nil && in.Team != "" {
+		_, err = db.DB.ExecContext(r.Context(), `update transfers set team = $2 where id = $1`, t.ID, in.Team)
+	}
 	if err == nil {
 		var f *os.File
 		if f, err = os.OpenFile(transferPath(t.ID), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
@@ -631,7 +646,7 @@ func receiveImport(w http.ResponseWriter, r *http.Request) {
 	defer piecesInFlight.done(id)
 	var size, have int64
 	if db.DB.QueryRowContext(r.Context(),
-		`select size, bytes from transfers where id = $1 and user_id = $2 and kind in ('import', 'slack')
+		`select size, bytes from transfers where id = $1 and user_id = $2 and kind <> 'export'
 		  and state = 'receiving' and expires_at > now()`, id, me.UserID).Scan(&size, &have) != nil {
 		fail(w, http.StatusNotFound, "no such import, or it is no longer taking pieces")
 		return
@@ -695,7 +710,7 @@ func appendPiece(ctx context.Context, id string, userID, at int64, piece *os.Fil
 	defer tx.Rollback()
 	var have int64
 	if err := tx.QueryRowContext(ctx,
-		`select bytes from transfers where id = $1 and user_id = $2 and kind in ('import', 'slack')
+		`select bytes from transfers where id = $1 and user_id = $2 and kind <> 'export'
 		  and state = 'receiving' and expires_at > now() for update`, id, userID).Scan(&have); err != nil {
 		return 0, err
 	}
@@ -757,6 +772,13 @@ func (f *inFlight) done(id string) {
 	f.mu.Unlock()
 }
 
+// StartImport is what the start may carry: for Slack's export, a token
+// that opens its files on Slack's servers, used once to fetch them and
+// never kept (api/slackfiles.go)
+type StartImport struct {
+	SlackToken string `json:"slackToken,omitempty"`
+}
+
 // The archive has arrived whole: the queue takes it from here.
 //
 //borgo:route POST /api/imports/{id}/start
@@ -771,6 +793,18 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, why)
 		return
 	}
+	var start StartImport
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&start); err != nil && !errors.Is(err, io.EOF) {
+			failField(w, http.StatusBadRequest, "slackToken", "the start carries a Slack token or nothing")
+			return
+		}
+	}
+	start.SlackToken = strings.TrimSpace(start.SlackToken)
+	if start.SlackToken != "" && !slackTokenRe.MatchString(start.SlackToken) {
+		failField(w, http.StatusBadRequest, "slackToken", "that is not a Slack token: one begins with xoxb- or xoxp-")
+		return
+	}
 	id := r.PathValue("id")
 	const broke = "could not start the import"
 	tx, err := db.DB.BeginTx(r.Context(), nil)
@@ -782,13 +816,22 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 	var t Transfer
 	if !transferIDRe.MatchString(id) || scanTransfer(tx.QueryRowContext(r.Context(),
 		`update transfers t set state = 'waiting', updated_at = now()
-		  where t.id = $1 and t.user_id = $2 and t.kind in ('import', 'slack') and t.state = 'receiving'
+		  where t.id = $1 and t.user_id = $2 and t.kind <> 'export' and t.state = 'receiving'
 		    and t.bytes = t.size and t.expires_at > now()
 		 returning `+transferColumns, id, me.UserID), &t) != nil {
 		fail(w, http.StatusConflict, "this import has not received its whole archive, or has started already")
 		return
 	}
+	if start.SlackToken != "" && t.Kind != "slack" {
+		failField(w, http.StatusBadRequest, "slackToken", "a Slack token is for Slack's export only")
+		return
+	}
+	// held before the job can run, and never in what the queue keeps
+	if start.SlackToken != "" {
+		holdSlackToken(t.ID, start.SlackToken)
+	}
 	if err := enqueue(r.Context(), tx, "import", t.ID, transferJob{ID: t.ID}); err != nil || tx.Commit() != nil {
+		takeSlackToken(t.ID)
 		fail(w, http.StatusInternalServerError, broke)
 		return
 	}
@@ -802,6 +845,7 @@ func startImport(w http.ResponseWriter, r *http.Request) {
 // What a day has passed over goes, its file with it; and a file no row
 // names - its workspace closed, its account deleted - goes too.
 func sweepTransfers(ctx context.Context) {
+	forgetSlackTokens()
 	rows, err := db.DB.QueryContext(ctx,
 		`delete from transfers where expires_at < now() or (kind = 'export' and downloaded_at < now() - interval '1 hour') returning id`)
 	if err != nil {
@@ -823,6 +867,14 @@ func sweepTransfers(ctx context.Context) {
 	for _, e := range entries {
 		// a piece left by a process that stopped while it arrived is
 		// "<id>.piece-<random>", and goes with its hour like the rest
+		// what an import spooled or fetched beside its archive is
+		// "<id>.scratch-<random>", and goes once the longest import is over
+		if strings.Contains(e.Name(), ".scratch-") {
+			if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > 13*time.Hour {
+				os.RemoveAll(filepath.Join(transferDir(), e.Name()))
+			}
+			continue
+		}
 		name, _, _ := strings.Cut(e.Name(), ".piece-")
 		id := strings.TrimSuffix(strings.TrimSuffix(name, ".part"), ".zip")
 		if name != e.Name() {
