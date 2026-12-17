@@ -8,7 +8,7 @@ import { reading } from "@/lib/threads";
 import { useVisualViewport } from "@/lib/viewport";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { apiFetch, navigate, subscribe, type Session } from "borgo-framework";
+import { apiFetch, navigate, subscribe, type Session, href } from "borgo-framework";
 import type { Channel, Presence, SidebarSection, WorkspaceView } from "@/.borgo/api-types";
 import { ChannelMark, Icon, Tile } from "@/components/bits";
 import { ProfileCard } from "@/components/ProfileCard";
@@ -78,7 +78,7 @@ function Switcher({ slug, channels, onClose }: { slug: string; channels: Channel
         <ul>
           {found.map((c, i) => (
             <li key={c.id}>
-              <a href={`/w/${slug}/c/${c.id}`} className={i === pick ? "row current" : "row"} onClick={onClose}>
+              <a href={href("/w/[slug]/c/[channel]", { slug, channel: c.id })} className={i === pick ? "row current" : "row"} onClick={onClose}>
                 {c.kind === "dm" ? <Tile id={c.peerId} name={c.peerName} src={c.peerAvatar} size="sm" /> : <ChannelMark kind={c.kind} />}
                 <span className="row-name">{c.kind === "dm" ? c.peerName : c.name}</span>
                 {c.unread > 0 && <span className="badge">{c.unread}</span>}
@@ -469,7 +469,7 @@ export function Shell({
           <button type="button" className="ghost nav-toggle" onClick={() => setOpen(!open)} aria-label={t("Rooms and people")} aria-expanded={open}>
             <Icon name={open ? "close" : "menu"} />
           </button>
-          <a href={`/w/${slug}`} className="inscription">
+          <a href={href("/w/[slug]", { slug })} className="inscription">
             {view.workspace.name}
           </a>
           <span className="headcount">
@@ -494,54 +494,54 @@ export function Shell({
         </button>
 
         <div className="portico-links">
-          <a href={`/w/${slug}/rooms`} className={active === "rooms" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/rooms", { slug })} className={active === "rooms" ? "row current" : "row"}>
             <Icon name="door" size={16} /> {t("All rooms")}
           </a>
-          <a href={`/w/${slug}/inbox`} className={active === "inbox" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/inbox", { slug })} className={active === "inbox" ? "row current" : "row"}>
             <Icon name="bell" size={16} /> {t("Waiting for you")}
             {named > 0 && <span className="badge mention">{named}</span>}
           </a>
-          <a href={`/w/${slug}/threads`} className={active === "threads" ? "row current" : threads.unread > 0 ? "row unread" : "row"}>
+          <a href={href("/w/[slug]/threads", { slug })} className={active === "threads" ? "row current" : threads.unread > 0 ? "row unread" : "row"}>
             <Icon name="reply" size={16} /> {t("Threads")}
             {threads.unread > 0 && <span className="badge">{threads.unread > 99 ? "99+" : threads.unread}</span>}
           </a>
-          <a href={`/w/${slug}/saved`} className={active === "saved" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/saved", { slug })} className={active === "saved" ? "row current" : "row"}>
             <Icon name="bookmark" size={16} /> {t("Kept for later")}
           </a>
-          <a href={`/w/${slug}/later`} className={active === "later" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/later", { slug })} className={active === "later" ? "row current" : "row"}>
             <Icon name="clock" size={16} /> {t("Later")}
             {rung > 0 && <span className="badge mention">{rung}</span>}
           </a>
-          <a href={`/w/${slug}/files`} className={active === "files" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/files", { slug })} className={active === "files" ? "row current" : "row"}>
             <Icon name="file" size={16} /> {t("Files")}
           </a>
-          <a href={`/w/${slug}/people`} className={active === "people" ? "row current" : "row"}>
+          <a href={href("/w/[slug]/people", { slug })} className={active === "people" ? "row current" : "row"}>
             <Icon name="people" size={16} /> {t("People")}
           </a>
           {(view.workspace.role === "owner" || view.workspace.role === "admin") && (
-            <a href={`/w/${slug}/statistics`} className={active === "statistics" ? "row current" : "row"}>
+            <a href={href("/w/[slug]/statistics", { slug })} className={active === "statistics" ? "row current" : "row"}>
               <Icon name="poll" size={16} /> {t("Statistics")}
             </a>
           )}
           {(view.workspace.role === "owner" || view.workspace.role === "admin") && view.reports && (
-            <a href={`/w/${slug}/reports`} className={active === "reports" ? "row current" : "row"}>
+            <a href={href("/w/[slug]/reports", { slug })} className={active === "reports" ? "row current" : "row"}>
               <Icon name="warn" size={16} /> {t("Reports")}
               {view.reportsOpen > 0 && <span className="badge mention">{view.reportsOpen}</span>}
             </a>
           )}
           {view.personalTokens && view.workspace.role !== "guest" && (
-            <a href={`/w/${slug}/tokens`} className={active === "tokens" ? "row current" : "row"}>
+            <a href={href("/w/[slug]/tokens", { slug })} className={active === "tokens" ? "row current" : "row"}>
               <Icon name="lock" size={16} /> {t("Your tokens")}
             </a>
           )}
           {view.workspace.role === "owner" || view.workspace.role === "admin" ? (
-            <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
+            <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"}>
               <Icon name="gear" size={16} /> {t("Workspace settings")}
             </a>
           ) : (
             // the one thing on that page a member may be let do
             view.can.addEmoji && (
-              <a href={`/w/${slug}/settings`} className={active === "settings" ? "row current" : "row"}>
+              <a href={href("/w/[slug]/settings", { slug })} className={active === "settings" ? "row current" : "row"}>
                 <Icon name="smile" size={16} /> {t("Workspace emoji")}
               </a>
             )
@@ -577,7 +577,7 @@ export function Shell({
           </ul>
           {members.length < 2 && (
             <p className="quiet pad">
-              {parts(t("Nobody else yet. {link}."), { link: <a href={`/w/${slug}/people`}>{t("Invite someone")}</a> })}
+              {parts(t("Nobody else yet. {link}."), { link: <a href={href("/w/[slug]/people", { slug })}>{t("Invite someone")}</a> })}
             </p>
           )}
         </section>

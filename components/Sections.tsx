@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
-import { apiFetch } from "borgo-framework";
+import { apiFetch, href } from "borgo-framework";
 import type { Channel, SidebarSection } from "@/.borgo/api-types";
 import { ChannelMark, ConfirmButton, Icon, Tile } from "@/components/bits";
 import { refused, useT } from "@/lib/i18n";
@@ -147,7 +147,7 @@ export function RoomLists({ slug, live, sections, setSections, active, online, a
         onDrop={section ? drop(section, c.id) : undefined}
       >
         <a
-          href={`/w/${slug}/c/${c.id}`}
+          href={href("/w/[slug]/c/[channel]", { slug, channel: c.id })}
           draggable={draggable}
           onDragStart={(e) => {
             e.dataTransfer.setData(DRAGGED, String(c.id));

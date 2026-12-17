@@ -1,4 +1,4 @@
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session, href } from "borgo-framework";
 import type { Action, Integrations as IntegrationList, LegalHold, NotifyDetail, PermissionSetting, Retention, SessionPolicyView, Transfer, Usage, WorkspaceView } from "@/.borgo/api-types";
 import { HoldsPanel, KeepingPanel } from "@/components/Keeping";
 import { Icon, Meter } from "@/components/bits";
@@ -308,7 +308,7 @@ function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, mor
           <h2>{t("Identity provider")}</h2>
           <p className="quiet">{t("Who the organisation's identity provider lets in, with which role and into which rooms, and whether it decides who is in at all.")}</p>
           <p>
-            <a className="button small quiet-button" href={`/w/${slug}/directory`}>
+            <a className="button small quiet-button" href={href("/w/[slug]/directory", { slug })}>
               <Icon name="people" size={15} /> {t("Rules and SCIM")}
             </a>
           </p>
@@ -319,7 +319,7 @@ function WorkspaceSettings({ usage, retention, holds, notifyDetail, actions, mor
           <p className="quiet">{t("Who was let in and shown out, which rooms opened and closed, what was changed: written when it happens, read by admins.")}</p>
           {owner && (
             <p>
-              <a className="button small quiet-button" href={`/w/${slug}/security`}>
+              <a className="button small quiet-button" href={href("/w/[slug]/security", { slug })}>
                 <Icon name="shield" size={15} /> {t("The security log")}
               </a>{" "}
               <span className="quiet">{t("Tokens, webhooks, roles and exports, with the network and the browser: for owners.")}</span>

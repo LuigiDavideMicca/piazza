@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { href } from "borgo-framework";
 import type { FileEntry } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { dateTime, fileSize } from "@/lib/format";
@@ -27,7 +28,7 @@ export function FileRows({ files, slug, local, snippet }: { files: FileEntry[]; 
             {f.snippet && snippet && <p className="file-snippet">{snippet(f.snippet)}</p>}
             <p className="quiet">
               {f.by} · {f.channelKind === "dm" ? t("a conversation") : `#${f.channelName}`} · {dateTime(f.at, local)} ·{" "}
-              <a href={`/w/${slug}/c/${f.file.channelId}#m-${f.messageId}`}>{t("where it was said")}</a>
+              <a href={href("/w/[slug]/c/[channel]", { slug, channel: f.file.channelId }, { hash: `m-${f.messageId}` })}>{t("where it was said")}</a>
             </p>
           </div>
         </li>

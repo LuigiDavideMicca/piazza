@@ -1,5 +1,5 @@
 import { InstallHint } from "@/components/Install";
-import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session } from "borgo-framework";
+import { CsrfField, redirect, type ActionContext, type LoaderContext, type Session, href } from "borgo-framework";
 import type { Instance, Profile, Workspace } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
 import { logout } from "@/components/Shell";
@@ -141,7 +141,7 @@ export default function AppHome({
         <ul className="squares">
           {workspaces.map((w) => (
             <li key={w.id}>
-              <a href={`/w/${w.slug}`}>
+              <a href={href("/w/[slug]", { slug: w.slug })}>
                 <strong>{w.name}</strong>
                 <span className="address">/w/{w.slug}</span>
                 <span className={`role role-${w.role}`}>{t(w.role)}</span>

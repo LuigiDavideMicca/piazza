@@ -1,4 +1,4 @@
-import { apiFetch, revalidate } from "borgo-framework";
+import { apiFetch, revalidate, href } from "borgo-framework";
 import { useState } from "react";
 import type { OwnReport, Report } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
@@ -64,7 +64,7 @@ export function ReportQueue({ reports, handled, hasMore }: { reports: Report[]; 
   return (
     <section className="panel reports" id="reports">
       <nav className="tabs" aria-label={t("Reports")}>
-        <a href={`/w/${slug}/reports`} className={handled ? undefined : "on"} aria-current={handled ? undefined : "page"}>
+        <a href={href("/w/[slug]/reports", { slug })} className={handled ? undefined : "on"} aria-current={handled ? undefined : "page"}>
           {t("Waiting")}
         </a>
         <a href={`/w/${slug}/reports?status=handled`} className={handled ? "on" : undefined} aria-current={handled ? "page" : undefined}>
@@ -119,7 +119,7 @@ export function ReportQueue({ reports, handled, hasMore }: { reports: Report[]; 
             )}
             {p.readable && (
               <p>
-                <a href={`/w/${slug}/c/${p.channelId}#m-${p.messageId}`}>{t("Open it in its room")}</a>
+                <a href={href("/w/[slug]/c/[channel]", { slug, channel: p.channelId }, { hash: `m-${p.messageId}` })}>{t("Open it in its room")}</a>
               </p>
             )}
             {p.status === "open" ? (

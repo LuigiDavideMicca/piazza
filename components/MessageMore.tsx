@@ -1,4 +1,4 @@
-import { apiFetch } from "borgo-framework";
+import { apiFetch, href } from "borgo-framework";
 import { useEffect, useState } from "react";
 import type { EditHistory, Message } from "@/.borgo/api-types";
 import { Icon } from "@/components/bits";
@@ -193,7 +193,7 @@ export function MessageMore({
         <div className="past" role="status">
           <p>{t("Reported. An admin will look at it, and you will be told what was decided.")}</p>
           <p>
-            <a href={`/w/${view.workspace.slug}/reports`}>{t("What you reported")}</a>
+            <a href={href("/w/[slug]/reports", { slug: view.workspace.slug })}>{t("What you reported")}</a>
           </p>
           <button type="button" className="ghost" onClick={onClose}>
             {t("close")}

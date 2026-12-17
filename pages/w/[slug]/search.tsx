@@ -1,4 +1,5 @@
 import type { LoaderContext, Session } from "borgo-framework";
+import { href } from "borgo-framework";
 import type { FileEntry, Person, SearchHit, WorkspaceView } from "@/.borgo/api-types";
 import { Tile } from "@/components/bits";
 import { FileRows } from "@/components/FileRows";
@@ -149,7 +150,7 @@ export default function Search({
         <ul className="hits">
           {hits.map(({ message, channelName, channelKind }) => (
             <li key={message.id}>
-              <a href={`/w/${slug}/c/${message.channelId}#m-${message.id}`}>
+              <a href={href("/w/[slug]/c/[channel]", { slug, channel: message.channelId }, { hash: `m-${message.id}` })}>
                 <Tile id={message.userId} name={message.displayName} src={message.avatar} size="sm" />
                 <div>
                   <p className="hit-meta">
