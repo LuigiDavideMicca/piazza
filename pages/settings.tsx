@@ -417,9 +417,10 @@ export default function Settings({
           <div className="switch-row">
             <div>
               <strong>{t("Light or dark")}</strong>
-              <p className="quiet">{t("Dark paper with light words, or the other way round. The sky above still keeps your hour.")}</p>
+              <p className="quiet">{t("By the hour, the paper is dark at night and light by day, on your own clock; or always dark, always light, or as your system says. The sky above keeps your hour whatever you choose.")}</p>
             </div>
             <select name="theme" defaultValue={profile.look.theme} aria-label={t("Light or dark")}>
+              <option value="hour">{t("by the hour: dark at night")}</option>
               <option value="system">{t("as your system says")}</option>
               <option value="light">{t("light")}</option>
               <option value="dark">{t("dark")}</option>

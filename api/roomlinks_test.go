@@ -263,6 +263,10 @@ func TestLookIsTheAccountsOnEveryPage(t *testing.T) {
 	set := func(body any) *httptest.ResponseRecorder {
 		return callAt(t, setLook, "PUT /api/profile/look", "/api/profile/look", me, body)
 	}
+	// nobody chose yet: the hour's, dark at night
+	if l, err := LookOf(ctx, who); err != nil || *l != (Look{Theme: "hour", Density: "comfortable", Contrast: "system"}) {
+		t.Errorf("a new account looks %+v, %v", l, err)
+	}
 	for _, bad := range []Look{
 		{Theme: "neon", Density: "compact", Contrast: "more"},
 		{Theme: "dark", Density: "tiny", Contrast: "more"},
@@ -308,6 +312,35 @@ func TestLookIsTheAccountsOnEveryPage(t *testing.T) {
 	if r, rec := page("/assets/style.css", "borgo_theme=light"); rec.Header().Get("Set-Cookie") != "" || r.Header.Get("Cookie") != "borgo_theme=light" {
 		t.Error("a file was given a theme")
 	}
+
+	// the system's is a cookie now: no cookie is the hour's
+	set(Look{Theme: "system", Density: "comfortable", Contrast: "system"})
+	if r, rec := page("/w/acme", "other=1"); !strings.Contains(rec.Header().Get("Set-Cookie"), "borgo_theme=system") || r.Header.Get("Cookie") != "other=1; borgo_theme=system" {
+		t.Errorf("the system's, from no cookie: %q %q", rec.Header().Get("Set-Cookie"), r.Header.Get("Cookie"))
+	}
+
+	// the hour's is no cookie at all: chosen, the browser's is taken away,
+	// and a page is painted in borgo's default, which phase.js follows
+	res = set(Look{Theme: "hour", Density: "comfortable", Contrast: "system"})
+	if got := res.Header().Get("Set-Cookie"); res.Code != http.StatusOK || !strings.Contains(got, "borgo_theme=;") || !strings.Contains(got, "Max-Age=0") {
+		t.Fatalf("the hour chosen: %d %s %q", res.Code, res.Body, got)
+	}
+	r, rec = page("/w/acme", "piazza_lang=it; borgo_theme=dark")
+	if _, err := r.Cookie(themeCookie); err == nil || r.Header.Get("Cookie") != "piazza_lang=it" {
+		t.Errorf("a page of the hour was painted with %q", r.Header.Get("Cookie"))
+	}
+	if got := rec.Header().Get("Set-Cookie"); !strings.Contains(got, "borgo_theme=;") || !strings.Contains(got, "Max-Age=0") {
+		t.Errorf("the browser kept its theme: %q", got)
+	}
+	if r, rec := page("/w/acme", "borgo_theme=light"); rec.Header().Get("Set-Cookie") == "" || r.Header.Get("Cookie") != "" {
+		t.Errorf("the only cookie, taken away: %q %q", rec.Header().Get("Set-Cookie"), r.Header.Get("Cookie"))
+	}
+	for _, cookie := range []string{"", "other=1", "borgo_theme=neon"} {
+		if r, rec := page("/w/acme", cookie); rec.Header().Get("Set-Cookie") != "" || r.Header.Get("Cookie") != cookie {
+			t.Errorf("%q: a page already of the hour was told %q", cookie, rec.Header().Get("Set-Cookie"))
+		}
+	}
+
 	anon := httptest.NewRequest("GET", "/", nil)
 	anon.Header.Set("Cookie", "borgo_theme=light")
 	if got := inChosenTheme(httptest.NewRecorder(), anon); got.Header.Get("Cookie") != "borgo_theme=light" {
@@ -319,5 +352,8 @@ func TestLookCookieKeepsTheOthers(t *testing.T) {
 	got := withCookie([]string{"a=1; borgo_theme=light", "b=2;borgo_theme=x"}, "borgo_theme", "dark")
 	if got != "a=1; b=2; borgo_theme=dark" {
 		t.Errorf("%q", got)
+	}
+	if got := withCookie([]string{"a=1; borgo_theme=light"}, "borgo_theme", ""); got != "a=1" {
+		t.Errorf("taken away: %q", got)
 	}
 }

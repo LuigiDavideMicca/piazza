@@ -7,12 +7,17 @@ import type { Look } from "@/.borgo/api-types";
 // density and the contrast, which are piazza's, written on the frame of
 // every page (pages/_layout.tsx) as data-density and data-contrast, where
 // style.scss reads them. All three are a setting of the account.
+//
+// The theme of the hour - dark at night, light by day, everybody's until
+// they choose another - is none of borgo's three words: it is no
+// borgo_theme cookie at all, which borgo paints as its default, "system",
+// and public/phase.js follows the hour over that with data-paper on <html>.
 
 export type { Look };
 
-export const DEFAULT_LOOK: Look = { theme: "system", density: "comfortable", contrast: "system" };
+export const DEFAULT_LOOK: Look = { theme: "hour", density: "comfortable", contrast: "system" };
 
-const THEMES = ["light", "dark", "system"] as const;
+const THEMES = ["hour", "light", "dark", "system"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
 const CONTRASTS = ["system", "more"] as const;
 
@@ -39,11 +44,28 @@ export const sameLook = (a: Look, b: Look) => a.theme === b.theme && a.density =
 // or device of the same person chose (the "look" event of the api)
 export const LOOK_EVENT = "piazza:look";
 
+// borgo's cookie, THEME_COOKIE in borgo-framework's theme.ts
+const THEME_COOKIE = "borgo_theme";
+
 // paints a look in this tab: the theme through borgo, which writes its
-// cookie and <html>; the rest by the frame, told by the event
+// cookie and <html>; the rest by the frame, told by the event.
+//
+// The hour's is borgo's default with no cookie: borgo has no way to take a
+// choice back (FRICTION F43), so it is painted as "system" - which tells
+// this browser's other tabs too - and the cookie that wrote is taken away
+// at once, before any other tab hears it; phase.js then follows the hour
 export function showLook(look: Look) {
   if (typeof document === "undefined") return;
-  if (document.documentElement.getAttribute("data-theme") !== look.theme) setTheme(look.theme);
+  if (look.theme === "hour") {
+    const held = document.cookie.split(";").some((part) => part.split("=")[0].trim() === THEME_COOKIE);
+    if (held || document.documentElement.getAttribute("data-theme") !== "system") {
+      setTheme("system");
+      document.cookie = `${THEME_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0${location.protocol === "https:" ? "; Secure" : ""}`;
+    }
+    window.piazzaPhase?.paint();
+  } else if (document.documentElement.getAttribute("data-theme") !== look.theme) {
+    setTheme(look.theme);
+  }
   window.dispatchEvent(new CustomEvent(LOOK_EVENT, { detail: look }));
 }
 

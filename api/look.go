@@ -23,6 +23,14 @@ import (
 //     their account's choice in that cookie, the way inChosenLanguage hands
 //     it their language: a browser they never chose on is painted right the
 //     first time, and stays so after they sign out.
+//   - The fourth theme, and everybody's until they choose another, is the
+//     hour's: dark at night, light by day, by the clock of whoever looks.
+//     borgo knows only its three words, and the server does not know the
+//     visitor's hour, so following the hour is choosing none of borgo's:
+//     no borgo_theme cookie at all. borgo paints its default, "system", and
+//     public/phase.js - in the head, before the first paint - sees no
+//     choice in the cookie and writes data-paper, night or day, by the hour
+//     it already keeps for the sky (style.scss; FRICTION F43).
 //   - The density - comfortable, or compact - and more contrast are piazza's:
 //     the frame of every page reads them on the server (pages/_layout.tsx,
 //     LookOf) and writes them on itself, so they too are there before the
@@ -31,7 +39,7 @@ import (
 // Choosing in the settings changes all three at once in the tab that chose,
 // and is said to the person's other tabs and devices (the "look" event).
 
-//borgo:type Theme "light" | "dark" | "system"
+//borgo:type Theme "hour" | "light" | "dark" | "system"
 type Theme string
 
 //borgo:type Density "comfortable" | "compact"
@@ -41,6 +49,7 @@ type Density string
 type Contrast string
 
 type Look struct {
+	// "hour" is dark at night and light by day, by the visitor's own clock;
 	// "system" follows what the device says, light or dark
 	Theme Theme `json:"theme"`
 	// "compact" draws more messages on a screen: smaller faces, tighter lines
@@ -51,7 +60,7 @@ type Look struct {
 }
 
 var (
-	themes    = map[Theme]bool{"light": true, "dark": true, "system": true}
+	themes    = map[Theme]bool{"hour": true, "light": true, "dark": true, "system": true}
 	densities = map[Density]bool{"comfortable": true, "compact": true}
 	contrasts = map[Contrast]bool{"system": true, "more": true}
 )
@@ -82,13 +91,25 @@ func LookOf(ctx context.Context, userID int64) (*Look, error) {
 }
 
 // keepTheme writes borgo's cookie in this browser: not HttpOnly, as borgo
-// writes it, since the page that flips the theme writes the same cookie
+// writes it, since the page that flips the theme writes the same cookie.
+// The hour's is no cookie: the one there was is taken away
 func keepTheme(w http.ResponseWriter, r *http.Request, theme Theme) {
+	if theme == "hour" {
+		http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: "", Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode, Secure: overTLS(r)})
+		return
+	}
 	http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: string(theme), Path: "/", MaxAge: themeMaxAge, SameSite: http.SameSiteLaxMode, Secure: overTLS(r)})
 }
 
+// borgoTheme is whether a cookie's value is one of borgo's three words:
+// anything else borgo paints as its default, as it does no cookie
+// (themeFromCookie in theme.ts, pageTheme in isr.go)
+func borgoTheme(value string) bool {
+	return value == "light" || value == "dark" || value == "system"
+}
+
 // withCookie is a Cookie header with one cookie set to a value, every other
-// cookie as it was
+// cookie as it was; an empty value leaves the cookie out
 func withCookie(headers []string, name, value string) string {
 	var kept []string
 	for _, header := range headers {
@@ -103,7 +124,10 @@ func withCookie(headers []string, name, value string) string {
 			kept = append(kept, part)
 		}
 	}
-	return strings.Join(append(kept, name+"="+value), "; ")
+	if value != "" {
+		kept = append(kept, name+"="+value)
+	}
+	return strings.Join(kept, "; ")
 }
 
 // inChosenTheme is a page request painted in the theme its person chose for
@@ -130,13 +154,22 @@ func inChosenTheme(w http.ResponseWriter, r *http.Request) *http.Request {
 	switch {
 	case err == nil && held.Value == string(l.Theme):
 		return r
-	case err != nil && l.Theme == "system":
-		// no cookie is borgo's default, which is the system's (theme.ts)
+	case l.Theme == "hour" && (err != nil || !borgoTheme(held.Value)):
+		// none of borgo's words: its default is painted, and phase.js
+		// follows the hour over it
 		return r
 	}
 	keepTheme(w, r, l.Theme)
 	painted := r.Clone(r.Context())
-	painted.Header.Set("Cookie", withCookie(r.Header.Values("Cookie"), themeCookie, string(l.Theme)))
+	said := string(l.Theme)
+	if l.Theme == "hour" {
+		said = ""
+	}
+	if cookie := withCookie(r.Header.Values("Cookie"), themeCookie, said); cookie != "" {
+		painted.Header.Set("Cookie", cookie)
+	} else {
+		painted.Header.Del("Cookie")
+	}
 	return painted
 }
 
@@ -157,7 +190,7 @@ func setLook(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case !themes[in.Theme]:
-		failField(w, http.StatusBadRequest, "theme", "a theme is light, dark or the system's")
+		failField(w, http.StatusBadRequest, "theme", "a theme is the hour's, light, dark or the system's")
 		return
 	case !densities[in.Density]:
 		failField(w, http.StatusBadRequest, "density", "the messages are comfortable or compact")

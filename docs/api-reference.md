@@ -699,8 +699,8 @@ What each name above holds: a field and its type, `?` where it may be left out. 
 - `LanguageChoice$Request`: `language?` string | null, `browser?` string | null
 - `LegalHold`: `id` number, `kind` string, `channelId` number, `userId` number, `name` string, `reason` string, `setBy` string, `setAt` string, `releasedAt` string | null, `releasedBy` string, `kept` number
 - `LegalHolds`: `holds` LegalHold[] | null
-- `Look`: `theme` "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
-- `Look$Request`: `theme?` "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
+- `Look`: `theme` "hour" | "light" | "dark" | "system", `density` "comfortable" | "compact", `contrast` "system" | "more"
+- `Look$Request`: `theme?` "hour" | "light" | "dark" | "system" | null, `density?` "comfortable" | "compact" | null, `contrast?` "system" | "more" | null
 - `Me`: `userId` number, `username` string, `displayName` string, `sid?` string, `lang?` string, `script?` boolean, `personal?` boolean, `sso?` boolean
 - `MemberRoles$Request`: `roleIds?` number[] | null
 - `Membership`: `workspaceId` number, `userId` number, `role` "owner" | "admin" | "member" | "guest"

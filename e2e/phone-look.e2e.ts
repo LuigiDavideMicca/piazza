@@ -68,6 +68,14 @@ test("the links at the top of a room, and a compact, dark room, by a finger on a
   await page.getByRole("button", { name: "3 links" }).tap();
   await expect(bar.locator(".link-title").first()).toHaveText("Specs");
 
+  // nobody chose yet: by the hour, and at night the phone's first paint is dark
+  await page.evaluate(() => window.piazzaPhase!.set("notte"));
+  await page.goto(room);
+  await expect(page.locator("html")).toHaveAttribute("data-paper", "night");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(27, 26, 34)");
+  await sidewaysEverywhere(page, "a room at night, by the hour");
+  await page.evaluate(() => window.piazzaPhase!.set("auto"));
+
   // compact and dark: smaller faces, and still a finger's size to the touch
   await api(olga, "PUT", "/api/profile/look", { theme: "dark", density: "compact", contrast: "system" });
   await page.goto(room);

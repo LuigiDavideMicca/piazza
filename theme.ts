@@ -12,5 +12,12 @@ import { defineTheme } from "borgo-framework";
 // on is painted right the first time; choosing in the settings sets the
 // cookie here at once, and tells their other tabs and devices.
 //
+// The default is the hour's, which is none of borgo's three: dark at night
+// and light by day. A visitor with no cookie - everybody who has not chosen,
+// and every account that follows the hour (api/look.go takes the cookie
+// away) - is painted "system" here, and public/phase.js writes the paper of
+// the hour over it before the first paint. borgo has no fourth word for it,
+// nor a resolver piazza could hand one to (FRICTION F43).
+//
 // sync: a choice made in one tab repaints the others of this browser.
 export const theme = defineTheme({ default: "system", sync: true });

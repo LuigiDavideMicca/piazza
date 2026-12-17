@@ -1177,7 +1177,7 @@ The other half - the answer kept a few minutes under a token, and the
 browser bounced to a GET where its SameSite=Lax cookie is sent, to bind the
 answer to the browser that asked - would move with the package.
 
-### F43 — MISSING · A theme chosen on the account has no `borgo.SetTheme`
+### F43 — MISSING · A theme chosen on the account has no `borgo.SetTheme`, and no fourth theme
 
 **Doing:** piazza 0.9 lets each person choose light, dark or the system's,
 kept on their account so every device they sign in on is painted the same
@@ -1209,3 +1209,33 @@ in `theme.ts` named axes beyond light and dark - `defineTheme({ axes: {
 density: ["comfortable", "compact"], contrast: ["system", "more"] } })` -
 painted on `<html>` as `data-*` from cookies of their own, with
 `useTheme()` and `SetTheme` taking them too.
+**Then, a fourth theme:** dark at night stays piazza's default, as it was
+until 0.8 - "by the hour", dark from 20:00 to 05:00 on the visitor's own
+clock, light by day, switching while the page is open. `theme.ts` takes
+only light, dark and system, `defineTheme` refuses any other default, and
+`isTheme` drops any other cookie to the default; and the server cannot
+resolve it, since it does not know the visitor's hour. piazza says it as
+the absence of a choice: the account's "hour" is no `borgo_theme` cookie
+(`inChosenTheme` and `setLook` expire it), borgo paints its default
+"system" with `color-scheme: light dark`, and `public/phase.js` - the
+head script that already keeps the hour for the sky - reads
+`document.cookie`, writes `<html data-paper="night|day">` and overwrites
+the inline `color-scheme` before the first paint, every 30 seconds, and
+again when borgo repaints `data-theme` (a MutationObserver, since borgo
+announces a theme to other tabs but tells no listener outside `useTheme`).
+`style.scss` has to rank the paper above the system's media query
+(`[data-theme="system"]:not([data-paper])`). Choosing "hour" in the
+browser has no API either: `setTheme` takes no "none", so `lib/look.ts`
+calls `setTheme("system")` - to repaint and tell the other tabs - and then
+expires the cookie that wrote by hand. And `useTheme()` answers "system"
+for a page that is really dark at night.
+**Shape of a fix:** an app-defined theme in `theme.ts`, resolved on the
+client before paint by borgo's own head script under the CSP nonce:
+`defineTheme({ default: "hour", themes: { hour: { resolve: "night" } } })`
+with a small set of built-in resolvers (`"night"`: dark between two local
+hours, re-resolved on a timer; `"system"` as today), painted as
+`data-theme="hour"` plus `data-resolved="dark|light"` and the matching
+`color-scheme`, kept in the cookie like the other three, cached as the
+default's copy by `isr.go` since the server cannot resolve it; and
+`setTheme(null)` - or `clearTheme()` - to go back to the default without
+writing a choice.
