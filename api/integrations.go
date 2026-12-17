@@ -48,6 +48,9 @@ type Bot struct {
 	Name     string     `json:"name"`
 	Username string     `json:"username"`
 	LastUsed *time.Time `json:"lastUsed"`
+	// whether the reader may give it a new key: only someone who reads
+	// every private room and conversation it is in (attack round A17)
+	Rekey bool `json:"rekey"`
 }
 
 type Webhook struct {
@@ -218,9 +221,13 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 	const roomName = `case when c.kind = 'public' or exists (select 1 from channel_members x where x.channel_id = c.id and x.user_id = $2) then c.name else '' end`
 	out := Integrations{Bots: []Bot{}, Webhooks: []Webhook{}, Outgoing: []Outgoing{}, OutgoingTo: outgoingTo()}
 	const broke = "could not list the integrations"
+	// rekey is reachesBeyond's question turned round, for each bot at once
 	bots, err := db.DB.QueryContext(r.Context(),
-		`select u.id, u.display_name, u.username, t.last_used_at
-		   from api_tokens t join users u on u.id = t.user_id where t.workspace_id = $1 order by u.display_name`, m.WorkspaceID)
+		`select u.id, u.display_name, u.username, t.last_used_at,
+		        not exists (select 1 from channel_members cm join channels c on c.id = cm.channel_id
+		                     where cm.user_id = u.id and c.workspace_id = $1 and c.kind <> 'public'
+		                       and not exists (select 1 from channel_members mine where mine.channel_id = c.id and mine.user_id = $2))
+		   from api_tokens t join users u on u.id = t.user_id where t.workspace_id = $1 order by u.display_name`, m.WorkspaceID, m.UserID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, broke)
 		return
@@ -228,7 +235,7 @@ func listIntegrations(w http.ResponseWriter, r *http.Request) {
 	defer bots.Close()
 	for bots.Next() {
 		var b Bot
-		if err := bots.Scan(&b.ID, &b.Name, &b.Username, &b.LastUsed); err != nil {
+		if err := bots.Scan(&b.ID, &b.Name, &b.Username, &b.LastUsed, &b.Rekey); err != nil {
 			fail(w, http.StatusInternalServerError, broke)
 			return
 		}
@@ -323,10 +330,25 @@ func rollBotToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	// a new key is the bot's rooms in the hand that takes it: through a role
-	// of the workspace's own, never a room that hand does not read
-	if !m.Role.atLeast(RoleAdmin) && reachesBeyond(r.Context(), m, id) {
-		fail(w, http.StatusNotFound, "no such bot")
+	// a new key is the bot's rooms in the hand that takes it, so it is given
+	// only to someone who reads every private room and conversation the bot
+	// is in: not through a role, and not as an admin or an owner either
+	// (attack round A17). Nobody gains a private room they are not in this
+	// way; an owner who must read one has the export, which every owner
+	// reads in the log
+	if reachesBeyond(r.Context(), m, id) {
+		var name string
+		db.DB.QueryRowContext(r.Context(), `select display_name from users where id = $1 and bot_of = $2`, id, m.WorkspaceID).Scan(&name)
+		if name != "" {
+			audit(r, Event{Kind: "token.rotated", Failed: true, Workspace: m.WorkspaceID, Target: name, Reason: "the bot is in a private room they do not read"})
+		}
+		// a role holder is told nothing of the bot, as before; an admin or
+		// an owner sees it listed, and is told why
+		if !m.Role.atLeast(RoleAdmin) {
+			fail(w, http.StatusNotFound, "no such bot")
+			return
+		}
+		fail(w, http.StatusForbidden, "this bot is in a private room or a conversation you are not in: only someone who reads all of them may give it a new key")
 		return
 	}
 	token := newToken()

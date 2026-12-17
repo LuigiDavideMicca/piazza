@@ -20,7 +20,7 @@ curl https://chat.example.com/api/w/acme/channels/12/messages \
 - **It belongs to one workspace.** Another workspace on the same server does not exist for it.
 - **No cookie, no CSRF token.** A request with a token carries neither.
 - **120 requests a minute** for each token; past that, `429` with `Retry-After`.
-- **A new token** can be cut at any time; the one before it stops working at once.
+- **A new token** can be cut at any time; the one before it stops working at once. It is cut only by someone who reads every private room and conversation the bot is in - an admin or an owner outside one of them is refused, and the page offers them no button - because a new token reads all of the bot's rooms (0.9, attack round A17). The refusal is a line of the security log.
 - **Removing the bot** leaves what it said in place, as said by somebody who has gone.
 
 Every route, what it takes and gives back, and whether a token reaches it is in [the api, route by route](api-reference.md), and as an OpenAPI 3.1 document every instance serves at `/api/openapi.json`. A bot posts with `POST /api/w/{workspace}/channels/{channel}/messages`, reads with `GET` on the same address, reacts, answers and asks questions with choices as a person does, and [listens](#listening-the-stream-of-events) on `GET /api/w/{workspace}/events`.
