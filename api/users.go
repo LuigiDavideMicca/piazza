@@ -230,8 +230,28 @@ func logout(w http.ResponseWriter, r *http.Request) {
 		}
 		// a browser that signs out is told nothing more about anybody
 		forgetPushOf(r.Context(), me)
+		// and is signed out on the server, not only in the browser: a copy of
+		// its cookie taken before opens nothing after (CheckSession reads the
+		// row), and its sockets are closed now
+		endSession(r, me)
 	}
 	auth.LogoutHandler(w, r)
+}
+
+// endSession closes one browser's session where it is kept: its row, and
+// the sockets it holds open
+func endSession(r *http.Request, me Me) {
+	if me.SID == "" {
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(),
+		// a browser that never had its row written gets one, closed: the
+		// next request of a copy would otherwise write it open
+		`insert into sessions (id, user_id, revoked_at) values ($1, $2, now())
+		 on conflict (id) do update set revoked_at = coalesce(sessions.revoked_at, now()) where sessions.user_id = $2`, me.SID, me.UserID); err != nil {
+		borgo.Log(r).Error("sign out: the session row", "err", err)
+	}
+	borgo.Disconnect(func(held Me, _ []string) bool { return held.UserID == me.UserID && held.SID == me.SID })
 }
 
 func isUnique(err error, constraint string) bool {
