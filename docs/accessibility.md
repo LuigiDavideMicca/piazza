@@ -31,7 +31,7 @@ What piazza itself, as it is made, was checked for against the Web Content Acces
 | Calls have no captions: what is said aloud reaches only whoever hears it. | 1.2.4 Captions (live) | Write in the room beside the call. |
 | A voice message has no written version, unless whoever sent it writes one beside it. | 1.2.1 Audio-only | Ask for it in writing; a workspace can ask its people to write a line with every voice message. |
 | A picture sent in a room is described by its file name alone: there is no way yet to write a description for it. | 1.1.1 Non-text content | Say what it shows in the message it is sent with. |
-| What people write is read as written in the language of the page, whatever language it is in: a screen reader may read it with the wrong voice. | 3.1.2 Language of parts | - |
+| What people write is marked as being in the language of the page, whatever language it is really in: a screen reader may read it with the wrong voice. | 3.1.2 Language of parts | - |
 
 What people write and upload - a pdf nobody tagged, a video without captions - is as accessible as its author made it; a page a message links to is its own site's.
 
