@@ -40,6 +40,8 @@ for (const theme of THEMES) {
       await audit(page, `phone ${theme} ${path}`, found);
     }
     console.log(summary(found));
+    // the phone is one browser for the whole file: what a test opened, it closes
+    await context.close();
   });
 
   test(`a workspace, an account and their sheets meet WCAG 2.1 AA on a phone, in ${theme}`, { tag: "@axe" }, async () => {
@@ -94,5 +96,7 @@ for (const theme of THEMES) {
         await sidewaysEverywhere(page, `${path.replace(slug, "{slug}")} at 320`);
       }
     }
+    await ada.context.close();
+    await piero.context.close();
   });
 }
