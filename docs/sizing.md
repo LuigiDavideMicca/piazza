@@ -6,15 +6,27 @@ What piazza was measured doing, on how much, and what that does and does not say
 
 | Server | What is known | How sure |
 | --- | --- | --- |
-| **2 cores and 4 GB** | **2,200 people connected at once to one room, and about 35 messages a second written into it, sustained**: the app under 200 MiB, Postgres about 175 MiB, nothing refused or lost. At 20 messages a second, half arrive on every screen within 0.2 s and 95 % within 1.3 s. | Measured, as a **lower bound** (below): 1.5 cores for the app and half a core for Postgres, on a desktop's cores, not a rented server's. |
+| **2 cores and 4 GB** | **2,200 people connected at once to one room, and about 65 messages a second written into it** (0.9; 0.8 managed about 34): nothing refused or lost. At 20 messages a second, half arrive on every screen within 0.09 s and 95 % within 0.17 s. In 0.8's run the app stayed under 200 MiB and Postgres about 175 MiB. | Measured, as a **lower bound** (below): 1.5 cores for the app and half a core for Postgres, on a desktop's cores, not a rented server's. |
 | 1 core and 2 GB | Not measured. The memory measured under that load fits; the cores do not: at 20 messages a second into 2,200 sockets the app alone used 1.0 to 1.4 cores. Fewer people, or fewer messages a second, were not measured. | Not measured. |
 | more than 2 cores | Not measured. The limit found was the app's processor (sending each message to every socket, and writing it), not Postgres, which stayed under half a core. | Not measured. |
 
-**What a team writes.** 35 messages a second is 126,000 an hour. A team of a few hundred people writes far less than that, even on a busy day: the people who are connected, not the messages, are more likely to be what sizes your server. That sentence is reasoning, not a measurement: measure your own (below) if it matters.
+**What a team writes.** 65 messages a second is 234,000 an hour. A team of a few hundred people writes far less than that, even on a busy day: the people who are connected, not the messages, are more likely to be what sizes your server. That sentence is reasoning, not a measurement: measure your own (below) if it matters.
 
 **Memory.** The shipped compose file holds the app to 1 GB (Go is told to give memory back from 640 MiB), Postgres to 768 MB and Caddy to 256 MB, plus 512 MB for the backup while it runs and 256 MB for the call relay when it is on. Those are ceilings, not use: under the load above the app used under 200 MiB and Postgres about 175 MiB. [The containers](self-hosting.md#the-containers) lists them and the variables that move them.
 
 **Disk.** Your files weigh what they weigh, and the database grows with what is written: 200,000 messages were a 27 MB table with a 23 MB search index ([search](search.md#what-was-measured)).
+
+## 0.9 against 0.8, the same scenario
+
+0.9 sends a busy room's messages in batches of at most a tenth of a second, reads who is in a room in one statement instead of two, and no longer opens a second socket per tab. The same load, on the same machine, the two builds one after the other:
+
+| asked | 0.8: stored | 0.8: delivery p50 / p95 | 0.9: stored | 0.9: delivery p50 / p95 |
+|---|---|---|---|---|
+| 20 msg/s | 20.0/s | 32 / 399 ms | 20.0/s | 85 / 167 ms |
+| 60 msg/s | 29.6/s | 1,601 / 3,751 ms | **45.4/s** | 1,187 / 2,051 ms |
+| 110 msg/s | 33.6/s | 1,633 / 2,872 ms | **66.5/s** | 847 / 1,407 ms |
+
+Every stored message reached every counted socket, in both. At the top steps the app and the generator were both at their caps: still a lower bound. About two thirds of the app's time now goes to writing frames to sockets, which is borgo's to make cheaper (FRICTION.md F50).
 
 ## How it was measured
 
