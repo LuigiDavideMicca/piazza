@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "description": "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.\n\n`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.\n\nA few routes ask for no session at all - signing in, an invitation, the instance's own description, this document - and the reference does not mark them apart: their descriptions say so.\n\nQuery parameters are not in this reference: borgogen reads the bodies a route binds, not the query it reads. Each route's description, from the handler, names the ones it takes."
+    "description": "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.\n\n`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.\n\n`x-piazza-session` says who a route opens to: `session` (a person signed in, and a token where `x-piazza-token` lets one in), `none` (anybody: signing in, an invitation, a webhook's own address, the instance's description, this document), or `scim` (the directory's SCIM token, and nothing else). Its `security` says the same.\n\nThe query a route reads, each answer it gives on success with its own status, and whether it needs a session are read from the handlers' Go, as borgogen reads their bodies. A query parameter's meaning is in the route's description."
   },
   "servers": [
     {
@@ -219,13 +219,24 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -257,13 +268,14 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -294,6 +306,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -310,7 +323,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -342,6 +355,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -358,7 +372,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -389,13 +403,14 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -427,13 +442,32 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -464,13 +498,32 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -494,13 +547,14 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -532,6 +586,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -548,7 +603,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -578,6 +633,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -604,7 +660,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -635,13 +691,40 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -672,13 +755,48 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "table",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -702,13 +820,32 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -739,6 +876,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -755,7 +893,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -786,6 +924,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -812,7 +951,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -844,6 +983,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -860,7 +1000,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -892,6 +1032,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -918,7 +1059,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -950,6 +1091,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -966,7 +1108,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -997,13 +1139,32 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1034,6 +1195,7 @@
           "admin"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1050,7 +1212,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1082,6 +1244,7 @@
           "attachments"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1103,7 +1266,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1133,6 +1296,7 @@
           "attachments"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1151,10 +1315,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1179,6 +1351,7 @@
           "attachments"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1208,7 +1381,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1233,6 +1406,7 @@
           "avatars"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1249,7 +1423,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1274,6 +1448,7 @@
           "emoji"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1290,7 +1465,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1314,13 +1489,24 @@
           "gifs"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1351,6 +1537,7 @@
           "gifs"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1375,7 +1562,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1400,11 +1587,8 @@
           "hooks"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -1426,7 +1610,17 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookDone"
+                }
+              }
+            }
+          },
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1458,11 +1652,8 @@
           "hooks"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -1484,7 +1675,17 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookDone"
+                }
+              }
+            }
+          },
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1515,13 +1716,14 @@
           "imports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1550,6 +1752,7 @@
           "imports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1566,7 +1769,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1598,6 +1801,7 @@
           "imports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1611,10 +1815,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1646,6 +1858,7 @@
           "imports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1662,7 +1875,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1693,13 +1906,10 @@
           "instance"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1730,11 +1940,8 @@
           "invites"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -1746,7 +1953,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1777,6 +1984,7 @@
           "invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -1793,7 +2001,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1825,14 +2033,21 @@
           "language"
         ],
         "x-piazza-token": "never",
-        "security": [
+        "x-piazza-session": "none",
+        "security": [],
+        "parameters": [
           {
-            "session": []
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",
@@ -1855,13 +2070,10 @@
           "login"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -1886,11 +2098,8 @@
           "login"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1902,7 +2111,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1934,13 +2143,10 @@
           "login"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -1971,13 +2177,10 @@
           "logout"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -2001,6 +2204,7 @@
           "me"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2012,7 +2216,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2044,18 +2248,10 @@
           "openapi.json"
         ],
         "x-piazza-token": "read",
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "token": [
-              "read"
-            ]
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -2080,11 +2276,8 @@
           "password"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -2096,7 +2289,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2127,11 +2320,8 @@
           "password"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -2143,7 +2333,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2172,11 +2362,8 @@
           "password"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -2198,7 +2385,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2229,13 +2416,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2264,6 +2452,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2280,7 +2469,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2312,13 +2501,32 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2349,13 +2557,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2384,6 +2593,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2400,7 +2610,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2431,6 +2641,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2447,7 +2658,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2478,6 +2689,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2494,7 +2706,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2526,6 +2738,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2542,7 +2755,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2574,6 +2787,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2590,7 +2804,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2622,13 +2836,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -2652,6 +2867,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2668,7 +2884,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2699,6 +2915,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2715,7 +2932,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2746,6 +2963,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2762,7 +2980,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2793,13 +3011,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2829,6 +3048,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2845,7 +3065,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2876,6 +3096,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2902,7 +3123,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2934,6 +3155,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -2960,7 +3182,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -2992,6 +3214,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3008,7 +3231,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3039,6 +3262,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3055,7 +3279,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3086,6 +3310,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3102,7 +3327,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3133,13 +3358,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3170,6 +3396,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3186,7 +3413,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3217,13 +3444,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3254,13 +3482,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3291,6 +3520,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3307,7 +3537,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3338,6 +3568,7 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3354,7 +3585,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3386,13 +3617,14 @@
           "profile"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3423,13 +3655,14 @@
           "push"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3460,6 +3693,7 @@
           "push"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3476,7 +3710,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3505,6 +3739,7 @@
           "push"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -3521,7 +3756,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3553,13 +3788,14 @@
           "read"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -3590,13 +3826,48 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludedAttributes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3618,13 +3889,14 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "responses": {
-          "2XX": {
+          "201": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3649,9 +3921,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -3665,8 +3938,8 @@
           }
         ],
         "responses": {
-          "2XX": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "204": {
+            "description": "Nothing: it is done."
           },
           "default": {
             "description": "A refusal.",
@@ -3687,9 +3960,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -3700,10 +3974,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "excludedAttributes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3725,9 +4007,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -3741,7 +4024,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3763,9 +4046,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -3779,7 +4063,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3803,13 +4087,14 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3833,13 +4118,14 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3864,13 +4150,14 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3894,13 +4181,40 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3922,13 +4236,14 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "responses": {
-          "2XX": {
+          "201": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -3953,9 +4268,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -3969,8 +4285,8 @@
           }
         ],
         "responses": {
-          "2XX": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "204": {
+            "description": "Nothing: it is done."
           },
           "default": {
             "description": "A refusal.",
@@ -3991,9 +4307,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -4007,7 +4324,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -4029,9 +4346,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -4045,7 +4363,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -4067,9 +4385,10 @@
           "scim"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "scim",
         "security": [
           {
-            "session": []
+            "scim": []
           }
         ],
         "parameters": [
@@ -4083,7 +4402,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -4107,11 +4426,8 @@
           "signup"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -4123,7 +4439,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4154,14 +4470,29 @@
           "sso"
         ],
         "x-piazza-token": "never",
-        "security": [
+        "x-piazza-session": "none",
+        "security": [],
+        "parameters": [
           {
-            "session": []
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",
@@ -4185,11 +4516,8 @@
           "sso"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -4201,7 +4529,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4233,13 +4561,10 @@
           "sso"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4270,14 +4595,21 @@
           "sso"
         ],
         "x-piazza-token": "never",
-        "security": [
+        "x-piazza-session": "none",
+        "security": [],
+        "parameters": [
           {
-            "session": []
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
-            "description": "Not JSON: a file, a page to go to, or a download."
+          "303": {
+            "description": "A page to go to, in `Location`."
           },
           "default": {
             "description": "A refusal.",
@@ -4301,13 +4633,10 @@
           "stats"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4339,6 +4668,7 @@
           "transfers"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4355,7 +4685,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4387,6 +4717,7 @@
           "transfers"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4403,7 +4734,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -4428,11 +4759,8 @@
           "verify"
         ],
         "x-piazza-token": "never",
-        "security": [
-          {
-            "session": []
-          }
-        ],
+        "x-piazza-session": "none",
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -4444,7 +4772,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4475,6 +4803,7 @@
           "workspace"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4501,7 +4830,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4530,6 +4859,7 @@
           "workspace"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4551,7 +4881,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4580,6 +4910,7 @@
           "workspace"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4606,7 +4937,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4637,6 +4968,7 @@
           "workspace: actions"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4650,10 +4982,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4684,6 +5024,7 @@
           "workspace: bots"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4710,7 +5051,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4741,6 +5082,7 @@
           "workspace: bots"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4765,7 +5107,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4797,6 +5139,7 @@
           "workspace: bots"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4821,7 +5164,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4852,6 +5195,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4873,7 +5217,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4902,6 +5246,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4933,7 +5278,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -4965,6 +5310,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -4989,7 +5335,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5018,6 +5364,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5047,7 +5394,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5076,6 +5423,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5110,7 +5458,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5142,6 +5490,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5181,7 +5530,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5213,6 +5562,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5242,7 +5592,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5273,6 +5623,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5299,10 +5650,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "thread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5332,6 +5691,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5371,7 +5731,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5403,6 +5763,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5432,7 +5793,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5464,6 +5825,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5498,7 +5860,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5530,6 +5892,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5562,7 +5925,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5594,6 +5957,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5620,10 +5984,42 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5652,6 +6048,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5691,7 +6088,17 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
+            "description": "What it answers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5722,6 +6129,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5759,7 +6167,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5788,6 +6196,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5835,7 +6244,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5867,6 +6276,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5904,7 +6314,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -5935,6 +6345,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -5972,7 +6383,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6004,6 +6415,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6051,7 +6463,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6083,6 +6495,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6130,7 +6543,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6162,6 +6575,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6209,7 +6623,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6241,6 +6655,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6288,7 +6703,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6319,6 +6734,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6361,7 +6777,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6392,6 +6808,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6439,7 +6856,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6471,6 +6888,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6505,10 +6923,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6540,6 +6982,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6577,7 +7020,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6609,6 +7052,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6646,7 +7090,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6677,6 +7121,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6724,7 +7169,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6756,6 +7201,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6795,7 +7241,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6826,6 +7272,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6865,7 +7312,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6896,6 +7343,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6925,7 +7373,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -6956,6 +7404,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -6995,7 +7444,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7026,6 +7475,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7055,7 +7505,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7087,6 +7537,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7121,7 +7572,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7152,6 +7603,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7191,7 +7643,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7223,6 +7675,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7262,7 +7715,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7293,6 +7746,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7332,7 +7786,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7364,6 +7818,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7393,7 +7848,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7424,6 +7879,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7448,7 +7904,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7479,6 +7935,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7513,7 +7970,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7545,6 +8002,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7569,7 +8027,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7601,6 +8059,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7635,7 +8094,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7666,6 +8125,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7690,7 +8150,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7721,6 +8181,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7755,7 +8216,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7786,6 +8247,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7820,7 +8282,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7852,6 +8314,7 @@
           "workspace: channels"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7886,7 +8349,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7917,6 +8380,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7933,7 +8397,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -7965,6 +8429,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -7991,7 +8456,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8023,6 +8488,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8039,7 +8505,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8071,6 +8537,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8097,7 +8564,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8128,6 +8595,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8152,7 +8620,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8183,6 +8651,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8199,7 +8668,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8230,6 +8699,7 @@
           "workspace: directory"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8254,7 +8724,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8286,6 +8756,7 @@
           "workspace: dms"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8317,7 +8788,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8349,6 +8820,7 @@
           "workspace: emoji"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8375,7 +8847,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8407,6 +8879,7 @@
           "workspace: emoji"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8431,7 +8904,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8463,6 +8936,7 @@
           "workspace: events"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8481,10 +8955,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "events",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Server-sent events: see `x-piazza-events` and docs/integrations.md.",
             "content": {
               "text/event-stream": {
@@ -8653,6 +9135,7 @@
           "workspace: export"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8669,7 +9152,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -8693,6 +9176,7 @@
           "workspace: exports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8709,7 +9193,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8739,6 +9223,7 @@
           "workspace: exports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8755,7 +9240,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8786,6 +9271,7 @@
           "workspace: files"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8804,10 +9290,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8838,6 +9340,7 @@
           "workspace: groups"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8864,7 +9367,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8895,6 +9398,7 @@
           "workspace: groups"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8919,7 +9423,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -8948,6 +9452,7 @@
           "workspace: groups"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -8982,7 +9487,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9014,6 +9519,7 @@
           "workspace: holds"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9030,7 +9536,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9059,6 +9565,7 @@
           "workspace: holds"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9085,7 +9592,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9117,6 +9624,7 @@
           "workspace: holds"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9141,7 +9649,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9173,6 +9681,7 @@
           "workspace: inbox"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9194,7 +9703,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9225,6 +9734,7 @@
           "workspace: integrations"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9241,7 +9751,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9272,6 +9782,7 @@
           "workspace: invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9288,7 +9799,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9318,6 +9829,7 @@
           "workspace: invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9344,7 +9856,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9376,6 +9888,7 @@
           "workspace: invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9400,7 +9913,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9432,6 +9945,7 @@
           "workspace: invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9456,7 +9970,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9488,6 +10002,7 @@
           "workspace: invites"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9514,7 +10029,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9545,6 +10060,7 @@
           "workspace: keywords"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9566,7 +10082,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9595,6 +10111,7 @@
           "workspace: keywords"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9626,7 +10143,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9658,6 +10175,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9682,7 +10200,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9713,6 +10231,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9747,7 +10266,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9779,6 +10298,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9803,7 +10323,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9835,6 +10355,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9869,7 +10390,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9901,6 +10422,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9935,7 +10457,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -9967,6 +10489,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -9988,7 +10511,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10019,6 +10542,7 @@
           "workspace: members"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10045,7 +10569,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10076,6 +10600,7 @@
           "workspace: notify-detail"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10092,7 +10617,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10121,6 +10646,7 @@
           "workspace: notify-detail"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10147,7 +10673,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10178,6 +10704,7 @@
           "workspace: outgoing"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10204,7 +10731,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10235,6 +10762,7 @@
           "workspace: outgoing"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10259,7 +10787,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10291,6 +10819,7 @@
           "workspace: permissions"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10307,7 +10836,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10337,6 +10866,7 @@
           "workspace: permissions"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10363,7 +10893,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10394,6 +10924,7 @@
           "workspace: presence"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10415,7 +10946,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10447,6 +10978,7 @@
           "workspace: read"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10468,7 +11000,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10499,6 +11031,7 @@
           "workspace: reminders"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10520,7 +11053,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10549,6 +11082,7 @@
           "workspace: reminders"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10580,7 +11114,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10611,6 +11145,7 @@
           "workspace: reminders"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10640,7 +11175,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10672,6 +11207,7 @@
           "workspace: reports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10685,10 +11221,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10720,6 +11272,7 @@
           "workspace: reports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10754,7 +11307,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10786,6 +11339,7 @@
           "workspace: reports"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10802,7 +11356,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10833,6 +11387,7 @@
           "workspace: retention"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10849,7 +11404,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10878,6 +11433,7 @@
           "workspace: retention"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10904,7 +11460,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10935,6 +11491,7 @@
           "workspace: retention"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -10961,7 +11518,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -10993,6 +11550,7 @@
           "workspace: rooms"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11014,7 +11572,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11045,6 +11603,7 @@
           "workspace: saved"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11066,7 +11625,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11097,6 +11656,7 @@
           "workspace: scheduled"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11118,7 +11678,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11149,6 +11709,7 @@
           "workspace: scheduled"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11178,7 +11739,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11210,6 +11771,7 @@
           "workspace: search"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11228,10 +11790,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11262,6 +11848,7 @@
           "workspace: sections"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11283,7 +11870,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11312,6 +11899,7 @@
           "workspace: sections"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11343,7 +11931,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11372,6 +11960,7 @@
           "workspace: sections"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11403,7 +11992,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11435,6 +12024,7 @@
           "workspace: sections"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11464,7 +12054,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11493,6 +12083,7 @@
           "workspace: sections"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11532,7 +12123,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11564,6 +12155,7 @@
           "workspace: security"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11577,10 +12169,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11611,6 +12219,7 @@
           "workspace: security"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11624,10 +12233,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -11651,6 +12276,7 @@
           "workspace: sessions"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11667,7 +12293,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11696,6 +12322,7 @@
           "workspace: sessions"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11722,7 +12349,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11753,6 +12380,7 @@
           "workspace: statistics"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11766,10 +12394,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11800,6 +12452,7 @@
           "workspace: statistics"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11813,10 +12466,42 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "table",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "Not JSON: a file, a page to go to, or a download."
           },
           "default": {
@@ -11841,6 +12526,7 @@
           "workspace: threads"
         ],
         "x-piazza-token": "read",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11862,7 +12548,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11894,6 +12580,7 @@
           "workspace: threads"
         ],
         "x-piazza-token": "write",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11915,7 +12602,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11947,6 +12634,7 @@
           "workspace: tokens"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -11960,10 +12648,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -11992,6 +12688,7 @@
           "workspace: tokens"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12018,7 +12715,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12050,6 +12747,7 @@
           "workspace: tokens"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12074,7 +12772,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12105,6 +12803,7 @@
           "workspace: usage"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12121,7 +12820,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12152,6 +12851,7 @@
           "workspace: webhooks"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12178,7 +12878,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12209,6 +12909,7 @@
           "workspace: webhooks"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12233,7 +12934,7 @@
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12264,13 +12965,14 @@
           "waiting"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12301,13 +13003,14 @@
           "workspaces"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
           }
         ],
         "responses": {
-          "2XX": {
+          "200": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12336,6 +13039,7 @@
           "workspaces"
         ],
         "x-piazza-token": "never",
+        "x-piazza-session": "session",
         "security": [
           {
             "session": []
@@ -12352,7 +13056,7 @@
           }
         },
         "responses": {
-          "2XX": {
+          "201": {
             "description": "What it answers.",
             "content": {
               "application/json": {
@@ -12388,6 +13092,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "A bot's token (`pz_…`) or a person's own (`pz_p…`), of one workspace. Its scopes are `read` and `write`."
+      },
+      "scim": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A workspace's SCIM token, cut on its directory page, for the identity provider. It opens /api/scim/v2 and nothing else."
       }
     },
     "schemas": {

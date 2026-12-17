@@ -198,6 +198,162 @@ export function parseRouteWords(files: Record<string, string>): Map<string, stri
   return out;
 }
 
+// --- what each handler does, read from its Go -----------------------------------------
+//
+// borgogen records what a route binds and answers, not the query it reads,
+// the status it answers with, or whether it asks for a session (FRICTION.md
+// F39). Those are read here from the handlers' own source, the way borgogen
+// reads a body: from the handler and every function of the package it calls
+// that takes the request or the writer, so that a helper reading ?before=
+// for three routes is read once for each. gofmt's layout is what makes a
+// reader this small enough: a function begins at "func name(" at the start
+// of a line and ends at the first "}" alone on one.
+
+export type Session = "session" | "none" | "scim";
+export type RouteFacts = { query: string[]; success: number[]; session: Session };
+
+type GoFunc = { params: string[]; body: string; http: boolean };
+
+const STATUS: Record<string, number> = {
+  OK: 200,
+  Created: 201,
+  Accepted: 202,
+  NoContent: 204,
+  PartialContent: 206,
+  MovedPermanently: 301,
+  Found: 302,
+  SeeOther: 303,
+  NotModified: 304,
+  TemporaryRedirect: 307,
+  PermanentRedirect: 308,
+};
+
+// what borgo's own handlers answer, for a route mounted on one of them
+const BORGO_HANDLERS: Record<string, number> = { "borgo.Signup": 201 };
+
+// the text inside the parenthesis that opens at `from`, which is just past it
+function inside(src: string, from: number): string {
+  let depth = 1;
+  let quote = "";
+  for (let i = from; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === "\\" && quote !== "`") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === '"' || c === "`" || c === "'") quote = c;
+    else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return src.slice(from, i);
+  }
+  return src.slice(from);
+}
+
+// a list split at its top-level commas
+function topLevel(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (quote) {
+      if (c === "\\" && quote !== "`") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === '"' || c === "`" || c === "'") quote = c;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && depth === 0) {
+      out.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  if (list.slice(start).trim()) out.push(list.slice(start).trim());
+  return out;
+}
+
+export function parseGoFuncs(files: Record<string, string>): Map<string, GoFunc> {
+  const out = new Map<string, GoFunc>();
+  for (const src of Object.values(files)) {
+    const lines = src.replace(/\r\n/g, "\n").split("\n");
+    for (let n = 0; n < lines.length; n++) {
+      // a method is kept under ".name", and a call of x.name( finds it
+      const head = /^func (?:\(\w+ \*?(\w+)\) )?(\w+)\(/.exec(lines[n]);
+      if (!head) continue;
+      const name = head[1] ? `.${head[2]}` : head[2];
+      const header = lines[n];
+      const params = topLevel(inside(header, head[0].length)).map((p) => p.split(/\s+/)[0]);
+      const body: string[] = [];
+      // a function of one line ends on it
+      if (!header.endsWith("}")) for (n++; n < lines.length && lines[n] !== "}"; n++) body.push(lines[n]);
+      else body.push(header);
+      out.set(name, { params, body: body.join("\n"), http: /http\.ResponseWriter|\*http\.Request/.test(header) });
+    }
+  }
+  return out;
+}
+
+// the handler each route is served by: borgo.gen.go's, and the few a file
+// mounts itself; a route on one of borgo's own handlers is named by it
+export function parseMounts(gen: string, files: Record<string, string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const src of [gen, ...Object.values(files)]) {
+    for (const m of src.matchAll(/borgo\.Handle\("([A-Z]+ \/\S+)", (.+)\)\s*$/gm)) out.set(m[1], m[2].trim());
+  }
+  return out;
+}
+
+export function routeFacts(funcs: Map<string, GoFunc>, mounted: string): RouteFacts {
+  const query = new Set<string>();
+  const success = new Set<number>();
+  let session: Session = "none";
+  const own = /^(borgo\.\w+)\(.*?(\w+)\)$/.exec(mounted);
+  if (own && BORGO_HANDLERS[own[1]]) success.add(BORGO_HANDLERS[own[1]]);
+  const start = own ? own[2] : mounted;
+  const seen = new Set<string>();
+  const todo = [start];
+  while (todo.length) {
+    const name = todo.pop()!;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const f = funcs.get(name);
+    if (!f) continue;
+    const body = f.body;
+    for (const m of body.matchAll(/\.Query\(\)\.(?:Get|Has)\("([^"]+)"\)/g)) query.add(m[1]);
+    for (const v of body.matchAll(/(\w+) := r\.URL\.Query\(\)/g)) {
+      for (const m of body.matchAll(new RegExp(`\\b${v[1]}\\.(?:Get|Has)\\("([^"]+)"\\)|\\b${v[1]}\\["([^"]+)"\\]`, "g"))) query.add(m[1] ?? m[2]);
+    }
+    for (const m of body.matchAll(/\(w, http\.Status(\w+)|WriteHeader\(http\.Status(\w+)\)|http\.Redirect\(w, r, .*http\.Status(\w+)\)/g)) {
+      const code = STATUS[m[1] ?? m[2] ?? m[3]];
+      if (code) success.add(code);
+    }
+    // a file, a stream or a page: 200 as Go answers one written without a status
+    if (/\bServeContent\(|\.Serve(?:Preview)?\(w, r|borgo\.SSE\(w, r|\.(?:Login|Logout)Handler\(w, r/.test(body)) success.add(200);
+    // the session read, and refused when there is none: "sign in to
+    // continue", or the 404 the instance's admin pages answer a stranger
+    if (/GetSession\[Me\]\(r\)(?:\n\s*if !ok(?: \|\|[^\n]*)?|; !ok) \{\n\s*(?:fail|borgo\.JSON)\(w, http\.Status(?:Unauthorized|NotFound)/.test(body)) session = "session";
+    else if (body.includes('Bearer realm="piazza SCIM"') && session === "none") session = "scim";
+    // the functions of the package it calls with the request or the writer
+    for (const m of body.matchAll(/(\.)?\b([A-Za-z_]\w*)\(/g)) {
+      const called = (m[1] ?? "") + m[2];
+      const callee = funcs.get(called);
+      if (!callee?.http) continue;
+      todo.push(called);
+      // a helper that reads the query by a name it is given: the name is
+      // what this call gives it
+      const at = callee.params.findIndex((p) => new RegExp(`\\.(?:Get|Has)\\(${p}\\)`).test(callee.body));
+      if (at >= 0) {
+        const arg = topLevel(inside(body, m.index! + m[0].length))[at];
+        const lit = arg && /^"([^"]+)"$/.exec(arg);
+        if (lit) query.add(lit[1]);
+      }
+    }
+  }
+  return { query: [...query].sort(), success: [...success].sort((a, b) => a - b), session };
+}
+
 // the events a stream may carry, by kind of topic, and the ones sent only when asked
 export function parseStreamable(go: string): { byKind: Map<string, string[]>; askedOnly: string[] } {
   const block = /var streamable = map\[string\]map\[string\]bool\{([\s\S]*?)\n\}/.exec(go);
@@ -252,6 +408,22 @@ export function schemaOf(t: Type): Schema {
   }
 }
 
+// who a route opens to: a person signed in (and a token, where
+// api/tokenroutes.go lets one in), anybody, or the directory's SCIM token
+const SECURITY: Record<Session, (need: Need) => Record<string, string[]>[]> = {
+  session: (need) => (need === "never" ? [{ session: [] }] : [{ session: [] }, { token: [need] }]),
+  none: () => [],
+  scim: () => [{ scim: [] }],
+};
+
+// what one status answers: the shape for a 2xx that has one, nothing for a
+// 204, a place to go for a redirect
+function answerFor(code: number, answer: Record<string, unknown>): Record<string, unknown> {
+  if (code === 204) return { description: "Nothing: it is done." };
+  if (code >= 300) return { description: "A page to go to, in `Location`." };
+  return answer;
+}
+
 const TOKEN_WORDS: Record<Need, string> = {
   read: "A token with `read` reaches it.",
   write: "A token with `write` reaches it.",
@@ -269,6 +441,8 @@ export function build(src: Sources) {
   const handlers = parseHandlers(src.gen);
   const words = parseRouteWords(src.handlers);
   const stream = parseStreamable(src.events);
+  const funcs = parseGoFuncs(src.handlers);
+  const mounts = parseMounts(src.gen, src.handlers);
 
   const schemas: Record<string, Schema> = {};
   for (const name of [...types.keys()].sort()) schemas[name] = schemaOf(types.get(name)!);
@@ -302,7 +476,14 @@ export function build(src: Sources) {
   for (const r of [...routes].sort((a, b) => (a.path === b.path ? a.method.localeCompare(b.method) : a.path.localeCompare(b.path)))) {
     const key = `${r.method} ${r.path}`;
     const need: Need = needs.get(key) ?? "never";
-    const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
+    const facts = routeFacts(funcs, mounts.get(key) ?? "");
+    const params = [
+      ...[...r.path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } })),
+      ...facts.query.map((name) => ({ name, in: "query", required: false, schema: { type: "string" } })),
+    ];
+    // a handler that names no status answers 200, as Go answers a body
+    // written without one
+    const codes = facts.success.length ? facts.success : [200];
     const odd = NOT_JSON[key];
     const answer =
       odd !== undefined
@@ -316,7 +497,8 @@ export function build(src: Sources) {
       description: [unwrap(words.get(key) ?? ""), TOKEN_WORDS[need]].filter(Boolean).join("\n\n"),
       tags: [tagOf(r.path)],
       "x-piazza-token": need,
-      security: need === "never" ? [{ session: [] }] : [{ session: [] }, { token: [need] }],
+      "x-piazza-session": facts.session,
+      security: SECURITY[facts.session](need),
       ...(params.length ? { parameters: params } : {}),
       ...(r.request
         ? {
@@ -327,7 +509,7 @@ export function build(src: Sources) {
           }
         : {}),
       responses: {
-        "2XX": answer,
+        ...Object.fromEntries(codes.map((code) => [String(code), answerFor(code, answer)])),
         default: { description: "A refusal.", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorBody" } } } },
       },
       ...(key in NOT_JSON && key.endsWith("/events") ? { "x-piazza-events": events } : {}),
@@ -346,8 +528,8 @@ export function build(src: Sources) {
       description: [
         "The api piazza's own pages call, as borgogen read it from the handlers. A page signs in with a cookie and sends the `X-CSRF-Token` it is given with every request that changes something; a script sends `Authorization: Bearer pz_…` - a bot's token or a person's own - and neither cookie nor CSRF token.",
         "`x-piazza-token` on each route says what a token needs to reach it: `read`, `write`, or `never`. A route a token does not reach answers it `403`. A token is of one workspace: any other answers `404`.",
-        "A few routes ask for no session at all - signing in, an invitation, the instance's own description, this document - and the reference does not mark them apart: their descriptions say so.",
-        "Query parameters are not in this reference: borgogen reads the bodies a route binds, not the query it reads. Each route's description, from the handler, names the ones it takes.",
+        "`x-piazza-session` says who a route opens to: `session` (a person signed in, and a token where `x-piazza-token` lets one in), `none` (anybody: signing in, an invitation, a webhook's own address, the instance's description, this document), or `scim` (the directory's SCIM token, and nothing else). Its `security` says the same.",
+        "The query a route reads, each answer it gives on success with its own status, and whether it needs a session are read from the handlers' Go, as borgogen reads their bodies. A query parameter's meaning is in the route's description.",
       ].join("\n\n"),
     },
     servers: [{ url: "/", description: "the instance that serves this document" }],
@@ -357,6 +539,7 @@ export function build(src: Sources) {
       securitySchemes: {
         session: { type: "apiKey", in: "cookie", name: "borgo_session", description: "A person signed in, in a browser. Every request that changes something carries `X-CSRF-Token`." },
         token: { type: "http", scheme: "bearer", description: "A bot's token (`pz_…`) or a person's own (`pz_p…`), of one workspace. Its scopes are `read` and `write`." },
+        scim: { type: "http", scheme: "bearer", description: "A workspace's SCIM token, cut on its directory page, for the identity provider. It opens /api/scim/v2 and nothing else." },
       },
       schemas,
     },
@@ -397,7 +580,7 @@ export function markdown(doc: ReturnType<typeof build>): string {
     "",
     "Every route of piazza's api, what it takes, what it gives back, and whether a token reaches it. The same as an OpenAPI 3.1 document is [`api/openapi.json`](../api/openapi.json), and every instance serves it at `/api/openapi.json`. Who a token is and what it may do is in [Bots and webhooks](integrations.md).",
     "",
-    "**Token**: `read` or `write` is the scope a token needs; `-` is a route no token reaches. The names under *Takes* and *Gives* are the shapes in `components.schemas` of the document.",
+    "**Signed in**: `yes` is a route for a person signed in, `no` one anybody may call, `SCIM` one only the directory's SCIM token opens. **Token**: `read` or `write` is the scope a token needs; `-` is a route no token reaches. **Query**: the parameters it reads after `?`. **Answers**: each status it answers with when it does what was asked, and what it gives back with it. The names under *Takes* and *Answers* are the shapes in `components.schemas` of the document.",
     "",
   ];
   const byTag = new Map<string, string[]>();
@@ -406,16 +589,31 @@ export function markdown(doc: ReturnType<typeof build>): string {
       const op = raw as Record<string, any>;
       const tag = op.tags[0] as string;
       const takes = op.requestBody ? refName(Object.values(op.requestBody.content as Record<string, any>)[0].schema) : "";
-      const answer = op.responses["2XX"];
-      const gives = answer.content ? refName(Object.values(answer.content as Record<string, any>)[0].schema) : "not JSON";
+      const answers = Object.entries(op.responses as Record<string, any>)
+        .filter(([code]) => code !== "default")
+        .map(([code, answer]) => {
+          const status = Number(code);
+          const shape = answer.content
+            ? refName(Object.values(answer.content as Record<string, any>)[0].schema) || "not JSON"
+            : status < 300 && status !== 204
+              ? "not JSON"
+              : "";
+          return `\`${code}\`${shape ? ` ${shape}` : ""}`;
+        })
+        .join(", ");
       const need = op["x-piazza-token"] === "never" ? "-" : `\`${op["x-piazza-token"]}\``;
+      const signed = { session: "yes", none: "no", scim: "SCIM" }[op["x-piazza-session"] as Session];
+      const query = ((op.parameters ?? []) as { name: string; in: string }[])
+        .filter((p) => p.in === "query")
+        .map((p) => `\`${p.name}\``)
+        .join(" ");
       const summary = ((op.summary as string | undefined) ?? "").replace(/\|/g, "\\|");
       if (!byTag.has(tag)) byTag.set(tag, []);
-      byTag.get(tag)!.push(`| \`${method.toUpperCase()}\` | \`${path}\` | ${need} | ${takes} | ${gives} | ${summary} |`);
+      byTag.get(tag)!.push(`| \`${method.toUpperCase()}\` | \`${path}\` | ${signed} | ${need} | ${query} | ${takes} | ${answers} | ${summary} |`);
     }
   }
   for (const tag of [...byTag.keys()].sort()) {
-    out.push(`## ${tag}`, "", "| | Route | Token | Takes | Gives | |", "| --- | --- | --- | --- | --- | --- |", ...byTag.get(tag)!, "");
+    out.push(`## ${tag}`, "", "| | Route | Signed in | Token | Query | Takes | Answers | |", "| --- | --- | --- | --- | --- | --- | --- | --- |", ...byTag.get(tag)!, "");
   }
   const events = (doc.paths["/api/w/{workspace}/events"]?.get as Record<string, any> | undefined)?.["x-piazza-events"] as Record<string, any> | undefined;
   if (events) {

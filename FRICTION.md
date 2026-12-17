@@ -1030,3 +1030,23 @@ checked only by a run against a MinIO, and nothing checks that a redirect
 from a bucket is not followed. piazza's copy had both; it keeps the
 redirect one, through its own settings, and lost the header one with the
 code it tested.
+
+## On borgo 1.4.2 · closing what 0.8 left open
+
+### F39 — MISSING · borgogen records what a route binds and answers, not its query, its status or its door
+
+piazza's OpenAPI document is written from borgogen's output, and 0.8
+shipped it with three holes: no query parameters, every success typed
+`2XX`, and nothing to tell a route that needs a session from one anybody
+may call. borgogen walks each handler and the helpers it calls for
+`borgo.Bind` and `borgo.JSON`, and sees the rest on the way - an
+`r.URL.Query().Get("before")`, the constant status of a `borgo.JSON` it
+already reads (it keeps the error ones out of the union by it), a
+`borgo.GetSession` refused with a 401 - and writes none of it down. For
+0.9 piazza reads the same facts from its handlers' Go in
+`lib/openapi.ts`, with a reader of gofmt's layout: about a hundred lines
+that follow the calls borgogen already follows, more crudely. If the
+route map in `api-types.d.ts` carried `query: [...]`, `status: [...]`
+and whether the handler reads a session (or is wrapped in `borgo.Authed`),
+the reader would go, and every borgo app would have the facts an OpenAPI
+writer, or a typed client's query string, needs.
