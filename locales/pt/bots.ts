@@ -11,5 +11,5 @@ export const bots: Record<string, string> = {
   "that is as many streams as a token, or an account, holds at once: close one first":
     "já são todos os fluxos que um token, ou uma conta, mantém ao mesmo tempo: feche um primeiro",
   "A bot of the workspace, and a script somebody runs with a token of their own, may listen to the rooms they can read as things happen there: the messages, the reactions and, when it asks for them, who is typing and who is around - what that bot or that person would see on the page, and only while they may see it. Nothing more is kept for them.":
-    "Um bot do espaço de trabalho, e um script que alguém usa com um token próprio, podem ouvir as salas que podem ler enquanto as coisas acontecem lá: as mensagens, as reações e, se pedir, quem está escrevendo e quem está presente - o que esse bot ou essa pessoa veria na página, e só enquanto puder ver. Nada mais é guardado para eles.",
+    "Um bot do espaço de trabalho, e um script que alguém usa com um token próprio, podem ouvir as salas que podem ler enquanto as coisas acontecem lá: as mensagens, as reações e, se pedirem, quem está escrevendo e quem está presente - o que esse bot ou essa pessoa veria na página, e só enquanto puder ver. Nada mais é guardado para eles.",
 };
