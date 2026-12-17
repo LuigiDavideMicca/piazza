@@ -10,6 +10,7 @@ import (
 	"github.com/LuigiDavideMicca/borgo"
 
 	"piazza/db"
+	"piazza/env"
 	"piazza/lang"
 )
 
@@ -80,6 +81,9 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
+	if filesOnDisk() && diskShort(w, 0) {
+		return
+	}
 	form, err := borgo.BindMultipartMax[AttachmentForm](r, live().maxUploadBytes)
 	if err != nil {
 		borgo.BindError(w, err)
@@ -89,6 +93,20 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "storage", storageFullWords())
 		return
 	}
+	if filesOnDisk() && diskShort(w, form.File.Size) {
+		return
+	}
+	// what one account may upload in a day, in every workspace together,
+	// sent or not: counted before the file is kept, given back if it is not
+	if !spendUploadDay(w, r, me.UserID, form.File.Size) {
+		return
+	}
+	kept := false
+	defer func() {
+		if !kept {
+			refundUploadDay(r.Context(), me.UserID, form.File.Size)
+		}
+	}()
 	// a recording is asked what it is before it is kept
 	var voiceKind string
 	var voiceMs, wave any
@@ -120,15 +138,18 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if voiceKind != "" {
 		stored.Type = voiceKind
 	}
-	if _, err := db.DB.ExecContext(r.Context(),
-		`insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb, voice_ms, wave, words)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb, voiceMs, wave, wordsState(stored.Name, stored.Type),
-	); err != nil {
+	full, err := recordAttachment(r.Context(), c.WorkspaceID,
+		stored.Key, c.ID, me.UserID, stored.Name, stored.Type, stored.Size, wv, hv, thumb, voiceMs, wave, wordsState(stored.Name, stored.Type))
+	if err != nil || full {
 		removeAttachments([]string{stored.Key})
+		if full {
+			failField(w, http.StatusForbidden, "storage", storageFullWords())
+			return
+		}
 		fail(w, http.StatusInternalServerError, "could not record the upload")
 		return
 	}
+	kept = true
 	if thumb == "" {
 		thumbsLater(r.Context(), stored.Key)
 	}
@@ -144,6 +165,46 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	a.finish(thumb)
 	borgo.JSON(w, http.StatusCreated, a)
 }
+
+// recordAttachment writes an upload's row. Under MAX_STORAGE_MB the sum of
+// the workspace's files is read and the row written under one lock of the
+// workspace, so that uploads sent together cannot each find room that only
+// one of them has: twenty of them kept ten times the quota (I4 of the
+// attack round). full says the file did not fit, and nothing was written
+func recordAttachment(ctx context.Context, workspaceID int64, args ...any) (full bool, err error) {
+	const insert = `insert into attachments (id, channel_id, user_id, filename, mime, bytes, width, height, thumb, voice_ms, wave, words)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+	most := live().maxStorageBytes
+	if most <= 0 {
+		_, err = db.DB.ExecContext(ctx, insert, args...)
+		return false, err
+	}
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var used int64
+	if _, err = tx.ExecContext(ctx, `select pg_advisory_xact_lock(hashtextextended('piazza.storage', $1))`, workspaceID); err != nil {
+		return false, err
+	}
+	if err = tx.QueryRowContext(ctx,
+		`select coalesce(sum(a.bytes), 0) from attachments a join channels c on c.id = a.channel_id
+		  where c.workspace_id = $1`, workspaceID).Scan(&used); err != nil {
+		return false, err
+	}
+	if size, _ := args[5].(int64); used+size > most {
+		return true, nil
+	}
+	if _, err = tx.ExecContext(ctx, insert, args...); err != nil {
+		return false, err
+	}
+	return false, tx.Commit()
+}
+
+// whether the files are kept on this machine's disk, which the floor of
+// DISK_FREE_MIN_MB guards; in a bucket they are the bucket's to hold
+func filesOnDisk() bool { return env.Must().STORAGE != "s3" }
 
 func storageFullWords() string {
 	return lang.Say("this workspace has used the {n} MB of files it may keep here: deleting messages with files makes room", "n", live().maxStorageBytes>>20)
@@ -224,10 +285,12 @@ func discardAttachment(w http.ResponseWriter, r *http.Request) {
 }
 
 // a file uploaded and never sent - a closed tab, a changed mind - is swept
-// after a day
+// after an hour, at the next of the hourly sweeps: a day of them was a day
+// of disk one account could fill with files it never meant to send. What
+// it counted against the day's budget (MAX_UPLOAD_DAY_MB) stays counted
 func sweepUploads(ctx context.Context) {
 	rows, err := db.DB.QueryContext(ctx,
-		`delete from attachments where message_id is null and created_at < now() - interval '1 day' returning id`)
+		`delete from attachments where message_id is null and created_at < now() - interval '1 hour' returning id`)
 	if err != nil {
 		log.Printf("sweep uploads: %v", err)
 		return
@@ -241,4 +304,5 @@ func sweepUploads(ctx context.Context) {
 	}
 	rows.Close()
 	removeAttachments(ids)
+	sweepUploadDays(ctx)
 }

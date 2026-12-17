@@ -197,6 +197,12 @@ type Server struct {
 	// a number, default 0
 	MAX_STORAGE_MB float64
 
+	// a number, default 2048
+	MAX_UPLOAD_DAY_MB float64
+
+	// a number, default 1024
+	DISK_FREE_MIN_MB float64
+
 	// a number, default 0
 	MAX_WORKSPACES_PER_USER float64
 
@@ -302,6 +308,8 @@ var vars = []borgo.EnvVar{
 	{Name: "MAIL_FROM", Type: "string", Optional: true},
 	{Name: "MAX_UPLOAD_MB", Type: "number", Default: float64(25)},
 	{Name: "MAX_STORAGE_MB", Type: "number", Default: float64(0)},
+	{Name: "MAX_UPLOAD_DAY_MB", Type: "number", Default: float64(2048)},
+	{Name: "DISK_FREE_MIN_MB", Type: "number", Default: float64(1024)},
 	{Name: "MAX_WORKSPACES_PER_USER", Type: "number", Default: float64(0)},
 	{Name: "MAX_MEMBERS", Type: "number", Default: float64(0)},
 	{Name: "IMPORT_MAX_MB", Type: "number", Default: float64(1024)},
@@ -446,6 +454,8 @@ func Load() (Server, error) {
 	}
 	s.MAX_UPLOAD_MB = v["MAX_UPLOAD_MB"].(float64)
 	s.MAX_STORAGE_MB = v["MAX_STORAGE_MB"].(float64)
+	s.MAX_UPLOAD_DAY_MB = v["MAX_UPLOAD_DAY_MB"].(float64)
+	s.DISK_FREE_MIN_MB = v["DISK_FREE_MIN_MB"].(float64)
 	s.MAX_WORKSPACES_PER_USER = v["MAX_WORKSPACES_PER_USER"].(float64)
 	s.MAX_MEMBERS = v["MAX_MEMBERS"].(float64)
 	s.IMPORT_MAX_MB = v["IMPORT_MAX_MB"].(float64)

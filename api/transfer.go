@@ -564,6 +564,11 @@ func createImport(w http.ResponseWriter, r *http.Request) {
 	if !throttleUser(w, me.UserID, "import", 10, 24*time.Hour, "that is a lot of imports for one day") {
 		return
 	}
+	// the archive waits on this disk whatever STORAGE says, and needs
+	// room for itself above the floor
+	if diskShort(w, in.Size) {
+		return
+	}
 	if err := os.MkdirAll(transferDir(), 0o700); err != nil {
 		borgo.Log(r).Error("import", "err", err)
 		fail(w, http.StatusInternalServerError, "could not begin the import")
@@ -635,6 +640,9 @@ func receiveImport(w http.ResponseWriter, r *http.Request) {
 	if at > have {
 		// what has arrived is said in the body's bytes, for the page to go on from
 		refuse(w, http.StatusConflict, ErrorBody{Error: "send the piece that follows what has arrived", Field: "at"})
+		return
+	}
+	if diskShort(w, min(importChunk, size-have)) {
 		return
 	}
 	piece, err := os.CreateTemp(transferDir(), id+".piece-*")
