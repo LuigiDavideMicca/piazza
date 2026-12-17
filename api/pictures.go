@@ -271,7 +271,7 @@ func makeThumbs(ctx context.Context, id string) error {
 		return err
 	}
 	for i, t := range thumbs {
-		if err := thumbFiles.Put(ctx, id+"."+thumbSizes[i].suffix, t.Data); err != nil {
+		if err := putFile(ctx, thumbFiles, id+"."+thumbSizes[i].suffix, t.Data); err != nil {
 			return err
 		}
 	}

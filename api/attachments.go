@@ -117,7 +117,7 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		}
 		voiceKind, voiceMs, wave = kind, form.VoiceMs, shape
 	}
-	stored, err := uploads.Save(r.Context(), form.File)
+	stored, err := uploads.SaveContext(r.Context(), form.File)
 	if errors.Is(err, borgo.ErrNoUpload) {
 		failField(w, http.StatusBadRequest, "file", "no file in the request")
 		return

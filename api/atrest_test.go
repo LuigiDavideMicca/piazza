@@ -286,7 +286,7 @@ func TestAtRestWithoutADataKeyNothingIsSealed(t *testing.T) {
 		t.Fatalf("%+v %v", report, err)
 	}
 	key := randomHex(16)
-	if err := uploads.Put(context.Background(), key, []byte("plain")); err != nil {
+	if err := putFile(context.Background(), uploads, key, []byte("plain")); err != nil {
 		t.Fatal(err)
 	}
 	if _, isSealed, _ := storage.Form(context.Background(), store, key); isSealed {
@@ -472,10 +472,10 @@ func TestAnExportLeavesOutAFileThatOnlyLooksSealed(t *testing.T) {
 	if _, err := storage.Raw(store).Put(ctx, odd, strings.NewReader("\x89PZF\r\n\x1a\n\x01abcd and then some text"), -1, storage.PutOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := uploads.Put(ctx, fine, []byte("an ordinary file")); err != nil {
+	if err := putFile(ctx, uploads, fine, []byte("an ordinary file")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := uploads.Open(ctx, odd); !errors.Is(err, storage.ErrLooksSealed) || !errors.Is(err, sealed.ErrUnknownKey) {
+	if _, err := openFile(ctx, uploads, odd); !errors.Is(err, storage.ErrLooksSealed) || !errors.Is(err, sealed.ErrUnknownKey) {
 		t.Fatalf("the odd file opens as %v", err)
 	}
 	for _, key := range []string{odd, fine} {

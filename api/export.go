@@ -313,7 +313,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			return nil
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil
 		}
@@ -343,7 +343,7 @@ func writeWorkspaceArchive(ctx context.Context, w io.Writer, workspaceID int64, 
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := emojiFiles.Open(ctx, key)
+		f, err := openFile(ctx, emojiFiles, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
@@ -527,7 +527,7 @@ func writeHolds(ctx context.Context, out *archive.Writer, workspaceID int64, ref
 		if !uploadKeyRe.MatchString(key) {
 			continue
 		}
-		f, err := uploads.Open(ctx, key)
+		f, err := openFile(ctx, uploads, key)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}

@@ -763,7 +763,7 @@ func (in *importer) bringEmoji() error {
 			in.skip("emoji", 1)
 			continue
 		}
-		stored, err := emojiFiles.SaveReader(in.ctx, e.Name, rc, maxEmojiBytes)
+		stored, err := emojiFiles.SaveReaderContext(in.ctx, e.Name, rc, maxEmojiBytes)
 		rc.Close()
 		if err != nil {
 			in.skip("emoji", 1)
@@ -1177,7 +1177,7 @@ func (in *importer) file(messageID, channelID int64, author *int64, f *archive.F
 	if name == "" {
 		name = "file"
 	}
-	stored, err := uploads.SaveReader(in.ctx, name, rc, live().maxUploadBytes)
+	stored, err := uploads.SaveReaderContext(in.ctx, name, rc, live().maxUploadBytes)
 	rc.Close()
 	if errors.Is(err, borgo.ErrUploadTooLarge) {
 		in.skip("files-too-big", 1)
