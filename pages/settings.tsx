@@ -353,7 +353,7 @@ export default function Settings({
             </button>
           </form>
         </details>
-        <Saved when={actionData?.done === "email"}>{instance.mail ? t("Changed. A letter went to the new address to confirm it.") : t("Changed.")}</Saved>
+        <Saved when={actionData?.done === "email"}>{instance.mail ? t("A letter went to the new address: the account moves there when the link in it is opened.") : t("Changed.")}</Saved>
       </section>
 
       <section className="settings-block" id="password">

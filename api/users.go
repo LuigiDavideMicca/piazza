@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/LuigiDavideMicca/borgo"
 
@@ -152,7 +153,10 @@ func register(ctx context.Context, in SignUp, hash string) (User, error) {
 	).Scan(&user.ID, &user.Email, &user.Username, &user.DisplayName, &user.Language)
 	switch {
 	case isUnique(err, "users_email_key"):
-		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that email is already registered", Field: "email"})
+		// the owner of the address is told; the form is answered in words
+		// that do not say whether it was the address (attack round A14)
+		tellAddressTaken(ctx, in.Email)
+		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: signupRefused, Field: "email"})
 	case isUnique(err, "users_username_key"):
 		return User{}, borgo.Refuse(http.StatusConflict, ErrorBody{Error: "that username is taken", Field: "username"})
 	case err != nil:
@@ -252,6 +256,25 @@ func endSession(r *http.Request, me Me) {
 		borgo.Log(r).Error("sign out: the session row", "err", err)
 	}
 	borgo.Disconnect(func(held Me, _ []string) bool { return held.UserID == me.UserID && held.SID == me.SID })
+}
+
+const signupRefused = "no account could be made with that address: if it is yours, sign in, or ask for a new password"
+
+// tellAddressTaken writes to an address that has an account, that somebody
+// tried to make another with it: once a day at most
+func tellAddressTaken(ctx context.Context, address string) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if !mailEnabled() {
+		return
+	}
+	var code string
+	db.DB.QueryRowContext(ctx, `select `+tongueOf("users")+` from users where email = $1`, address).Scan(&code)
+	l := addressTakenLetter(code, link("/forgot"))
+	if err := sendMail(ctx, db.DB, "email-taken:"+tokenHash(address)[:16]+":"+time.Now().UTC().Format("2006-01-02"), address, l.Subject, l.Body); err != nil {
+		log.Printf("signup: the letter to the address's owner was not written: %v", err)
+		return
+	}
+	wakeWork()
 }
 
 func isUnique(err error, constraint string) bool {

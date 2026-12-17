@@ -530,3 +530,58 @@ func TestWhoMaySCIMMakeAccountsFor(t *testing.T) {
 		t.Errorf("SCIM renamed an account its person has used: %q", shownName(made0))
 	}
 }
+
+// A14: a sign-up with an address that has an account is refused in words
+// that do not say it was the address, and the address's owner is told; an
+// account moves to a new address only once that address opens the link,
+// and asking for one that has an account answers as any other.
+func TestWhoMayLearnWhoIsRegistered(t *testing.T) {
+	passkeyServer(t)
+	withKeys(t)
+	withMail(t)
+	w := &world{t: t, ctx: context.Background()}
+	t.Cleanup(w.cleanup)
+	t.Cleanup(func() { db_(t, `delete from borgo_jobs where kind = 'mail'`) })
+	ada := w.withPassword("Ada")
+	bob := w.withPassword("Bob")
+	adaAddress, bobAddress := emailOf(t, ada.UserID), emailOf(t, bob.UserID)
+
+	_, err := register(w.ctx, SignUp{Credentials: borgo.Credentials{Username: "someone" + randomHex(3)}, Email: bobAddress, DisplayName: "Someone"}, "!")
+	if err == nil || !bytes.Contains([]byte(err.Error()+fmtRefusal(err)), []byte(signupRefused)) {
+		t.Errorf("a sign-up with a taken address said: %v", err)
+	}
+	if n := countOf(t, `select count(*) from borgo_jobs where kind = 'mail' and key like 'mail:email-taken:%'`); n != 1 {
+		t.Errorf("the address's owner was written %d letters", n)
+	}
+
+	// to an address nobody has: a link, and the account keeps its own
+	moved := "moved-" + randomHex(4) + "@example.test"
+	out := call(t, changeEmail, "POST", "/api/profile/email", ada, EmailChange{Email: moved, Password: testPassword})
+	if out.Code != http.StatusOK || decode[Profile](t, out).Email != adaAddress {
+		t.Fatalf("change: %d %s", out.Code, out.Body)
+	}
+	// to Bob's: the same answer, nothing written for Ada
+	out = call(t, changeEmail, "POST", "/api/profile/email", ada, EmailChange{Email: bobAddress, Password: testPassword})
+	if out.Code != http.StatusOK || decode[Profile](t, out).Email != adaAddress {
+		t.Errorf("a taken address answered otherwise: %d %s", out.Code, out.Body)
+	}
+	if n := countOf(t, `select count(*) from email_tokens where user_id = $1 and kind = 'change'`, ada.UserID); n != 1 {
+		t.Errorf("%d links to move the account", n)
+	}
+	token, err := newEmailToken(w.ctx, ada.UserID, "change", moved, verifyLife, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := callAt(t, verifyEmail, "POST /api/verify/{token}", "/api/verify/"+token, Me{}, nil); out.Code != http.StatusOK {
+		t.Fatalf("the link: %d %s", out.Code, out.Body)
+	}
+	if countOf(t, `select count(*) from users where id = $1 and email = $2 and email_verified_at is not null`, ada.UserID, moved) != 1 {
+		t.Error("the opened link did not move the account to its address, confirmed")
+	}
+}
+
+// the words of a refusal borgo.Refuse carries
+func fmtRefusal(err error) string {
+	raw, _ := json.Marshal(err)
+	return string(raw)
+}

@@ -277,6 +277,11 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := liveToken(r.Context(), db.DB, r.PathValue("token"), "verify", false)
 	if err != nil {
+		// or the link that moves an account to the address it was sent to
+		if t, err = liveToken(r.Context(), db.DB, r.PathValue("token"), "change", false); err == nil {
+			moveAddress(w, r, t)
+			return
+		}
 		fail(w, http.StatusNotFound, deadLink)
 		return
 	}
@@ -294,6 +299,28 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) {
 	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1 and kind = 'verify'`, t.UserID); err != nil {
 		borgo.Log(r).Error("spend verify token", "err", err)
 	}
+	borgo.JSON(w, http.StatusOK, Done{OK: true})
+}
+
+// moveAddress moves an account to the address that opened the link: it is
+// confirmed by the opening. A link to an address somebody else has taken
+// since is spent. Every link written for the old address goes with it
+func moveAddress(w http.ResponseWriter, r *http.Request, t emailToken) {
+	_, err := db.DB.ExecContext(r.Context(),
+		`update users set email = $1, email_verified_at = now() where id = $2`, t.Email, t.UserID)
+	if isUnique(err, "users_email_key") {
+		fail(w, http.StatusNotFound, deadLink)
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not confirm the address")
+		return
+	}
+	if _, err := db.DB.ExecContext(r.Context(), `delete from email_tokens where user_id = $1`, t.UserID); err != nil {
+		borgo.Log(r).Error("spend change token", "err", err)
+	}
+	// whoever opened the link is nobody yet: the account is the subject
+	audit(r, Event{Kind: "email.changed", Nobody: true, Subject: t.UserID})
 	borgo.JSON(w, http.StatusOK, Done{OK: true})
 }
 
@@ -339,6 +366,39 @@ func changeEmail(w http.ResponseWriter, r *http.Request) {
 		failField(w, http.StatusForbidden, "password", "that is not your password")
 		return
 	}
+	// With mail, the account moves to the new address once the address
+	// has opened the link sent to it, and not before: the account keeps
+	// the address it had, confirmed, until then. And the answer is the same
+	// whether or not the new address has an account already - that one's
+	// owner is the one told - so that the form is no way to ask who is
+	// registered here (attack round A14), nor to move an account to an
+	// address nobody here has proved is theirs (attack round A1)
+	if email != p.Email && mailEnabled() {
+		var taken bool
+		if err := db.DB.QueryRowContext(r.Context(), `select exists (select 1 from users where email = $1)`, email).Scan(&taken); err != nil {
+			fail(w, http.StatusInternalServerError, "could not change the address")
+			return
+		}
+		code := tongueOfUser(r.Context(), me.UserID)
+		if taken {
+			l := addressTakenLetter(code, link("/forgot"))
+			if err := sendMail(r.Context(), db.DB, "email-taken:"+tokenHash(email)[:16]+":"+time.Now().UTC().Format("2006-01-02"), email, l.Subject, l.Body); err != nil {
+				borgo.Log(r).Error("email change: the letter was not written", "err", err)
+			}
+			wakeWork()
+		} else if _, err := newEmailToken(r.Context(), me.UserID, "change", email, verifyLife, func(token string) (string, string) {
+			l := changeLetter(code, p.DisplayName, link("/verify/"+token))
+			return l.Subject, l.Body
+		}); err != nil {
+			fail(w, http.StatusInternalServerError, "could not change the address")
+			return
+		}
+		audit(r, Event{Kind: "email.change-asked"})
+		borgo.JSON(w, http.StatusOK, p)
+		return
+	}
+	// without mail there is no link to send: the address changes now, not
+	// confirmed, as it always did there
 	if email != p.Email {
 		_, err = db.DB.ExecContext(r.Context(),
 			`update users set email = $1, email_verified_at = null where id = $2`, email, me.UserID)

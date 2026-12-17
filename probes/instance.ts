@@ -200,14 +200,21 @@ try {
   // --- changing the address ---------------------------------------------------------
   const moved = `moved${run}@example.test`;
   expect((await call(ada, "POST", "/api/profile/email", { email: moved, password: "wrong" })).status === 403, "the address does not change without the password");
+  const was = (await call(ada, "GET", "/api/profile")).body?.email;
   const changed = await call(ada, "POST", "/api/profile/email", { email: moved, password: next });
-  expect(changed.status === 200 && changed.body?.email === moved && changed.body?.emailVerified === false, "it changes with it, and is unconfirmed again");
-  expect(Boolean(linkIn(await letterTo(moved), "verify")), "a confirmation goes to the new address");
+  expect(changed.status === 200 && changed.body?.email === was, "with it, the account keeps its address until the new one has opened the link sent to it");
+  expect(Boolean(linkIn(await letterTo(moved), "verify")), "a link goes to the new address");
   // the admin may be an account from an earlier run, with that run's address
   const taken = await signup("taken");
-  expect((await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next })).status === 409, "somebody else's address is refused");
+  const takenMark = letters.length;
+  const tried = await call(ada, "POST", "/api/profile/email", { email: taken.email, password: next });
+  expect(tried.status === 200 && tried.body?.email === was, `somebody else's address is answered as any other, and changes nothing (${tried.status})`);
+  const told = await letterTo(taken.email, takenMark);
+  expect(Boolean(told) && !linkIn(told, "verify"), "its owner is told, and is sent no link");
   ada.email = moved;
-  await confirm(ada);
+  expect((await confirm(ada)).status === 200, "the link opened, the account moves");
+  const movedTo = (await call(ada, "GET", "/api/profile")).body;
+  expect(movedTo?.email === moved && movedTo?.emailVerified === true, "to the new address, confirmed by the opening");
 
   // --- the caps ------------------------------------------------------------------------
   expect((await call(ada, "POST", "/api/workspaces", { slug: `inst2-${run}`, name: "Second" })).status === 201, "a second workspace is within the cap");

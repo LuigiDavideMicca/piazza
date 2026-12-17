@@ -20,6 +20,7 @@ const DID: Record<string, string> = {
   "password.changed": "changed the password",
   "password.reset": "set a new password from a reset link",
   "email.changed": "changed the email address",
+  "email.change-asked": "asked to move the account to another address",
   "twostep.on": "turned the second step on",
   "twostep.off": "turned the second step off",
   "recovery.used": "used a recovery code",

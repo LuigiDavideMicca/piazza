@@ -78,6 +78,35 @@ func adminDidLetter(code, name, admin, what string) letter {
 	}
 }
 
+// sent to a new address an account asked to move to: the move happens
+// when the link is opened
+func changeLetter(code, name, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Move your piazza account to this address"),
+		Body: paragraphs(
+			lang.T(code, "Ciao {name},", "name", name),
+			lang.T(code, "your piazza account asked to have this address from now on. It moves here when you open this link:"),
+			url,
+			lang.T(code, "It works for three days. If you did not ask for it, ignore this letter: the account keeps the address it has."),
+		),
+	}
+}
+
+// sent to an address somebody tried to sign up with, or to move another
+// account to, when it has an account already: its owner is told, and the
+// form that asked says nothing of it
+func addressTakenLetter(code, url string) letter {
+	return letter{
+		Subject: lang.T(code, "Somebody tried to use your address on piazza"),
+		Body: paragraphs(
+			lang.T(code, "Ciao,"),
+			lang.T(code, "somebody tried to make a piazza account with this address, or to move another account to it. This address has an account already, and nothing changed."),
+			lang.T(code, "If it was you, sign in with the account you have. If you have lost its password, choose a new one here:"),
+			url,
+		),
+	}
+}
+
 func verifyLetter(code, name, url string) letter {
 	return letter{
 		Subject: lang.T(code, "Confirm your address on piazza"),
